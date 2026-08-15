@@ -1,0 +1,41 @@
+name: Compile Course Notes LaTeX
+
+# This workflow triggers automatically on every push to the 'main' branch
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build_pdf:
+    runs-on: ubuntu-latest
+    steps:
+      # Step 1: Download the repository code into the GitHub Actions runner
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Step 2: Compile the LaTeX document
+      - name: Compile LaTeX document
+        uses: xu-cheng/latex-action@v3
+        with:
+          # The name of your main LaTeX file (must match exactly)
+          root_file: main.tex
+
+          # latexmk acts as a smart build tool, automatically running biber
+          # and multiple LuaLaTeX passes as needed for references and TOC
+          compiler: latexmk
+
+          # Compilation flags matching your local VS Code setup.
+          # -shell-escape is mandatory for the minted package to execute Pygments.
+          args: -lualatex -file-line-error -halt-on-error -interaction=nonstopmode -shell-escape
+
+          # Installs Python and Pygments inside the container before compiling.
+          # Without this, minted will fail even with -shell-escape enabled.
+          extra_system_packages: py3-pygments
+
+      # Step 3: Upload the compiled PDF so you can download it from the Actions tab
+      - name: Upload generated PDF
+        uses: actions/upload-artifact@v4
+        with:
+          name: Course-Notes-PDF
+          # This must match the output filename (usually root_file name + .pdf)
+          path: main.pdf

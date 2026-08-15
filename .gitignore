@@ -1,0 +1,82 @@
+# ==========================================
+# LaTeX .gitignore for Large Modular Projects
+# ==========================================
+
+# 1. Core LaTeX Auxiliary Files (latexmk, lualatex, etc.)
+*.aux
+*.bbl
+*.blg
+*.idx
+*.ind
+*.lof
+*.lot
+*.out
+*.toc
+*.log
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.synctex.gz(busy)
+*.synctex(busy)
+*.upa
+*.upb
+
+# 2. Biber / BibLaTeX
+*.bcf
+*-blx.bib
+*.run.xml
+
+# 3. Glossaries and Acronyms
+*.acn
+*.acr
+*.alg
+*.glg
+*.glo
+*.gls
+*.ist
+*.glsdefs
+
+# 4. Beamer (Presentations)
+*.nav
+*.snm
+*.vrb
+
+# 5. Minted (Source Code Highlighting)
+_minted-*/
+_minted-main/
+*.pyg
+
+# 6. TikZ / PGFPlots Externalization
+*.dpth
+*.md5
+*-figure[0-9]*.*
+
+# 7. Compiled Output (Excluded as requested)
+*.pdf
+*.dvi
+*.ps
+*.xdv
+*.eps-converted-to.pdf
+
+# 8. OS and Editor specifics
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+
+# ==========================================
+# EXCEPTIONS: ALLOW ASSETS
+# ==========================================
+# Since *.pdf is ignored globally above (to prevent tracking compiled outputs),
+# we MUST explicitly un-ignore PDFs that are used as vector assets/figures.
+# Adjust these folder names if your asset directories are named differently.
+
+!assets/**/*.pdf
+!figures/**/*.pdf
+!images/**/*.pdf
+!img/**/*.pdf
+!src/**/*.pdf

@@ -1,0 +1,104 @@
+% ============================================================
+% style.sty -- university_notes variant
+% ------------------------------------------------------------
+% Project: Dependable Distributed Systems Notes
+% All packages, layout, and formatting choices live here.
+% main.tex should remain a thin skeleton that only \input{}s
+% settings.tex, loads this package, and \include{}s sections.
+% ============================================================
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{style}[2026/07/15 university_notes style]
+
+% ============================================================
+% 1. ENGINE ENFORCEMENT -- LuaLaTeX only
+% ============================================================
+\RequirePackage{ifluatex}
+\ifluatex\else
+    \PackageError{style}%
+        {This template requires LuaLaTeX. Compile with `lualatex -shell-escape`}%
+        {Switch your compiler to LuaLaTeX (or latexmk -lualatex).}
+\fi
+
+% ============================================================
+% 2. FONTS -- fontspec + unicode-math (no legacy inputenc/fontenc)
+% ============================================================
+\RequirePackage{fontspec}
+\RequirePackage{unicode-math}
+
+% Safe defaults available in any full TeX Live install.
+% Swap these for Sapienza-approved / personal fonts as desired.
+\setmainfont{Latin Modern Roman}
+\setsansfont{Latin Modern Sans}
+\setmonofont{Latin Modern Mono}
+% NB: LM Mono ships no true bold face; minted's bold syntax tokens will
+% trigger a harmless "font shape undefined, defaults substituted" warning.
+\setmathfont{Latin Modern Math}
+
+% Language support (Sapienza courses are frequently taught in Italian).
+% Default: English. Swap the option below to `italian` if needed.
+\RequirePackage{polyglossia}
+\setdefaultlanguage{english}
+
+% ============================================================
+% 3. PAGE GEOMETRY
+% ============================================================
+\RequirePackage[a4paper,margin=2.5cm,headheight=15pt]{geometry}
+
+% ============================================================
+% 4. BIBLIOGRAPHY -- biblatex + biber backend
+% ============================================================
+\RequirePackage[backend=biber,style=numeric,sorting=nyt]{biblatex}
+\addbibresource{references.bib}
+
+% ============================================================
+% 5. CODE LISTINGS -- minted (requires lualatex -shell-escape)
+% ============================================================
+\RequirePackage{minted}
+\setminted{
+    frame=lines,
+    framesep=2mm,
+    baselinestretch=1.1,
+    fontsize=\footnotesize,
+    linenos,
+    breaklines
+}
+
+% ============================================================
+% 6. MATH & GRAPHICS
+% ============================================================
+\RequirePackage{amsthm}      % theorem environments (amssymb replaced by unicode-math)
+\RequirePackage{graphicx}
+\RequirePackage{xcolor}
+
+% Approximate Sapienza institutional colour (verify against official
+% brand guidelines before publication-grade use).
+\definecolor{sapienzared}{HTML}{8C1D40}
+
+% ============================================================
+% 7. HEADERS / FOOTERS
+% ============================================================
+\RequirePackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\courseName}
+\fancyhead[R]{\leftmark}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ============================================================
+% 8. CHAPTER / SECTION TITLE STYLING
+% ============================================================
+\RequirePackage{titlesec}
+\titleformat{\chapter}[display]
+    {\normalfont\huge\bfseries\color{sapienzared}}
+    {\chaptertitlename\ \thechapter}{20pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{0pt}{40pt}
+
+% ============================================================
+% 9. HYPERLINKS & CROSS-REFERENCES (load hyperref late)
+% ============================================================
+\RequirePackage[colorlinks=true,linkcolor=sapienzared,citecolor=sapienzared,urlcolor=blue]{hyperref}
+\RequirePackage{cleveref}
+
+\endinput

@@ -1,0 +1,29 @@
+% ============================================================
+% main.tex -- university_notes variant
+% ------------------------------------------------------------
+% Project: Dependable Distributed Systems Notes
+% Thin skeleton only: no packages or formatting here.
+% Styling  -> style.sty
+% Metadata -> settings.tex
+% Compile with: lualatex -shell-escape main.tex
+%              biber main
+%              lualatex -shell-escape main.tex (x2, for refs/toc)
+% ============================================================
+
+\documentclass[a4paper,11pt]{report}
+
+\input{settings.tex}
+\usepackage{style}
+
+\begin{document}
+
+\include{sections/00_titlepage}
+
+\tableofcontents
+\clearpage
+
+\include{sections/01_introduction}
+
+\printbibliography
+
+\end{document}

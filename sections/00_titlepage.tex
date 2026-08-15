@@ -1,0 +1,66 @@
+% ============================================================
+% 00_titlepage.tex
+% ------------------------------------------------------------
+% Project: [Project/Document Title]
+% Formal title page, Sapienza University of Rome branding.
+% All content driven by variables defined in settings.tex --
+% do not hardcode metadata here.
+% ============================================================
+
+\begin{titlepage}
+    \centering
+
+    % --- Institutional crest -----------------------------------
+    % Degrades gracefully if the logo file has not been placed yet.
+    \IfFileExists{\universityLogo}{
+        \includegraphics[width=0.28\textwidth]{\universityLogo}\par
+        \vspace{0.6cm}
+    }{
+        % No logo found: reserve vertical space instead of erroring.
+        \vspace{2.2cm}
+    }
+
+    {\bfseries\Large \MakeUppercase{\universityName} \par}
+    \vspace{0.15cm}
+    {\large \facultyName \par}
+    {\itshape \degreeName \par}
+
+    \vspace{1.2cm}
+    {\color{sapienzared}\rule{0.8\textwidth}{1pt}\par}
+    \vspace{0.8cm}
+
+    % --- Title block --------------------------------------------
+    {\Huge\bfseries \doctitle \par}
+    \vspace{0.4cm}
+    {\Large \docsubtitle \par}
+
+    \vspace{0.8cm}
+    {\color{sapienzared}\rule{0.8\textwidth}{1pt}\par}
+    \vfill
+
+    % --- Course / author / professor block -----------------------
+    \begin{minipage}[t]{0.45\textwidth}
+        \raggedright
+        \large
+        \textbf{Course}\par
+        \courseName\par
+        \vspace{0.4cm}
+        \textbf{Academic Year}\par
+        \academicYear
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.45\textwidth}
+        \raggedleft
+        \large
+        \textbf{Author}\par
+        \authorname \par
+        \vspace{0.4cm}
+        \textbf{Professors}\par
+        \professorName \par
+        \secondProfessorName
+    \end{minipage}
+
+    \vspace{1.5cm}
+    {\large \docdate \par}
+
+\end{titlepage}
