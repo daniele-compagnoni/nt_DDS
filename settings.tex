@@ -9,7 +9,7 @@
 
 % --- Document identity ---------------------------------------
 \newcommand{\doctitle}{Dependable Distributed Systems}
-\newcommand{\docsubtitle}{Course Notes} % e.g. "Lecture Notes", "Chapter 3 Notes"
+\newcommand{\docsubtitle}{Complete Study Notes for the Written Exam} % e.g. "Lecture Notes"
 
 % --- Author / student information ------------------------------
 \newcommand{\authorname}{Daniele Compagnoni}
@@ -30,7 +30,17 @@
 % or hardcode a fixed date (e.g. "March 2026") for reproducible builds.
 \newcommand{\docdate}{\today}
 
+% --- Build / print switches ------------------------------------
+% These are read by style.sty. Flip them here, nowhere else.
+\newif\ifprintbw    \printbwfalse     % true  -> every colour becomes grey (b/w printer)
+\newif\ifprintmode  \printmodefalse   % true  -> black links, no link colouring (for paper)
+\newif\ifshowtodo   \showtodotrue     % false -> hide \todo{} notes in the final print
+% Final print recipe: \printbwtrue \printmodetrue \showtodofalse
+
 % --- Logo path (see assets/logos/) ------------------------------
 % Place the official Sapienza crest at this path. The titlepage
 % degrades gracefully (skips the logo) if the file is absent.
 \newcommand{\universityLogo}{assets/logos/sapienza_logo.pdf}
+
+% Paper build: `make print` defines \dsprintbuild (grey, black links, no TODO notes)
+\ifdefined\dsprintbuild\printbwtrue\printmodetrue\showtodofalse\fi

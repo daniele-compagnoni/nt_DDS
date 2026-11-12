@@ -1,0 +1,1491 @@
+[
+ {
+  "slide": 1,
+  "title": "Dependable Distributed SystemsMaster of Science in Engineering in Computer Science  AA 2023/2024",
+  "images": [],
+  "text": [
+   "Dependable Distributed SystemsMaster of Science in Engineering in Computer Science  AA 2023/2024",
+   "LECTURE 23 : BUILDING A PERFORMANCE MODEL 1 \u2013 OPERATIONAL LAWS AND QUEUEING THEORY",
+   "Part of the material inside is taken from slides of profs Menasc\u00e9, Almeida, Ciciani, Blefari"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 2,
+  "title": "Recall: Ways to evaluate a system",
+  "images": [
+   {
+    "file": "s002_k1.png",
+    "w": 933,
+    "h": 727,
+    "bytes": 50415
+   }
+  ],
+  "text": [
+   "Recall: Ways to evaluate a system",
+   "Model the behaviour of the system"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 3,
+  "title": "Recall: Very Basics for Dependability Evaluation",
+  "images": [
+   {
+    "file": "s003_k1.png",
+    "w": 903,
+    "h": 680,
+    "bytes": 226662
+   }
+  ],
+  "text": [
+   "Recall: Very Basics for Dependability Evaluation",
+   "Collect measures",
+   "Note that it is assumed that the system is available for measurements!"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 4,
+  "title": "Introduction",
+  "images": [],
+  "text": [
+   "Introduction",
+   "Performance evaluation is required at every stage in the life cycle of a computer system:",
+   "Design: compare alternatives designs and find the best design",
+   "Operation: determining how well it is performing and whether any improvements need to be made",
+   "Maintenance: compare systems and decide which one is best for a given set of applications",
+   "NOTE: the types of applications of computers are so numerous that it is not possible to have a standard measure of performance, a standard measurement environment (application), or a standard technique for all cases",
+   "To measure the performance of a computer system, you need at least two tools:",
+   "a tool to load the system (load generator)",
+   "a tool to measure the results (monitor)"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 5,
+  "title": "How to do performance evaluation?",
+  "images": [],
+  "text": [
+   "How to do performance evaluation?",
+   "Measurement (Benchmarking)",
+   "Analytical modeling",
+   "Simulation modeling",
+   "Measurements are possible only if the system already exists",
+   "If it is a new concept, analytical modeling and simulation are the only techniques from which to choose",
+   "It would be more convincing to others if the analytical modeling or simulation is based on previous measurement"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 6,
+  "title": "How to do performance evaluation?",
+  "images": [
+   {
+    "file": "s006_k1.png",
+    "w": 1346,
+    "h": 491,
+    "bytes": 68489
+   }
+  ],
+  "text": [
+   "How to do performance evaluation?",
+   "Measurement (Benchmarking)",
+   "Analytical modeling",
+   "Simulation modeling"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 7,
+  "title": "Performance Models",
+  "images": [],
+  "text": [
+   "Performance Models",
+   "A model is an abstraction of a generalized overview of a real system",
+   "The level of detail of the model and the specific aspects of the real system that are considered in the model depends on the purpose of the model",
+   "\u2192 should not be more complex than is necessary to achieve its goal",
+   "Analytical models: set of formulas and/or computational algorithms",
+   "Lower level of detail -> Less accurate but more efficient",
+   "Simulation models: computer programs, all resources and the dataflow are simulated",
+   "Higher level of detail -> Expensive to run, develop and validate",
+   "There are some system behaviours that analytic models cannot (or very poor) capture"
+  ],
+  "notes": "Stressare sul parallelism con I modelli di sistema di DS"
+ },
+ {
+  "slide": 8,
+  "title": "Performance model",
+  "images": [
+   {
+    "file": "s008_k1.png",
+    "w": 803,
+    "h": 387,
+    "bytes": 13553
+   }
+  ],
+  "text": [
+   "Performance model",
+   "Used to predict performance as function of system description and workload parameters",
+   "Estimates performance measures of a computer system for a given set of parameters",
+   "Outputs: response times, throughputs, system resources utilizations, queue lengths, etc."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 9,
+  "title": "Estimating Performance",
+  "images": [],
+  "text": [
+   "Estimating Performance",
+   "System Description",
+   "Performance Measures",
+   "System parameters",
+   "Resources parameters",
+   "Workload parameters",
+   "service demands",
+   "workload intensity",
+   "burstiness",
+   "Response time",
+   "Throughput",
+   "Utilization",
+   "Queue length",
+   "\u2026",
+   "Performance Model"
+  ],
+  "notes": "Descrizione di cosa voglia dire stimare le performance. Sottolineare che l\u2019obiettivo \u00e8 rispondere a delle domande (slide prima), altrimenti non \u00e8 chiaro cosa bisogna misurare, stimare etc"
+ },
+ {
+  "slide": 10,
+  "title": "Basics for performance evaluations",
+  "images": [
+   {
+    "file": "s010_k1.png",
+    "w": 626,
+    "h": 626,
+    "bytes": 106437
+   },
+   {
+    "file": "s010_k2.png",
+    "w": 512,
+    "h": 512,
+    "bytes": 29677
+   }
+  ],
+  "text": [
+   "Basics for performance evaluations",
+   "System/Component",
+   "Arrivals",
+   "Completions",
+   "The performance of a system that gives services could be seen from two different viewpoints:",
+   "user: the time to obtain a service or the waiting time before getting a service",
+   "system: the number of users served in the unit time or the resources utilization level"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 11,
+  "title": "Measurable Quantities",
+  "images": [
+   {
+    "file": "s011_k1.png",
+    "w": 727,
+    "h": 631,
+    "bytes": 189311
+   }
+  ],
+  "text": [
+   "Measurable Quantities",
+   "T: system observation interval;",
+   "System/Component",
+   "Arrivals",
+   "Completions",
+   "A: number of arrivals in the period T;",
+   "T",
+   "t",
+   "A(t)"
+  ],
+  "notes": "By simply counting the jobs that enters and leaves the system in the considered time frame, we can determine its main parameters and performance indices Know measurable variable"
+ },
+ {
+  "slide": 12,
+  "title": "Measurable Quantities",
+  "images": [
+   {
+    "file": "s012_k1.png",
+    "w": 739,
+    "h": 628,
+    "bytes": 185302
+   }
+  ],
+  "text": [
+   "Measurable Quantities",
+   "T: system observation interval;",
+   "System/Component",
+   "Arrivals",
+   "Completions",
+   "C: number of completions in the period T;",
+   "T",
+   "t",
+   "C(t)"
+  ],
+  "notes": "By simply counting the jobs that enters and leaves the system in the considered time frame, we can determine its main parameters and performance indices Know measurable variable"
+ },
+ {
+  "slide": 13,
+  "title": "Basic Relations (Valid for Every Performance Model)",
+  "images": [
+   {
+    "file": "s013_k1.png",
+    "w": 1410,
+    "h": 302,
+    "bytes": 31674
+   },
+   {
+    "file": "s013_k2.png",
+    "w": 1297,
+    "h": 139,
+    "bytes": 10413
+   }
+  ],
+  "text": [
+   "Basic Relations (Valid for Every Performance Model)",
+   "T: system observation interval",
+   "A: number of arrivals in the period T",
+   "C: number of completions in the period T",
+   "X: throughput\t\t\t       X = C/T"
+  ],
+  "notes": "By simply counting the jobs that enters and leaves the system in the considered time frame, we can determine its main parameters and performance indices Know measurable variable"
+ },
+ {
+  "slide": 14,
+  "title": "Utilization Law",
+  "images": [
+   {
+    "file": "s014_k1.png",
+    "w": 868,
+    "h": 515,
+    "bytes": 208775
+   },
+   {
+    "file": "s014_k2.png",
+    "w": 727,
+    "h": 631,
+    "bytes": 189311
+   },
+   {
+    "file": "s014_k3.png",
+    "w": 739,
+    "h": 628,
+    "bytes": 185302
+   }
+  ],
+  "text": [
+   "Utilization Law",
+   "B: busy period time in the period T;",
+   "t",
+   "T",
+   "t",
+   "A(t)",
+   "T",
+   "t",
+   "C(t)"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 15,
+  "title": "Utilization Law",
+  "images": [
+   {
+    "file": "s015_k1.png",
+    "w": 1233,
+    "h": 568,
+    "bytes": 29411
+   },
+   {
+    "file": "s015_k2.png",
+    "w": 626,
+    "h": 626,
+    "bytes": 106437
+   },
+   {
+    "file": "s015_k3.png",
+    "w": 512,
+    "h": 512,
+    "bytes": 29677
+   }
+  ],
+  "text": [
+   "Utilization Law",
+   "B: busy period time in the period T;",
+   "U: system/component utilization\t\tU = B/T",
+   "S: average service time per completion\tS = B/C",
+   "Utilization Law"
+  ],
+  "notes": "time spent while being serviced Say that in case the system Is stable labda can be used instead of X"
+ },
+ {
+  "slide": 16,
+  "title": "Little Law",
+  "images": [
+   {
+    "file": "s016_k1.png",
+    "w": 384,
+    "h": 384,
+    "bytes": 15323
+   },
+   {
+    "file": "s016_k2.png",
+    "w": 886,
+    "h": 488,
+    "bytes": 203550
+   }
+  ],
+  "text": [
+   "Little Law",
+   "System/Component",
+   "Arrivals",
+   "Completions",
+   "How many requests are in the system?",
+   "W: \u201cthe sum of the amount of time spent by all the request in the system in T\u201d",
+   "t",
+   "2 units of time",
+   "3 units of time",
+   "1 unit of time"
+  ],
+  "notes": "W \u00e8 il tempo totale spesso da tutte le richieste nel sistema, non \u00e8 B! perch\u00e8 in W se due richieste sono contemporaneamente nel il loro tempo di permanenza di somma. Far vedere per per in singolo time interval si pu\u00f2 vedere quanti utenti ci sono nel sistma"
+ },
+ {
+  "slide": 17,
+  "title": "Little Law",
+  "images": [
+   {
+    "file": "s017_k1.png",
+    "w": 886,
+    "h": 488,
+    "bytes": 203550
+   }
+  ],
+  "text": [
+   "Little Law",
+   "W: \u201cthe sum of the amount of time spent by all the requests in the system in T\u201d",
+   "t",
+   "How many requests are in the system?",
+   "N: average number of requests in the system",
+   "N = W/T",
+   "1 request",
+   "0 requests",
+   "2 requests"
+  ],
+  "notes": "W \u00e8 il tempo totale spesso da tutte le richieste nel sistema, non \u00e8 B! perch\u00e8 in W se due richieste sono contemporaneamente nel il loro tempo di permanenza di somma. Far vedere per per in singolo time interval si pu\u00f2 vedere quanti utenti ci sono nel sistma"
+ },
+ {
+  "slide": 18,
+  "title": "Little Law",
+  "images": [
+   {
+    "file": "s018_k1.png",
+    "w": 886,
+    "h": 488,
+    "bytes": 203550
+   }
+  ],
+  "text": [
+   "Little Law",
+   "t",
+   "R: average response time (or residence time),",
+   "waiting time + service time",
+   "R = W/C",
+   "2 units of time",
+   "3 units of time",
+   "1 unit of time",
+   "W: \u201cthe sum of the amount of time spent by all the requests in the system in T\u201d",
+   "How many requests are in the system?"
+  ],
+  "notes": "W \u00e8 il tempo totale spesso da tutte le richieste nel sistema, non \u00e8 B! perch\u00e8 in W se due richieste sono contemporaneamente nel il loro tempo di permanenza di somma. Far vedere per per in singolo time interval si pu\u00f2 vedere quanti utenti ci sono nel sistma"
+ },
+ {
+  "slide": 19,
+  "title": "Little Law",
+  "images": [
+   {
+    "file": "s019_k1.png",
+    "w": 691,
+    "h": 404,
+    "bytes": 14791
+   },
+   {
+    "file": "s019_k2.png",
+    "w": 626,
+    "h": 626,
+    "bytes": 106437
+   }
+  ],
+  "text": [
+   "Little Law",
+   "W: \u201cthe sum of the amount of time spent by all the requests in the system in T\u201d",
+   "N: average number of requests in the system\tN = W/T",
+   "R: average response time\t\t\t\tR = W/C",
+   "X: throughput\tX = C/T",
+   "How many requests are in the system?",
+   "Little Law"
+  ],
+  "notes": "W \u00e8 il tempo totale spesso da tutte le richieste nel sistema, non \u00e8 B! perch\u00e8 in W se due richieste sono contemporaneamente nel il loro tempo di permanenza di somma. Argomentare sul perch\u00e8 utile"
+ },
+ {
+  "slide": 20,
+  "title": "Common Performance Measures",
+  "images": [],
+  "text": [
+   "Common Performance Measures",
+   "If the system performs correctly the service, its performance is mainly measured by the time taken to perform the service, the rate at which the service is performed, and the resources consumed while performing the service.",
+   "The utilization gives an indication of the percentage of time a resource is busy for a given workload",
+   "The resource with the highest utilization is called the bottleneck"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 21,
+  "title": "Stability condition",
+  "images": [
+   {
+    "file": "s021_k1.png",
+    "w": 1404,
+    "h": 722,
+    "bytes": 59084
+   }
+  ],
+  "text": [
+   "Stability condition"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 22,
+  "title": "Recap Operational Laws (valid for all performance models)",
+  "images": [
+   {
+    "file": "s022_k1.png",
+    "w": 626,
+    "h": 626,
+    "bytes": 106437
+   },
+   {
+    "file": "s022_k2.png",
+    "w": 512,
+    "h": 512,
+    "bytes": 29677
+   }
+  ],
+  "text": [
+   "Recap Operational Laws (valid for all performance models)",
+   "System/Component",
+   "Arrivals",
+   "Completions",
+   "\ud835\udf40: arrival rate,  X: throughput",
+   "S: average service time per completion",
+   "R: average response time (or residence time), waiting time + service time",
+   "U = S \u2219 X (Utilization Law)",
+   "N = R \u2219 X  (Little Law, number of requests in the system)",
+   "Stability condition: \ud835\udf40 \u2264 \ud835\udfcf/\ud835\udc7a"
+  ],
+  "notes": "By simply counting the jobs that enters and leaves the system in the considered time frame, we can determine its main parameters and performance indices Know measurable variable"
+ },
+ {
+  "slide": 23,
+  "title": "Arrivals examples",
+  "images": [
+   {
+    "file": "s023_k1.png",
+    "w": 767,
+    "h": 598,
+    "bytes": 44085
+   },
+   {
+    "file": "s023_k2.png",
+    "w": 766,
+    "h": 598,
+    "bytes": 38835
+   },
+   {
+    "file": "s023_k3.png",
+    "w": 941,
+    "h": 89,
+    "bytes": 9624
+   }
+  ],
+  "text": [
+   "Arrivals examples",
+   "t",
+   "t"
+  ],
+  "notes": "The second is a random arrival"
+ },
+ {
+  "slide": 24,
+  "title": "Deterministic Inter-arrival",
+  "images": [
+   {
+    "file": "s024_k1.png",
+    "w": 1066,
+    "h": 600,
+    "bytes": 243440
+   },
+   {
+    "file": "s024_k2.png",
+    "w": 562,
+    "h": 477,
+    "bytes": 14895
+   }
+  ],
+  "text": [
+   "Deterministic Inter-arrival",
+   "Service time is assumed constant in the figure"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 25,
+  "title": "Random Inter-arrival",
+  "images": [
+   {
+    "file": "s025_k1.png",
+    "w": 1037,
+    "h": 558,
+    "bytes": 292795
+   }
+  ],
+  "text": [
+   "Random Inter-arrival",
+   "Service time is assumed constant in the figure",
+   "Non-determinism in the arrivals creates queuing"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 26,
+  "title": "Service Features",
+  "images": [
+   {
+    "file": "s026_k1.png",
+    "w": 892,
+    "h": 489,
+    "bytes": 203652
+   }
+  ],
+  "text": [
+   "Service Features",
+   "The same as arrivals:",
+   "Their rate (i.e. how fast requests are served)",
+   "Their regularity (i.e. the time that passes between two served requests)",
+   "Their correlation (informally, subsequent service time are correlate?)"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 27,
+  "title": "Note for Capacity Planning",
+  "images": [
+   {
+    "file": "s027_k1.png",
+    "w": 760,
+    "h": 547,
+    "bytes": 107631
+   }
+  ],
+  "text": [
+   "Note for Capacity Planning",
+   "The maximum achievable throughput under ideal workload conditions is called nominal capacity of the system",
+   "Often the response time at maximum throughput is too high to be acceptable.",
+   "In such cases, it is more interesting to know the maximum throughput achievable without exceeding a prespecified response time limit.",
+   "This may be called the usable capacity of the system.",
+   "In many applications, the knee of the throughput or the response-time curve is considered the optimal operating point.",
+   "This is the point beyond which the response time increases rapidly as a function of the load but the gain in throughput is small."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 28,
+  "title": "Analytical Performance Model: Queuing Model",
+  "images": [],
+  "text": [
+   "Analytical Performance Model: Queuing Model",
+   "Computer systems, including software systems, are composed of a collection of resources (e.g., processors, disks, communication links, process threads, critical sections, database locks) that are shared by various requests (e.g., transactions, web requests, batch processes).",
+   "Usually, there are several requests running concurrently\u00a0 and many of them may want to access the same resource at the same time.",
+   "Since resources have a finite capacity of performing work (e.g., CPU finite number of instructions per seconds, disk transfers a certain amount of data per second, a communication link \u2026) waiting lines often build up in front of these resources."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 29,
+  "title": "Queuing Model",
+  "images": [
+   {
+    "file": "s029_k1.png",
+    "w": 551,
+    "h": 169,
+    "bytes": 11194
+   }
+  ],
+  "text": [
+   "Queuing Model",
+   "Computer System",
+   "Network of queues"
+  ],
+  "notes": "A model is an abstraction of generalized overview of a real system"
+ },
+ {
+  "slide": 30,
+  "title": "Exponential Distribution",
+  "images": [
+   {
+    "file": "s030_k1.png",
+    "w": 1520,
+    "h": 442,
+    "bytes": 67696
+   },
+   {
+    "file": "s030_k2.png",
+    "w": 1714,
+    "h": 428,
+    "bytes": 60410
+   },
+   {
+    "file": "s030_k3.png",
+    "w": 325,
+    "h": 260,
+    "bytes": 13560
+   },
+   {
+    "file": "s030_k4.png",
+    "w": 325,
+    "h": 260,
+    "bytes": 15046
+   },
+   {
+    "file": "s030_k5.png",
+    "w": 581,
+    "h": 438,
+    "bytes": 10565
+   }
+  ],
+  "text": [
+   "Exponential Distribution",
+   "Plots taken from Wikipedia"
+  ],
+  "notes": "Non spiegare"
+ },
+ {
+  "slide": 31,
+  "title": "Single Open Queue \u2013 M/M/1",
+  "images": [
+   {
+    "file": "s031_k1.png",
+    "w": 498,
+    "h": 186,
+    "bytes": 14821
+   }
+  ],
+  "text": [
+   "Single Open Queue \u2013 M/M/1",
+   "The inter-arrival time of the request is distributed in accordance to the exponential distribution, with arrival rate equal to \u03bb (M) (Poisson process)",
+   "(Poisson process, i.e., a process in which events occur continuously and Independently at a constant average rate)",
+   "The service time is distributed in accordance to the exponential distribution (load independent), with service time equals to 1/\u03bc (M)",
+   "One single server (1)",
+   "The requests are statistically indistinguishable: single class, or homogeneous workload, or single workload component",
+   "The server does not refuse any request: infinite queue"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 32,
+  "title": "Note",
+  "images": [],
+  "text": [
+   "Note",
+   "\u03bb and \u03bc are rates (respectively, arrival rate and service rate)",
+   "e.g. \u03bb = 10 requests/sec, \u03bc = 15 requests/sec",
+   "The average inter-arrival time and the average service are multiplicative inverse (reciprocal)",
+   "S = 1/ \u03bc",
+   "Average inter-arrival time = 1/ \u03bb",
+   "\u03bb = 10 requests/sec _> average inter-arrival time = 1/\u03bb = 0,1 seconds",
+   "\u03bc = 15 requests/sec _> average service time = 1/\u03bc = 0,067 seconds"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 33,
+  "title": "Single Open Queue \u2013 M/M/1",
+  "images": [
+   {
+    "file": "s033_k1.png",
+    "w": 498,
+    "h": 186,
+    "bytes": 14821
+   }
+  ],
+  "text": [
+   "Single Open Queue \u2013 M/M/1",
+   "X: throughput",
+   "Stability condition: A=C \u2192 \ud835\udf06=X",
+   "Little Law: Number of requests in the system N = R * X = R *\ud835\udf06",
+   "R= \ud835\udf06 / N"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 34,
+  "title": "Number of requests in the system",
+  "images": [
+   {
+    "file": "s034_k1.png",
+    "w": 960,
+    "h": 107,
+    "bytes": 32612
+   },
+   {
+    "file": "s034_k2.png",
+    "w": 498,
+    "h": 186,
+    "bytes": 14821
+   },
+   {
+    "file": "s034_k3.png",
+    "w": 161,
+    "h": 77,
+    "bytes": 3012
+   },
+   {
+    "file": "s034_k4.png",
+    "w": 311,
+    "h": 77,
+    "bytes": 4789
+   }
+  ],
+  "text": [
+   "Number of requests in the system",
+   "Utilization \u2192",
+   "Stationary distribution \u2192"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 35,
+  "title": "In a single slide!!!!",
+  "images": [
+   {
+    "file": "s035_k1.png",
+    "w": 568,
+    "h": 534,
+    "bytes": 38629
+   },
+   {
+    "file": "s035_k2.png",
+    "w": 612,
+    "h": 537,
+    "bytes": 33591
+   },
+   {
+    "file": "s035_k3.png",
+    "w": 626,
+    "h": 611,
+    "bytes": 34080
+   }
+  ],
+  "text": [
+   "In a single slide!!!!"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 36,
+  "title": "Single Open Queue \u2013 M/M/1",
+  "images": [
+   {
+    "file": "s036_k1.png",
+    "w": 498,
+    "h": 186,
+    "bytes": 14821
+   },
+   {
+    "file": "s036_k2.png",
+    "w": 966,
+    "h": 468,
+    "bytes": 24646
+   }
+  ],
+  "text": [
+   "Single Open Queue \u2013 M/M/1",
+   "X: throughput",
+   "Stability condition: A=C \u2192 \ud835\udf06=X",
+   "Little Law: Number of requests in the system N = R * X = R *\ud835\udf06",
+   "R= \ud835\udf06 / N"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 37,
+  "title": "Single Open Queue \u2013 M/M/1",
+  "images": [
+   {
+    "file": "s037_k1.png",
+    "w": 498,
+    "h": 186,
+    "bytes": 14821
+   },
+   {
+    "file": "s037_k2.png",
+    "w": 966,
+    "h": 468,
+    "bytes": 24646
+   },
+   {
+    "file": "s037_k3.png",
+    "w": 448,
+    "h": 436,
+    "bytes": 14587
+   },
+   {
+    "file": "s037_k4.png",
+    "w": 453,
+    "h": 434,
+    "bytes": 14914
+   }
+  ],
+  "text": [
+   "Single Open Queue \u2013 M/M/1",
+   "Expected response time",
+   "Expected number of requests in the system",
+   "Utilization (load)",
+   "Utilization (load)",
+   "Response time"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 38,
+  "title": "Kendall's notation",
+  "images": [
+   {
+    "file": "s038_k1.png",
+    "w": 498,
+    "h": 186,
+    "bytes": 14821
+   }
+  ],
+  "text": [
+   "Kendall's notation",
+   "A special notation, composed by 3 to 6 terms, is used to identify the behavior of a single queue",
+   "A / S / c [/ k [/ p]] [/ Q]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 39,
+  "title": "Kendall's notation",
+  "images": [
+   {
+    "file": "s039_k1.png",
+    "w": 1886,
+    "h": 626,
+    "bytes": 72622
+   }
+  ],
+  "text": [
+   "Kendall's notation",
+   "A / S / c [/ k [/ p]] [/ Q]",
+   "The first term defines the arrival process",
+   "The second corresponds to the service time distribution.",
+   "c reports the number of servers",
+   "Most common acronyms for",
+   "Inter-arrival and service time",
+   "distributions:"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 40,
+  "title": "Kendall's notation",
+  "images": [
+   {
+    "file": "s040_k1.png",
+    "w": 1214,
+    "h": 336,
+    "bytes": 41123
+   }
+  ],
+  "text": [
+   "Kendall's notation",
+   "A / S / c [/ k [/ p]] [/ Q]",
+   "k the maximum capacity of the station (queues + service centers)",
+   "p If the population from which the jobs that enter the system is finite",
+   "Q The Service Discipline or Priority, order that jobs in the queue:",
+   "Default values are: k = \u221e, p = \u221e, Q = FIFO"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 41,
+  "title": "M/M/k",
+  "images": [
+   {
+    "file": "s041_k1.png",
+    "w": 1950,
+    "h": 868,
+    "bytes": 99583
+   },
+   {
+    "file": "s041_k2.png",
+    "w": 1088,
+    "h": 252,
+    "bytes": 32066
+   }
+  ],
+  "text": [
+   "M/M/k",
+   "Waiting time in queue",
+   "Service time",
+   "There is no free server for you. You must join the line and wait for someone else to finish before your processing can start"
+  ],
+  "notes": "Far notare che > \u00e8 negativo in questo caso Stressare sul fatto che le stesse soluzioni non hanno tutte lo stesso costo implementativo"
+ },
+ {
+  "slide": 42,
+  "title": "Approximation of M/M/K",
+  "images": [
+   {
+    "file": "s042_k1.png",
+    "w": 271,
+    "h": 68,
+    "bytes": 4656
+   },
+   {
+    "file": "s042_k2.png",
+    "w": 1950,
+    "h": 868,
+    "bytes": 99583
+   },
+   {
+    "file": "s042_k3.png",
+    "w": 209,
+    "h": 138,
+    "bytes": 4786
+   },
+   {
+    "file": "s042_k4.png",
+    "w": 43,
+    "h": 70,
+    "bytes": 1625
+   },
+   {
+    "file": "s042_k5.png",
+    "w": 120,
+    "h": 70,
+    "bytes": 2538
+   }
+  ],
+  "text": [
+   "Approximation of M/M/K",
+   "~",
+   "An M/M/1 k times faster + a constant value (no queue)",
+   "Mean",
+   "Service",
+   "Time"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 43,
+  "title": "Comparing Server Organizations in terms of Response time",
+  "images": [
+   {
+    "file": "s043_k1.png",
+    "w": 1950,
+    "h": 868,
+    "bytes": 99583
+   },
+   {
+    "file": "s043_k2.png",
+    "w": 176,
+    "h": 119,
+    "bytes": 2277
+   }
+  ],
+  "text": [
+   "Comparing Server Organizations in terms of Response time",
+   "same load",
+   "Which solution provides lower response time R?"
+  ],
+  "notes": "La teoria delle code ci permette di rispondere ad alcune domande pi\u00f9 semplici"
+ },
+ {
+  "slide": 44,
+  "title": "Comparing Server Organizations",
+  "images": [
+   {
+    "file": "s044_k1.png",
+    "w": 1088,
+    "h": 252,
+    "bytes": 32066
+   },
+   {
+    "file": "s044_k2.png",
+    "w": 1950,
+    "h": 868,
+    "bytes": 99583
+   },
+   {
+    "file": "s044_k3.png",
+    "w": 582,
+    "h": 228,
+    "bytes": 17150
+   }
+  ],
+  "text": [
+   "Comparing Server Organizations",
+   "Response time:",
+   "- FDM > M/M/1:one server might be idle whileanother has a long line",
+   "- Low load, M/M/1 k times < M/M/k: processing is dominant on queueing",
+   "- High load, M/M/1 \u2248 M/M/k: queuing is dominant"
+  ],
+  "notes": "Far notare che > \u00e8 negativo in questo caso Stressare sul fatto che le stesse soluzioni non hanno tutte lo stesso costo implementativo"
+ },
+ {
+  "slide": 45,
+  "title": "Comparing Server Organizations",
+  "images": [
+   {
+    "file": "s045_k1.png",
+    "w": 1088,
+    "h": 252,
+    "bytes": 32066
+   },
+   {
+    "file": "s045_k2.png",
+    "w": 582,
+    "h": 228,
+    "bytes": 17150
+   },
+   {
+    "file": "s045_k3.png",
+    "w": 411,
+    "h": 196,
+    "bytes": 6793
+   },
+   {
+    "file": "s045_k4.png",
+    "w": 983,
+    "h": 270,
+    "bytes": 22457
+   },
+   {
+    "file": "s045_k5.png",
+    "w": 1950,
+    "h": 868,
+    "bytes": 99583
+   },
+   {
+    "file": "s045_k6.png",
+    "w": 328,
+    "h": 95,
+    "bytes": 8656
+   }
+  ],
+  "text": [
+   "Comparing Server Organizations"
+  ],
+  "notes": "Far notare che > \u00e8 negativo in questo caso Stressare sul fatto che le stesse soluzioni non hanno tutte lo stesso costo implementativo"
+ },
+ {
+  "slide": 46,
+  "title": "Queuing Networks",
+  "images": [
+   {
+    "file": "s046_k1.png",
+    "w": 1766,
+    "h": 1396,
+    "bytes": 130414
+   }
+  ],
+  "text": [
+   "Queuing Networks"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 47,
+  "title": "Open Jackson Networks (simplified)",
+  "images": [],
+  "text": [
+   "Open Jackson Networks (simplified)",
+   "An open queueing network composed by M/M/k queues can be analyzed piecewise, namely the performance metrics of the single queues can be computed independently and the performance metrics for the entire network can be obtained by composition",
+   "All queues receives the same arrivals at rate \u03bb",
+   "_> it is possible to assume that a request passes through a queue multiple times",
+   "_> it is possible to associate probabilities to the arrows interconnecting queues"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 48,
+  "title": "Visits",
+  "images": [
+   {
+    "file": "s048_k1.png",
+    "w": 1609,
+    "h": 293,
+    "bytes": 14449
+   },
+   {
+    "file": "s048_k2.png",
+    "w": 639,
+    "h": 458,
+    "bytes": 38882
+   },
+   {
+    "file": "s048_k3.png",
+    "w": 885,
+    "h": 438,
+    "bytes": 24319
+   },
+   {
+    "file": "s048_k4.png",
+    "w": 1030,
+    "h": 419,
+    "bytes": 48728
+   }
+  ],
+  "text": [
+   "Visits",
+   "p = 0.3",
+   "V = 0.3",
+   "p = 0.5"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 49,
+  "title": "Service Demand",
+  "images": [
+   {
+    "file": "s049_k1.png",
+    "w": 1588,
+    "h": 207,
+    "bytes": 18457
+   },
+   {
+    "file": "s049_k2.png",
+    "w": 293,
+    "h": 57,
+    "bytes": 4143
+   },
+   {
+    "file": "s049_k3.png",
+    "w": 1599,
+    "h": 262,
+    "bytes": 21859
+   }
+  ],
+  "text": [
+   "Service Demand"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 50,
+  "title": "Response Time and Residence Time",
+  "images": [
+   {
+    "file": "s050_k1.png",
+    "w": 1030,
+    "h": 419,
+    "bytes": 42753
+   },
+   {
+    "file": "s050_k2.png",
+    "w": 1030,
+    "h": 419,
+    "bytes": 46793
+   }
+  ],
+  "text": [
+   "Response Time and Residence Time",
+   "R\u2019i  average residence time is the average time spent by a request at queue i during its staying in the system",
+   "It can be greater or smaller than the response time depending on the number of visits.",
+   "Ri",
+   "R\u2019i",
+   "Ri  average response time is the average time spent in queue i when a request enters the station"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 51,
+  "title": "Response, Residence, Service, and Demand",
+  "images": [
+   {
+    "file": "s051_k1.png",
+    "w": 126,
+    "h": 62,
+    "bytes": 2999
+   },
+   {
+    "file": "s051_k2.png",
+    "w": 1585,
+    "h": 261,
+    "bytes": 18574
+   }
+  ],
+  "text": [
+   "Response, Residence, Service, and Demand",
+   "Note that the relation between Residence Time and Response Time is the same as the one between Demand and Service."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 52,
+  "title": "Little and Utilization Laws with Visits",
+  "images": [
+   {
+    "file": "s052_k1.png",
+    "w": 374,
+    "h": 62,
+    "bytes": 7353
+   }
+  ],
+  "text": [
+   "Little and Utilization Laws with Visits"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 53,
+  "title": "Network Performance Indices",
+  "images": [
+   {
+    "file": "s053_k1.png",
+    "w": 1587,
+    "h": 138,
+    "bytes": 11388
+   },
+   {
+    "file": "s053_k2.png",
+    "w": 69,
+    "h": 20,
+    "bytes": 708
+   },
+   {
+    "file": "s053_k3.png",
+    "w": 122,
+    "h": 35,
+    "bytes": 1576
+   }
+  ],
+  "text": [
+   "Network Performance Indices",
+   "The average total number of requests in the system can be computed as the sum of the average number of requests at each station:"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 54,
+  "title": "Network Performance Indices",
+  "images": [
+   {
+    "file": "s054_k1.png",
+    "w": 117,
+    "h": 35,
+    "bytes": 1611
+   },
+   {
+    "file": "s054_k2.png",
+    "w": 498,
+    "h": 35,
+    "bytes": 5234
+   }
+  ],
+  "text": [
+   "Network Performance Indices",
+   "The average Response Time represents the average time spent by the requests in the system: it can be computed as the sum of the Residence Times of the jobs at all the stations",
+   "Note the discrepancy: the system response time is the sum of residence times and not of the response times at the stations.",
+   "Note that Little's law continues to be valid system-wise using the network performance indices:"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 55,
+  "title": "Single Queue Analysis in Open Jackson Network",
+  "images": [
+   {
+    "file": "s055_k1.png",
+    "w": 1357,
+    "h": 166,
+    "bytes": 22614
+   },
+   {
+    "file": "s055_k2.png",
+    "w": 117,
+    "h": 35,
+    "bytes": 1611
+   },
+   {
+    "file": "s055_k3.png",
+    "w": 232,
+    "h": 55,
+    "bytes": 2871
+   }
+  ],
+  "text": [
+   "Single Queue Analysis in Open Jackson Network",
+   "Response time i",
+   "Number of requests i",
+   "Utilization/load i",
+   "Residence time i",
+   "Response time network",
+   "NOTE: if all Vi = 1 it is possible to compute the performance metrics using M/M/k formulas, otherwise formulas are slighly different (there are valid for what ever value of Vi"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 56,
+  "title": "Bottleneck Identification (open network)",
+  "images": [
+   {
+    "file": "s056_k1.png",
+    "w": 1588,
+    "h": 138,
+    "bytes": 10746
+   },
+   {
+    "file": "s056_k2.png",
+    "w": 257,
+    "h": 22,
+    "bytes": 2335
+   },
+   {
+    "file": "s056_k3.png",
+    "w": 125,
+    "h": 22,
+    "bytes": 1416
+   },
+   {
+    "file": "s056_k4.png",
+    "w": 910,
+    "h": 88,
+    "bytes": 4934
+   },
+   {
+    "file": "s056_k5.png",
+    "w": 68,
+    "h": 22,
+    "bytes": 849
+   },
+   {
+    "file": "s056_k6.png",
+    "w": 105,
+    "h": 22,
+    "bytes": 1118
+   },
+   {
+    "file": "s056_k7.png",
+    "w": 135,
+    "h": 55,
+    "bytes": 1873
+   }
+  ],
+  "text": [
+   "Bottleneck Identification (open network)"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 57,
+  "title": "Open Jackson Networks - Multiple Classes",
+  "images": [
+   {
+    "file": "s057_k1.png",
+    "w": 43,
+    "h": 40,
+    "bytes": 1147
+   },
+   {
+    "file": "s057_k2.png",
+    "w": 44,
+    "h": 40,
+    "bytes": 1177
+   },
+   {
+    "file": "s057_k3.png",
+    "w": 45,
+    "h": 40,
+    "bytes": 1203
+   },
+   {
+    "file": "s057_k4.png",
+    "w": 127,
+    "h": 43,
+    "bytes": 1472
+   }
+  ],
+  "text": [
+   "Open Jackson Networks - Multiple Classes",
+   "(Multiple classes)",
+   "If the arrivals associated to each workload component (more than one) are all exponentially distributed, then the single workload components can be analyzed almost independently",
+   "It is necessary to know:",
+   "All the arrival rates \u03bbr",
+   "All the demands associated to each class Di,r",
+   "Details available in Chapter 9 - D. A. Menasc\u00e9, V. A. F. Almeida: Capacity Planning for Web Services: metrics, models and methods."
+  ],
+  "notes": "Una delle cose complicate, pu\u00f2 essere definire le units of work. Sono state dette solo alcune delle carattestische delle queuing networks"
+ },
+ {
+  "slide": 58,
+  "title": "Closed Networks",
+  "images": [
+   {
+    "file": "s058_k1.png",
+    "w": 1710,
+    "h": 656,
+    "bytes": 47647
+   }
+  ],
+  "text": [
+   "Closed Networks",
+   "Finite population: M source of requests",
+   "Each source submits a request, waits for the response, composes a new request (\u201dthinking\u201d) to be submitted to the system",
+   "The time spent by the source from the time a response to a request is received and the next request is submitted is called think time",
+   "Z = average think time",
+   "Details available in Chapter 9 - D. A. Menasc\u00e9, V. A. F. Almeida: Capacity Planning for Web Services: metrics, models and methods."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 59,
+  "title": "Performance model validation and calibration",
+  "images": [
+   {
+    "file": "s059_k1.png",
+    "w": 1069,
+    "h": 697,
+    "bytes": 38249
+   }
+  ],
+  "text": [
+   "Performance model validation and calibration"
+  ],
+  "notes": "At least two among measurements, analitical models and simulations"
+ },
+ {
+  "slide": 60,
+  "title": "References",
+  "images": [],
+  "text": [
+   "References",
+   "D. A. Menasc\u00e9, V. A. F. Almeida: Capacity Planning for Web Services: metrics, models and methods. Prentice Hall, PTR",
+   "Quantitative System Performance, Computer System Analysis Using Queueing Network Models. Edward D. Lazowska, John Zahorjan, G. Scott Graham, Kenneth C. Sevcik https://homes.cs.washington.edu/~lazowska/qsp/",
+   "L. Kleinrock: Queueing Systems, Vol. 1:Theory, John Wiley & Sons",
+   "Java Modelling Tools \u2013 JMT https://jmt.sourceforge.net/",
+   "R. Jain, \"The Art of Computer Systems Performance Analysis: Techniques for Experimental Design, Measurement, Simulation, and Modeling,\u201c https://www.cin.ufpe.br/~rmfl/ADS_MaterialDidatico/PDFs/performanceAnalysis/Art%20of%20Computer%20Systems%20Performance%20Analysis%20Techniques.pdf"
+  ],
+  "notes": ""
+ }
+]

@@ -1,0 +1,305 @@
+% ============================================================
+% EXEMPLAR CHAPTER -- the quality bar. NOT part of the book.
+% Real content for "Point-to-Point Links" (L02 pp. 35-46), written
+% exactly the way every chapter must be written. Compile with
+%   make exemplar      ->  build/exemplar/exemplar.pdf
+% Read it before writing your first chapter. Imitate the STRUCTURE,
+% the density of examples/proofs/pitfalls and the end matter -- not
+% the exact wording. Chapters are normally 20-30 pages; this one is
+% deliberately compact.
+% ============================================================
+\chapter{Point-to-Point Links}\label{ch:point_to_point_links}
+
+\begin{learningobjectives}
+\begin{itemize}
+  \item Specify \emph{fair-loss}, \emph{stubborn} and \emph{perfect} point-to-point links, property by property.
+  \item Build a stubborn link on top of a fair-loss one and a perfect link on top of a stubborn one, and prove both constructions correct.
+  \item Explain the difference between \emph{receiving} and \emph{delivering} a message.
+  \item Decide, for a given run, which link specifications it satisfies.
+  \item Explain why these links are ``perfect'' only between correct processes, and what they cost in memory and bandwidth.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:modelling_distributed_systems}: modules, events, safety and liveness, crash failures.}
+\chaptersources{Lectures 2--3 (link abstraction), exercise sheet~1 (Ex.\,5).}
+
+Every distributed algorithm in this book talks to other processes through \emph{links}. Before we can reason about broadcast, consensus or replication we must decide what a link promises. Real networks lose, duplicate, reorder and delay packets; algorithms, on the other hand, are much easier to design and prove against a clean abstraction. This chapter builds that abstraction in three steps, each one strictly stronger than the previous.
+
+%------------------------------------------------------------
+\section{The link abstraction}\label{sec:p2p-abstraction}
+
+Every pair of processes is connected by a bidirectional \term{link}. The physical network may be a complex topology; if it is, a routing algorithm sits underneath and realises the illusion that any two processes are directly connected (we build exactly such a routing layer in \cref{exe:p2p-line}). In this chapter we model the link between a \emph{sender} $p$ and a \emph{receiver} $q$.
+
+\begin{definition}{System model for links}{p2p-model}
+Messages may be \emph{lost} and take an \emph{unpredictable} time to arrive. Processes may \emph{crash}; the time a process needs to execute a local step is bounded (the bound may be unknown). The system is therefore asynchronous as far as the network is concerned (\cref{sec:p2p-abstraction}).
+\end{definition}
+
+Every link exposes the same two events, \ev{l}{Send}{q,m} (a request) and \ev{l}{Deliver}{p,m} (an indication), where $l$ names the link instance. The three abstractions below differ only in their \emph{properties}.
+
+\begin{pitfall}[Deliver is not receive]
+A message is \emph{received} when it arrives at a network port and is stored in a buffer. It is \emph{delivered} only after the link algorithm has run and decided that the properties of the abstraction allow handing it to the layer above. Duplicates, for instance, are received but must not be delivered by a perfect link. In exam answers always say \emph{deliver}.
+\end{pitfall}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=7mm, every node/.style={font=\small}]
+  \node[ds box, minimum width=5.2cm] (pl) {Perfect link \hfill \texttt{pp2p}};
+  \node[ds box, minimum width=5.2cm, below=of pl] (sl) {Stubborn link \hfill \texttt{sp2p}};
+  \node[ds box, minimum width=5.2cm, below=of sl] (fl) {Fair-loss link \hfill \texttt{flp2p}};
+  \node[ds box, minimum width=5.2cm, below=of fl, fill=dslight] (net) {Network (lossy, unordered, may duplicate)};
+  \foreach \a/\b in {pl/sl, sl/fl, fl/net}{
+    \draw[ds darrow] ([xshift=-1.2cm]\a.south) -- node[left,font=\scriptsize]{Send} ([xshift=-1.2cm]\b.north);
+    \draw[ds darrow] ([xshift=1.2cm]\b.north) -- node[right,font=\scriptsize]{Deliver} ([xshift=1.2cm]\a.south);}
+\end{tikzpicture}
+\caption{The three link abstractions as a stack: each layer is implemented on top of the previous one.}\label{fig:ch03-stack}
+\end{figure}
+
+%------------------------------------------------------------
+\section{Fair-loss links}
+
+The weakest useful link only says: if you keep trying, sooner or later something gets through.
+
+\begin{module}{Fair-loss point-to-point link (\textit{fll})}{fll}
+\mhead{Events}
+\mevent{Request}{\ev{fll}{Send}{q,m}}{requests to send message $m$ to process $q$.}
+\mevent{Indication}{\ev{fll}{Deliver}{p,m}}{delivers message $m$ sent by process $p$.}
+\mhead{Properties}
+\mprop{FLL1}{Fair-loss}{If a correct process $p$ infinitely often sends a message $m$ to a correct process $q$, then $q$ delivers $m$ an infinite number of times.}
+\mprop{FLL2}{Finite duplication}{If a correct process $p$ sends a message $m$ a finite number of times to $q$, then $m$ cannot be delivered an infinite number of times by $q$.}
+\mprop{FLL3}{No creation}{If some process $q$ delivers a message $m$ with sender $p$, then $m$ was previously sent to $q$ by $p$.}
+\end{module}
+
+\begin{intuition}
+FLL1 says the network is not adversarial: each transmission has a non-zero probability of success, so infinitely many attempts cannot all fail. FLL2 and FLL3 are the \emph{safety} side: the network may duplicate a message, but only finitely many times if you sent it finitely many times, and it never invents messages. Note that FLL1 is a \emph{liveness} property and that it only speaks about \emph{infinitely many} sends; a single send may be lost for ever.
+\end{intuition}
+
+\begin{example}{A run allowed by fair-loss}{fll-run}
+Let $p$ send $m$ five times to $q$ and let $q$ deliver it twice. FLL1 is vacuous (five is not ``infinitely often''), FLL2 holds (finitely many deliveries), FLL3 holds. The run is legal even though three transmissions were lost: the \emph{sender must take care of retransmissions} if it wants $m$ to arrive.
+\end{example}
+
+%------------------------------------------------------------
+\section{Stubborn links}
+
+The sender cannot know whether a message was lost, so the simplest remedy is to never stop.
+
+\begin{module}{Stubborn point-to-point link (\textit{sl})}{sl}
+\mhead{Events}
+\mevent{Request}{\ev{sl}{Send}{q,m}}{requests to send message $m$ to process $q$.}
+\mevent{Indication}{\ev{sl}{Deliver}{p,m}}{delivers message $m$ sent by process $p$.}
+\mhead{Properties}
+\mprop{SL1}{Stubborn delivery}{If a correct process $p$ sends a message $m$ \emph{once} to a correct process $q$, then $q$ delivers $m$ an infinite number of times.}
+\mprop{SL2}{No creation}{If some process $q$ delivers a message $m$ with sender $p$, then $m$ was previously sent to $q$ by $p$.}
+\end{module}
+
+\begin{algorithm}[H]
+\caption{Retransmit Forever (implements \texttt{sl}; uses \texttt{fll})}\label{alg:retransmit-forever}
+\Implements{StubbornPointToPointLinks, \textbf{instance} \textit{sl}}\;
+\Uses{FairLossPointToPointLinks, \textbf{instance} \textit{fll}}\;
+\Upon{\ev{sl}{Send}{q,m}}{
+  \While{\textbf{true}}{ \Trigger \ev{fll}{Send}{q,m}\; }
+}
+\Upon{\ev{fll}{Deliver}{p,m}}{ \Trigger \ev{sl}{Deliver}{p,m}\; }
+\end{algorithm}
+
+\begin{proof}[Correctness of \cref{alg:retransmit-forever}]
+\emph{SL1.} If correct $p$ sends $m$ once to correct $q$, the loop sends $m$ to $q$ infinitely often through \textit{fll}. By FLL1, $q$ delivers $m$ infinitely often through \textit{fll}, and each such delivery is forwarded as an \textit{sl}-delivery. \emph{SL2.} An \textit{sl}-delivery only follows an \textit{fll}-delivery, so FLL3 gives that $p$ sent $m$ to $q$.
+\end{proof}
+
+\begin{remark}[Beyond the course]
+The infinite loop is a specification device. Real implementations retransmit on a timer and stop when an acknowledgement arrives; a link that eventually stops sending is called \emph{quiescent}, and the stubborn link above is not.
+\end{remark}
+
+\begin{pitfall}
+A stubborn link delivers the same message \emph{infinitely many times}. Never use it directly where duplicates are harmful: it exists to be filtered by the layer above.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Perfect links}
+
+Filtering duplicates yields the abstraction on which almost every algorithm of the book is built.
+
+\begin{module}{Perfect point-to-point link (\textit{pl})}{pl}
+\mhead{Events}
+\mevent{Request}{\ev{pl}{Send}{q,m}}{requests to send message $m$ to process $q$.}
+\mevent{Indication}{\ev{pl}{Deliver}{p,m}}{delivers message $m$ sent by process $p$.}
+\mhead{Properties}
+\mprop{PL1}{Reliable delivery}{If a correct process $p$ sends a message $m$ to a correct process $q$, then $q$ eventually delivers $m$.}
+\mprop{PL2}{No duplication}{No message is delivered by a process more than once.}
+\mprop{PL3}{No creation}{If some process $q$ delivers a message $m$ with sender $p$, then $m$ was previously sent to $q$ by $p$.}
+\end{module}
+
+\begin{algorithm}[H]
+\caption{Eliminate Duplicates (implements \texttt{pl}; uses \texttt{sl})}\label{alg:eliminate-duplicates}
+\Implements{PerfectPointToPointLinks, \textbf{instance} \textit{pl}}\;
+\Uses{StubbornPointToPointLinks, \textbf{instance} \textit{sl}}\;
+\Upon{\evn{pl}{Init}}{ $\mathit{delivered} \leftarrow \emptyset$\; }
+\Upon{\ev{pl}{Send}{q,m}}{ \Trigger \ev{sl}{Send}{q,m}\; }
+\Upon{\ev{sl}{Deliver}{p,m}}{
+  \If{$m \notin \mathit{delivered}$}{
+    $\mathit{delivered} \leftarrow \mathit{delivered} \cup \{m\}$\;
+    \Trigger \ev{pl}{Deliver}{p,m}\;
+  }
+}
+\end{algorithm}
+
+\begin{proof}[Correctness of \cref{alg:eliminate-duplicates}]
+\emph{PL1.} If correct $p$ sends $m$ to correct $q$, SL1 gives infinitely many \textit{sl}-deliveries of $m$ at $q$. At the first one either $m \notin \mathit{delivered}$ and $q$ \textit{pl}-delivers $m$, or $m$ was already in the set and was \textit{pl}-delivered earlier. Either way $q$ delivers $m$ at least once. \emph{PL2.} $m$ is added to $\mathit{delivered}$ at the moment of its first delivery and never removed, so it is never delivered twice. \emph{PL3.} A \textit{pl}-delivery only follows an \textit{sl}-delivery; SL2 applies.
+\end{proof}
+
+\begin{keyidea}
+Perfect link = stubborn link + a memory of what was already delivered. Reliability comes from \emph{retransmission}, uniqueness from \emph{filtering}.
+\end{keyidea}
+
+\begin{remark}[Message identity]
+The proofs assume that distinct messages are distinguishable (e.g.\ tagged with the sender id and a per-sender sequence number). If $p$ legitimately sends the same payload twice, the algorithm above would deliver it once; real systems therefore tag every message.
+\end{remark}
+
+\paragraph{Cost.} \Cref{alg:eliminate-duplicates} keeps $\mathit{delivered}$ forever and \cref{alg:retransmit-forever} never stops transmitting. Both are fine for a specification, neither for a deployment; \cref{tab:ch03-links} summarises the three abstractions.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Fair-loss} & \textbf{Stubborn} & \textbf{Perfect}\\\midrule
+Loss & possible, but not forever & masked by retransmission & masked\\
+Duplicates & finitely many & infinitely many & none\\
+Liveness & FLL1 (needs infinitely many sends) & SL1 (one send suffices) & PL1 (one send suffices)\\
+Built from & the network & fair-loss + retransmit & stubborn + filter\\
+Memory / bandwidth & none & unbounded retransmission & unbounded \emph{delivered} set\\\bottomrule
+\end{tabularx}
+\caption{The three link abstractions side by side.}\label{tab:ch03-links}
+\end{table}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=8.5,axis=1]{$p$,$q$}
+  \dsbcast{1}{1}{send $m$}
+  \draw[ds msg,dashed] (1,1) -- (2.0,2); \node[sapienzared] at (1.6,1.5) {$\times$};
+  \draw[ds msg,dashed] (3,1) -- (4.0,2); \node[sapienzared] at (3.6,1.5) {$\times$};
+  \dsmsg{1}{5}{2}{6}
+  \dsmsg{1}{7}{2}{7.8}
+  \dsdeliver{2}{6}{\scriptsize \textsf{pl}-deliver}
+  \dsdeliver{2}{7.8}{\scriptsize filtered}
+\end{dsdiagram}
+\caption{Stubborn link under the perfect-link filter: $m$ is retransmitted; the first copy that gets through is \textsf{pl}-delivered, later copies reach the filter (\textsf{sl}-delivered) but are not passed up.}\label{fig:ch03-retransmit}
+\end{figure}
+
+\begin{examtip}
+Typical exam moves with links: (i) ``which property of PL is violated in this run?'' -- check delivery of every message between \emph{correct} processes, then duplicates, then creation; (ii) ``why can a perfect link be used here but a stubborn one cannot?'' -- duplicates; (iii) ``what changes if the sender crashes right after sending?'' -- PL1 constrains only \emph{correct} senders, so the receiver may legitimately never deliver (see \cref{exe:p2p-crash}).
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item A link offers \textsf{Send} (request) and \textsf{Deliver} (indication); \emph{deliver} $\neq$ \emph{receive}.
+  \item Fair-loss: infinitely many sends $\Rightarrow$ infinitely many deliveries, finite duplication, no creation.
+  \item Stubborn: \emph{one} send by a correct process to a correct one $\Rightarrow$ infinitely many deliveries (retransmit forever on top of fair-loss).
+  \item Perfect: reliable delivery, no duplication, no creation (stubborn + a \emph{delivered} set).
+  \item All guarantees concern \emph{correct} sender and receiver; nothing is promised when the sender crashes.
+  \item Costs: unbounded retransmission and unbounded memory, hence the interest of quiescent protocols in practice.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item What is the difference between receiving and delivering a message?
+  \item State FLL1--FLL3 and say which are safety and which are liveness properties.
+  \item Why does fair-loss not by itself guarantee that a single message is ever delivered?
+  \item Which property distinguishes stubborn from fair-loss links?
+  \item Write \cref{alg:retransmit-forever} and prove SL1.
+  \item Why does \cref{alg:eliminate-duplicates} need the stubborn link below it and not directly the fair-loss link?
+  \item What do you need to assume about messages for the \emph{delivered} set to work?
+  \item What does PL1 guarantee if the sender crashes right after sending?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item A perfect link may deliver a message that was never sent. \hfill\emph{(T/F)}
+  \item A stubborn link satisfies PL2. \hfill\emph{(T/F)}
+  \item In a run where the sender crashes after sending $m$ and $q$ never delivers $m$, PL1 is violated. \hfill\emph{(T/F)}
+  \item A fair-loss link can deliver the same message twice. \hfill\emph{(T/F)}
+  \item If $p$ sends $m$ exactly once to a correct $q$ over a fair-loss link, $q$ eventually delivers $m$. \hfill\emph{(T/F)}
+  \item The perfect link of \cref{alg:eliminate-duplicates} needs unbounded memory. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Which link allows this run?}{p2p-run}
+\exmeta{1}{Typical exam item}
+Correct processes $p,q$. $p$ sends $m$ to $q$ \emph{once}; $q$ delivers $m$ exactly twice and never again. Which of the fair-loss, stubborn and perfect specifications admit this run?
+\end{exercise}
+
+\begin{exercise}{Duplicates without the delivered set}{p2p-dup}
+\exmeta{2}{Proof exercise}
+Give a run of \cref{alg:retransmit-forever} on top of a fair-loss link in which the \textsf{sl}-layer delivers $m$ more than twice. Explain why a protocol that sits above it and does \emph{not} filter would break the \emph{no duplication} property of a broadcast.
+\end{exercise}
+
+\begin{exercise}{Sender crash}{p2p-crash}
+\exmeta{2}{Exam-style}
+$p$ sends $m$ to $q$ through a perfect link and crashes immediately after. Show two legal runs, one in which $q$ delivers $m$ and one in which it never does. Which property forbids each run, if any?
+\end{exercise}
+
+\begin{exercise}{Bounding the delivered set}{p2p-mem}
+\exmeta{3}{Design}
+Messages carry a sender id and a per-sender sequence number, but the network may reorder them. Design a representation of $\mathit{delivered}$ whose size stays small when messages arrive almost in order, and argue that duplicates are still filtered.
+\end{exercise}
+
+\begin{exercise}{A perfect link over a line}{p2p-line}
+\exmeta{3}{Exercise sheet~1, Ex.\,5}
+Processes $p_1,\dots,p_N$ are arranged on a line; $p_i$ can only talk to $p_{i-1}$ and $p_{i+1}$ through perfect links, and no process ever fails. Write pseudocode that implements a perfect link between \emph{any} pair, e.g.\ $p_1$ and $p_3$, and argue that PL1--PL3 hold.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item \emph{Receive} = the message arrives at a port/buffer; \emph{deliver} = the link algorithm hands it to the upper layer once the abstraction's properties allow it.
+  \item FLL1 (fair-loss) is liveness; FLL2 (finite duplication) and FLL3 (no creation) are safety.
+  \item FLL1 only speaks about \emph{infinitely many} sends; one send may always be the lost one.
+  \item SL1: a \emph{single} send by a correct process to a correct one already yields infinitely many deliveries.
+  \item See \cref{alg:retransmit-forever}; the proof of SL1 combines the infinite loop with FLL1.
+  \item The filter needs every message to come back repeatedly: a fair-loss link may lose the only transmission, so a message could never be delivered once, violating PL1.
+  \item Distinct messages must be distinguishable (sender id + sequence number), otherwise two legitimate sends of the same payload collapse.
+  \item Nothing: PL1 constrains only \emph{correct} senders, so $q$ may or may not deliver.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} PL3 (no creation) forbids it.
+  \item \textbf{False.} A stubborn link delivers a message infinitely many times; PL2 requires at most once.
+  \item \textbf{False.} PL1 applies only to correct senders; here the sender crashed.
+  \item \textbf{True.} FLL2 only forbids \emph{infinitely many} duplicates of a message sent finitely often.
+  \item \textbf{False.} One transmission may be lost; FLL1 needs infinitely many sends.
+  \item \textbf{True.} $\mathit{delivered}$ grows with every new message and is never garbage-collected (\cref{exe:p2p-mem} shows how to compact it).
+\end{enumerate}
+
+\begin{solution}{exe:p2p-run}
+\emph{Fair-loss:} admitted. FLL1 is vacuous ($p$ sends only once), FLL2 holds (finitely many deliveries), FLL3 holds.
+\emph{Stubborn:} \textbf{not} admitted: SL1 demands infinitely many deliveries after a single send by a correct process to a correct one, but $q$ stops after two.
+\emph{Perfect:} \textbf{not} admitted: PL2 forbids delivering $m$ twice.
+\end{solution}
+
+\begin{solution}{exe:p2p-dup}
+By FLL1 a correct receiver delivers $m$ infinitely often through \textit{fll} (the loop sends it infinitely often), and every one of those deliveries is forwarded as an \textit{sl}-delivery; two deliveries suffice for the counter-example. A broadcast layer that relays every delivered message to all would then deliver $m$ repeatedly at the application, violating \emph{no duplication}. The \emph{delivered} set in \cref{alg:eliminate-duplicates} is exactly the filter that restores it.
+\end{solution}
+
+\begin{solution}{exe:p2p-crash}
+\emph{Run 1:} the transmission leaves before the crash; $q$ eventually delivers $m$. \emph{Run 2:} the crash happens before any copy leaves; $q$ never delivers. PL1 is conditional on $p$ being \emph{correct}; $p$ crashes, so neither run violates it. PL3 holds in both, PL2 trivially.
+\end{solution}
+
+\begin{solution}{exe:p2p-mem}
+Keep, for each sender $s$, a pair $(c_s, S_s)$ where $c_s$ is the largest number such that all messages $1,\dots,c_s$ from $s$ were delivered, and $S_s$ the set of delivered numbers larger than $c_s$. A message $(s,n)$ is a duplicate iff $n \le c_s$ or $n \in S_s$. After a delivery insert $n$ into $S_s$, then while $c_s+1 \in S_s$ remove it and increase $c_s$. With near-in-order arrival $S_s$ stays tiny; memory is $O(1)$ per sender plus the out-of-order window.
+\end{solution}
+
+\begin{solution}{exe:p2p-line}
+Tag messages $[\textsc{Data}, \mathit{src}, \mathit{dst}, m]$. To send, $p_i$ forwards to its neighbour in the direction of $\mathit{dst}$; a process that receives a \textsc{Data} message whose destination is not itself forwards it in the same direction, otherwise it delivers $(\mathit{src}, m)$ upward.
+\begin{algorithm}[H]
+\caption{Perfect link over a line (at $p_i$)}
+\Upon{\ev{pl}{Send}{d,m}}{ \Trigger \ev{pp2p}{Send}{\mathit{next}(d),\,[\textsc{Data},i,d,m]}\; }
+\Upon{\ev{pp2p}{Deliver}{\cdot,\,[\textsc{Data},s,d,m]}}{
+  \eIf{$d = i$}{\Trigger \ev{pl}{Deliver}{s,m}\;}{\Trigger \ev{pp2p}{Send}{\mathit{next}(d),\,[\textsc{Data},s,d,m]}\;}
+}
+\end{algorithm}
+where $\mathit{next}(d)$ is $i{+}1$ if $d>i$ and $i{-}1$ otherwise. \emph{PL1:} no process fails and each hop is a perfect link, so the message advances one hop at a time until $p_d$. \emph{PL2:} each hop delivers once and the message is never re-injected, so $p_d$ delivers it once. \emph{PL3:} only $p_s$ creates \textsc{Data} messages with source $s$.
+\end{solution}

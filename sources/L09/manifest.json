@@ -1,0 +1,964 @@
+[
+ {
+  "n": 1,
+  "title": "Dependable Distributed Systems",
+  "text": [
+   "Dependable Distributed Systems",
+   "Master of Science in Engineering in",
+   "Computer Science",
+   "AA 2025/2026",
+   "LECTURE 9: BROADCAST COMMUNICATIONS"
+  ],
+  "images": []
+ },
+ {
+  "n": 2,
+  "title": "Recap: what we know up to now",
+  "text": [
+   "Recap: what we know up to now",
+   "➢ Define a system model and specify a problem or an abstraction in terms of",
+   "safety and liveness",
+   "➢ point-to-point communication abstractions",
+   "➢ fair-loss, stubborn or perfect links",
+   "➢ how to timestamp events",
+   "➢ physical clocks",
+   "➢ logical clocks                         Up to now, the focus has been on the interaction",
+   "between two processes (like in a client/server",
+   "➢ handling failures                                        environment)",
+   "➢ Failure Detector",
+   "➢ Leader Election"
+  ],
+  "images": [
+   {
+    "file": "img-002-000.png",
+    "w": 493,
+    "h": 170
+   },
+   {
+    "file": "img-002-001.png",
+    "w": 493,
+    "h": 170
+   },
+   {
+    "file": "img-002-002.png",
+    "w": 466,
+    "h": 107
+   },
+   {
+    "file": "img-002-003.png",
+    "w": 466,
+    "h": 107
+   }
+  ]
+ },
+ {
+  "n": 3,
+  "title": "Communication in a group:",
+  "text": [
+   "Communication in a group:",
+   "Broadcast",
+   "No Failures        Crash Failures"
+  ],
+  "images": [
+   {
+    "file": "img-003-004.png",
+    "w": 51,
+    "h": 53
+   },
+   {
+    "file": "img-003-005.png",
+    "w": 51,
+    "h": 53
+   },
+   {
+    "file": "img-003-006.png",
+    "w": 52,
+    "h": 53
+   },
+   {
+    "file": "img-003-007.png",
+    "w": 52,
+    "h": 53
+   },
+   {
+    "file": "img-003-008.png",
+    "w": 52,
+    "h": 53
+   },
+   {
+    "file": "img-003-009.png",
+    "w": 52,
+    "h": 53
+   },
+   {
+    "file": "img-003-010.png",
+    "w": 51,
+    "h": 52
+   },
+   {
+    "file": "img-003-011.png",
+    "w": 51,
+    "h": 52
+   },
+   {
+    "file": "img-003-012.png",
+    "w": 52,
+    "h": 53
+   },
+   {
+    "file": "img-003-013.png",
+    "w": 52,
+    "h": 53
+   },
+   {
+    "file": "img-003-014.png",
+    "w": 52,
+    "h": 53
+   },
+   {
+    "file": "img-003-015.png",
+    "w": 52,
+    "h": 53
+   },
+   {
+    "file": "img-003-016.png",
+    "w": 52,
+    "h": 53
+   },
+   {
+    "file": "img-003-017.png",
+    "w": 52,
+    "h": 53
+   },
+   {
+    "file": "img-003-018.png",
+    "w": 51,
+    "h": 52
+   },
+   {
+    "file": "img-003-019.png",
+    "w": 51,
+    "h": 52
+   },
+   {
+    "file": "img-003-020.png",
+    "w": 52,
+    "h": 53
+   },
+   {
+    "file": "img-003-021.png",
+    "w": 52,
+    "h": 53
+   },
+   {
+    "file": "img-003-022.png",
+    "w": 51,
+    "h": 52
+   },
+   {
+    "file": "img-003-023.png",
+    "w": 51,
+    "h": 52
+   },
+   {
+    "file": "img-003-024.png",
+    "w": 76,
+    "h": 66
+   },
+   {
+    "file": "img-003-025.png",
+    "w": 76,
+    "h": 66
+   },
+   {
+    "file": "img-003-026.png",
+    "w": 42,
+    "h": 41
+   },
+   {
+    "file": "img-003-027.png",
+    "w": 42,
+    "h": 41
+   },
+   {
+    "file": "img-003-028.png",
+    "w": 43,
+    "h": 52
+   },
+   {
+    "file": "img-003-029.png",
+    "w": 43,
+    "h": 52
+   },
+   {
+    "file": "img-003-030.png",
+    "w": 42,
+    "h": 52
+   },
+   {
+    "file": "img-003-031.png",
+    "w": 42,
+    "h": 52
+   },
+   {
+    "file": "img-003-032.png",
+    "w": 42,
+    "h": 52
+   },
+   {
+    "file": "img-003-033.png",
+    "w": 42,
+    "h": 52
+   },
+   {
+    "file": "img-003-034.png",
+    "w": 43,
+    "h": 52
+   },
+   {
+    "file": "img-003-035.png",
+    "w": 43,
+    "h": 52
+   },
+   {
+    "file": "img-003-036.png",
+    "w": 42,
+    "h": 52
+   },
+   {
+    "file": "img-003-037.png",
+    "w": 42,
+    "h": 52
+   },
+   {
+    "file": "img-003-038.png",
+    "w": 65,
+    "h": 105
+   },
+   {
+    "file": "img-003-039.png",
+    "w": 65,
+    "h": 105
+   }
+  ]
+ },
+ {
+  "n": 4,
+  "title": "Best Effort Broadcast (BEB)",
+  "text": [
+   "Best Effort Broadcast (BEB)",
+   "Specification",
+   "Broadcast (msg)   Deliver(msg)",
+   "BEB"
+  ],
+  "images": []
+ },
+ {
+  "n": 5,
+  "title": "Best Effort Broadcast (BEB)",
+  "text": [
+   "Best Effort Broadcast (BEB)",
+   "Implementation",
+   "System model",
+   "➢ Asynchronous system",
+   "➢ perfect links",
+   "BEB_Broadcast (m)      BEB_Deliver(m)",
+   "➢ crash failures",
+   "BEB",
+   "pp2pSend (m)         pp2pDeliver(m)",
+   "Perfect Point-to-point Link"
+  ],
+  "images": []
+ },
+ {
+  "n": 6,
+  "title": "Correctness",
+  "text": [
+   "Correctness",
+   "Validity",
+   "◦ It comes from the reliable delivery property of perfect links + the fact that the sender",
+   "sends the message to every other process in the system.",
+   "No Duplication",
+   "◦ it directly follows from the No Duplication of perfect links + assumption on the",
+   "uniqueness of messages (i.e., different messages have different identifiers).",
+   "No Creation",
+   "◦ it directly follows from the corresponding property of perfect links."
+  ],
+  "images": []
+ },
+ {
+  "n": 7,
+  "title": "Observations on Best Effort",
+  "text": [
+   "Observations on Best Effort",
+   "Broadcast (BEB)",
+   "m1                                           m2",
+   "m1",
+   "m2         m1",
+   "m1",
+   "m1                   m2",
+   "m2",
+   "➢BEB ensures the delivery of messages as long as the sender does not fail",
+   "➢If the sender fails processes may disagree on whether or not deliver the message"
+  ],
+  "images": [
+   {
+    "file": "img-007-052.png",
+    "w": 56,
+    "h": 51
+   },
+   {
+    "file": "img-007-053.png",
+    "w": 56,
+    "h": 51
+   }
+  ]
+ },
+ {
+  "n": 8,
+  "title": "(Regular) Reliable Broadcast (RB)",
+  "text": [
+   "(Regular) Reliable Broadcast (RB)",
+   "RB_Broadcast (msg)    RB_Deliver(msg)",
+   "RB",
+   "Same as BEB",
+   "Liveness: agreement"
+  ],
+  "images": []
+ },
+ {
+  "n": 9,
+  "title": "BEB vs RB",
+  "text": [
+   "BEB vs RB",
+   "p1",
+   "Satisfies BEB but not RB",
+   "(violation of the Agreement",
+   "p2                                          Property)",
+   "p3",
+   "p1",
+   "Satisfies RB",
+   "p2",
+   "Broadcast Event   Deliver Event             p3"
+  ],
+  "images": [
+   {
+    "file": "img-009-060.png",
+    "w": 335,
+    "h": 77
+   },
+   {
+    "file": "img-009-061.png",
+    "w": 335,
+    "h": 77
+   },
+   {
+    "file": "img-009-064.png",
+    "w": 64,
+    "h": 73
+   },
+   {
+    "file": "img-009-065.png",
+    "w": 64,
+    "h": 73
+   },
+   {
+    "file": "img-009-066.png",
+    "w": 81,
+    "h": 41
+   },
+   {
+    "file": "img-009-067.png",
+    "w": 81,
+    "h": 41
+   }
+  ]
+ },
+ {
+  "n": 10,
+  "title": "(Regular) Reliable Broadcast (RB)",
+  "text": [
+   "(Regular) Reliable Broadcast (RB)",
+   "Implementation in Synchronous Systems",
+   "RB_Broadcast (m)                    RB_Deliver(m)",
+   "RB",
+   "BEB_Broadcast (m)      BEB_Deliver(m)            Crash (pi)",
+   "Perfect FD",
+   "BEB",
+   "P",
+   "The algorithm is Lazy in the",
+   "sense that it retransmits only",
+   "when necessary"
+  ],
+  "images": [
+   {
+    "file": "img-010-070.png",
+    "w": 436,
+    "h": 113
+   },
+   {
+    "file": "img-010-071.png",
+    "w": 436,
+    "h": 113
+   },
+   {
+    "file": "img-010-072.png",
+    "w": 295,
+    "h": 107
+   },
+   {
+    "file": "img-010-073.png",
+    "w": 295,
+    "h": 107
+   },
+   {
+    "file": "img-010-074.png",
+    "w": 147,
+    "h": 71
+   },
+   {
+    "file": "img-010-075.png",
+    "w": 147,
+    "h": 71
+   }
+  ]
+ },
+ {
+  "n": 11,
+  "title": "Example",
+  "text": [
+   "Example",
+   "m1                m2",
+   "p1",
+   "m1",
+   "m1 m2",
+   "p2",
+   "m1          m1    m2            crash(p1)",
+   "m1",
+   "p3",
+   "m1         crash(p1)   m1                                    m2",
+   "BeB_Deliver         RB_Deliver        BeB_Broadcast           RB_Broadcast"
+  ],
+  "images": [
+   {
+    "file": "img-011-076.png",
+    "w": 819,
+    "h": 67
+   },
+   {
+    "file": "img-011-077.png",
+    "w": 819,
+    "h": 67
+   }
+  ]
+ },
+ {
+  "n": 12,
+  "title": "Example",
+  "text": [
+   "Example",
+   "m2",
+   "m1",
+   "p1",
+   "m1                                        m1m2",
+   "p2",
+   "m1         m2           m1    crash(p1)",
+   "m1",
+   "p3",
+   "m1         crash(p1)   m1",
+   "BeB_Deliver         RB_Deliver        BeB_Broadcast      RB_Broadcast"
+  ],
+  "images": [
+   {
+    "file": "img-012-084.png",
+    "w": 819,
+    "h": 67
+   },
+   {
+    "file": "img-012-085.png",
+    "w": 819,
+    "h": 67
+   }
+  ]
+ },
+ {
+  "n": 13,
+  "title": "Example",
+  "text": [
+   "Example",
+   "m1                m2",
+   "p1",
+   "m1",
+   "m1                          m2",
+   "p2",
+   "m1    crash(p1) m1       m1     m2",
+   "m1",
+   "p3",
+   "m1         crash(p1)   m1       m1                   m2",
+   "BeB_Deliver         RB_Deliver        BeB_Broadcast        RB_Broadcast"
+  ],
+  "images": [
+   {
+    "file": "img-013-092.png",
+    "w": 819,
+    "h": 67
+   },
+   {
+    "file": "img-013-093.png",
+    "w": 819,
+    "h": 67
+   }
+  ]
+ },
+ {
+  "n": 14,
+  "title": "Example",
+  "text": [
+   "Example",
+   "m1                m2",
+   "p1",
+   "m1",
+   "m1",
+   "m2",
+   "p2",
+   "m1    crash(p1) m1       m1     m2",
+   "m1",
+   "p3",
+   "m1         crash(p1)   m1       m1",
+   "BeB_Deliver         RB_Deliver        BeB_Broadcast        RB_Broadcast"
+  ],
+  "images": [
+   {
+    "file": "img-014-100.png",
+    "w": 819,
+    "h": 67
+   },
+   {
+    "file": "img-014-101.png",
+    "w": 819,
+    "h": 67
+   }
+  ]
+ },
+ {
+  "n": 15,
+  "title": "Example with removal of",
+  "text": [
+   "Example with removal of",
+   "retransmission",
+   "m1                m2",
+   "p1",
+   "m1",
+   "m1                          m2",
+   "p2",
+   "m1    crash(p1) m1       m1     m2",
+   "m1",
+   "p3",
+   "m1         crash(p1)   m1       m1",
+   "BeB_Deliver         RB_Deliver        BeB_Broadcast        RB_Broadcast"
+  ],
+  "images": [
+   {
+    "file": "img-015-108.png",
+    "w": 819,
+    "h": 67
+   },
+   {
+    "file": "img-015-109.png",
+    "w": 819,
+    "h": 67
+   }
+  ]
+ },
+ {
+  "n": 16,
+  "title": "Performance of Lazy RB Algorithm",
+  "text": [
+   "Performance of Lazy RB Algorithm",
+   "➢ Best case",
+   "1 BEB message per one RB message",
+   "➢ Worst case",
+   "n-1 BEB messages per one RB (this is the case with n-1 failures)",
+   "➢What if the FD is not perfect?"
+  ],
+  "images": []
+ },
+ {
+  "n": 17,
+  "title": "(Regular) Reliable Broadcast (RB)",
+  "text": [
+   "(Regular) Reliable Broadcast (RB)",
+   "Implementation in Asynchronous Systems",
+   "RB_Deliver(m)",
+   "RB_Broadcast (m)",
+   "RB",
+   "BEB_Broadcast (m)        BEB_Deliver(m)",
+   "BEB",
+   "The algorithm is Eager in the",
+   "sense that it retransmits",
+   "every message"
+  ],
+  "images": [
+   {
+    "file": "img-017-118.png",
+    "w": 451,
+    "h": 186
+   },
+   {
+    "file": "img-017-119.png",
+    "w": 451,
+    "h": 186
+   },
+   {
+    "file": "img-017-120.png",
+    "w": 290,
+    "h": 107
+   },
+   {
+    "file": "img-017-121.png",
+    "w": 290,
+    "h": 107
+   }
+  ]
+ },
+ {
+  "n": 18,
+  "title": "Performance of Eager RB",
+  "text": [
+   "Performance of Eager RB",
+   "Algorithm",
+   "➢ Best case = Worst case",
+   "n BEB messages per one RB"
+  ],
+  "images": []
+ },
+ {
+  "n": 19,
+  "title": "BEB vs RB",
+  "text": [
+   "BEB vs RB",
+   "p1",
+   "Satisfies BEB but not RB",
+   "(violation of the Agreement",
+   "p2                         Property)",
+   "p3",
+   "p1",
+   "Satisfies RB",
+   "p2",
+   "p3"
+  ],
+  "images": [
+   {
+    "file": "img-019-124.png",
+    "w": 63,
+    "h": 74
+   },
+   {
+    "file": "img-019-125.png",
+    "w": 63,
+    "h": 74
+   },
+   {
+    "file": "img-019-126.png",
+    "w": 81,
+    "h": 41
+   },
+   {
+    "file": "img-019-127.png",
+    "w": 81,
+    "h": 41
+   }
+  ]
+ },
+ {
+  "n": 20,
+  "title": "Uniform Reliable Broadcast (URB)",
+  "text": [
+   "Uniform Reliable Broadcast (URB)",
+   "Specification",
+   "URB_Broadcast (msg) URB_Deliver(msg)",
+   "URB",
+   "Same as BEB and RB",
+   "Uniform agreement",
+   "the set of messages delivered by a correct process is a",
+   "Agreement on a message delivered",
+   "superset of the ones delivered by a faulty one",
+   "by any process (crashed or not)!"
+  ],
+  "images": [
+   {
+    "file": "img-020-130.png",
+    "w": 301,
+    "h": 148
+   },
+   {
+    "file": "img-020-131.png",
+    "w": 301,
+    "h": 148
+   },
+   {
+    "file": "img-020-132.png",
+    "w": 303,
+    "h": 72
+   },
+   {
+    "file": "img-020-133.png",
+    "w": 303,
+    "h": 72
+   },
+   {
+    "file": "img-020-134.png",
+    "w": 78,
+    "h": 42
+   },
+   {
+    "file": "img-020-135.png",
+    "w": 78,
+    "h": 42
+   }
+  ]
+ },
+ {
+  "n": 21,
+  "title": "BEB vs RB vs URB",
+  "text": [
+   "BEB vs RB vs URB",
+   "R1                                                                 R2",
+   "p1                      p1",
+   "p2                      p2",
+   "p3                      p3",
+   "BEB if yellow message is sent by p1",
+   "URB",
+   "Non-correct otherwise"
+  ],
+  "images": []
+ },
+ {
+  "n": 22,
+  "title": "BEB vs RB vs URB",
+  "text": [
+   "BEB vs RB vs URB",
+   "RB if yellow message is sent by p1",
+   "URB",
+   "Non-correct otherwise",
+   "R3                                                                R4",
+   "p1                      p1",
+   "p2                      p2",
+   "p3                      p3"
+  ],
+  "images": []
+ },
+ {
+  "n": 23,
+  "title": "Uniform Reliable Broadcast (URB)",
+  "text": [
+   "Uniform Reliable Broadcast (URB)",
+   "Implementation in Synchronous System",
+   "URB_Broadcast (m)                  URB_Deliver(m)",
+   "URB",
+   "BEB_Broadcast (m)     BEB_Deliver(m)            Crash (pi)",
+   "Perfect FD",
+   "BEB",
+   "P"
+  ],
+  "images": []
+ },
+ {
+  "n": 24,
+  "title": "Example",
+  "text": [
+   "Example",
+   "Delivered = empty                                        ack1[m1]= {p3, p2}          ack1[m1]= {p3, p2, p1}",
+   "ack1[m1]= {p3}",
+   "Pending = empty                        pending1={<p3, m1>}",
+   "Correct = {p1, p2, p3}",
+   "p1",
+   "m1          <P3, m1>      <P3, m1>",
+   "<P3, m1>          from p2       from p1",
+   "m1                            from p3",
+   "<P3, m1>               ack2[m1]= {p3, p2}",
+   "p2     from p3",
+   "ack2[m1]= {p3, p2, p1}",
+   "ack2[m1]= {p3}             <P3, m1>               <P3, m1>",
+   "pending2={<p3, m1>}        from p2                from p1",
+   "m1                                      ack3[m1]= {p3} ack3[m1]= {p3, p2}",
+   "p3",
+   "pending3 = {<p3, m1>}                                                      ack3[m1]= {p3, p2, p1}",
+   "<P3, m1>   <P3, m1>       <P3, m1>",
+   "from p3    from p2        from p1"
+  ],
+  "images": []
+ },
+ {
+  "n": 25,
+  "title": "Example                                                    ack1[m1]= {p3, p2}  ack1[m1]= {p3, p2, p1}",
+  "text": [
+   "Example                                                    ack1[m1]= {p3, p2}  ack1[m1]= {p3, p2, p1}",
+   "Delivered = empty                                          pending1={<p3, m1>} pending1={<p3, m1>}",
+   "ack1[m1]= {p3}",
+   "Pending = empty                         pending1={<p3, m1>}",
+   "Correct = {p1, p2, p3}",
+   "p1",
+   "m1",
+   "<P3, m1>          <P3, m1>      <P3, m1>",
+   "m1       ack2[m1]= {p3, p2}    from p3           from p2       from p1",
+   "pending2={<p3, m1>}                                           correct2={p2, p3}",
+   "p2",
+   "ack2[m1]= {p3}                <P3, m1>                                                Crash(p1)",
+   "pending2={<p3, m1>}           from p2",
+   "m1",
+   "p3",
+   "pending3 = {<p3, m1>}                               <P3, m1>   <P3, m1>                       Crash(p1)",
+   "from p3    from p2"
+  ],
+  "images": []
+ },
+ {
+  "n": 26,
+  "title": "Example",
+  "text": [
+   "Example",
+   "Delivered = empty                                                                   correct1={p1, p2}",
+   "ack1[m1]= {p2}      ack1[m1]= {p2, p1}",
+   "Pending = empty",
+   "pending1={<p3, m1>} pending1={<p3, m1>}",
+   "Correct = {p1, p2, p3}",
+   "p1",
+   "m1",
+   "m1                  m1",
+   "<P3, m1>            <P3, m1>",
+   "ack2[m1]= {p3, p2, p1}   Crash(p3)",
+   "from p2             from p1",
+   "pending2={<p3, m1>}",
+   "p2",
+   "m1",
+   "m1                     m1                    m1",
+   "ack2[m1]= {p3}            <P3, m1>                <P3, m1>",
+   "from p1        Crash(p3)",
+   "pending2={<p3, m1>}       from p2",
+   "m1                                ack2[m1]= {p3, p2}",
+   "p3                                      pending2={<p3, m1>}",
+   "pending3 = {<p3, m1>}"
+  ],
+  "images": []
+ },
+ {
+  "n": 27,
+  "title": "Uniform Reliable Broadcast (URB)",
+  "text": [
+   "Uniform Reliable Broadcast (URB)",
+   "Implementation in Asynchronous System",
+   "URB_Broadcast (m)         URB_Deliver(m)",
+   "URB",
+   "BEB_Broadcast (m)        BEB_Deliver(m)",
+   "BEB",
+   "!   We need to assume a majority of correct",
+   "processes"
+  ],
+  "images": [
+   {
+    "file": "img-027-142.png",
+    "w": 545,
+    "h": 355
+   }
+  ]
+ },
+ {
+  "n": 28,
+  "title": "Uniform Reliable Broadcast",
+  "text": [
+   "Uniform Reliable Broadcast",
+   "➢ There exists an algorithm for synchronous system using Perfect failure detector",
+   "➢ There exists an algorithm for asynchronous system when assuming a “majority",
+   "of correct processes”",
+   "➢ Can we devise a uniform reliable broadcast algorithm for a partially",
+   "synchronous system (using an eventually perfect failure detector) but without",
+   "the assumption of a majority of correct processes?"
+  ],
+  "images": []
+ },
+ {
+  "n": 29,
+  "title": "Probabilistic broadcast",
+  "text": [
+   "Probabilistic broadcast",
+   "➢ Message delivered 99% of the times",
+   "➢ Not fully reliable",
+   "➢ Large & dynamic groups",
+   "➢ Acks make reliable broadcast not scalable"
+  ],
+  "images": []
+ },
+ {
+  "n": 30,
+  "title": "Ack Implosion and ack tree",
+  "text": [
+   "Ack Implosion and ack tree",
+   "3.8 Probabilistic Broadcast                                                      93",
+   "(a)                                (b)",
+   "Figure 3.5: Direct vs. hierarchical communication for sending messages and receiv-",
+   "ing acknowledgments",
+   "Problems:",
+   "group of processes becomes very large (say, thousands or even millions of mem-",
+   "bers in the group), a process sending out messages and collecting acknowledgments",
+   "Process   spends",
+   "becomes           all its",
+   "overwhelmed         time",
+   "by that       byFig.",
+   "task (see doing      thealgorithms",
+   "3.5a). Such   ack task  inherently do",
+   "not scale. Sometimes an efﬁcient hardware-supported broadcast mechanism is avail-",
+   "able, and then the problem of collecting acknowledgments, also known as the ack",
+   "Maintaining the tree structure",
+   "implosion problem, is the worse problem of the two.",
+   "There are several ways to make algorithms more scalable. One way is to use some",
+   "form of hierarchical scheme to send messages and to collect acknowledgments, for",
+   "instance, by arranging the processes in a binary tree, as illustrated in Fig. 3.5b.",
+   "Hierarchies can reduce the load of each process but increase the latency of the com-",
+   "munication protocol. Additionally, hierarchies need to be reconﬁgured when faults"
+  ],
+  "images": []
+ },
+ {
+  "n": 31,
+  "title": "Probabilistic Broadcast",
+  "text": [
+   "Probabilistic Broadcast",
+   "Pb_Broadcast (msg)    Pb_Deliver(msg)",
+   "PbB"
+  ],
+  "images": []
+ },
+ {
+  "n": 32,
+  "title": "Gossip Dissemination",
+  "text": [
+   "Gossip Dissemination",
+   "➢ A process sends a message to a set of randomly chosen k processes",
+   "➢ A process receiving a message for the first time forwards it to a set of k",
+   "randomly chosen processes (this operation is also called a round)",
+   "➢ The algorithm performs a maximum number of r rounds"
+  ],
+  "images": []
+ },
+ {
+  "n": 33,
+  "title": "Eager Probabilistic Broadcast",
+  "text": [
+   "Eager Probabilistic Broadcast"
+  ],
+  "images": []
+ },
+ {
+  "n": 34,
+  "title": "References",
+  "text": [
+   "References",
+   "C. Cachin, R. Guerraoui and L. Rodrigues. Introduction to Reliable and Secure",
+   "Distributed Programming, Springer, 2011",
+   "◦ Chapter 3 - from Section 3.9 (except 3.9.6)",
+   "◦ Chapter 6 – Section 6.1"
+  ],
+  "images": []
+ }
+]

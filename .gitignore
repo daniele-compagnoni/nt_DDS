@@ -80,3 +80,18 @@ Thumbs.db
 !images/**/*.pdf
 !img/**/*.pdf
 !src/**/*.pdf
+
+# ==========================================
+# Project-specific
+# ==========================================
+build/
+# Regenerable extractions (run `make extract`); text digests + manifests ARE tracked
+sources/**/pages/
+sources/**/images/
+sources/**/contact/
+sources/.tmp_render/
+# Source material is large and not redistributable: decide yourself whether to track it
+# material/
+__pycache__/
+*.pyc
+# figures are tracked (assets/figures) -- the PNG exception is implicit; PDFs are re-allowed above

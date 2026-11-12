@@ -1,0 +1,87 @@
+% ============================================================
+% style/tikz-ds.sty -- TikZ helpers for distributed-systems figures
+% ------------------------------------------------------------
+% 1. dsdiagram : space-time ("execution history") diagrams
+% 2. TikZ styles for topologies / graphs / state machines
+%
+%   \begin{dsdiagram}[len=9,yu=1cm,axis=1]{$p_1$,$p_2$,$p_3$}   % rows 1..n, top to bottom
+%     \dsbcast{1}{1}{$m_1$}                 % broadcast event   (row, time, label)
+%     \dsmsg[$m_1$]{1}{1}{2}{2.4}           % message arrow     (row1,t1,row2,t2)
+%     \dsdeliver{2}{2.4}{$m_1$}             % deliver event
+%     \dsop[ds write]{1}{3}{5}{write(x)}    % operation interval (register histories)
+%     \dscrash{3}{4}                        % crash of a process
+%     \dsvline{6}{round 2}                  % vertical dashed cut / round separator
+%     \dsnote{2}{7}{text}                   % free label above the line
+%   \end{dsdiagram}
+% ============================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{style/tikz-ds}[2026/11/12 DDS TikZ helpers]
+
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,fit,backgrounds,shapes.geometric,
+  shapes.misc,decorations.pathreplacing,decorations.markings,automata,matrix,chains,
+  patterns,quotes,intersections}
+\RequirePackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+\tikzset{
+  ds process/.style={thick, -{Stealth[length=5pt]}, draw=black!80},
+  ds msg/.style={-{Stealth[length=4.5pt]}, draw=dsblue!85!black, semithick},
+  ds msglabel/.style={midway, above, sloped, font=\scriptsize, inner sep=1.5pt},
+  ds bcast/.style={circle, fill=black, inner sep=1.8pt},
+  ds deliver/.style={rectangle, draw=black, fill=white, inner sep=2.4pt, semithick},
+  ds op/.style={draw=black, rounded corners=1.5pt, fill=white, semithick},
+  ds write/.style={fill=dsblue!15},
+  ds read/.style={fill=dsgreen!12},
+  ds crash/.style={draw=sapienzared, very thick},
+  ds cut/.style={dashed, draw=dsgray!70},
+  ds node/.style={circle, draw, thick, minimum size=7mm, inner sep=1pt, font=\small},
+  ds box/.style={rectangle, draw, thick, rounded corners=2pt, minimum height=7mm, inner sep=4pt, align=center, font=\small},
+  ds link/.style={thick, draw=black!75},
+  ds darrow/.style={thick, -{Stealth[length=5pt]}, draw=black!75},
+  ds faulty/.style={dashed, draw=sapienzared},
+  ds byz/.style={fill=sapienzared!18, draw=sapienzared},
+  ds ok/.style={fill=dsgreen!12},
+}
+
+\pgfkeys{/dsd/.is family, /dsd,
+  len/.initial=10, xu/.initial=1cm, yu/.initial=1.1cm, axis/.initial=0, labelwidth/.initial=0pt}
+
+\newcommand{\dsnrows}{0}
+\newenvironment{dsdiagram}[2][]{%
+  \pgfkeys{/dsd/.cd,len=10,xu=1cm,yu=1.1cm,axis=0,#1}%
+  \edef\dslen{\pgfkeysvalueof{/dsd/len}}%
+  \edef\dsxu{\pgfkeysvalueof{/dsd/xu}}%
+  \edef\dsyu{\pgfkeysvalueof{/dsd/yu}}%
+  \edef\dsaxis{\pgfkeysvalueof{/dsd/axis}}%
+  \par\vspace{0.3em}\centering
+  \tikzpicture[x=\dsxu,y={(0cm,-\dsyu)},font=\small]
+  \foreach \dslab [count=\dsi] in {#2} {%
+    \draw[ds process] (0,\dsi) -- (\dslen,\dsi);
+    \node[left=2pt] at (0,\dsi) {\dslab};
+    \xdef\dsnrows{\dsi}
+  }%
+  \ifnum\dsaxis>0
+    \draw[-{Stealth[length=4pt]},dsgray] (0,{\dsnrows+0.75}) -- (\dslen,{\dsnrows+0.75})
+         node[right,font=\scriptsize\sffamily] {time};
+  \fi
+}{%
+  \endtikzpicture\par\vspace{0.3em}
+}
+\newcommand{\dsbcast}[3]{\node[ds bcast] at (#2,#1) {}; \node[above=2pt,font=\scriptsize] at (#2,#1) {#3};}
+\newcommand{\dsdeliver}[3]{\node[ds deliver] at (#2,#1) {}; \node[below=2pt,font=\scriptsize] at (#2,#1) {#3};}
+\newcommand{\dsmsg}[5][]{\draw[ds msg] (#3,#2) -- node[ds msglabel]{#1} (#5,#4);}
+\newcommand{\dscrash}[2]{%
+  \draw[white,line width=2.4pt] (#2,#1) -- (\dslen,#1);
+  \draw[dotted,dsgray] (#2,#1) -- (\dslen,#1);
+  \draw[ds crash] ($(#2,#1)+(-3pt,-3pt)$) -- ($(#2,#1)+(3pt,3pt)$);
+  \draw[ds crash] ($(#2,#1)+(-3pt,3pt)$) -- ($(#2,#1)+(3pt,-3pt)$);}
+\newcommand{\dsop}[5][ds write]{%
+  \draw[ds op,#1] (#3,{#2-0.2}) rectangle (#4,{#2+0.2});
+  \node[font=\scriptsize] at ({(#3+#4)/2},#2) {#5};}
+\newcommand{\dsvline}[2]{\draw[ds cut] (#1,0.35) -- (#1,{\dsnrows+0.45}); \node[font=\scriptsize,dsgray,above] at (#1,0.35) {#2};}
+\newcommand{\dsnote}[3]{\node[above=3pt,font=\scriptsize] at (#2,#1) {#3};}
+\newcommand{\dslegend}{{\small\tikz[baseline=-0.5ex]{\node[ds bcast]{};}~broadcast\quad
+  \tikz[baseline=-0.5ex]{\node[ds deliver]{};}~deliver\quad
+  \tikz[baseline=-0.5ex]{\draw[ds crash](-3pt,-3pt)--(3pt,3pt);\draw[ds crash](-3pt,3pt)--(3pt,-3pt);}~crash}}
+\endinput

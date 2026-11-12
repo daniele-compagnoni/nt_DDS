@@ -1,0 +1,57 @@
+% ============================================================
+% style/algo.sty -- pseudocode & module specifications
+% ------------------------------------------------------------
+% Pseudocode follows the event-driven notation of
+% Cachin--Guerraoui--Rodrigues (the course textbook / slides).
+%
+%   \begin{algorithm}[H]
+%     \caption{Eager Reliable Broadcast}\label{alg:eager-rb}
+%     \Upon{\ev{rb}{Broadcast}{m}}{ \Trigger \ev{beb}{Broadcast}{[DATA,self,m]}; }
+%   \end{algorithm}
+%
+% Module (interface + properties) box:
+%   \begin{module}{Reliable broadcast (rb)}{rb}
+%     \mhead{Events}    \mevent{Request}{\ev{rb}{Broadcast}{m}}{...}
+%     \mhead{Properties}
+%     \mprop{RB1}{Validity}{If a correct process broadcasts m, ...}
+%   \end{module}
+% ============================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{style/algo}[2026/11/12 DDS pseudocode]
+
+\RequirePackage[ruled,vlined,linesnumbered,noend,algochapter]{algorithm2e}
+\SetAlgoSkip{medskip}
+\SetAlgoInsideSkip{}
+\SetAlFnt{\small}
+\SetAlCapFnt{\small\sffamily\bfseries}
+\SetAlCapNameFnt{\small\sffamily}
+\SetKwProg{Upon}{upon event }{ do}{}
+\SetKwProg{Uponc}{upon }{ do}{}
+\SetKw{Trigger}{trigger}
+\SetKw{Wait}{wait until}
+\SetKw{Send}{send}
+\SetKw{Implements}{Implements:}
+\SetKw{Uses}{Uses:}
+\SetKw{Init}{Init:}
+\SetKwInOut{Input}{Input}\SetKwInOut{Output}{Output}
+\SetKwComment{Comment}{$\triangleright$\ }{}
+\renewcommand{\algorithmcfname}{Algorithm}
+\crefname{algocf}{Algorithm}{Algorithms}
+
+% Event notation  <module, Event | args>
+\newcommand{\ev}[3]{$\langle\,\mathit{#1},\,\mathrm{#2}\,|\,#3\,\rangle$\xspace}
+\newcommand{\evn}[2]{$\langle\,\mathit{#1},\,\mathrm{#2}\,\rangle$\xspace}
+\newcommand{\self}{\mathit{self}}
+\newcommand{\Pset}{\symup{\Pi}}          % the set of processes
+
+% ---- module-specification box ------------------------------
+\newtcbtheorem[number within=chapter,crefname={Module}{Modules}]{module}{Module}{
+  enhanced, breakable, sharp corners, colback=dsteal!4, colframe=dsteal, colbacktitle=dsteal,
+  coltitle=white, fonttitle=\sffamily\bfseries\small, boxrule=0.5pt, left=8pt,right=8pt,top=4pt,bottom=4pt,
+  before skip=1.9em, after skip=0.9em,
+  attach boxed title to top left={yshift*=-\tcboxedtitleheight},
+  boxed title style={sharp corners,boxrule=0pt,left=5pt,right=5pt,top=1pt,bottom=1pt}}{mod}
+\newcommand{\mhead}[1]{\par\smallskip\noindent{\sffamily\bfseries\color{dsteal} #1:}\par\nopagebreak}
+\newcommand{\mevent}[3]{\par\noindent\hangindent=1.2em\hangafter=1 {\small\sffamily #1:} #2 --- #3\par}
+\newcommand{\mprop}[3]{\par\noindent\hangindent=1.2em\hangafter=1 {\small\sffamily\bfseries #1} (\emph{#2}): #3\par}
+\endinput

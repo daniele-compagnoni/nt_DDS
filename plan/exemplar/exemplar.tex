@@ -1,0 +1,11 @@
+% Wrapper to compile the exemplar chapter on its own:  make exemplar
+\documentclass[a4paper,11pt,twoside,openright]{book}
+\input{settings.tex}
+\usepackage{style}
+\begin{document}
+\mainmatter
+\setcounter{chapter}{2}
+\include{plan/exemplar/ch03_exemplar}
+\backmatter
+\printindex
+\end{document}

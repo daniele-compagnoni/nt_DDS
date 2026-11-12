@@ -1,0 +1,1049 @@
+[
+ {
+  "n": 1,
+  "title": "Dependable Distributed Systems",
+  "text": [
+   "Dependable Distributed Systems",
+   "Master of Science in Engineering in",
+   "Computer Science",
+   "AA 2025/2026",
+   "LECTURE 14: TOTAL ORD ER BROADCAST"
+  ],
+  "images": []
+ },
+ {
+  "n": 2,
+  "title": "System model",
+  "text": [
+   "System model",
+   "Static set of processes Π = {p1 … pn}",
+   "Message passing over perfect channels",
+   "◦ i.e., message exchanged between correct processes are reliably delivered",
+   "Asynchronous",
+   "Crash fault model for processes",
+   "We characterize the system in terms of its possible runs R",
+   "TOcast(m)         TOdeliver(m)",
+   "m",
+   "r",
+   "R",
+   "p1",
+   "m",
+   "p2",
+   "m",
+   "pn                         crash"
+  ],
+  "images": []
+ },
+ {
+  "n": 3,
+  "title": "TO specifications",
+  "text": [
+   "TO specifications",
+   "Total order specifications are usually composed by four properties",
+   "Validity: guarantees that messages sent by correct processes will eventually",
+   "be delivered",
+   "Integrity: guarantees that no spurious or duplicate messages are delivered",
+   "Agreement: imposes constraints on the set of messages to be delivered",
+   "Order: imposes constraints on the sequence of messages to be delivered"
+  ],
+  "images": []
+ },
+ {
+  "n": 4,
+  "title": "TO specifications",
+  "text": [
+   "TO specifications",
+   "Total Order Broadcast = TO(V,I,A,O)",
+   "◦ V = Validity",
+   "◦ I = Integrity",
+   "◦ A = Agreement",
+   "◦ O = Order",
+   "Distinct specifications arise from distinct formulations of each",
+   "property",
+   "◦ uniform vs non-uniform",
+   "◦ A uniform property imposes restrictions on the behavior of (at least) correct",
+   "processes"
+  ],
+  "images": []
+ },
+ {
+  "n": 5,
+  "title": "TO specifications",
+  "text": [
+   "TO specifications",
+   "Total Order Broadcast = TO(V,I,A,O)",
+   "◦ V = Validity",
+   "◦ I = Integrity",
+   "◦ A = Agreement",
+   "TO",
+   "◦ O = Order                                                     Broadcast",
+   "Integrity                       Validity                           Agreement                   Ordering",
+   "Non-                           Non-                            Non-                           Non-",
+   "Uniform                         Uniform                            Uniform                     Uniform",
+   "uniform                        uniform                         uniform                        uniform",
+   "Correct                         Correct                           Correct                     Correct",
+   "All                             All                                  All                       All",
+   "Processes                       Processes                         Processes                   Processes"
+  ],
+  "images": [
+   {
+    "file": "img-005-040.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-041.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-042.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-043.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-044.png",
+    "w": 100,
+    "h": 65
+   },
+   {
+    "file": "img-005-045.png",
+    "w": 100,
+    "h": 65
+   },
+   {
+    "file": "img-005-046.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-047.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-048.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-049.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-050.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-051.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-052.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-053.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-054.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-055.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-056.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-057.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-058.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-059.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-060.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-061.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-062.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-063.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-064.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-065.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-066.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-067.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-068.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-069.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-070.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-071.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-072.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-073.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-074.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-075.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-076.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-077.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-078.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-079.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-080.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-081.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-082.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-083.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-084.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-085.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-086.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-087.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-088.png",
+    "w": 100,
+    "h": 66
+   },
+   {
+    "file": "img-005-089.png",
+    "w": 100,
+    "h": 66
+   },
+   {
+    "file": "img-005-090.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-091.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-092.png",
+    "w": 100,
+    "h": 65
+   },
+   {
+    "file": "img-005-093.png",
+    "w": 100,
+    "h": 65
+   },
+   {
+    "file": "img-005-094.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-095.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-096.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-097.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-098.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-099.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-100.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-101.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-102.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-103.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-104.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-105.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-106.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-107.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-108.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-109.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-110.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-111.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-112.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-113.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-114.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-115.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-116.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-117.png",
+    "w": 99,
+    "h": 66
+   },
+   {
+    "file": "img-005-118.png",
+    "w": 100,
+    "h": 65
+   },
+   {
+    "file": "img-005-119.png",
+    "w": 100,
+    "h": 65
+   },
+   {
+    "file": "img-005-120.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-121.png",
+    "w": 99,
+    "h": 65
+   },
+   {
+    "file": "img-005-122.png",
+    "w": 100,
+    "h": 66
+   },
+   {
+    "file": "img-005-123.png",
+    "w": 100,
+    "h": 66
+   }
+  ]
+ },
+ {
+  "n": 6,
+  "title": "TO Specifications",
+  "text": [
+   "TO Specifications",
+   "Crash failure + Perfect channels ",
+   "◦ NUV: if a correct process TOCAST a message m then some correct process will",
+   "eventually deliver m",
+   "◦ UI: For any message m, every process p delivers m at most once and only if m",
+   "was previously TOCAST by some (correct or not) process"
+  ],
+  "images": []
+ },
+ {
+  "n": 7,
+  "title": "TO specifications",
+  "text": [
+   "TO specifications",
+   "Total Order Broadcast = TO(V,I,A,O)",
+   "NUV",
+   "◦ V = Validity",
+   "UI",
+   "◦ I = Integrity",
+   "◦ A = Agreement                  TO(A,O)",
+   "◦ O = Order",
+   "Distinct specifications arise from distinct formulations of each",
+   "property",
+   "◦ uniform vs non-uniform",
+   "◦ A uniform property imposes restrictions on the behavior of (at least)",
+   "correct processes"
+  ],
+  "images": []
+ },
+ {
+  "n": 8,
+  "title": "The Agreement property",
+  "text": [
+   "The Agreement property",
+   "UNIFORM AGREEMENT (UA)                NON-UNIFORM AGREEMENT (NUA)",
+   "If a process (correct or not)         If a correct process TODelivers a",
+   "TODelivers a message m, then all      message m, then all correct processes",
+   "correct processes will eventually     will eventually TODeliver m",
+   "TODeliver m",
+   "CONSTRAINS THE SET OF DELIVERED MESSAGES",
+   "Correct processes always deliver the same set of messages M",
+   "Each faulty process p delivers a set Mp",
+   "UA: Mp  M",
+   "NUA: Mp can be s.t. Mp - M ≠ "
+  ],
+  "images": []
+ },
+ {
+  "n": 9,
+  "title": "The Agreement property",
+  "text": [
+   "The Agreement property",
+   "UNIFORM AGREEMENT (UA)                NON-UNIFORM AGREEMENT (NUA)",
+   "If a process (correct or not)        If a correct process TODelivers a",
+   "TODelivers a message m, then all     message m, then all correct processes",
+   "correct processes will eventually    will eventually TODeliver m",
+   "TODeliver m",
+   "m4   m2        m3    m1          m4   m2    m3    m1",
+   "p1                               p1",
+   "m1    m2         m3    m4        m1    m2     m3    m4",
+   "UA   p2",
+   "m4    m3",
+   "p2                            NUA",
+   "m1                               m1    m5   m4    m3",
+   "m2",
+   "p3                               p3"
+  ],
+  "images": []
+ },
+ {
+  "n": 10,
+  "title": "The Ordering Property",
+  "text": [
+   "The Ordering Property",
+   "STRONG UNIFORM TOTAL ORDER                 WEAK UNIFORM TOTAL ORDER",
+   "(SUTO)                                     (WUTO)",
+   "If some process TODelivers some            If process p and process q both",
+   "message m before message m’, then a        TODdeliver messages m and m′, then",
+   "process TODelivers m’′ only after it has   p TODelivers m before m′ if and only if",
+   "TODelivered m.                             q TODdelivers m before m′.",
+   "◦ no restrictions on the set of",
+   "◦ same order",
+   "delivered messages",
+   "◦ same prefix of the set of delivered",
+   "messages",
+   "◦ after an omission, disjoint sets of",
+   "delivered messages"
+  ],
+  "images": []
+ },
+ {
+  "n": 11,
+  "title": "The Order Property",
+  "text": [
+   "The Order Property",
+   "STRONG UNIFORM TOTAL ORDER                WEAK UNIFORM TOTAL ORDER",
+   "(SUTO)                                    (WUTO)",
+   "If some process TODelivers some            If process p and process q both",
+   "message m before message m′, then a        TODdeliver messages m and m′, then",
+   "process TODelivers m′ only after it has    p TODelivers m before m′ if and only if",
+   "TODelivered m.                             q TODdelivers m before m′.",
+   "m1        m3   m6                 m1   m2   m3   m6",
+   "m2",
+   "p1                                p1",
+   "m1    m2   m3    m7               m1         m3    m7",
+   "SUTO    p2                                p2                             WUTO",
+   "m1    m2   m4   m5                m1    m2   m4        m5",
+   "p3                                p3"
+  ],
+  "images": []
+ },
+ {
+  "n": 12,
+  "title": "The Order Property",
+  "text": [
+   "The Order Property",
+   "SUTO and WUTO are uniform but they both have a non-uniform counterpart",
+   "STRONG NON-UNIFORM TOTAL              WEAK NON-UNIFORM TOTAL ORDER",
+   "ORDER (SNUTO)                         (WNUTO)",
+   "If some correct process TODelivers    If correct processes p and q both",
+   "some message m before message         TODeliver messages m and m′, then p",
+   "m′, then a correct process            TODelivers m before m′ if and only if q",
+   "TODelivers m′ only after it has       TODelivers m before m′.",
+   "TODelivered m."
+  ],
+  "images": []
+ },
+ {
+  "n": 13,
+  "title": "The Order property (2)",
+  "text": [
+   "The Order property (2)",
+   "SUTO  WUTO",
+   "SNUTO  WNUTO",
+   "m1   m2   m3   m6",
+   "p1",
+   "m1    m2   m3    m7",
+   "SNUTO   p2",
+   "m2    m1   m4   m5",
+   "p3",
+   "m1   m2   m3   m6",
+   "p1",
+   "m1    m2   m3    m7",
+   "WNUTO   p2",
+   "m2    m1   m4        m5",
+   "p3"
+  ],
+  "images": []
+ },
+ {
+  "n": 14,
+  "title": "TO specifications",
+  "text": [
+   "TO specifications",
+   "m1     m2      m3     m6",
+   "p1",
+   "m1           m2       m3    m6",
+   "p2",
+   "m1         m2",
+   "p3",
+   "TO(UA,SUTO)",
+   "TO(NUA,SUTO)                                        ◦ The strongest TO spec.",
+   "TO(UA,SUTO)",
+   "(Strongest",
+   "total order)",
+   "m1   m2    m3      m6",
+   "p1",
+   "m1     m2   m3       m6",
+   "p2",
+   "m1    m2     m4     m5",
+   "p3                             TO(NUA,SUTO)"
+  ],
+  "images": []
+ },
+ {
+  "n": 15,
+  "title": "TO specifications (2)",
+  "text": [
+   "TO specifications (2)",
+   "m1            m2   m3    m4",
+   "p1                                                 TO(UA,SUTO)",
+   "m1                   m3    m4             (Strongest",
+   "m2",
+   "total order)",
+   "TO(UA,WUTO)                        p2",
+   "m1                 m3    m4",
+   "m2",
+   "p3",
+   "TO(UA,WUTO)          TO(NUA,SUTO)",
+   "m1        m2        m3         m4             m6",
+   "p1",
+   "m1         m2        m3         m4        m6                                       TO(NUA,WUTO)",
+   "p2",
+   "m1             m3        m4     m5        m6",
+   "TO(NUA,WUTO)",
+   "m2",
+   "p3"
+  ],
+  "images": []
+ },
+ {
+  "n": 16,
+  "title": "TO specifications (3)",
+  "text": [
+   "TO specifications (3)",
+   "TO(UA,WNUTO)                                                                          TO(UA,SUTO)",
+   "(Strongest",
+   "m1       m2                  m3         m4                             total order)",
+   "p1",
+   "m1                             m3         m4",
+   "m2",
+   "p2",
+   "TO(UA,WUTO)                    TO(NUA,SUTO)",
+   "m1                           m4         m3",
+   "m2",
+   "p3",
+   "TO(NUA,WNUTO)",
+   "TO(UA,WNUTO)                   TO(NUA,WUTO)",
+   "m1        m2        m3         m4             m6",
+   "p1",
+   "m1            m2        m3         m4        m6",
+   "p2",
+   "m1             m4        m3     m5        m6                  TO(NUA,WNUTO)",
+   "m2",
+   "p3"
+  ],
+  "images": []
+ },
+ {
+  "n": 17,
+  "title": "Total Order Implementation",
+  "text": [
+   "Total Order Implementation",
+   "TOBroadcast(m)              TODeliver(sm, m)",
+   "Total Order",
+   "Broadcast",
+   "rbDeliver(sm, m)",
+   "rbBroadcast(m)",
+   "propose(sn, list)           decide(sn, list)",
+   "Reliable",
+   "Consensus",
+   "Broadcast"
+  ],
+  "images": []
+ },
+ {
+  "n": 18,
+  "title": "Total Order Algorithm",
+  "text": [
+   "Total Order Algorithm"
+  ],
+  "images": []
+ },
+ {
+  "n": 19,
+  "title": "Example",
+  "text": [
+   "Example",
+   "m1",
+   "p1",
+   "p2",
+   "p3",
+   "p4",
+   "m2       An instance of",
+   "consensus is",
+   "triggered"
+  ],
+  "images": []
+ },
+ {
+  "n": 20,
+  "title": "Example",
+  "text": [
+   "Example",
+   "m1    m1",
+   "p1",
+   "p2          m2",
+   "p3          m1",
+   "p4         m1, m2",
+   "m2",
+   "Each process",
+   "proposes its",
+   "unordered buffer"
+  ],
+  "images": []
+ },
+ {
+  "n": 21,
+  "title": "Example",
+  "text": [
+   "Example",
+   "m1",
+   "p1",
+   "p2",
+   "p3",
+   "m1",
+   "p4",
+   "m2",
+   "Consensus return m1",
+   "and all processes",
+   "deliver m1"
+  ],
+  "images": []
+ },
+ {
+  "n": 22,
+  "title": "Example",
+  "text": [
+   "Example",
+   "m2, m3",
+   "m1",
+   "p1",
+   "m2, m3",
+   "p2                  m3",
+   "m2",
+   "p3                                       m4",
+   "m2",
+   "p4",
+   "m2",
+   "An instance of             Each process",
+   "consensus is               proposes its",
+   "triggered                  unordered buffer"
+  ],
+  "images": []
+ },
+ {
+  "n": 23,
+  "title": "Example",
+  "text": [
+   "Example",
+   "m1",
+   "p1",
+   "p2             m3",
+   "p3                              m4",
+   "p4",
+   "m2",
+   "Consensus return m2, m3",
+   "and all processes deliver",
+   "m2 and then m3"
+  ],
+  "images": []
+ },
+ {
+  "n": 24,
+  "title": "Exercice",
+  "text": [
+   "Exercice",
+   "Which TO specification         is",
+   "satisfied by this algorithm?         Consensus Uniform   Non",
+   "Uniform",
+   "Reliable",
+   "It   depends      from  the         Broadcast",
+   "assumptions about Reliable          Uniform",
+   "Broadcast and Consensus",
+   "Non",
+   "Uniform"
+  ],
+  "images": []
+ },
+ {
+  "n": 25,
+  "title": "Example 1 (UC and URB)",
+  "text": [
+   "Example 1 (UC and URB)",
+   "m1                     m2   m3                      m4",
+   "p1",
+   "m1                     m2   m3",
+   "p2",
+   "m1                    m2   m3                      m4",
+   "p3",
+   "m1                    m2   m3                      m4",
+   "p4",
+   "Consensus 1   Delivery 1   Consensus 2   Delivery 2   Consensus 3   Delivery 3"
+  ],
+  "images": []
+ },
+ {
+  "n": 26,
+  "title": "Example 2 (UC and URB)",
+  "text": [
+   "Example 2 (UC and URB)",
+   "m1                     m2   m3                      m4",
+   "p1",
+   "m1                     m2",
+   "p2",
+   "m1                    m2   m3                      m4",
+   "p3",
+   "m1                    m2   m3                      m4",
+   "p4",
+   "Consensus 1   Delivery 1   Consensus 2   Delivery 2   Consensus 3   Delivery 3"
+  ],
+  "images": []
+ },
+ {
+  "n": 27,
+  "title": "Uniform Consensus (UC) and",
+  "text": [
+   "Uniform Consensus (UC) and",
+   "Uniform Reliable Broadcast (URB)",
+   "Assuming both Consensus and Reliable Broadcast uniform we",
+   "have",
+   "TO (UA, SUTO)",
+   "Proof.",
+   "◦ Due to URB all the processes (even the faults) deliver the same set of",
+   "messages",
+   "◦ The unordered buffer contains the same set of messages for each process",
+   "◦ All the processes will deliver the same set of messages (UA)",
+   "◦ Due to UC, all processes (even the faults) decide for the same list of",
+   "messages",
+   "◦ Messages are sorted by a deterministic rule",
+   "◦ All processes will deliver the messages in the same order"
+  ],
+  "images": []
+ },
+ {
+  "n": 28,
+  "title": "Example (NUC and URB)",
+  "text": [
+   "Example (NUC and URB)",
+   "m1                       m3                         m2 m4",
+   "p1",
+   "m1            m2   m3",
+   "p2",
+   "m1                       m3                         m2   m4",
+   "p3",
+   "m1                       m3                         m2   m4",
+   "p4",
+   "Consensus 1   Delivery 1   Consensus 2   Delivery 2   Consensus 3   Delivery 3"
+  ],
+  "images": []
+ },
+ {
+  "n": 29,
+  "title": "Non Uniform Consensus (NUC) and",
+  "text": [
+   "Non Uniform Consensus (NUC) and",
+   "Uniform Reliable Broadcast (URB)",
+   "Assuming both Consensus and Reliable Broadcast uniform we have",
+   "TO (UA, WNUTO)",
+   "Proof.",
+   "◦ Due to URB all the processes (even the faults) deliver the same set of",
+   "messages",
+   "◦ The unordered buffer contains the same set of messages for each process",
+   "◦ All the processes will deliver the same set of messages (UA)",
+   "◦ Due to NUC, all correct processes decide for the same list of messages",
+   "◦ Faulty processes can decide differently",
+   "◦ All correct processes will deliver the messages in the same order",
+   "◦ Faulty processes will deliver, just before a crash, a different sequence of messages"
+  ],
+  "images": []
+ },
+ {
+  "n": 30,
+  "title": "Example (NUC and NURB)",
+  "text": [
+   "Example (NUC and NURB)",
+   "m1                            m4                    m3                   m5",
+   "p1",
+   "m1           m2 m3 m4",
+   "p2",
+   "m1                          m4                     m3                   m5",
+   "p3",
+   "m1                          m4                     m3                   m5",
+   "p4",
+   "Consensus 1 Delivery 1   Consensus 2   Delivery 2 Consensus 3 Delivery 3 Consensus 4 Delivery 4"
+  ],
+  "images": []
+ },
+ {
+  "n": 31,
+  "title": "Non Uniform Consensus (NUC) and",
+  "text": [
+   "Non Uniform Consensus (NUC) and",
+   "Non Uniform Reliable Broadcast (NURB)",
+   "Assuming both Consensus and Reliable Broadcast uniform we have",
+   "TO (NUA, WNUTO)",
+   "Proof.",
+   "◦ Due to NURB correct processes deliver the same set of messages",
+   "◦ Faulty processes can deliver other messages",
+   "◦ Only correct processes will deliver the same set of messages (NUA)",
+   "◦ Due to NUC, all correct processes decide for the same list of messages",
+   "◦ Faulty processes can decide differently",
+   "◦ All correct processes will deliver the messages in the same order",
+   "◦ Faulty processes will deliver, just before a crash, a different sequence of messages"
+  ],
+  "images": []
+ },
+ {
+  "n": 32,
+  "title": "Consensus",
+  "text": [
+   "Consensus",
+   "Uniform         Non Uniform",
+   "Reliable",
+   "Broadcast",
+   "Uniform          UA SUTO          UA WNUTO",
+   "Non                              NUA WNUTO",
+   "Uniform",
+   "Exercice",
+   "Which specification is satisfied assuming UC and NURB?"
+  ],
+  "images": []
+ },
+ {
+  "n": 33,
+  "title": "Exercice",
+  "text": [
+   "Exercice",
+   "Consider the run depicted in the figure:",
+   "1.Which type of total ordering is satisfied by the run? Specify both the agreement and the ordering properties.",
+   "2.Modify the run in order to satisfy TO(UA, WUTO) but not TO (UA SUTO)",
+   "3.Modify the run in order to satisfy TO(NUA, WNUTO) but not TO(NUA, WUTO)"
+  ],
+  "images": [
+   {
+    "file": "img-033-124.png",
+    "w": 377,
+    "h": 211
+   }
+  ]
+ },
+ {
+  "n": 34,
+  "title": "References",
+  "text": [
+   "References",
+   "C. Cachin, R. Guerraoui and L. Rodrigues. Introduction to Reliable and Secure",
+   "Distributed Programming, Springer, 2011",
+   "◦ Chapter 6 – Section 6.1",
+   "Stefano Cimmino, Carlo Marchetti, Roberto Baldoni ”A Guided Tour on Total",
+   "Order Specifications” WORDS Fall 2003: 187-194"
+  ],
+  "images": []
+ }
+]

@@ -1,0 +1,3332 @@
+[
+ {
+  "slide": 1,
+  "title": "Consensus",
+  "images": [],
+  "text": [
+   "Consensus",
+   "Andrea Vitaletti",
+   "vitaletti@diag.uniroma1.it"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 2,
+  "title": "What is blockchain?",
+  "images": [],
+  "text": [
+   "What is blockchain?",
+   "A distributed ledger that can record transactions in an immutable,  verifiable and permanent way",
+   "What transactions are recorded and in which order (CONSENSUS)?",
+   "permissioned",
+   "permissionless",
+   "Who can read the transaction written in chain or make new proposals?",
+   "private",
+   "public",
+   "DIFFICULT: from trust to consensus",
+   "EASY*",
+   "atomic events supported by the protocol",
+   "* Research area with effective and efficient solutions for the DLT field"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 3,
+  "title": "DELAY",
+  "images": [
+   {
+    "file": "s003_k1.png",
+    "w": 300,
+    "h": 168,
+    "bytes": 83890
+   },
+   {
+    "file": "s003_k2.png",
+    "w": 317,
+    "h": 159,
+    "bytes": 7681
+   },
+   {
+    "file": "s003_k3.png",
+    "w": 317,
+    "h": 159,
+    "bytes": 51771
+   }
+  ],
+  "text": [
+   "DELAY",
+   "INFORMATION",
+   "ASYMMETRY",
+   "CONSENSUS"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 4,
+  "title": "Technologies of a Blockchain",
+  "images": [
+   {
+    "file": "s004_k1.png",
+    "w": 980,
+    "h": 980,
+    "bytes": 119843
+   },
+   {
+    "file": "s004_k2.png",
+    "w": 200,
+    "h": 200,
+    "bytes": 4432
+   },
+   {
+    "file": "s004_k3.png",
+    "w": 200,
+    "h": 200,
+    "bytes": 4875
+   },
+   {
+    "file": "s004_k4.png",
+    "w": 512,
+    "h": 512,
+    "bytes": 30341
+   },
+   {
+    "file": "s004_k5.png",
+    "w": 980,
+    "h": 980,
+    "bytes": 126636
+   },
+   {
+    "file": "s004_k6.png",
+    "w": 512,
+    "h": 512,
+    "bytes": 27292
+   }
+  ],
+  "text": [
+   "Technologies of a Blockchain",
+   "Asymmetric Encryption",
+   "Hash Functions",
+   "Merkle Trees",
+   "Key-value Databases",
+   "P2P communication protocols",
+   "Consensus"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 5,
+  "title": "Before: Keep It Simple",
+  "images": [
+   {
+    "file": "s005_k1.png",
+    "w": 675,
+    "h": 280,
+    "bytes": 77761
+   }
+  ],
+  "text": [
+   "Before: Keep It Simple",
+   "ASSUMPTION:",
+   "There is a deus-ex-machina that solves all the complexity due to decentralization and let everybody knows immediately what pending facts are included into the next block, namely we have a free solution to consensus"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 6,
+  "title": "References",
+  "images": [],
+  "text": [
+   "[1]http://www.distributedsystemscourse.com/",
+   "[2]https://medium.com/s/story/lets-take-a-crack-at-understanding-distributed-consensus-dad23d0dc95",
+   "[3]https://www.youtube.com/watch?v=naNyQIIUTaE",
+   "[4] https://cnitarot.github.io/courses/ds_Fall_2020/consensus.pdf",
+   "[5] http://elaineshi.com/docs/blockchain-book.pdf",
+   "[6] https://decentralizedthoughts.github.io/start-here/",
+   "[7] http://www.cs.yale.edu/homes/aspnes/classes/465/notes.pdf",
+   "References"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 7,
+  "title": "Distributed",
+  "images": [
+   {
+    "file": "s007_k1.png",
+    "w": 556,
+    "h": 400,
+    "bytes": 117246
+   },
+   {
+    "file": "s007_k2.png",
+    "w": 1000,
+    "h": 667,
+    "bytes": 778240
+   }
+  ],
+  "text": [
+   "Distributed",
+   "Source: https://www.weetech.de/en/news-info/tester-abc/distributed-system-1/",
+   "inspired by [1]",
+   "Both distributed, but quite different \u2026 Why?"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 8,
+  "title": "Some relevant questions",
+  "images": [
+   {
+    "file": "s008_k1.png",
+    "w": 556,
+    "h": 400,
+    "bytes": 117246
+   },
+   {
+    "file": "s008_k2.png",
+    "w": 1000,
+    "h": 667,
+    "bytes": 778240
+   }
+  ],
+  "text": [
+   "Some relevant questions",
+   "Are nodes known in advance?",
+   "Are nodes always active?",
+   "Can I guarantee messages arrive?",
+   "After how much time?",
+   "Can I guarantee message integrity?",
+   "Can I guarantee the origin of a message?",
+   "Can I order messages?",
+   "Can I expect malicious behaviors?",
+   "\u2026"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 9,
+  "title": "A simple model: graph",
+  "images": [
+   {
+    "file": "s009_k1.png",
+    "w": 556,
+    "h": 400,
+    "bytes": 117246
+   },
+   {
+    "file": "s009_k2.png",
+    "w": 1000,
+    "h": 667,
+    "bytes": 778240
+   }
+  ],
+  "text": [
+   "A simple model: graph",
+   "nodes process messages exchanged over links"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 10,
+  "title": "Concurrency and lack of a global clock",
+  "images": [
+   {
+    "file": "s010_k1.png",
+    "w": 875,
+    "h": 750,
+    "bytes": 102763
+   }
+  ],
+  "text": [
+   "Concurrency and lack of a global clock",
+   "time and order of events are fundamental obstacles in a system of distributed computers that are spatially separated.",
+   "Lamport, L (1978). Time, Clocks and Ordering of Events in a Distributed System",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 11,
+  "title": "Failures",
+  "images": [],
+  "text": [
+   "Failures",
+   "links are reliable, otherwise there is no way to achieve consensus (e.g. TCP fairly reliable!)",
+   "Nodes are not:",
+   "Crash-fail: The node stops working without warning (e.g., the computer crashes).",
+   "Byzantine: The node behaves arbitrarily.",
+   "irrelevant in controlled environments (e.g., Google or Amazon data centers) where there is presumably no malicious behavior.",
+   "Occur in what\u2019s known as an \u201cadversarial context.\u201d Basically, when a decentralized set of independent actors serve as nodes in the network, these actors may choose to act in a \u201cByzantine\u201d manner: maliciously choose to alter, block, or not send messages at all",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 12,
+  "title": "It\u2019s time to remove the simplistic assumption! Let\u2019s talk about consensus",
+  "images": [
+   {
+    "file": "s012_k1.png",
+    "w": 700,
+    "h": 370,
+    "bytes": 45721
+   },
+   {
+    "file": "s012_k2.png",
+    "w": 1760,
+    "h": 840,
+    "bytes": 1549989
+   },
+   {
+    "file": "s012_k3.png",
+    "w": 801,
+    "h": 247,
+    "bytes": 54812
+   }
+  ],
+  "text": [
+   "It\u2019s time to remove the simplistic assumption!",
+   "Let\u2019s talk about consensus"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 13,
+  "title": "Message passing",
+  "images": [],
+  "text": [
+   "Message passing",
+   "1) Synchronous",
+   "Messages will be delivered within some fixed, known amount of time",
+   "the protocol knows a fixed upper bound on how long a message will take to reach its destination",
+   "Protocols can be organized in rounds",
+   "In real-world, distributed system can crash or go offline and messages can be dropped, duplicated, delayed, or received out of order.",
+   "2) Asynchronous",
+   "There is no upper bound on the amount of time nodes may take to receive, process and respond to an incoming message",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 14,
+  "title": "In its essence",
+  "images": [
+   {
+    "file": "s014_k1.png",
+    "w": 972,
+    "h": 972,
+    "bytes": 650326
+   }
+  ],
+  "text": [
+   "In its essence",
+   "You don\u2019t know if some components of a decentralized system are behaving correctly or not, but you want to achieve consensus (i.e. share a common view of what you have to do) among correctly behaving components such that:",
+   "Agreement: All non-faulty nodes decide on the same output value.",
+   "Termination: All non-faulty nodes eventually decide on some output value.",
+   "Validity: The value that has been decided must have been proposed by some node",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 15,
+  "title": "A step back: no failures, synchronous communications",
+  "images": [],
+  "text": [
+   "A step back: no failures, synchronous communications",
+   "Assumptions:",
+   "No failures",
+   "Synchronous communications",
+   "Protocol: send your local view to all nodes",
+   "Consensus: apply any deterministic function of the observed values to decide a value(e.g. the minimum value)",
+   "In a single round, all nodes receive the values proposed by the other nodes \u2192 they all have the same picture"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 16,
+  "title": "Crash failures, synchronous communications",
+  "images": [],
+  "text": [
+   "Crash failures, synchronous communications",
+   "Assumptions:",
+   "Any process can crash and once crashed does not recover",
+   "At most f processes can crash",
+   "Synchronous communications",
+   "Protocol: send your local view to all nodes",
+   "Consensus: After f+1 rounds, all non-faulty nodes have the same picture and can achieve consensus"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 17,
+  "title": "Intuition",
+  "images": [],
+  "text": [
+   "Intuition",
+   "If a process p crashes in a round, then any subset of the messages sent by p in this round can be lost",
+   "Key: all processes must be sure that all processes that did not crashed have the same information (i.e. same picture)",
+   "Worst case: A process fail in each round, after sending its value to another process",
+   "f+1 rounds are sufficient if at most f failures occur.",
+   "rounds",
+   "p1",
+   "p2",
+   "p3",
+   "p4",
+   "1",
+   "1",
+   "1",
+   "0",
+   "p1",
+   "p2",
+   "p3",
+   "p4",
+   "1,0,1,1",
+   "1, ,1,1",
+   "1, ,1,1",
+   "0",
+   "p1",
+   "p2",
+   "p3",
+   "p4",
+   "1,0,1,1",
+   "1,0,1,1",
+   "1,0,1,1",
+   "0",
+   "p2 crashes after it sent",
+   "its value to p1, but before",
+   "sending it to p2 and p3"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 18,
+  "title": "A general consensus algorithm",
+  "images": [],
+  "text": [
+   "A general consensus algorithm",
+   "Step 1: Elect",
+   "Nodes elect a leader among themselves to propose the next valid output value.",
+   "Step 2: Vote",
+   "The non-faulty nodes listen to the leader proposal and validate it, and propose it as the next valid value.",
+   "Step 3: Decide",
+   "The non-faulty nodes must come to a consensus on a single correct output value.",
+   "If the proposal is validated by a threshold number of non-faulty nodes, it is the value on which the consensus is achieved.",
+   "Otherwise, the steps start over.",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 19,
+  "title": "Consensus in Asynchronous systems: Fischer, Lynch, and Paterson (aka FLP) impossibility",
+  "images": [
+   {
+    "file": "s019_k1.png",
+    "w": 519,
+    "h": 827,
+    "bytes": 161820
+   }
+  ],
+  "text": [
+   "Consensus in Asynchronous systems: Fischer, Lynch, and Paterson (aka FLP) impossibility",
+   "Even a single faulty process makes it impossible to reach consensus among deterministic asynchronous processes.",
+   "inspired by [1]",
+   "Non termination",
+   "https://www.the-paper-trail.org/post/2008-08-13-a-brief-tour-of-flp-impossibility/"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 20,
+  "title": "FLP Main Result",
+  "images": [
+   {
+    "file": "s020_k1.png",
+    "w": 643,
+    "h": 129,
+    "bytes": 26450
+   },
+   {
+    "file": "s020_k2.png",
+    "w": 643,
+    "h": 101,
+    "bytes": 29988
+   }
+  ],
+  "text": [
+   "FLP Main Result",
+   "sender",
+   "sender",
+   "receiver",
+   "UNBOUNDED",
+   "MESSAGE",
+   "DELAY",
+   "NODE",
+   "FAILURE",
+   "CASE 1",
+   "CASE 2",
+   "The receiver cannot",
+   "discriminate between",
+   "CASE 1 and CASE 2"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 21,
+  "title": "Circumvent FLP",
+  "images": [
+   {
+    "file": "s021_k1.png",
+    "w": 653,
+    "h": 637,
+    "bytes": 61621
+   },
+   {
+    "file": "s021_k2.png",
+    "w": 643,
+    "h": 101,
+    "bytes": 29988
+   }
+  ],
+  "text": [
+   "Circumvent FLP",
+   "Timeouts \u2190 failure detector!",
+   "Non-determinism \u2190",
+   "Partial Synchronous",
+   "There is a bound, but it is unknown",
+   "Bound is known and holds after T",
+   "Strong Primitives",
+   "shared-memory",
+   "https://arxiv.org/pdf/cs/0209014.pdf",
+   "\u2190 \u201c.. Initial configuration \u2026\u201d",
+   "Ben-Or\u2019s protocol: Designed for a message-passing system, it tolerates t < n/2 crash failures, and requires",
+   "exponential expected time to converge in the worst case",
+   "https://dl.acm.org/doi/10.1145/800221.806707"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 22,
+  "title": "Circumvent FLP: Timeouts",
+  "images": [],
+  "text": [
+   "Circumvent FLP: Timeouts",
+   "If no progress is being made on deciding the next value, wait a timeout, then start the steps all over again.",
+   "Paxos and Raft protocol approach",
+   "Simple majority",
+   "Processes can not act maliciously and lie (i.e Byzantine)  \u2192 ok in permissioned blockchain",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 23,
+  "title": "So far \u2026",
+  "images": [],
+  "text": [
+   "So far \u2026",
+   "Considered only crash failures",
+   "Processes can not act maliciously and lie (i.e Byzantine)",
+   "In synchronous systems we have a f+1 rounds consensus algorithm that can tolerate f failures, f < n",
+   "In asynchronous systems",
+   "we can not solve consensus",
+   "\u2026 unless we change some assumptions"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 24,
+  "title": "Byzantine Consensus: modelling arbitrary failures and attacks",
+  "images": [
+   {
+    "file": "s024_k1.png",
+    "w": 802,
+    "h": 361,
+    "bytes": 275212
+   }
+  ],
+  "text": [
+   "https://uploads-ssl.webflow.com/5e66e90e634a5b6ad3051b0a/5f99f4d251843a4acb0b6729_byzantine-generals-problem.jpg",
+   "Byzantine Consensus: modelling arbitrary failures and attacks"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 25,
+  "title": "",
+  "images": [
+   {
+    "file": "s025_k1.png",
+    "w": 726,
+    "h": 376,
+    "bytes": 110380
+   },
+   {
+    "file": "s025_k2.png",
+    "w": 626,
+    "h": 20,
+    "bytes": 8259
+   },
+   {
+    "file": "s025_k3.png",
+    "w": 725,
+    "h": 131,
+    "bytes": 36530
+   },
+   {
+    "file": "s025_k4.png",
+    "w": 735,
+    "h": 698,
+    "bytes": 82703
+   },
+   {
+    "file": "s025_k5.png",
+    "w": 571,
+    "h": 600,
+    "bytes": 175238
+   },
+   {
+    "file": "s025_k9.png",
+    "w": 86,
+    "h": 86,
+    "bytes": 9308
+   }
+  ],
+  "text": [
+   "hp:point-to-point",
+   "synchronous",
+   "inspired by [2]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 26,
+  "title": "",
+  "images": [],
+  "text": [
+   "How many traitors are tolerable?",
+   "LEMMA: there is no solution with fewer than 3m+1 generals to cope with m traitors.",
+   "https://youtu.be/_e4wNoTV3Gw",
+   "inspired by [2]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 27,
+  "title": "",
+  "images": [
+   {
+    "file": "s027_k1.png",
+    "w": 571,
+    "h": 600,
+    "bytes": 175238
+   },
+   {
+    "file": "s027_k11.png",
+    "w": 86,
+    "h": 86,
+    "bytes": 9308
+   }
+  ],
+  "text": [
+   "SIMULATION",
+   "Proof Intuition",
+   "m",
+   "m",
+   "m",
+   "Assume a solution  exists \u2192 There is a correct Byzantine agreement protocol  that works for 3m generals (i.e. <3m+1) with m traitors",
+   "Group Generals",
+   "Simulate each group as a single general",
+   "This will bring to a contradiction of the base case 3 generals 1 traitor"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 28,
+  "title": "",
+  "images": [],
+  "text": [
+   "\u201cthe problem is solvable if and only if more than two thirds of the generals are loyal\u201d",
+   "inspired by [2]",
+   "A solution exists if there are at least 3m+1 generals to cope with m traitors"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 29,
+  "title": "",
+  "images": [
+   {
+    "file": "s029_k1.png",
+    "w": 571,
+    "h": 600,
+    "bytes": 175238
+   },
+   {
+    "file": "s029_k5.png",
+    "w": 83,
+    "h": 36,
+    "bytes": 1535
+   },
+   {
+    "file": "s029_k6.png",
+    "w": 492,
+    "h": 79,
+    "bytes": 20380
+   }
+  ],
+  "text": [
+   "Solution (by induction)",
+   "Oral Messages OM(m): solution to  BGP if \u2264m traitors",
+   "No traitors OM(0)",
+   "attack",
+   "attack",
+   "OM(0)",
+   "C sends the command",
+   "L execute",
+   "m traitors",
+   "inspired by [2]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 30,
+  "title": "",
+  "images": [
+   {
+    "file": "s030_k1.png",
+    "w": 571,
+    "h": 600,
+    "bytes": 175238
+   }
+  ],
+  "text": [
+   "Solution (by induction)",
+   "attack",
+   "attack",
+   "OM(m), m>0",
+   "C sends the command",
+   "L",
+   "Record the command",
+   "Use OM(m-1) to inform the others",
+   "vote by majority",
+   "attack",
+   "attack",
+   "attack",
+   "attack",
+   "attack",
+   "attack",
+   "attack",
+   "attack",
+   "attack",
+   "attack",
+   "attack",
+   "attack",
+   "attack",
+   "inspired by [2]",
+   "all loyal obey the same order, which is the one given by the loyal commander"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 31,
+  "title": "",
+  "images": [
+   {
+    "file": "s031_k1.png",
+    "w": 571,
+    "h": 600,
+    "bytes": 175238
+   },
+   {
+    "file": "s031_k4.png",
+    "w": 86,
+    "h": 86,
+    "bytes": 9308
+   }
+  ],
+  "text": [
+   "Solution (by induction)",
+   "retreat",
+   "attack",
+   "attack",
+   "attack",
+   "attack",
+   "retreat",
+   "attack",
+   "attack",
+   "retreat",
+   "attack",
+   "attack",
+   "retreat",
+   "attack",
+   "attack",
+   "attack",
+   "OM(m), m>0",
+   "C sends the command",
+   "L",
+   "Record the command",
+   "Use OM(m-1) to inform the others",
+   "vote by majority",
+   "inspired by [2]",
+   "all loyal obey the same order"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 32,
+  "title": "",
+  "images": [
+   {
+    "file": "s032_k1.png",
+    "w": 571,
+    "h": 600,
+    "bytes": 175238
+   },
+   {
+    "file": "s032_k4.png",
+    "w": 86,
+    "h": 86,
+    "bytes": 9308
+   }
+  ],
+  "text": [
+   "attack",
+   "attack",
+   "attack",
+   "attack",
+   "attack",
+   "???",
+   "attack",
+   "attack",
+   "???",
+   "???",
+   "???",
+   "???",
+   "attack",
+   "attack",
+   "???",
+   "OM(m), m>0",
+   "C sends the command",
+   "L",
+   "Record the command",
+   "Use OM(m-1) to inform the others",
+   "vote by majority",
+   "Soluzione (by induction)",
+   "inspired by [2]",
+   "all loyal obey the same order, which is the one given by the loyal commander"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 33,
+  "title": "UNPRACTICAL",
+  "images": [
+   {
+    "file": "s033_k1.png",
+    "w": 650,
+    "h": 408,
+    "bytes": 91876
+   }
+  ],
+  "text": [
+   "Slow: # of messages \u2192 Keep n,m small",
+   "m (traitors)",
+   "# messages",
+   "0",
+   "n (one for each lieutenants)",
+   "1",
+   "n^2",
+   "2",
+   "n^3",
+   "3",
+   "n^4",
+   "...",
+   "...",
+   "UNPRACTICAL",
+   "O(n^m)<-- (n-1)(n-2)..(n-m)",
+   "Player fix and known in advance \u2192 acceptable in permissioned blockchain",
+   "Synchronous",
+   "inspired by [2]",
+   "https://homepage.cs.uiowa.edu/~ghosh/11-11-04.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 34,
+  "title": "Oral messages + signature",
+  "images": [],
+  "text": [
+   "Oral messages + signature",
+   "Point-to-point message, such that :",
+   "A1. Every message that is sent is delivered correctly.",
+   "A2. The receiver of a message knows who sent it.",
+   "A3. The absence of a message can be detected",
+   "A4. (a) A loyal general's signature cannot be forged, and any alteration of the contents of his signed messages can be detected. (b) Anyone can verify the authenticity of a general's signature.",
+   "Note that we make no assumptions about a traitorous general's signature. In particular, we allow his signature to be forged by another traitor, there by permitting collusion among the traitors"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 35,
+  "title": "Oral messages + signature",
+  "images": [],
+  "text": [
+   "Oral messages + signature",
+   "A three-general solution does exist.",
+   "Signature list:",
+   "m:1 \u2192 m signed by 1",
+   "m:1:2 \u2192 m:1 signed by 2",
+   "1",
+   "2",
+   "3",
+   "m:1",
+   "m:1:2",
+   "m:1:2:3",
+   "1",
+   "2",
+   "3",
+   "attack:1",
+   "retreat:1",
+   "attack:1:3",
+   "retreat:1:2",
+   "1",
+   "2",
+   "3",
+   "attack:1",
+   "attack:1",
+   "attack:1:2",
+   "retreat:1:3",
+   "DISCARD!",
+   "The loyal lieutenants achieve consensus applying some choice function on the set of values"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 36,
+  "title": "PBFT Practical (i.e. asynchronous) BFT \u2026 still scalability issues!",
+  "images": [
+   {
+    "file": "s036_k1.png",
+    "w": 1240,
+    "h": 570,
+    "bytes": 185324
+   }
+  ],
+  "text": [
+   "PBFT Practical (i.e. asynchronous) BFT \u2026 still scalability issues!",
+   "https://coredevs.medium.com/an-introduction-to-pbft-consensus-algorithm-11cbd90aaec#:~:text=Overview,(such%20as%20falsifying%20information).",
+   "inspired by [1]",
+   "all messages are cryptographically signed by the sender and these signatures cannot be subverted by the adversary",
+   "the sender keeps transmitting the message until it is received by the destination",
+   "O(N^2)"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 37,
+  "title": "A long story",
+  "images": [
+   {
+    "file": "s037_k1.png",
+    "w": 850,
+    "h": 511,
+    "bytes": 694030
+   }
+  ],
+  "text": [
+   "A long story",
+   "https://www.usenix.org/conference/nsdi24/presentation/amiri",
+   "https://salemal.medium.com/a-paper-review-the-bedrock-of-bft-a-unified-platform-for-bft-protocol-design-and-implementation-4a9fc7854866"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 38,
+  "title": "",
+  "images": [],
+  "text": [
+   "Intuition \u2026. if we can limit consensus to a set of nodes with a bound of the number of malicious nodes"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 39,
+  "title": "So far \u2026",
+  "images": [],
+  "text": [
+   "So far \u2026",
+   "Protocol complexity is mostly due to:",
+   "knowledge of every node in the network \u2026 they cannot join and leave at any time",
+   "ont-to-one communication* \u2026 every node communicating with every other node (i.e., quadratic communication overhead).",
+   "It doesn\u2019t scale well and doesn\u2019t work in open, permissionless systems where anyone can join and leave the network at any time.",
+   "Furthermore",
+   "Finality is the guarantee that a transaction cannot be reversed",
+   "deterministic finality",
+   "one-machine one vote \u2192 does not deal with virtualization \u2192 unlimited machines for an attacker",
+   "inspired by [1,2]",
+   "* not in PBFT evolution"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 40,
+  "title": "What is consensus in blockchain?",
+  "images": [
+   {
+    "file": "s040_k1.png",
+    "w": 1122,
+    "h": 408,
+    "bytes": 49999
+   }
+  ],
+  "text": [
+   "What is consensus in blockchain?",
+   "An agreement among the peers on the order of events  (i.e. consensus)",
+   "The goal of consensus is to have the same exact copy of the blockchain in each node",
+   "How to add a block:",
+   "A node leader (i.e. commander) proposes a block as a candidate to be the next block  in the blockchain",
+   "The other peers ( i.e. lieutenant) reach consensus on the proposed block",
+   "https://medium.com/cryptronics/proof-of-work-is-not-a-consensus-protocol-understanding-the-basics-of-blockchain-consensus-30aac7e845c8"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 41,
+  "title": "Why not a random election",
+  "images": [
+   {
+    "file": "s041_k1.png",
+    "w": 937,
+    "h": 472,
+    "bytes": 319263
+   },
+   {
+    "file": "s041_k2.png",
+    "w": 1200,
+    "h": 769,
+    "bytes": 138306
+   }
+  ],
+  "text": [
+   "Why not a random election",
+   "Impersonate more nodes is easy and cheap \u2192 sybil attack",
+   "Increase probability of winning \u2192 unfair"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 42,
+  "title": "Simplest consensus algorithm",
+  "images": [],
+  "text": [
+   "Simplest consensus algorithm",
+   "node1",
+   "node2",
+   "node3",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 43,
+  "title": "Simplest",
+  "images": [],
+  "text": [
+   "Simplest",
+   "node1",
+   "node2",
+   "node3",
+   "NOVELTY: Gossiping",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 44,
+  "title": "Simplest",
+  "images": [],
+  "text": [
+   "Simplest",
+   "node1",
+   "node2",
+   "node3",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 45,
+  "title": "Simplest",
+  "images": [],
+  "text": [
+   "Simplest",
+   "node1",
+   "node2",
+   "node3",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 46,
+  "title": "Works if a single node make the proposal",
+  "images": [],
+  "text": [
+   "Works if a single node make the proposal",
+   "node1",
+   "node2",
+   "node3",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 47,
+  "title": "If \u201csimultaneous\u201d proposals \u2192 fork!",
+  "images": [],
+  "text": [
+   "If \u201csimultaneous\u201d proposals \u2192 fork!",
+   "node1",
+   "node2",
+   "node3",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 48,
+  "title": "If \u201csimultaneous\u201d proposals \u2192 fork!",
+  "images": [],
+  "text": [
+   "node1",
+   "node2",
+   "node3",
+   "inspired by [1]",
+   "If \u201csimultaneous\u201d proposals \u2192 fork!"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 49,
+  "title": "fork resolution",
+  "images": [],
+  "text": [
+   "fork resolution",
+   "node1",
+   "node2",
+   "node3",
+   "Fork resolution",
+   "pick the longest branch"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 50,
+  "title": "fork resolution",
+  "images": [],
+  "text": [
+   "fork resolution",
+   "node1",
+   "node2",
+   "node3",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 51,
+  "title": "fork resolution",
+  "images": [],
+  "text": [
+   "fork resolution",
+   "node1",
+   "node2",
+   "node3",
+   "Only the longest branch keep growing, the shortest is abandoned",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 52,
+  "title": "",
+  "images": [],
+  "text": [
+   "Instead of every node agreeing on a value, all the nodes agree on the probability of the value being correct.",
+   "We\u2019re growing the longest chain, and each new block lowers the probability of a malicious nodes trying to build another valid chain.",
+   "The consensus can in principle \u201cchange\u201d over time",
+   "inspired by [1]",
+   "WIRED!"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 53,
+  "title": "However",
+  "images": [],
+  "text": [
+   "However",
+   "To reach consensus on the longest branch we need to be informed before the situation will possibly change",
+   "If the network is slow a node can become aware of the longest branch when it is no longer the longest (at least locally from its point of view) and consequently I will not agree and reach the consensus",
+   "A node can add blocks much faster than learning from other blocks \u2192 new forks",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 54,
+  "title": "Solution",
+  "images": [
+   {
+    "file": "s054_k1.gif",
+    "w": 800,
+    "h": 450,
+    "bytes": 974225
+   }
+  ],
+  "text": [
+   "Solution",
+   "Slow down adding blocks",
+   "Sleep a random amount of time before adding a block \u2192 random timer i.e. give time to the network to propagate the information",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 55,
+  "title": "fork resolution: longest chain",
+  "images": [
+   {
+    "file": "s055_k1.gif",
+    "w": 800,
+    "h": 450,
+    "bytes": 974225
+   },
+   {
+    "file": "s055_k2.gif",
+    "w": 1280,
+    "h": 720,
+    "bytes": 681945
+   },
+   {
+    "file": "s055_k3.gif",
+    "w": 475,
+    "h": 273,
+    "bytes": 172119
+   }
+  ],
+  "text": [
+   "fork resolution: longest chain",
+   "node1",
+   "node2",
+   "node3",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 56,
+  "title": "fork resolution: longest chain",
+  "images": [
+   {
+    "file": "s056_k1.png",
+    "w": 298,
+    "h": 297,
+    "bytes": 13746
+   }
+  ],
+  "text": [
+   "fork resolution: longest chain",
+   "node1",
+   "node2",
+   "node3",
+   "inspired by [1]",
+   "0",
+   "4",
+   "24"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 57,
+  "title": "fork resolution: longest chain",
+  "images": [],
+  "text": [
+   "fork resolution: longest chain",
+   "node1",
+   "node2",
+   "node3",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 58,
+  "title": "How much time ? Choosing a timeout",
+  "images": [],
+  "text": [
+   "How much time ? Choosing a timeout",
+   "timer until",
+   "first timer",
+   "expires",
+   "time until",
+   "consensus on",
+   "block",
+   "Probabilistic: eventually we will reach consensus",
+   "choose timeout empirically",
+   "in Bitcoin every 2 weeks",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 59,
+  "title": "How much time ? Choosing a timeout",
+  "images": [],
+  "text": [
+   "How much time ? Choosing a timeout",
+   "complexity of the puzzle",
+   "time until",
+   "consensus on",
+   "block",
+   "Probabilistic: eventually we will reach consensus",
+   "choose timeout empirically",
+   "in Bitcoin every 2 weeks",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 60,
+  "title": "How much time ? Choosing a timeout",
+  "images": [],
+  "text": [
+   "How much time ? Choosing a timeout",
+   "timer until",
+   "first timer",
+   "expires",
+   "time until",
+   "consensus on",
+   "block",
+   "Probabilistic: eventually we will reach consensus",
+   "choose timeout empirically",
+   "in Bitcoin every 2 weeks",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 61,
+  "title": "How to adjust difficulty",
+  "images": [
+   {
+    "file": "s061_k1.png",
+    "w": 1883,
+    "h": 650,
+    "bytes": 203426
+   }
+  ],
+  "text": [
+   "How to adjust difficulty",
+   "Bitcoin adjusts mining difficulty so that one new block is found every 10 minutes on average - It ensures that new blocks are created at a consistent rate - regardless of how many miners (or how much computational power) are active.",
+   "SAMPLING:",
+   "The difficulty is adjusted every 2016 blocks  (~2 weeks) :",
+   "If the blocks were mined faster \u2192 increase difficulty",
+   "If they were mined slower \u2192 decrease difficulty",
+   "factors:",
+   "The total hash rate of the network is a key factor.",
+   "More miners typically lead to higher difficulty.",
+   "Advancements in mining technology can change difficulty levels.",
+   "Market conditions can attract more miners.",
+   "These factors contribute to the dynamic nature of mining difficulty.",
+   "https://en.bitcoin.it/wiki/Difficulty",
+   "https://mempool.space/graphs/mining/hashrate-difficulty",
+   "https://www.blockchain.com/explorer/blocks/btc/925987"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 62,
+  "title": "Network Partitions",
+  "images": [],
+  "text": [
+   "Network Partitions",
+   "node1",
+   "node2",
+   "node3",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 63,
+  "title": "Network Paritions",
+  "images": [],
+  "text": [
+   "Network Paritions",
+   "node1",
+   "node2",
+   "node3",
+   "Larger partitions grow faster (W.H.P)",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 64,
+  "title": "Network Paritions",
+  "images": [],
+  "text": [
+   "Network Paritions",
+   "node1",
+   "node2",
+   "node3",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 65,
+  "title": "What if a computer cheats",
+  "images": [],
+  "text": [
+   "What if a computer cheats",
+   "Cheats on what? \u2026 the content of the transaction",
+   "no way, validator avoid broadcasting!",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 66,
+  "title": "What if a computer cheats",
+  "images": [],
+  "text": [
+   "What if a computer cheats",
+   "Cheats on what? \u2026 the expiration of the timer!",
+   "We need a cheat resistant timer.",
+   "Solve a math problem that is",
+   "Impossible to solve quickly",
+   "Easy and fast to be verified",
+   "Proof of Work",
+   "inspired by [1]"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 67,
+  "title": "",
+  "images": [
+   {
+    "file": "s067_k1.png",
+    "w": 512,
+    "h": 512,
+    "bytes": 21923
+   },
+   {
+    "file": "s067_k2.png",
+    "w": 700,
+    "h": 370,
+    "bytes": 45721
+   }
+  ],
+  "text": [
+   "computational power is a scarce resource",
+   "Anti-economic (hard) acquire more computational power \u2192 difficult sybil attack",
+   "computational power to solve a math puzzle"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 68,
+  "title": "Leader election",
+  "images": [
+   {
+    "file": "s068_k1.png",
+    "w": 1122,
+    "h": 408,
+    "bytes": 49999
+   },
+   {
+    "file": "s068_k2.png",
+    "w": 489,
+    "h": 512,
+    "bytes": 43328
+   },
+   {
+    "file": "s068_k3.png",
+    "w": 512,
+    "h": 512,
+    "bytes": 21923
+   }
+  ],
+  "text": [
+   "Leader election",
+   "Who solves the puzzle becomes leader: it proposes the block and it communicates it to peers",
+   "https://medium.com/loom-network/understanding-blockchain-fundamentals-part-2-proof-of-work-proof-of-stake-b6ae907c7edb"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 69,
+  "title": "A nice resource",
+  "images": [
+   {
+    "file": "s069_k1.png",
+    "w": 1591,
+    "h": 818,
+    "bytes": 267333
+   },
+   {
+    "file": "s069_k2.png",
+    "w": 1200,
+    "h": 630,
+    "bytes": 67874
+   }
+  ],
+  "text": [
+   "A nice resource",
+   "https://andersbrownworth.com/blockchain/"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 70,
+  "title": "The puzzle",
+  "images": [
+   {
+    "file": "s070_k1.png",
+    "w": 512,
+    "h": 512,
+    "bytes": 21923
+   },
+   {
+    "file": "s070_k2.png",
+    "w": 1209,
+    "h": 770,
+    "bytes": 47585
+   },
+   {
+    "file": "s070_k3.png",
+    "w": 1196,
+    "h": 766,
+    "bytes": 45125
+   }
+  ],
+  "text": [
+   "The puzzle",
+   "No strategies to invert an hash function (i.e. Hard problem) \u2192 brute force",
+   "Verify (by peers) is easy if you know proof and challenge",
+   "HASH",
+   "HASH"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 71,
+  "title": "Do we trust in something?",
+  "images": [],
+  "text": [
+   "Do we trust in something?",
+   "In cryptography we trust \u2026. there are rational arguments to be convinced",
+   "There is no backdoor for hashing \u2026  nobody can invert hash faster than others",
+   "https://crypto.stackexchange.com/questions/45377/why-cant-we-reverse-hashes"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 72,
+  "title": "Can we reverse hashes?",
+  "images": [
+   {
+    "file": "s072_k1.png",
+    "w": 979,
+    "h": 213,
+    "bytes": 44720
+   },
+   {
+    "file": "s072_k2.png",
+    "w": 921,
+    "h": 734,
+    "bytes": 119067
+   }
+  ],
+  "text": [
+   "Can we reverse hashes?",
+   "https://crypto.stackexchange.com/questions/45377/why-cant-we-reverse-hashes"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 73,
+  "title": "Ipse dixit",
+  "images": [
+   {
+    "file": "s073_k1.png",
+    "w": 791,
+    "h": 203,
+    "bytes": 38176
+   },
+   {
+    "file": "s073_k2.png",
+    "w": 500,
+    "h": 369,
+    "bytes": 134662
+   }
+  ],
+  "text": [
+   "Ipse dixit",
+   "https://images.prismic.io/algorandcom/5e93c30105076be6c3439f67cc74064ac13765a1_founder-silvio.jpg?auto=compress%2Cformat"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 74,
+  "title": "Discussion",
+  "images": [],
+  "text": [
+   "Brute force",
+   "+ computational power \u2192 + probability to solve math puzzle",
+   "more than 50% (concentration) \u2192 win \u201cW.h.p.\u201d",
+   "Computational power is a scarce resource",
+   "concentration is difficult (easier in the RND toy example)",
+   "\u201cfairness\u201d in probability of solving the puzzle",
+   "Discussion"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 75,
+  "title": "Reach an agreement (i.e. consensus) on the candidate block (i.e. the proposal made by the leader who won the puzzle)",
+  "images": [],
+  "text": [
+   "Reach an agreement (i.e. consensus) on the candidate block (i.e. the proposal made by the leader who won the puzzle)",
+   "Now that a candidate block has been proposed by who won the math puzzle shall we record it in chain?",
+   "Simple rules:",
+   "The proposed block is valid (check by peers)",
+   "The longest chain win \u2192 the chain supported by the majority of the computational power of the whole network of peers"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 76,
+  "title": "BITCOIN transaction validation rules",
+  "images": [],
+  "text": [
+   "BITCOIN transaction validation rules",
+   "The transaction\u2019s syntax and data structure must be correct.",
+   "Neither lists of inputs or outputs are empty.",
+   "The transaction size in bytes is less than MAX_BLOCK_SIZE.",
+   "Each output value, as well as the total, must be within the allowed range of values (less than 21m coins, more than 0).",
+   "None of the inputs have hash=0, N=\u20131 (coinbase transactions should not be re\u2010layed).",
+   "nLockTime is less than or equal to INT_MAX.",
+   "The transaction size in bytes is greater than or equal to 100.",
+   "The number of signature operations contained in the transaction is less than the signature operation limit.",
+   "The unlocking script (scriptSig) can only push numbers on the stack, and the locking script (scriptPubkey) must match isStandard forms (this rejects \u201cnon\u2010standard\u201d transactions).",
+   "A matching transaction in the pool, or in a block in the main branch, must exist.",
+   "For each input, if the referenced output exists in any other transaction in the pool, the transaction must be rejected.",
+   "For each input, look in the main branch and the transaction pool to find the referenced output transaction. If the output transaction is missing for any input, this will be an orphan transaction. Add to the orphan transactions pool, if a matching transaction is not already in the pool.",
+   "For each input, if the referenced output transaction is a coinbase output, it must have at least COINBASE_MATURITY (100) confirmations.",
+   "For each input, the referenced output must exist and cannot already be spent.",
+   "Using the referenced output transactions to get input values, check that each input value, as well as the sum, are in the allowed range of values (less than 21m coins, more than 0).",
+   "Reject if the sum of input values is less than sum of output values.",
+   "Reject if transaction fee would be too low to get into an empty block.",
+   "The unlocking scripts for each input must validate against the corresponding output locking scripts."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 77,
+  "title": "2. The longest chain win",
+  "images": [
+   {
+    "file": "s077_k1.png",
+    "w": 1398,
+    "h": 312,
+    "bytes": 58529
+   }
+  ],
+  "text": [
+   "2. The longest chain win",
+   "longest chain \u2192 The chain supported by the majority of the computational power of the whole network of peers",
+   "Temporary Fork are possible and \u201cquite\u201d commons",
+   "https://www.mangoresearch.co/blockchain-forks-explained/"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 78,
+  "title": "51% attack",
+  "images": [
+   {
+    "file": "s078_k1.png",
+    "w": 301,
+    "h": 167,
+    "bytes": 31625
+   }
+  ],
+  "text": [
+   "51% attack",
+   "https://blog.goodaudience.com/what-is-a-51-attack-or-double-spend-attack-aa108db63474",
+   "100 BTC",
+   "try to reverse this Bitcoin transfer.",
+   "time"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 79,
+  "title": "",
+  "images": [
+   {
+    "file": "s079_k1.png",
+    "w": 1400,
+    "h": 290,
+    "bytes": 160226
+   },
+   {
+    "file": "s079_k2.png",
+    "w": 1400,
+    "h": 304,
+    "bytes": 224077
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 80,
+  "title": "",
+  "images": [
+   {
+    "file": "s080_k1.png",
+    "w": 1400,
+    "h": 263,
+    "bytes": 248147
+   },
+   {
+    "file": "s080_k2.png",
+    "w": 1400,
+    "h": 333,
+    "bytes": 302974
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 81,
+  "title": "",
+  "images": [
+   {
+    "file": "s081_k1.png",
+    "w": 1400,
+    "h": 322,
+    "bytes": 257130
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 82,
+  "title": "",
+  "images": [
+   {
+    "file": "s082_k1.png",
+    "w": 620,
+    "h": 713,
+    "bytes": 50106
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 83,
+  "title": "Why should miners participate?",
+  "images": [
+   {
+    "file": "s083_k1.png",
+    "w": 660,
+    "h": 495,
+    "bytes": 251502
+   }
+  ],
+  "text": [
+   "Why should miners participate?",
+   "Bitcoin Rewards:",
+   "all transaction fees in the block that the miner validated",
+   "Specific mining block reward of newly minted coins in the process",
+   "Bitcoins are created each time a new block is mined. The rate of block creation is adjusted every 2016 blocks to aim for a constant two week adjustment period (equivalent to 6 per hour.) The number of bitcoins generated per block is set to decrease geometrically, with a 50% reduction every 210,000 blocks, or approximately four years. The result is that the number of bitcoins in existence will not exceed slightly less than 21 million",
+   "https://www.investopedia.com/thmb/TTvPuc5LoAsj-BHAdAV5KyRcvwA=/660x0/filters:no_upscale():max_bytes(150000):strip_icc():format(webp)/BlockReward-5c1bf7cf46e0fb0001dad7cc.png",
+   "17K$",
+   "129M$",
+   "3B$",
+   "26B$"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 84,
+  "title": "",
+  "images": [
+   {
+    "file": "s084_k1.png",
+    "w": 797,
+    "h": 576,
+    "bytes": 412925
+   },
+   {
+    "file": "s084_k2.png",
+    "w": 307,
+    "h": 130,
+    "bytes": 20591
+   }
+  ],
+  "text": [
+   "A lot of work by the community, most of which apparently lost!",
+   "Only \u201cone\u201d solves the puzzle!"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 85,
+  "title": "",
+  "images": [
+   {
+    "file": "s085_k1.png",
+    "w": 796,
+    "h": 412,
+    "bytes": 83513
+   },
+   {
+    "file": "s085_k2.png",
+    "w": 800,
+    "h": 566,
+    "bytes": 194210
+   }
+  ],
+  "text": [
+   "Sustainability",
+   "https://www.agendadigitale.eu/smart-city/bitcoin-allarme-inquinamento-un-mito-ecco-perche/",
+   "https://www-agendadigitale-eu.translate.goog/infrastrutture/sostenibilita-ambientale-del-bitcoin-e-un-vero-problema-i-nodi-aperti/?_x_tr_sl=it&_x_tr_tl=en&_x_tr_hl=en&_x_tr_pto=sc"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 86,
+  "title": "",
+  "images": [
+   {
+    "file": "s086_k1.png",
+    "w": 1600,
+    "h": 758,
+    "bytes": 94440
+   }
+  ],
+  "text": [
+   "https://ccaf.io/cbeci/index"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 87,
+  "title": "",
+  "images": [
+   {
+    "file": "s087_k1.png",
+    "w": 702,
+    "h": 420,
+    "bytes": 43530
+   }
+  ],
+  "text": [
+   "Concentration of mining pools",
+   "https://www.statista.com/statistics/1200477/bitcoin-mining-by-country/"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 88,
+  "title": "https://ccaf.io/cbnsi/cbeci/mining_map",
+  "images": [
+   {
+    "file": "s088_k1.png",
+    "w": 1246,
+    "h": 718,
+    "bytes": 172354
+   }
+  ],
+  "text": [
+   "https://ccaf.io/cbnsi/cbeci/mining_map"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 89,
+  "title": "",
+  "images": [
+   {
+    "file": "s089_k1.png",
+    "w": 703,
+    "h": 390,
+    "bytes": 61607
+   }
+  ],
+  "text": [
+   "https://mempool.space/graphs/mining/pools#1y"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 90,
+  "title": "",
+  "images": [
+   {
+    "file": "s090_k1.png",
+    "w": 1080,
+    "h": 771,
+    "bytes": 740312
+   },
+   {
+    "file": "s090_k2.png",
+    "w": 1141,
+    "h": 1200,
+    "bytes": 1173827
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 91,
+  "title": "",
+  "images": [
+   {
+    "file": "s091_k1.png",
+    "w": 1600,
+    "h": 1043,
+    "bytes": 587502
+   }
+  ],
+  "text": [
+   "Scalability"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 92,
+  "title": "",
+  "images": [
+   {
+    "file": "s092_k1.png",
+    "w": 1599,
+    "h": 974,
+    "bytes": 978326
+   }
+  ],
+  "text": [
+   "Source: Seibold and Samman 2016, fig. 2"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 93,
+  "title": "What happens if no transactions are proposed for a long time? \u2026 namely, what if no blocks are added to the blockchain?",
+  "images": [],
+  "text": [
+   "What happens if no transactions are proposed for a long time?",
+   "\u2026 namely, what if no blocks are added to the blockchain?",
+   "Safety and Liveness of Bitcoin"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 94,
+  "title": "",
+  "images": [
+   {
+    "file": "s094_k1.png",
+    "w": 616,
+    "h": 783,
+    "bytes": 91860
+   },
+   {
+    "file": "s094_k2.png",
+    "w": 256,
+    "h": 256,
+    "bytes": 12209
+   }
+  ],
+  "text": [
+   "https://bitcoin.org/bitcoin.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 95,
+  "title": "Blockchain Trilemma",
+  "images": [
+   {
+    "file": "s095_k1.png",
+    "w": 1400,
+    "h": 866,
+    "bytes": 174530
+   },
+   {
+    "file": "s095_k2.png",
+    "w": 960,
+    "h": 686,
+    "bytes": 374366
+   }
+  ],
+  "text": [
+   "Blockchain Trilemma"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 96,
+  "title": "",
+  "images": [
+   {
+    "file": "s096_k1.png",
+    "w": 1605,
+    "h": 891,
+    "bytes": 392236
+   }
+  ],
+  "text": [
+   "https://images.prismic.io/algorandcom/69339ed2-4e64-453c-86df-e96cfa9e41e8_blockchain-trilemma.png?auto=compress,format",
+   "If a hacker is able to secure control of more than half of the network (51%), they are able to alter a blockchain and manipulate transactions to steal from the network. In blockchain, the more nodes, the more security."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 97,
+  "title": "",
+  "images": [
+   {
+    "file": "s097_k1.png",
+    "w": 560,
+    "h": 315,
+    "bytes": 41801
+   }
+  ],
+  "text": [
+   "A cryptographic proof",
+   "of the ownership of an asset (i.e. token)",
+   "https://www.stakeholdermap.com/what-is-a-stake.jpg"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 98,
+  "title": "PoS Key concepts",
+  "images": [],
+  "text": [
+   "PoS Key concepts",
+   "Accumulation of stake if difficult (similarly to accumulation of computational power)",
+   "Owning a majority of the stake is very difficult",
+   "If you invest in a system your rationale interest is that the system works properly"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 99,
+  "title": "",
+  "images": [
+   {
+    "file": "s099_k1.png",
+    "w": 2048,
+    "h": 1639,
+    "bytes": 366225
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 100,
+  "title": "",
+  "images": [
+   {
+    "file": "s100_k1.png",
+    "w": 634,
+    "h": 609,
+    "bytes": 87552
+   }
+  ],
+  "text": [
+   "POW",
+   "POS",
+   "https://www.slickcharts.com/currency"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 101,
+  "title": "",
+  "images": [
+   {
+    "file": "s101_k1.png",
+    "w": 2048,
+    "h": 1159,
+    "bytes": 371746
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 102,
+  "title": "Beacon Chain: Slots and Epochs",
+  "images": [
+   {
+    "file": "s102_k1.png",
+    "w": 679,
+    "h": 190,
+    "bytes": 12435
+   }
+  ],
+  "text": [
+   "https://ethos.dev/beacon-chain",
+   "Beacon Chain: Slots and Epochs",
+   "https://medium.a41.io/an-introduction-to-the-pos-ethereum-architecture-3f676cfe69a1",
+   "12sec",
+   "6.4min",
+   "At regime a block every 12s \u2026 slots can be empty"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 103,
+  "title": "Roles: POW Miners \u2192 PoS Validators",
+  "images": [
+   {
+    "file": "s103_k1.png",
+    "w": 680,
+    "h": 400,
+    "bytes": 42742
+   }
+  ],
+  "text": [
+   "Roles: POW Miners \u2192 PoS Validators",
+   "An attestation is a validator vote, weighted by the validator balance.",
+   "Each validator has a maximum balance of 32 ETH, but stakers can stake all their ETH.  For every 32 ETH staked, one validator is activated."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 104,
+  "title": "Committees",
+  "images": [
+   {
+    "file": "s104_k1.png",
+    "w": 520,
+    "h": 479,
+    "bytes": 40304
+   },
+   {
+    "file": "s104_k2.png",
+    "w": 679,
+    "h": 190,
+    "bytes": 12435
+   }
+  ],
+  "text": [
+   "https://ethos.dev/beacon-chain",
+   "Committees",
+   "For security, each slot has committees of at least 128 validators.  An attacker has less than a one in a trillion probability of controlling \u2154 of a committee stake.",
+   "Pseudo Random process to select the committee members."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 105,
+  "title": "Randomness",
+  "images": [
+   {
+    "file": "s105_k1.png",
+    "w": 622,
+    "h": 742,
+    "bytes": 27324
+   }
+  ],
+  "text": [
+   "Randomness",
+   "RANDAO is a mechanism for generating \"reasonably random\" numbers in a decentralized way.",
+   "The core idea behind RANDAO is to have a large group of people come together to generate a random number, instead of simply trusting one person to do it on everyone's behalf.",
+   "https://eth2.incessant.ink/book/06__building-blocks/02__randomness.html",
+   "RND3",
+   "RND1",
+   "RND2",
+   "RND4",
+   "mix(RND1, .., RNDn)",
+   "A Review Of Random Number Generators (RNG) On Blockchain"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 106,
+  "title": "From Pow to PoS",
+  "images": [
+   {
+    "file": "s106_k1.png",
+    "w": 256,
+    "h": 256,
+    "bytes": 12209
+   }
+  ],
+  "text": [
+   "From Pow to PoS",
+   "https://courses.grainger.illinois.edu/ece598pv/sp2022/lectureslides2021/ECE_598_PV_course_notes12_v3.pdf",
+   "Notes: up to Dynamic Stake Using s-truncation. From there on is bonus material"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 107,
+  "title": "The \u201cessence\u201d of PoW",
+  "images": [
+   {
+    "file": "s107_k1.png",
+    "w": 600,
+    "h": 400,
+    "bytes": 317583
+   }
+  ],
+  "text": [
+   "The \u201cessence\u201d of PoW",
+   "H(prev hash, merkle root, nonce) < T",
+   "source: https://courses.grainger.illinois.edu/ece598pv/sp2022/lectureslides2021/ECE_598_PV_course_notes12_v3.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 108,
+  "title": "From Pow to PoS: eliminate the nonce",
+  "images": [],
+  "text": [
+   "From Pow to PoS: eliminate the nonce",
+   "H(prev hash, merkle root, pk_n) < T \u00b7 stake_n",
+   "grinding attack: insert transactions in different position of the block such that the merkle root allow you to win the lottery \u2026 a validator tries multiple Merkle roots to improve its chance of winning",
+   "who has more computational power wins!",
+   "Each node n is initialized with a coin possessing stake stake_n, and a public/secret key pair (pk_n, sk_n) for signatures.",
+   "source: https://courses.grainger.illinois.edu/ece598pv/sp2022/lectureslides2021/ECE_598_PV_course_notes12_v3.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 109,
+  "title": "From Pow to PoS: eliminate the merkle root",
+  "images": [],
+  "text": [
+   "From Pow to PoS: eliminate the merkle root",
+   "H(prev hash, pk_n) < T \u00b7 stake_n",
+   "There is always a non-zero probability that no one can satisfy this equation for a given T and the protocol simply stalls forever. A way out is to allow everyone a second chance if",
+   "no one wins the first round of the lottery. We can add one more variable in the hash function: the",
+   "timestamp ts. We can discretize the time, for example, each node makes one attempt every second",
+   "source: https://courses.grainger.illinois.edu/ece598pv/sp2022/lectureslides2021/ECE_598_PV_course_notes12_v3.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 110,
+  "title": "From Pow to PoS: add a timestamp ts to avoid stalls",
+  "images": [],
+  "text": [
+   "From Pow to PoS: add a timestamp ts to avoid stalls",
+   "H(prev hash, ts, pk_n) < T \u00b7 stake_n",
+   "Since time keeps progressing (at least for honest nodes), this attempt prevents the stalling issue",
+   "source: https://courses.grainger.illinois.edu/ece598pv/sp2022/lectureslides2021/ECE_598_PV_course_notes12_v3.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 111,
+  "title": "Wait a moment \u2026 no Merkle root?",
+  "images": [],
+  "text": [
+   "Wait a moment \u2026 no Merkle root?",
+   "What are the implications?",
+   "Since the block header no longer contains the Merkle root of all the transactions, the",
+   "transactions can be added (or altered) into the block content after the node wins the lottery!",
+   "source: https://courses.grainger.illinois.edu/ece598pv/sp2022/lectureslides2021/ECE_598_PV_course_notes12_v3.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 112,
+  "title": "How to ensure that the blockchain is tamper-resistant?",
+  "images": [
+   {
+    "file": "s112_k1.png",
+    "w": 499,
+    "h": 314,
+    "bytes": 9695
+   }
+  ],
+  "text": [
+   "How to ensure that the blockchain is tamper-resistant?",
+   "First, the header wins the lottery. No merkle root to prevent grinding attacks",
+   "Only after winning, the validator can add transactions to the block content and sign them.",
+   "To prevent tampering, the content is linked back to the header and previous block content using hash pointers.",
+   "With this structure, the adversary cannot modify the entire chain as long as some of the blocks are owned by honest nodes",
+   "H(prev hash, ts, pk_n) < T \u00b7 stake_n",
+   "source: https://courses.grainger.illinois.edu/ece598pv/sp2022/lectureslides2021/ECE_598_PV_course_notes12_v3.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 113,
+  "title": "What if the adversary corrupt all honest nodes?",
+  "images": [],
+  "text": [
+   "What if the adversary corrupt all honest nodes?",
+   "A Key-Evolving Signature (KES) scheme is a cryptographic primitive in which private keys that are used for signing blocks are rotated in regular intervals. Old keys are deleted so they cannot be used for forging blocks produced in the past.",
+   "\u2705 A signer has a private key that evolves over time into new versions.",
+   "\u2705 Each key version can sign messages for a specific time period (or block height).",
+   "\u2705 Old keys are deleted/erased after use.",
+   "This makes it cryptographically impossible for even the original validator to modify the block content later: they don\u2019t have the key anymore to re-sign a modified block.",
+   "source: https://courses.grainger.illinois.edu/ece598pv/sp2022/lectureslides2021/ECE_598_PV_course_notes12_v3.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 114,
+  "title": "Winners are known in advance!",
+  "images": [],
+  "text": [
+   "Winners are known in advance!",
+   "The winner of a lottery is actually known to the public ahead of time, so an adaptive adversary may still corrupt/bribe an honest node who is going to win the lottery at a known time in the future.",
+   "H(prev hash, ts, pk_n) < T \u00b7 stake_n",
+   "All known information",
+   "source: https://courses.grainger.illinois.edu/ece598pv/sp2022/lectureslides2021/ECE_598_PV_course_notes12_v3.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 115,
+  "title": "Verifiable Random Functions (VRFs)",
+  "images": [
+   {
+    "file": "s115_k1.png",
+    "w": 794,
+    "h": 345,
+    "bytes": 79286
+   }
+  ],
+  "text": [
+   "Verifiable Random Functions (VRFs)",
+   "A Verifiable Random Function (VRF) is a cryptographic function that generates a pseudorandom output along with a proof that can be publicly verified. This verification confirms that the output was generated using the correct secret key",
+   "https://algorand-school.github.io/algorand-school/slides/ViscontiConsensus.pdf",
+   "https://www.youtube.com/watch?v=PJPJsMkTjec&t=17s",
+   "https://livebook.manning.com/book/real-world-cryptography/chapter-8#91"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 116,
+  "title": "VRF",
+  "images": [],
+  "text": [
+   "VRF",
+   "A Verifiable Random Function (VRF) is a cryptographic primitive which enables the nodes to run the lottery with their secret keys as opposed to the public keys; the output of the VRF is verified using the corresponding public key",
+   "VRF(prev hash, ts, sk_n) < T \u00b7 stake_n",
+   "source: https://courses.grainger.illinois.edu/ece598pv/sp2022/lectureslides2021/ECE_598_PV_course_notes12_v3.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 117,
+  "title": "Nothing at Stake (NaS)",
+  "images": [
+   {
+    "file": "s117_k1.png",
+    "w": 499,
+    "h": 314,
+    "bytes": 17358
+   }
+  ],
+  "text": [
+   "Nothing at Stake (NaS)",
+   "Honest nodes  mine on the tip of the longest chain",
+   "Adversary can mine everywhere and tries to surpass the longest honest chain. This is possible because the adversary can use the same stake to mine blocks at many nodes in the blocktree without much computational cost (sign)",
+   "While the number of adversarial blocks grows exponentially under the NaS attack, fortunately the depth of the adversarial tree grows only linearly.",
+   "VRF(prev hash, ts, sk_n) < T \u00b7 stake_n",
+   "NaS attack succeed if  e\u03b2\u03bb > (1 \u2212 \u03b2)\u03bb \u2192 \u03b2 \u2265 1/(1 + e) = 26.89%",
+   "source: https://courses.grainger.illinois.edu/ece598pv/sp2022/lectureslides2021/ECE_598_PV_course_notes12_v3.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 118,
+  "title": "Could a different attack succeed with even smaller adversarial hash power?",
+  "images": [],
+  "text": [
+   "Could a different attack succeed with even smaller adversarial hash power?",
+   "Private attack again is the worst case attack even in the PoS setting",
+   "It is possible to prove that the protocol is secure (safe and live) against all attacks as long as \u03b2 < 1/(1 + e).",
+   "Therefore, we conclude that the security threshold for adversarial hash power for this protocol is exactly 1/(1 + e). This is roughly half the threshold of 50% of adversarial mining power for the security of the corresponding PoW longest chain protocol",
+   "source: https://courses.grainger.illinois.edu/ece598pv/sp2022/lectureslides2021/ECE_598_PV_course_notes12_v3.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 119,
+  "title": "Remember",
+  "images": [
+   {
+    "file": "s119_k1.png",
+    "w": 850,
+    "h": 511,
+    "bytes": 694030
+   }
+  ],
+  "text": [
+   "Remember",
+   "BFT protocol provides deterministic safety guarantees (i.e consensus with finality)",
+   "Fixed number of participants known in advance",
+   "We can use BFT-like algorithms if we select a fixed \u201csmall\u201d committee"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 120,
+  "title": "Key Idea: convert permissioned BFT to permissionless",
+  "images": [],
+  "text": [
+   "Key Idea: convert permissioned BFT to permissionless",
+   "\u201cA simple way to convert a permissioned BFT protocol to a permissionless one is to simply select a committee of fixed size (N) and run a BFT protocol to reach consensus on a new block.\u201d",
+   "As long as a supermajority of this random committee is online and honest, the BFT protocol is safe and live.",
+   "\u2026 \u201cHowever, it is difficult to elect a fixed committee size in a distributed verifiable manner. \u201d",
+   "https://courses.grainger.illinois.edu/ece598pv/sp2021/lectureslides2021/ECE_598_PV_course_notes15_v2.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 121,
+  "title": "Randomly select",
+  "images": [
+   {
+    "file": "s121_k1.png",
+    "w": 480,
+    "h": 300,
+    "bytes": 6594
+   },
+   {
+    "file": "s121_k2.png",
+    "w": 267,
+    "h": 80,
+    "bytes": 6827
+   }
+  ],
+  "text": [
+   "Randomly select",
+   "randomly select a committee of fixed size N ???",
+   "randomness implies, random size!",
+   "Assume for a moment a committee of fixed size N, we need a \u2154 supermajority of honest in the committee to guarantee he BFT protocol is safe and live",
+   "Under the assumption that the fraction of honest in the whole population is 0.7",
+   "How many of the N nodes in the committee are honest?",
+   "The random variable of honest committee member",
+   "X = Binomial(N,0.7)",
+   "Prob. of a supermajority",
+   "Fixed Size"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 122,
+  "title": "",
+  "images": [
+   {
+    "file": "s122_k1.png",
+    "w": 480,
+    "h": 300,
+    "bytes": 9347
+   }
+  ],
+  "text": [
+   "However, it is difficult to elect a fixed committee size in a distributed verifiable manner.",
+   "But it is easy to do a random committee size \u2192 Verifiable Random Function (VRF)",
+   "Liveness",
+   "Expected Random Size",
+   "Security",
+   "honest in the whole population is 0.7",
+   "Total players n=1000000"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 123,
+  "title": "Simple Committee Selection",
+  "images": [
+   {
+    "file": "s123_k1.png",
+    "w": 437,
+    "h": 286,
+    "bytes": 9888
+   }
+  ],
+  "text": [
+   "Simple Committee Selection",
+   "Each round r begins with the previous block Br-1",
+   "You extract randomness from that block.",
+   "Use that randomness (e.g., a hash lottery) to elect one committee.",
+   "That committee runs a standard BFT protocol to agree on the next block Br\u200b",
+   "After consensus, that block is added to the chain.",
+   "PROBLEMS: The committee is",
+   "Known in advance (because the randomness is public)",
+   "Fixed for the entire protocol of the round  (BFT multiple steps)",
+   "Corruption (Adaptive Adversary)"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 124,
+  "title": "Algorand Committee Selection",
+  "images": [
+   {
+    "file": "s124_k1.png",
+    "w": 437,
+    "h": 286,
+    "bytes": 12748
+   }
+  ],
+  "text": [
+   "Algorand Committee Selection",
+   "VRF",
+   "not known in advance, due to private Sk",
+   "A new committee for each phase of BFT",
+   "to avoid the adversary knows the members"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 125,
+  "title": "Algorand Protocol: concept",
+  "images": [
+   {
+    "file": "s125_k1.png",
+    "w": 437,
+    "h": 286,
+    "bytes": 12748
+   }
+  ],
+  "text": [
+   "Algorand Protocol: concept",
+   "For each round round:",
+   "Step 1",
+   "Members of Committee 1 make a proposals for a new block",
+   "Step 2",
+   "Multiple proposals are possible. The proposal of the smallest hash of credentials is the leader",
+   "Members of Committee 2 certify block  proposed by the leader by voting:ok, \u00acok",
+   "Binary Consensus (either 0 or 1) on these votes:",
+   "ok (0) \u2192 Bock proposal is finalized",
+   "\u00acok (1) \u2192 Empty Block is finalized",
+   "https://developer.algorand.org/docs/get-details/algorand_consensus/",
+   "round"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 126,
+  "title": "Efficient Byzantine agreement on a bit (0,1)",
+  "images": [
+   {
+    "file": "s126_k1.png",
+    "w": 420,
+    "h": 113,
+    "bytes": 9958
+   }
+  ],
+  "text": [
+   "Efficient Byzantine agreement on a bit (0,1)",
+   "Every player broadcasts their current bit bi",
+   "Each player updates bi based on what they received.",
+   "ASSUMPTIONS: Among a total of 3t+1 nodes, t are Byzantine. Under this assumption:",
+   "2t+1 > \u2154 of players (BFT supermajority)",
+   "The adversary controls t votes and condition 1  you saw 2t+1 zeros \u2192 2t+1-t=t+1 are honest nodes voting 0.",
+   "Honest nodes send only one vote \u2192 the nodes that voted 0 cannot vote 1.",
+   "So the honest nodes voting 1 are 2t+1-(t+1) = t. The adversary can add other t votes (it can vote twice, it is Byzantine) for a total of 2t < 2t + 1 (so condition 2 does not hold)",
+   "So either 1 or 2 happens, but 1 and 3 or 2 and 3 are possible",
+   "Run this step sufficiently many times and let player i output its local value bi",
+   "A shared random bit"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 127,
+  "title": "Analysis",
+  "images": [
+   {
+    "file": "s127_k1.png",
+    "w": 897,
+    "h": 173,
+    "bytes": 30994
+   },
+   {
+    "file": "s127_k2.png",
+    "w": 870,
+    "h": 140,
+    "bytes": 36260
+   }
+  ],
+  "text": [
+   "Analysis"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 128,
+  "title": "Termination",
+  "images": [
+   {
+    "file": "s128_k1.png",
+    "w": 865,
+    "h": 568,
+    "bytes": 34171
+   },
+   {
+    "file": "s128_k2.png",
+    "w": 871,
+    "h": 62,
+    "bytes": 9316
+   }
+  ],
+  "text": [
+   "Termination",
+   "Property A",
+   "Property B",
+   "Property C"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 129,
+  "title": "Implementing the common coin c",
+  "images": [
+   {
+    "file": "s129_k1.png",
+    "w": 671,
+    "h": 279,
+    "bytes": 52547
+   }
+  ],
+  "text": [
+   "Implementing the common coin c"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 130,
+  "title": "Algorand Network Architecture",
+  "images": [
+   {
+    "file": "s130_k1.png",
+    "w": 794,
+    "h": 355,
+    "bytes": 74663
+   },
+   {
+    "file": "s130_k2.png",
+    "w": 960,
+    "h": 540,
+    "bytes": 293951
+   }
+  ],
+  "text": [
+   "Algorand Network Architecture",
+   "https://www.algorand.com/technology/algorand-network-architecture"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 131,
+  "title": "Algorand Network Architecture",
+  "images": [
+   {
+    "file": "s131_k1.png",
+    "w": 960,
+    "h": 540,
+    "bytes": 293951
+   }
+  ],
+  "text": [
+   "Algorand Network Architecture",
+   "P: Participation nodes are in charge of voting on new blocks and validating transactions. These nodes support the PPoS consensus mechanism",
+   "R: Relay nodes serve as communication hubs on the network and can coordinate simultaneous validations.",
+   "Relay nodes perform checks for duplicates and signatures on validated blocks. The relay node will spread this information to its connected nodes if the new block passes the review. This removes multiple steps from older validation processes."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 132,
+  "title": "",
+  "images": [
+   {
+    "file": "s132_k1.png",
+    "w": 834,
+    "h": 646,
+    "bytes": 78127
+   }
+  ],
+  "text": [
+   "https://algorand.foundation/faq"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 133,
+  "title": "Algorand Specifications",
+  "images": [
+   {
+    "file": "s133_k1.png",
+    "w": 753,
+    "h": 211,
+    "bytes": 33801
+   }
+  ],
+  "text": [
+   "Algorand Specifications",
+   "https://specs.algorand.co/"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 134,
+  "title": "",
+  "images": [
+   {
+    "file": "s134_k1.png",
+    "w": 751,
+    "h": 720,
+    "bytes": 304616
+   }
+  ],
+  "text": [
+   "https://people.csail.mit.edu/nickolai/papers/gilad-algorand-eprint.pdf"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 135,
+  "title": "",
+  "images": [],
+  "text": [
+   "Blockchain",
+   "DISTRIBUTED",
+   "LEDGER",
+   "TECHNOLOGIES"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 136,
+  "title": "",
+  "images": [],
+  "text": [
+   "https://ieeexplore.ieee.org/stamp/stamp.jsp?arnumber=9907014",
+   "MAIN GOAL: Illustrate the use od DAG instead of Blockchain as the data structure beyond a DLT",
+   "https://dl.acm.org/doi/10.1145/3485188"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 137,
+  "title": "",
+  "images": [
+   {
+    "file": "s137_k1.gif",
+    "w": 867,
+    "h": 500,
+    "bytes": 200668
+   },
+   {
+    "file": "s137_k2.gif",
+    "w": 867,
+    "h": 500,
+    "bytes": 1784643
+   }
+  ],
+  "text": [
+   "IOTA",
+   "The tangle a DAG",
+   "The benefit is twofold: It allows for greater scalability and it eliminates the need to pay transaction fees to miners."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 138,
+  "title": "",
+  "images": [
+   {
+    "file": "s138_k1.png",
+    "w": 512,
+    "h": 318,
+    "bytes": 34190
+   }
+  ],
+  "text": [
+   "https://blog.iota.org/the-tangle-an-illustrated-introduction-4d5eae6fe8d4/"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 139,
+  "title": "",
+  "images": [
+   {
+    "file": "s139_k1.png",
+    "w": 1139,
+    "h": 352,
+    "bytes": 22891
+   }
+  ],
+  "text": [
+   "TANGLE: a DAG",
+   "transaction",
+   "When a new transaction",
+   "joins the tangle,",
+   "it chooses two previous",
+   "transactions to approve.",
+   "Transaction 5 approves 2 and 3"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 140,
+  "title": "",
+  "images": [
+   {
+    "file": "s140_k1.png",
+    "w": 2048,
+    "h": 975,
+    "bytes": 186152
+   }
+  ],
+  "text": [
+   "Essentially, a transaction votes on the validity of the transactions it is attached to and adds to the validity of the preceding transactions"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 141,
+  "title": "",
+  "images": [
+   {
+    "file": "s141_k1.png",
+    "w": 1139,
+    "h": 352,
+    "bytes": 22891
+   }
+  ],
+  "text": [
+   "TANGLE: a DAG",
+   "Tips: unapproved transactions (6)",
+   "The strategy for choosing which two tips to approve is very important, and is the key to IOTA\u2019s unique technology",
+   "e.g random selection",
+   "Each incoming transaction needs to choose two tips to approve (there is always at least one!)."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 142,
+  "title": "",
+  "images": [],
+  "text": [
+   "Simple example: Random choice of tips",
+   "Each incoming transaction looks at all the currently unapproved transactions (i.e. tips), and simply chooses two at random",
+   "source: https://blog.iota.org/the-tangle-an-illustrated-introduction-c0a86f994445"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 143,
+  "title": "Avoid lazy tips",
+  "images": [
+   {
+    "file": "s143_k1.png",
+    "w": 1190,
+    "h": 539,
+    "bytes": 55241
+   }
+  ],
+  "text": [
+   "Avoid lazy tips",
+   "A lazy tip is one that approves old transactions rather than recent ones \u2192 This does not help the network, since no new transactions are confirmed.",
+   "Random selection does not help",
+   "Force participants to only approve recent transactions \u2192 clash with the idea of decentralization."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 144,
+  "title": "More advanced tip selection: Unweighted Random Walk",
+  "images": [
+   {
+    "file": "s144_k1.gif",
+    "w": 1162,
+    "h": 597,
+    "bytes": 454431
+   },
+   {
+    "file": "s144_k2.png",
+    "w": 161,
+    "h": 40,
+    "bytes": 1587
+   },
+   {
+    "file": "s144_k3.png",
+    "w": 256,
+    "h": 197,
+    "bytes": 12323
+   }
+  ],
+  "text": [
+   "More advanced tip selection: Unweighted Random Walk",
+   "Random walk. A walker on the genesis walks towards the tips to select them.",
+   "Very recent transactions, which are \u201cinvisible\u201d to the current random walk, are shown as transparent.",
+   "Note. number of transaction = 100, \u03bb=2 \u2192 time about 50",
+   "Note. \u03bb very small  \u2192 chain",
+   "Note. \u03bb very big  \u2192 tree depth 1"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 145,
+  "title": "Bias our random walk, so we are less likely to choose lazy tips",
+  "images": [
+   {
+    "file": "s145_k1.png",
+    "w": 1115,
+    "h": 446,
+    "bytes": 44222
+   }
+  ],
+  "text": [
+   "Bias our random walk, so we are less likely to choose lazy tips",
+   "We will use the term cumulative weight to denote how important a transaction is.",
+   "We are more likely to walk towards a heavy transaction than a light one.",
+   "Definition cumulative weight: we count how many approvers a transaction has, and add one. We count both direct and indirect approvers. In the example below, transaction 3 has a cumulative weight of five, because it has four transactions which approve it (5 directly; 7, 8, and 10 indirectly)."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 146,
+  "title": "Discouraging lacy behaviors?",
+  "images": [
+   {
+    "file": "s146_k1.png",
+    "w": 1157,
+    "h": 514,
+    "bytes": 49053
+   }
+  ],
+  "text": [
+   "Discouraging lacy behaviors?",
+   "16 is a lazy tip (it approve old transaction 7)",
+   "In order for 16 to get selected by someone and thus approved, the random walker must reach transaction 7, and then choose transaction 16 over transaction 9.",
+   "But this is unlikely to happen, because transaction 16 has a cumulative weight of 1, and transaction 9 has a cumulative weight of 7.",
+   "selects 16 or 9?",
+   "cumulative",
+   "weight 7",
+   "cumulative",
+   "weight 1"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 147,
+  "title": "Why it works?",
+  "images": [
+   {
+    "file": "s147_k1.png",
+    "w": 1157,
+    "h": 514,
+    "bytes": 49053
+   }
+  ],
+  "text": [
+   "Why it works?",
+   "Only option",
+   "Unlikely option"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 148,
+  "title": "Do we need randomness?",
+  "images": [],
+  "text": [
+   "Do we need randomness?",
+   "Super-weighted random walk: we choose the heaviest transaction, with no probabilities involved."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 149,
+  "title": "Risk",
+  "images": [
+   {
+    "file": "s149_k1.png",
+    "w": 1174,
+    "h": 455,
+    "bytes": 83423
+   }
+  ],
+  "text": [
+   "Risk",
+   "The gray squares are tips, with zero approvers. While it is normal to have some tips on the right end of the diagram, it is a problem to see so many of them spread out across the timeline. These tips are transactions that are left behind, and will never be approved. This is the down-side to biasing our walk too much: if we insist on choosing only the heaviest transaction at any given point, a large percentage of the tips will never get approved. We are left with only a central corridor of approved transactions, and forgotten tips on the sidelines."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 150,
+  "title": "A bias \u03b1",
+  "images": [
+   {
+    "file": "s150_k1.gif",
+    "w": 1162,
+    "h": 594,
+    "bytes": 375392
+   }
+  ],
+  "text": [
+   "A bias \u03b1",
+   "We need a method to define how likely we are to walk towards any particular approver at a given junction. The exact formula we choose is not important, as long as we give some bias to heavier transactions, and have a parameter to control how strong this bias is. This introduces our new parameter \u03b1, which sets how important a transaction\u2019s cumulative weight is.",
+   "\u03b1=0  \u2192 unweighted walk.",
+   "\u03b1 very high \u2192 super-weighted walk.",
+   "In between, we can find a good balance between punishing lazy behavior and not leaving too many tips behind.",
+   "Determining an ideal value for \u03b1 is an important research topic in IOTA."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 151,
+  "title": "Double spending",
+  "images": [
+   {
+    "file": "s151_k1.png",
+    "w": 739,
+    "h": 391,
+    "bytes": 27648
+   }
+  ],
+  "text": [
+   "Double spending",
+   "Alice creates two branches in the tangle that cannot be reconciled.",
+   "This creates a problem for honest users of IOTA: which branch should they approve?",
+   "The solution to this problem is once again the weighted walk",
+   "Eventually one of the branches will grow heavier than the other, and the lighter one will be abandoned. This also implies that a transaction cannot be considered to be confirmed immediately after it is issued, even if it has some approvers, since it might be part of a branch that will be abandoned eventually.",
+   "In order to be sure your transaction is confirmed, you have to wait for its confirmation confidence to be high enough.",
+   "Remember the longest chain?"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 152,
+  "title": "Confirmation confidence",
+  "images": [
+   {
+    "file": "s152_k1.png",
+    "w": 1283,
+    "h": 625,
+    "bytes": 75065
+   }
+  ],
+  "text": [
+   "Confirmation confidence",
+   "Run the tip selection algorithm 100 times.",
+   "Count how many of those 100 tips approve (directly or indirectly) our transaction, and call it A.",
+   "The confirmation confidence of our transaction is \u201cA percent\u201d.",
+   "Transaction 9 is approved by two out of the four tips.",
+   "If we were using uniform random tip selection, it would have a confidence of exactly 50%.",
+   "However, the tips that approve it are apparently more likely than the tips that do not, which raises the confidence a bit."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 153,
+  "title": "",
+  "images": [
+   {
+    "file": "s153_k1.png",
+    "w": 739,
+    "h": 391,
+    "bytes": 27648
+   }
+  ],
+  "text": [
+   "Once Alice\u2019s transaction reaches some very high confidence threshold, say 95%, it is very unlikely that it will be pushed out of the consensus.",
+   "We should be careful and say very unlikely, rather than impossible; if Alice wants to cheat, and has enough computational power, she can try to double-spend."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 154,
+  "title": "Attack",
+  "images": [
+   {
+    "file": "s154_k1.png",
+    "w": 739,
+    "h": 391,
+    "bytes": 27648
+   },
+   {
+    "file": "s154_k2.png",
+    "w": 819,
+    "h": 1024,
+    "bytes": 665895
+   }
+  ],
+  "text": [
+   "Alice will issue a transaction paying Charlie, instead of Bob.",
+   "She will have to approve two old transactions with it, which do not reference her payment to Charlie.",
+   "She will then start issuing as many transactions as she can, trying to raise the cumulative weight of her new branch.",
+   "If she has enough computational power, she can cause the entire IOTA network to believe her and follow her new branch, thus re-writing history and successfully double-spending.",
+   "If we look at the confidence level of her transaction with Bob, we will see it declining from 95% to eventually zero.",
+   "Attack"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 155,
+  "title": "PoW as Antispam",
+  "images": [
+   {
+    "file": "s155_k1.png",
+    "w": 680,
+    "h": 767,
+    "bytes": 136072
+   }
+  ],
+  "text": [
+   "PoW as Antispam",
+   "https://iota.stackexchange.com/questions/1705/how-is-the-pow-in-iota-better-than-in-bitcoin#:~:text=In%20IOTA%2C%20the%20POW%20is,decide%20what%20the%20truth%20is.",
+   "The minWeightMagnitude (MWM) is the minimum number of zeroes that a proof-of-work output/transaction hash must end with to be considered valid by full nodes."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 156,
+  "title": "The Coordinator",
+  "images": [
+   {
+    "file": "s156_k1.gif",
+    "w": 743,
+    "h": 500,
+    "bytes": 1920843
+   },
+   {
+    "file": "s156_k2.png",
+    "w": 902,
+    "h": 478,
+    "bytes": 70034
+   }
+  ],
+  "text": [
+   "https://www.reddit.com/r/Iota/comments/8iz7ts/iota_and_when_to_expect_the_coo_to_be_removed/",
+   "The Coordinator",
+   "https://wiki.iota.org/learn/about-iota/",
+   "This attack is a risk if Alice can send more transactions than everyone else combined, or close to it.",
+   "While not a major risk in a mature and active network, it is a real problem in the meanwhile. There are not enough transactions going through the system for it to be safe from a concentrated double-spend attack.",
+   "Every two minutes, a milestone transaction is issued by the IOTA Foundation, and all transactions approved by it are considered to have a confirmation confidence of 100%, immediately.",
+   "This acts as a protective mechanism while the IOTA network keeps growing toward the necessary activity from adoption needed to keep the network secure in a 100% decentralized manner, where the full Tangle distributed consensus algorithm kicks in. At that point, the IOTA Foundation will shut down the Coordinator and let the Tangle evolve entirely on its own.",
+   "https://en.wikipedia.org/wiki/IOTA_(technology)"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 157,
+  "title": "Replacing the Coordinator with a Validator Committee",
+  "images": [
+   {
+    "file": "s157_k1.png",
+    "w": 698,
+    "h": 278,
+    "bytes": 157245
+   }
+  ],
+  "text": [
+   "Replacing the Coordinator with a Validator Committee",
+   "We are not currently planning to expand the committee through additional members, as the Validator Committee is only a temporary measure. It will be replaced by IOTA 2.0, where committee formation will be permissionless and based on token stake. Additionally, the BFT consensus algorithm in the Validator Committee will be replaced by IOTA 2.0's unique On-Tangle voting mechanism, which also eliminates the need for milestones",
+   "https://blog.iota.org/replacing-coordinator-with-validator-committee/"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 158,
+  "title": "Blockchain technologies",
+  "images": [
+   {
+    "file": "s158_k1.png",
+    "w": 583,
+    "h": 378,
+    "bytes": 52962
+   }
+  ],
+  "text": [
+   "Blockchain technologies",
+   "\u2039#\u203a",
+   "Transactability / visibility",
+   "Private",
+   "Public",
+   "Permissionless",
+   "Selected nodes cantransact and view,all nodes canparticipate in consensus",
+   "Every node cantransact and view,participate in consensus",
+   "Permissioned",
+   "Selected nodes cantransact and view, orparticipate in consensus",
+   "Every node cantransact and view,selected nodesparticipate in consensus",
+   "Consensus"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 159,
+  "title": "To what extent permissioned/private blockchain are different from distributed databases",
+  "images": [],
+  "text": [
+   "To what extent permissioned/private blockchain are different from distributed databases",
+   "Permissioned blockchains and distributed databases are essentially two different ways of storing and managing data in a distributed system",
+   "Model of Trust",
+   "Distributed databases can entail a C/S architecture",
+   "Level of decentralization \u2192 a single organization no conflict of interest (see privacy)",
+   "Do you need consensus ?",
+   "Under what assumptions ?",
+   "Properties",
+   "Immutability  \u2192 CRUD vs CRAB",
+   "Permissioned Solutions can  relay on  Distributed Ledger Technologies, not necessarily a Blockchain",
+   "Privacy and Data Utility",
+   "Programming in an adversarial setting"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 160,
+  "title": "Do you need consensus",
+  "images": [
+   {
+    "file": "s160_k1.png",
+    "w": 556,
+    "h": 400,
+    "bytes": 117246
+   },
+   {
+    "file": "s160_k2.png",
+    "w": 1000,
+    "h": 667,
+    "bytes": 778240
+   }
+  ],
+  "text": [
+   "Do you need consensus",
+   "Source: https://www.weetech.de/en/news-info/tester-abc/distributed-system-1/",
+   "inspired by [1]",
+   "Only selected and well known nodes participate to consensus",
+   "Consensus:",
+   "in a \u201cprotected\u201d environment \u2192 crash failures might be sufficient \u2192 raft, paxos",
+   "in a \u201cpublic\u201d environment \u2192 byzantine failure required \u2192 attacker might impersonate or corrupt a legitimate node \u2192 PBFT, Hyperledger Fabric"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 161,
+  "title": "Blockchain Trilemma",
+  "images": [
+   {
+    "file": "s161_k1.png",
+    "w": 583,
+    "h": 378,
+    "bytes": 52962
+   }
+  ],
+  "text": [
+   "Blockchain Trilemma"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 162,
+  "title": "The need of a strategic plan",
+  "images": [],
+  "text": [
+   "\u2013 \u2039#\u203a \u2013",
+   "The need of a strategic plan",
+   "Why blockchain: Provide highest security guarantees to end-users",
+   "What guarantees: integrity, immutability, confidentiality, non-repudiation, authentication, authorization, availability",
+   "All of them are already guaranteed more effectively and efficiently in centralised architectures",
+   "Key elements of a Blockchain",
+   "Strategic Challenges",
+   "Decentralized governance",
+   "Among which autonomous entities? What governance? Accountability?",
+   "Shift from privacy to transparency",
+   "Law and regulations (GDPR), protection of assets, ZK",
+   "From trust (to individuals) to consensus (from the society)",
+   "Identity and pseudonymity, Self-Sovereign-Identity",
+   "Algorithmic governance",
+   "Accountability, Smart Contracts, Tokenization of Physical assets",
+   "Trilemma",
+   "Security vs Decentralization vs Scalability"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 163,
+  "title": "A rich decentralized ecosystem",
+  "images": [
+   {
+    "file": "s163_k1.png",
+    "w": 666,
+    "h": 1024,
+    "bytes": 187703
+   },
+   {
+    "file": "s163_k2.png",
+    "w": 300,
+    "h": 168,
+    "bytes": 12099
+   },
+   {
+    "file": "s163_k3.png",
+    "w": 2048,
+    "h": 1467,
+    "bytes": 530586
+   },
+   {
+    "file": "s163_k4.png",
+    "w": 1503,
+    "h": 991,
+    "bytes": 188362
+   },
+   {
+    "file": "s163_k5.png",
+    "w": 300,
+    "h": 273,
+    "bytes": 107121
+   },
+   {
+    "file": "s163_k6.png",
+    "w": 201,
+    "h": 78,
+    "bytes": 6252
+   }
+  ],
+  "text": [
+   "\u2013 \u2039#\u203a \u2013",
+   "A rich decentralized ecosystem",
+   "Scalability",
+   "Resource Constrained Devices",
+   "Towards the Inter Blockchain \u2026",
+   "as already happened for  Internet",
+   "https://dlt.mobi/",
+   "( e.g. public",
+   "proof)"
+  ],
+  "notes": ""
+ }
+]

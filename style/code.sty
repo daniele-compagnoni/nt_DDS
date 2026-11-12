@@ -1,0 +1,43 @@
+% style/code.sty -- source-code listings (listings-based: no Pygments needed)
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{style/code}[2026/11/12 listings setup]
+\RequirePackage{listings}
+\RequirePackage{xcolor}
+
+\definecolor{codekw}{HTML}{1F4E79}
+\definecolor{codecm}{HTML}{5C6B5C}
+\definecolor{codestr}{HTML}{8C1D40}
+\definecolor{codebg}{HTML}{F7F7F4}
+
+\lstdefinelanguage{Solidity}{
+  morekeywords={pragma,solidity,contract,interface,library,import,is,function,returns,return,
+    public,private,internal,external,view,pure,payable,constant,immutable,override,virtual,
+    modifier,event,emit,struct,enum,mapping,if,else,for,while,do,break,continue,require,assert,
+    revert,new,delete,memory,storage,calldata,constructor,fallback,receive,using,indexed,
+    address,bool,string,bytes,byte,uint,uint8,uint16,uint32,uint64,uint128,uint256,
+    int,int8,int256,bytes32,true,false,this,msg,block,tx,now,wei,gwei,ether,seconds,minutes,
+    hours,days,weeks,selfdestruct,try,catch,unchecked,abstract},
+  morecomment=[l]{//}, morecomment=[s]{/*}{*/}, morestring=[b]",
+  sensitive=true}
+\lstdefinelanguage{Pseudo}{
+  morekeywords={upon,event,trigger,if,else,then,for,foreach,while,do,return,end,wait,until,
+    send,deliver,broadcast,decide,propose,when,and,or,not,in,none,forall,exists},
+  morecomment=[l]{//}, sensitive=true}
+
+\lstdefinestyle{dsstyle}{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\bfseries\color{codekw},
+  commentstyle=\itshape\color{codecm},
+  stringstyle=\color{codestr},
+  numbers=left, numberstyle=\tiny\color{dsgray}, numbersep=7pt,
+  backgroundcolor=\color{codebg},
+  frame=single, rulecolor=\color{dsgray!40}, framesep=4pt,
+  breaklines=true, breakatwhitespace=false, postbreak=\mbox{\textcolor{dsgray}{$\hookrightarrow$}\space},
+  columns=fullflexible, keepspaces=true, showstringspaces=false,
+  tabsize=2, xleftmargin=1.6em, xrightmargin=0.2em, aboveskip=0.8em, belowskip=0.6em,
+  captionpos=b, upquote=true}
+\lstset{style=dsstyle}
+% In-line code:  \code{x = y}   |   Block:  \begin{lstlisting}[language=Solidity,caption={...}]
+\newcommand{\code}[1]{\texttt{\small #1}}
+\renewcommand{\lstlistingname}{Listing}
+\endinput

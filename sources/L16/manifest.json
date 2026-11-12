@@ -1,0 +1,2285 @@
+[
+ {
+  "n": 1,
+  "title": "Dependable Distributed Systems",
+  "text": [
+   "Dependable Distributed Systems",
+   "Master of Science in Engineering in",
+   "Computer Science",
+   "AA 2025/2026",
+   "LECTURE 16 & 17: REGISTERS"
+  ],
+  "images": []
+ },
+ {
+  "n": 2,
+  "title": "Register: definition",
+  "text": [
+   "Register: definition",
+   "A register is a shared variable accessed by processes through read and write",
+   "operations"
+  ],
+  "images": [
+   {
+    "file": "img-002-000.png",
+    "w": 442,
+    "h": 298
+   },
+   {
+    "file": "img-002-001.png",
+    "w": 442,
+    "h": 298
+   }
+  ]
+ },
+ {
+  "n": 3,
+  "title": "Distributed Systems: register abstraction",
+  "text": [
+   "Distributed Systems: register abstraction",
+   "• Multiprocessor machine:                              • Distributed message passing system:",
+   "◦ Processes typically communicate through             ◦   no physical shared memory",
+   "registers at hardware level                         ◦   Processes communicate exchanging msg over a",
+   "network",
+   "p1         p2      ...   pi    ...    pn                   p1        p2               pi        pn",
+   "Bus",
+   "NETWORK",
+   "Hw",
+   "register                                                    Register",
+   "(abstraction)",
+   "• Register abstraction support the design of",
+   "• The set of these registers constitute the physical   distributed solution, by hiding the complexity of",
+   "memory                                                 the underlying message passing system and the",
+   "distribution of the data"
+  ],
+  "images": []
+ },
+ {
+  "n": 4,
+  "title": "Register operations",
+  "text": [
+   "Register operations",
+   "A process accesses a register through:",
+   "◦ Read operation, read()→v: it returns the “current” value v of the",
+   "register; this operation does not modify the content of the register;",
+   "◦ Write operation, write(v): it writes the value v in the register and",
+   "returns true at the end of the operation",
+   "Each operation starts with an invocation and terminates when the corresponding",
+   "response is received"
+  ],
+  "images": []
+ },
+ {
+  "n": 5,
+  "title": "Register: Assumption",
+  "text": [
+   "Register: Assumption",
+   "• A register stores only positive integers and it is initialize to 0",
+   "• Each value written is univocally identified",
+   "• Processes are sequential: a process cannot invoke a new operation",
+   "before the one it previously invoked (if any) returned"
+  ],
+  "images": [
+   {
+    "file": "img-005-002.png",
+    "w": 55,
+    "h": 67
+   },
+   {
+    "file": "img-005-003.png",
+    "w": 55,
+    "h": 67
+   },
+   {
+    "file": "img-005-004.png",
+    "w": 48,
+    "h": 67
+   },
+   {
+    "file": "img-005-005.png",
+    "w": 48,
+    "h": 67
+   },
+   {
+    "file": "img-005-006.png",
+    "w": 745,
+    "h": 67
+   },
+   {
+    "file": "img-005-007.png",
+    "w": 745,
+    "h": 67
+   },
+   {
+    "file": "img-005-008.png",
+    "w": 55,
+    "h": 67
+   },
+   {
+    "file": "img-005-009.png",
+    "w": 55,
+    "h": 67
+   },
+   {
+    "file": "img-005-010.png",
+    "w": 48,
+    "h": 67
+   },
+   {
+    "file": "img-005-011.png",
+    "w": 48,
+    "h": 67
+   },
+   {
+    "file": "img-005-012.png",
+    "w": 524,
+    "h": 67
+   },
+   {
+    "file": "img-005-013.png",
+    "w": 524,
+    "h": 67
+   },
+   {
+    "file": "img-005-014.png",
+    "w": 55,
+    "h": 67
+   },
+   {
+    "file": "img-005-015.png",
+    "w": 55,
+    "h": 67
+   },
+   {
+    "file": "img-005-016.png",
+    "w": 48,
+    "h": 67
+   },
+   {
+    "file": "img-005-017.png",
+    "w": 48,
+    "h": 67
+   },
+   {
+    "file": "img-005-018.png",
+    "w": 328,
+    "h": 67
+   },
+   {
+    "file": "img-005-019.png",
+    "w": 328,
+    "h": 67
+   }
+  ]
+ },
+ {
+  "n": 6,
+  "title": "Register: Notation",
+  "text": [
+   "Register: Notation",
+   "(X,Y) denotes a register where X processes can write and",
+   "Y processes can read",
+   "◦ (1,1) denotes a register where only a process can write and only a",
+   "process can read. It is a priori known which process can write and",
+   "which can read",
+   "◦ (1,N) denotes a register where a single process, a priori known,",
+   "can write, and N processes can read"
+  ],
+  "images": []
+ },
+ {
+  "n": 7,
+  "title": "Operations",
+  "text": [
+   "Operations",
+   "• Every operation is characterized by two events:",
+   "◦ Invocation",
+   "Op",
+   "◦ Return (Confirmation for the write operation and a value for the                     t",
+   "read)",
+   "• Each of these events occur at a single indivisible point of         Invocation   Return",
+   "time",
+   "• An operation is complete if both the invocation and the",
+   "return events are occurred                                                          Crash",
+   "Op’",
+   "t",
+   "• A Failed operation is an operation invoked by some process",
+   "pi that crashes before obtaining a return",
+   "Invocation"
+  ],
+  "images": []
+ },
+ {
+  "n": 8,
+  "title": "Precedence between Operations",
+  "text": [
+   "Precedence between Operations",
+   "• The execution of an operation invoked by a process p, is the time interval",
+   "defined by the invocation event and the return event",
+   "• Given two operations o e o’, o precedes o’ if the response event of o",
+   "precedes the invocation event of o’",
+   "• An operation o invoked by a process p may precedes an operation o’",
+   "invoked by p’ only if o completes",
+   "• If it is not possible to define a precedence relation between two",
+   "operations, they are said to be concurrent"
+  ],
+  "images": [
+   {
+    "file": "img-008-020.png",
+    "w": 198,
+    "h": 67
+   },
+   {
+    "file": "img-008-021.png",
+    "w": 198,
+    "h": 67
+   }
+  ]
+ },
+ {
+  "n": 9,
+  "title": "Example",
+  "text": [
+   "Example",
+   "Op1                       Op1",
+   "p1                       p1",
+   "Op2                 Op2",
+   "p2                       p2",
+   "Op1 precedes Op2         Op1 is concurrent Op2"
+  ],
+  "images": []
+ },
+ {
+  "n": 10,
+  "title": "Register Semantics: Serial System, No failures",
+  "text": [
+   "Register Semantics: Serial System, No failures",
+   "Assumptions:",
+   "• serial access: a process does not invoke an operation on the register if there is another",
+   "process that previously invoked an operation on it and this latter does not yet complete",
+   "•no failures",
+   "Sequential Specification",
+   "▪ Liveness. Each operation eventually terminates",
+   "▪ Safety. Each read operation returns the last value written",
+   "write(5)                                           read()→8",
+   "p1",
+   "read()→5              write(8)",
+   "p2"
+  ],
+  "images": [
+   {
+    "file": "img-010-022.png",
+    "w": 273,
+    "h": 55
+   },
+   {
+    "file": "img-010-023.png",
+    "w": 273,
+    "h": 55
+   },
+   {
+    "file": "img-010-024.png",
+    "w": 40,
+    "h": 48
+   },
+   {
+    "file": "img-010-025.png",
+    "w": 40,
+    "h": 48
+   },
+   {
+    "file": "img-010-026.png",
+    "w": 107,
+    "h": 52
+   },
+   {
+    "file": "img-010-027.png",
+    "w": 107,
+    "h": 52
+   },
+   {
+    "file": "img-010-030.png",
+    "w": 40,
+    "h": 48
+   },
+   {
+    "file": "img-010-031.png",
+    "w": 40,
+    "h": 48
+   },
+   {
+    "file": "img-010-032.png",
+    "w": 92,
+    "h": 52
+   },
+   {
+    "file": "img-010-033.png",
+    "w": 92,
+    "h": 52
+   }
+  ]
+ },
+ {
+  "n": 11,
+  "title": "Register semantics: Concurrency",
+  "text": [
+   "Register semantics: Concurrency",
+   "Assumptions:",
+   "• several processes can access the register",
+   "• concurrent access",
+   "• no failures",
+   "write(5)                                      write(5)     read()→?",
+   "read()→?",
+   "p1                                           p1",
+   "write(8)                            write(8)",
+   "p2                                           p2",
+   "• Which value does the read operation has to return?"
+  ],
+  "images": []
+ },
+ {
+  "n": 12,
+  "title": "Register semantics: failures",
+  "text": [
+   "Register semantics: failures",
+   "Assumptions:",
+   "• several processes can access the register",
+   "• serial access",
+   "• processes can fail by crashing, i.e. after some point in time they stop to run their algorithm forever",
+   "write(5)                      read()→?",
+   "p1",
+   "write(8)",
+   "p2",
+   "Failed operation: a process fails at some time in between the invocation and the response of the",
+   "operation",
+   "Which value does the read operation has to return?"
+  ],
+  "images": []
+ },
+ {
+  "n": 13,
+  "title": "Register Semantics: Concurrency & Failures",
+  "text": [
+   "Register Semantics: Concurrency & Failures",
+   "write(5)       write(8)",
+   "p1",
+   "read()→?",
+   "p2",
+   "A process can invokes a write operation and then crash before the",
+   "corresponding response event is generated. The write operation could",
+   "have taken place or not",
+   "Register semantics: a read may return both:",
+   "◦ The value written by the last write operation which completes",
+   "◦ The value given as input to the last write operation, even though this operation will fail"
+  ],
+  "images": []
+ },
+ {
+  "n": 14,
+  "title": "Register Specification",
+  "text": [
+   "Register Specification",
+   "REGULAR AND ATOMIC"
+  ],
+  "images": []
+ },
+ {
+  "n": 15,
+  "title": "(1,N) Regular Register: Specification",
+  "text": [
+   "(1,N) Regular Register: Specification",
+   "Termination. If a correct process invokes an operation, then the operation",
+   "eventually receives the corresponding confirmation",
+   "Validity. A read operation returns the last value written or the value",
+   "concurrently written",
+   "write(5)                                     write(5)",
+   "p1                                           p1",
+   "read()→0 read()→5                    read()→0      read()→5",
+   "p2                                           p2",
+   "No regular                                   Regular"
+  ],
+  "images": [
+   {
+    "file": "img-015-034.png",
+    "w": 189,
+    "h": 67
+   },
+   {
+    "file": "img-015-035.png",
+    "w": 189,
+    "h": 67
+   },
+   {
+    "file": "img-015-036.png",
+    "w": 47,
+    "h": 67
+   },
+   {
+    "file": "img-015-037.png",
+    "w": 47,
+    "h": 67
+   },
+   {
+    "file": "img-015-038.png",
+    "w": 44,
+    "h": 62
+   },
+   {
+    "file": "img-015-039.png",
+    "w": 44,
+    "h": 62
+   },
+   {
+    "file": "img-015-040.png",
+    "w": 44,
+    "h": 62
+   },
+   {
+    "file": "img-015-041.png",
+    "w": 44,
+    "h": 62
+   },
+   {
+    "file": "img-015-042.png",
+    "w": 133,
+    "h": 67
+   },
+   {
+    "file": "img-015-043.png",
+    "w": 133,
+    "h": 67
+   }
+  ]
+ },
+ {
+  "n": 16,
+  "title": "(1,N) Regular Register: Scenario",
+  "text": [
+   "(1,N) Regular Register: Scenario",
+   "write(5)                write(6)",
+   "p1",
+   "read()→5        read()→6        read()→5",
+   "p2",
+   "NOTE: In a regular register, a process can read a value v and then a value v’, even if the",
+   "writer has written v’ and then v, as long as the write and the read operations are concurrent",
+   "This behavior is not allowed in an ATOMIC register"
+  ],
+  "images": [
+   {
+    "file": "img-016-044.png",
+    "w": 89,
+    "h": 56
+   },
+   {
+    "file": "img-016-045.png",
+    "w": 89,
+    "h": 56
+   }
+  ]
+ },
+ {
+  "n": 17,
+  "title": "(1,N) Atomic Register: Specification",
+  "text": [
+   "(1,N) Atomic Register: Specification",
+   "IDEA: regular register+ ordering.",
+   "Properties:",
+   "Termination. If a correct process invokes an operation, then the",
+   "operation eventually receives the corresponding confirmation.",
+   "Validity. A read operation returns the last value written or the value",
+   "concurrently being written.",
+   "Ordering. If a read returns v2 after a read that it precedes it has returned",
+   "v1, then v1 cannot be written after v2"
+  ],
+  "images": [
+   {
+    "file": "img-017-046.png",
+    "w": 104,
+    "h": 67
+   },
+   {
+    "file": "img-017-047.png",
+    "w": 104,
+    "h": 67
+   },
+   {
+    "file": "img-017-048.png",
+    "w": 47,
+    "h": 67
+   },
+   {
+    "file": "img-017-049.png",
+    "w": 47,
+    "h": 67
+   },
+   {
+    "file": "img-017-050.png",
+    "w": 347,
+    "h": 67
+   },
+   {
+    "file": "img-017-051.png",
+    "w": 347,
+    "h": 67
+   },
+   {
+    "file": "img-017-052.png",
+    "w": 169,
+    "h": 67
+   },
+   {
+    "file": "img-017-053.png",
+    "w": 169,
+    "h": 67
+   },
+   {
+    "file": "img-017-054.png",
+    "w": 48,
+    "h": 67
+   },
+   {
+    "file": "img-017-055.png",
+    "w": 48,
+    "h": 67
+   },
+   {
+    "file": "img-017-056.png",
+    "w": 54,
+    "h": 67
+   },
+   {
+    "file": "img-017-057.png",
+    "w": 54,
+    "h": 67
+   },
+   {
+    "file": "img-017-058.png",
+    "w": 182,
+    "h": 67
+   },
+   {
+    "file": "img-017-059.png",
+    "w": 182,
+    "h": 67
+   },
+   {
+    "file": "img-017-060.png",
+    "w": 54,
+    "h": 67
+   },
+   {
+    "file": "img-017-061.png",
+    "w": 54,
+    "h": 67
+   },
+   {
+    "file": "img-017-062.png",
+    "w": 44,
+    "h": 62
+   },
+   {
+    "file": "img-017-063.png",
+    "w": 44,
+    "h": 62
+   },
+   {
+    "file": "img-017-064.png",
+    "w": 50,
+    "h": 62
+   },
+   {
+    "file": "img-017-065.png",
+    "w": 50,
+    "h": 62
+   },
+   {
+    "file": "img-017-066.png",
+    "w": 116,
+    "h": 62
+   },
+   {
+    "file": "img-017-067.png",
+    "w": 116,
+    "h": 62
+   },
+   {
+    "file": "img-017-068.png",
+    "w": 45,
+    "h": 62
+   },
+   {
+    "file": "img-017-069.png",
+    "w": 45,
+    "h": 62
+   },
+   {
+    "file": "img-017-070.png",
+    "w": 144,
+    "h": 67
+   },
+   {
+    "file": "img-017-071.png",
+    "w": 144,
+    "h": 67
+   },
+   {
+    "file": "img-017-072.png",
+    "w": 48,
+    "h": 67
+   },
+   {
+    "file": "img-017-073.png",
+    "w": 48,
+    "h": 67
+   }
+  ]
+ },
+ {
+  "n": 18,
+  "title": "(1,N) Atomic Register: scenario",
+  "text": [
+   "(1,N) Atomic Register: scenario",
+   "es.1",
+   "1. Regular but not atomic",
+   "write(5)       write(6)",
+   "register: Write(5) precedes",
+   "p1                                                       write(6). But process p2",
+   "read first the value 6 and",
+   "read()→6       read()→5",
+   "then the value 5",
+   "p2",
+   "es.2",
+   "write(5)         write(6)",
+   "2. The register is atomic",
+   "p1",
+   "read()→5       read()→6      read()→6",
+   "p2"
+  ],
+  "images": []
+ },
+ {
+  "n": 19,
+  "title": "(1,N) Atomic register: scenario",
+  "text": [
+   "(1,N) Atomic register: scenario",
+   "write(5)        write(6)",
+   "p1",
+   "read()→6",
+   "p2",
+   "read()→5",
+   "p3",
+   "Not atomic register: the precedence relation also refers to read operations",
+   "issued by different processes"
+  ],
+  "images": []
+ },
+ {
+  "n": 20,
+  "title": "Scenario 1",
+  "text": [
+   "Scenario 1",
+   "write(5)   write(6)",
+   "p1",
+   "read()→5",
+   "p2",
+   "ATOMIC and REGULAR."
+  ],
+  "images": [
+   {
+    "file": "img-020-074.png",
+    "w": 176,
+    "h": 76
+   },
+   {
+    "file": "img-020-075.png",
+    "w": 176,
+    "h": 76
+   },
+   {
+    "file": "img-020-076.png",
+    "w": 201,
+    "h": 76
+   },
+   {
+    "file": "img-020-077.png",
+    "w": 201,
+    "h": 76
+   }
+  ]
+ },
+ {
+  "n": 21,
+  "title": "Scenario 2",
+  "text": [
+   "Scenario 2",
+   "write(5)              write(6)",
+   "p1",
+   "read()→6",
+   "p2",
+   "NOT ATOMIC and NOT REGULAR"
+  ],
+  "images": [
+   {
+    "file": "img-021-078.png",
+    "w": 216,
+    "h": 74
+   },
+   {
+    "file": "img-021-079.png",
+    "w": 216,
+    "h": 74
+   },
+   {
+    "file": "img-021-080.png",
+    "w": 234,
+    "h": 74
+   },
+   {
+    "file": "img-021-081.png",
+    "w": 234,
+    "h": 74
+   }
+  ]
+ },
+ {
+  "n": 22,
+  "title": "Scenario 3",
+  "text": [
+   "Scenario 3",
+   "write(5)",
+   "p1",
+   "read()→0",
+   "p2",
+   "ATOMIC and so REGULAR. write(5) executed by p1",
+   "fails. So, it does not complete and it is concurrent",
+   "with the read by p2. Validity is respected."
+  ],
+  "images": [
+   {
+    "file": "img-022-082.png",
+    "w": 176,
+    "h": 76
+   },
+   {
+    "file": "img-022-083.png",
+    "w": 176,
+    "h": 76
+   },
+   {
+    "file": "img-022-084.png",
+    "w": 202,
+    "h": 76
+   },
+   {
+    "file": "img-022-085.png",
+    "w": 202,
+    "h": 76
+   }
+  ]
+ },
+ {
+  "n": 23,
+  "title": "Scenario 4",
+  "text": [
+   "Scenario 4",
+   "write(5)",
+   "p1",
+   "read()→5",
+   "p2",
+   "read()→0",
+   "p3",
+   "REGULAR but non ATOMIC. The ordering property",
+   "is violated."
+  ],
+  "images": [
+   {
+    "file": "img-023-086.png",
+    "w": 213,
+    "h": 76
+   },
+   {
+    "file": "img-023-087.png",
+    "w": 213,
+    "h": 76
+   },
+   {
+    "file": "img-023-088.png",
+    "w": 172,
+    "h": 76
+   },
+   {
+    "file": "img-023-089.png",
+    "w": 172,
+    "h": 76
+   },
+   {
+    "file": "img-023-090.png",
+    "w": 175,
+    "h": 76
+   },
+   {
+    "file": "img-023-091.png",
+    "w": 175,
+    "h": 76
+   }
+  ]
+ },
+ {
+  "n": 24,
+  "title": "Scenario 5",
+  "text": [
+   "Scenario 5",
+   "write(5)              write(6)",
+   "p1",
+   "read()→6",
+   "p2",
+   "read()→5",
+   "p3",
+   "ATOMIC and REGULAR"
+  ],
+  "images": [
+   {
+    "file": "img-024-092.png",
+    "w": 151,
+    "h": 75
+   },
+   {
+    "file": "img-024-093.png",
+    "w": 151,
+    "h": 75
+   },
+   {
+    "file": "img-024-094.png",
+    "w": 170,
+    "h": 75
+   },
+   {
+    "file": "img-024-095.png",
+    "w": 170,
+    "h": 75
+   }
+  ]
+ },
+ {
+  "n": 25,
+  "title": "Regular Register",
+  "text": [
+   "Regular Register",
+   "IMPLE ME NTATION"
+  ],
+  "images": []
+ },
+ {
+  "n": 26,
+  "title": "(1,N) Regular Register: Interface",
+  "text": [
+   "(1,N) Regular Register: Interface",
+   "Read()                   Write(v) WriteReturn()",
+   "ReadReturn(v)",
+   "Regular Register"
+  ],
+  "images": []
+ },
+ {
+  "n": 27,
+  "title": "Fail-Stop Algorithm:",
+  "text": [
+   "Fail-Stop Algorithm:",
+   "Read-One-Write-All Regular Register",
+   "Fail-Stop Algorithm:processes can crash but the crashes can be",
+   "reliably detected by all the other processes",
+   "• failure model: crash",
+   "• perfect failure detector:",
+   "▪ Strong completeness. The crash of a process is eventually detected",
+   "by every correct process",
+   "▪ Strong accuracy. No process is detected to have crashed until it has",
+   "really crashed"
+  ],
+  "images": [
+   {
+    "file": "img-027-096.png",
+    "w": 83,
+    "h": 62
+   },
+   {
+    "file": "img-027-097.png",
+    "w": 83,
+    "h": 62
+   },
+   {
+    "file": "img-027-098.png",
+    "w": 50,
+    "h": 62
+   },
+   {
+    "file": "img-027-099.png",
+    "w": 50,
+    "h": 62
+   },
+   {
+    "file": "img-027-100.png",
+    "w": 239,
+    "h": 62
+   },
+   {
+    "file": "img-027-101.png",
+    "w": 239,
+    "h": 62
+   },
+   {
+    "file": "img-027-102.png",
+    "w": 44,
+    "h": 53
+   },
+   {
+    "file": "img-027-103.png",
+    "w": 44,
+    "h": 53
+   },
+   {
+    "file": "img-027-104.png",
+    "w": 289,
+    "h": 56
+   },
+   {
+    "file": "img-027-105.png",
+    "w": 289,
+    "h": 56
+   },
+   {
+    "file": "img-027-106.png",
+    "w": 44,
+    "h": 53
+   },
+   {
+    "file": "img-027-107.png",
+    "w": 44,
+    "h": 53
+   },
+   {
+    "file": "img-027-108.png",
+    "w": 228,
+    "h": 56
+   },
+   {
+    "file": "img-027-109.png",
+    "w": 228,
+    "h": 56
+   }
+  ]
+ },
+ {
+  "n": 28,
+  "title": "Read-One-Write-All RR: Communication Primitives",
+  "text": [
+   "Read-One-Write-All RR: Communication Primitives",
+   "Perfect point-point links:",
+   "1.   Reliable delivery - Let pi be any process that sends a message m to a",
+   "process pj. If neither pi nor pj crashes, then pj eventually delivers m.",
+   "2.   No duplication – No message is delivered by a process more than once.",
+   "3.   No creation – If a message m is delivered by some process pj, then m was",
+   "previously sent to pj by some process pi.",
+   "Best-Effort Broadcast (bebBroadcast):",
+   "1.   Best-effort validity –For any two processes pi and pj . If pi and pj are",
+   "correct, then every message broadcast by p i is eventually delivered by pj.",
+   "2.   No duplication- No message is delivered more than once",
+   "3.   No creation- If a message m is delivered by some process pj, then m was",
+   "previously broadcast by some process pi"
+  ],
+  "images": [
+   {
+    "file": "img-028-110.png",
+    "w": 187,
+    "h": 56
+   },
+   {
+    "file": "img-028-111.png",
+    "w": 187,
+    "h": 56
+   },
+   {
+    "file": "img-028-112.png",
+    "w": 46,
+    "h": 56
+   },
+   {
+    "file": "img-028-113.png",
+    "w": 46,
+    "h": 56
+   },
+   {
+    "file": "img-028-114.png",
+    "w": 170,
+    "h": 56
+   },
+   {
+    "file": "img-028-115.png",
+    "w": 170,
+    "h": 56
+   },
+   {
+    "file": "img-028-116.png",
+    "w": 57,
+    "h": 55
+   },
+   {
+    "file": "img-028-117.png",
+    "w": 57,
+    "h": 55
+   },
+   {
+    "file": "img-028-118.png",
+    "w": 219,
+    "h": 54
+   },
+   {
+    "file": "img-028-119.png",
+    "w": 219,
+    "h": 54
+   },
+   {
+    "file": "img-028-120.png",
+    "w": 57,
+    "h": 55
+   },
+   {
+    "file": "img-028-121.png",
+    "w": 57,
+    "h": 55
+   },
+   {
+    "file": "img-028-122.png",
+    "w": 195,
+    "h": 54
+   },
+   {
+    "file": "img-028-123.png",
+    "w": 195,
+    "h": 54
+   },
+   {
+    "file": "img-028-124.png",
+    "w": 57,
+    "h": 55
+   },
+   {
+    "file": "img-028-125.png",
+    "w": 57,
+    "h": 55
+   },
+   {
+    "file": "img-028-126.png",
+    "w": 164,
+    "h": 54
+   },
+   {
+    "file": "img-028-127.png",
+    "w": 164,
+    "h": 54
+   },
+   {
+    "file": "img-028-128.png",
+    "w": 87,
+    "h": 56
+   },
+   {
+    "file": "img-028-129.png",
+    "w": 87,
+    "h": 56
+   },
+   {
+    "file": "img-028-130.png",
+    "w": 46,
+    "h": 56
+   },
+   {
+    "file": "img-028-131.png",
+    "w": 46,
+    "h": 56
+   },
+   {
+    "file": "img-028-132.png",
+    "w": 434,
+    "h": 56
+   },
+   {
+    "file": "img-028-133.png",
+    "w": 434,
+    "h": 56
+   },
+   {
+    "file": "img-028-134.png",
+    "w": 57,
+    "h": 55
+   },
+   {
+    "file": "img-028-135.png",
+    "w": 57,
+    "h": 55
+   },
+   {
+    "file": "img-028-136.png",
+    "w": 82,
+    "h": 54
+   },
+   {
+    "file": "img-028-137.png",
+    "w": 82,
+    "h": 54
+   },
+   {
+    "file": "img-028-138.png",
+    "w": 43,
+    "h": 54
+   },
+   {
+    "file": "img-028-139.png",
+    "w": 43,
+    "h": 54
+   },
+   {
+    "file": "img-028-140.png",
+    "w": 185,
+    "h": 54
+   },
+   {
+    "file": "img-028-141.png",
+    "w": 185,
+    "h": 54
+   },
+   {
+    "file": "img-028-142.png",
+    "w": 57,
+    "h": 55
+   },
+   {
+    "file": "img-028-143.png",
+    "w": 57,
+    "h": 55
+   },
+   {
+    "file": "img-028-144.png",
+    "w": 195,
+    "h": 54
+   },
+   {
+    "file": "img-028-145.png",
+    "w": 195,
+    "h": 54
+   },
+   {
+    "file": "img-028-146.png",
+    "w": 44,
+    "h": 54
+   },
+   {
+    "file": "img-028-147.png",
+    "w": 44,
+    "h": 54
+   },
+   {
+    "file": "img-028-148.png",
+    "w": 41,
+    "h": 54
+   },
+   {
+    "file": "img-028-149.png",
+    "w": 41,
+    "h": 54
+   },
+   {
+    "file": "img-028-150.png",
+    "w": 57,
+    "h": 55
+   },
+   {
+    "file": "img-028-151.png",
+    "w": 57,
+    "h": 55
+   },
+   {
+    "file": "img-028-152.png",
+    "w": 164,
+    "h": 54
+   },
+   {
+    "file": "img-028-153.png",
+    "w": 164,
+    "h": 54
+   }
+  ]
+ },
+ {
+  "n": 29,
+  "title": "Fail-Stop Algorithm, Read-One-Write-All: (1,N)",
+  "text": [
+   "Fail-Stop Algorithm, Read-One-Write-All: (1,N)",
+   "Regular Register",
+   "Algorithm Idea:",
+   "▪ Each process stores a local copy of the register",
+   "▪ Read-One: each read operation returns the value stored",
+   "in its local copy of the register",
+   "▪ Write-All: each write operation updates the value locally",
+   "stored at each process the writer consider to have not",
+   "crashed",
+   "▪ A write completes when the writer receives an ack from",
+   "each process that has not crashed"
+  ],
+  "images": [
+   {
+    "file": "img-029-154.png",
+    "w": 52,
+    "h": 62
+   },
+   {
+    "file": "img-029-155.png",
+    "w": 52,
+    "h": 62
+   },
+   {
+    "file": "img-029-156.png",
+    "w": 112,
+    "h": 67
+   },
+   {
+    "file": "img-029-157.png",
+    "w": 112,
+    "h": 67
+   },
+   {
+    "file": "img-029-158.png",
+    "w": 54,
+    "h": 67
+   },
+   {
+    "file": "img-029-159.png",
+    "w": 54,
+    "h": 67
+   },
+   {
+    "file": "img-029-160.png",
+    "w": 99,
+    "h": 67
+   },
+   {
+    "file": "img-029-161.png",
+    "w": 99,
+    "h": 67
+   },
+   {
+    "file": "img-029-162.png",
+    "w": 52,
+    "h": 62
+   },
+   {
+    "file": "img-029-163.png",
+    "w": 52,
+    "h": 62
+   },
+   {
+    "file": "img-029-164.png",
+    "w": 117,
+    "h": 67
+   },
+   {
+    "file": "img-029-165.png",
+    "w": 117,
+    "h": 67
+   },
+   {
+    "file": "img-029-166.png",
+    "w": 53,
+    "h": 67
+   },
+   {
+    "file": "img-029-167.png",
+    "w": 53,
+    "h": 67
+   },
+   {
+    "file": "img-029-168.png",
+    "w": 77,
+    "h": 67
+   },
+   {
+    "file": "img-029-169.png",
+    "w": 77,
+    "h": 67
+   }
+  ]
+ },
+ {
+  "n": 30,
+  "title": "(1,N) regular register",
+  "text": [
+   "(1,N) regular register",
+   "Read()                         Write(v) WriteReturn()",
+   "ReadReturn()",
+   "Regular Register",
+   "BeBcast(m) BeBDeliver()       Crash(p)      send(m)    Deliver()",
+   "BeB                   P                  pp2p"
+  ],
+  "images": []
+ },
+ {
+  "n": 31,
+  "title": "(1,N) regular register",
+  "text": [
+   "(1,N) regular register",
+   "Read() operation",
+   "Implementation",
+   "Write() operation",
+   "Implementation"
+  ],
+  "images": []
+ },
+ {
+  "n": 32,
+  "title": "Example",
+  "text": [
+   "Example",
+   "Correct = {p1, p2, p3, p4}              Writeset={p2}",
+   "Val =0                                           Writeset={p2, p4}",
+   "Write (3)",
+   "<3>                                 Writeset={p2, p3, p4, p1}",
+   "val2=3",
+   "val3=3",
+   "val4=3"
+  ],
+  "images": []
+ },
+ {
+  "n": 33,
+  "title": "Example",
+  "text": [
+   "Example",
+   "Correct = {p1, p2, p3, p4}              Writeset={p2}",
+   "Val =0                                           Writeset={p2, p4}",
+   "Write (3)",
+   "<3>                                 Writeset={p2, p3, p4}",
+   "val2=3",
+   "Read",
+   "() -> 0",
+   "val3=3",
+   "Read () -",
+   ">3",
+   "val4=3"
+  ],
+  "images": []
+ },
+ {
+  "n": 34,
+  "title": "Example",
+  "text": [
+   "Example",
+   "Correct = {p1, p2, p3, p4}              Writeset={p2}",
+   "Val =0                                           Writeset={p2, p4}",
+   "Write (3)",
+   "<3>                                 Writeset={p2, p3, p4}",
+   "val2=3",
+   "Read () -> 3",
+   "val3=3",
+   "val4=3"
+  ],
+  "images": []
+ },
+ {
+  "n": 35,
+  "title": "Example",
+  "text": [
+   "Example",
+   "Correct = {p1, p2, p3, p4}               Writeset={p2}",
+   "Val =0                                            Writeset={p2, p4}",
+   "Write (3)",
+   "<3>                                 Writeset={p2, p3, p4}",
+   "val2=3",
+   "Read () -> 3",
+   "val3=3",
+   "Read () -> 0",
+   "val4=3"
+  ],
+  "images": []
+ },
+ {
+  "n": 36,
+  "title": "Example",
+  "text": [
+   "Example",
+   "Correct = {p1, p2, p3, p4}              Writeset={p2}",
+   "Val =0                                           Writeset={p2, p4}",
+   "Write (3)",
+   "<3>",
+   "Read() -> 3",
+   "val2=3",
+   "Read() -> 0",
+   "val4=3"
+  ],
+  "images": []
+ },
+ {
+  "n": 37,
+  "title": "Example",
+  "text": [
+   "Example",
+   "Correct = {p1, p2, p3, p4}             Writeset={p2}          Writeset={p2, p3}",
+   "Val =0",
+   "Write (3)",
+   "<3>",
+   "Crash(p4)",
+   "val2=3",
+   "val3=3",
+   "val4=3"
+  ],
+  "images": []
+ },
+ {
+  "n": 38,
+  "title": "(1,N) regular register",
+  "text": [
+   "(1,N) regular register",
+   "Correctness:",
+   "Termination –",
+   "▪ read: trivial, it is local.",
+   "▪ write: from the properties of the communication primitives and from the",
+   "completeness property of the perfect failure detector.",
+   "▪ Validity – Because of the strong accuracy property of the perfect failure",
+   "detector, each write operation can complete only after all processes that do",
+   "not crash have updated their local copy of the register. So, the two following",
+   "cases can hold:",
+   "▪ The read operation is not concurrent with the last write that has been invoked,the",
+   "process will read the last value written",
+   "▪ The read operation is concurrent with the last write. For the no creation property",
+   "of the channels, the value returned is either the last value written or the one",
+   "being written. This latter is concurrent with the read operation",
+   "Performance:",
+   "▪ Write – At most 2N messages.",
+   "▪ Read – 0 msg, it is local"
+  ],
+  "images": [
+   {
+    "file": "img-038-170.png",
+    "w": 208,
+    "h": 62
+   },
+   {
+    "file": "img-038-171.png",
+    "w": 208,
+    "h": 62
+   }
+  ]
+ },
+ {
+  "n": 39,
+  "title": "Read-One-Write-All RR: problem",
+  "text": [
+   "Read-One-Write-All RR: problem",
+   "• The algorithm does not ensure validity if the failure detector is not perfect. The",
+   "following scenario could happen:",
+   "write(5)              write(6)",
+   "p1",
+   "read()→5",
+   "p2",
+   "• P1 invokes write(6) and then falsely suspects p2. Thus, p1 completes the write",
+   "operation without waiting for the ack of p2, i.e. without being sure that the value",
+   "6 has been written in the local copy of the register at p2"
+  ],
+  "images": []
+ },
+ {
+  "n": 40,
+  "title": "Fail-silent algorithm:",
+  "text": [
+   "Fail-silent algorithm:",
+   "Majority Voting Regular Register",
+   "Fail-silent algorithm:”process crashes can never be reliably detected”",
+   "◦   Failure model: crash",
+   "◦   No perfect failure detector",
+   "Assumptions:",
+   "◦   N processes whose 1 writer and N readers",
+   "◦   A majority of correct processes",
+   "Communication Primitives:",
+   "◦   Perfect point-to-point link",
+   "◦   Best-effort broadcast"
+  ],
+  "images": []
+ },
+ {
+  "n": 41,
+  "title": "Fail-silent algorithm:",
+  "text": [
+   "Fail-silent algorithm:",
+   "Majority Voting Regular Register",
+   "IDEA:",
+   "▪ Each process locally stores a copy of the current value of the",
+   "register",
+   "▪ Each written value is univocally associated to a timestamp",
+   "▪ The writer and the reader processes use a set of witness",
+   "processes, to track the last value written",
+   "▪ Quorum: the intersection of any two sets of witness processes is",
+   "not empty",
+   "▪ “Majority Voting”: each set is constituted by a majority of",
+   "processes"
+  ],
+  "images": [
+   {
+    "file": "img-041-172.png",
+    "w": 44,
+    "h": 53
+   },
+   {
+    "file": "img-041-173.png",
+    "w": 44,
+    "h": 53
+   },
+   {
+    "file": "img-041-174.png",
+    "w": 239,
+    "h": 56
+   },
+   {
+    "file": "img-041-175.png",
+    "w": 239,
+    "h": 56
+   }
+  ]
+ },
+ {
+  "n": 42,
+  "title": "(1,N) regular register",
+  "text": [
+   "(1,N) regular register",
+   "Read()                    Write(v) WriteReturn()",
+   "ReadReturn()",
+   "Regular Register",
+   "BeBcast(m) BeBDeliver()     send(m) Deliver()",
+   "BeB                      pp2p"
+  ],
+  "images": []
+ },
+ {
+  "n": 43,
+  "title": "(1, N) Regular Register:",
+  "text": [
+   "(1, N) Regular Register:",
+   "write() operation"
+  ],
+  "images": []
+ },
+ {
+  "n": 44,
+  "title": "(1,N) regular register:",
+  "text": [
+   "(1,N) regular register:",
+   "Read() operation"
+  ],
+  "images": []
+ },
+ {
+  "n": 45,
+  "title": "Functioning Scenario",
+  "text": [
+   "Functioning Scenario",
+   "Write Quorum                Write Quorum   (1,3) regular",
+   "write(5)                    write(6)       register",
+   "p1   I       v=5    R     I   v=6",
+   "R   • ={p1,p2,p3}",
+   "sn=1             sn=2",
+   "•p1 is the writer",
+   "•I=invokation",
+   "v=5          I   v=5 R",
+   "p2",
+   "sn=1             sn=1                  •R=response",
+   "v=5                         v=6",
+   "p3           sn=1                        sn=2",
+   "Read Quorum",
+   "read()→5"
+  ],
+  "images": []
+ },
+ {
+  "n": 46,
+  "title": "Example",
+  "text": [
+   "Example",
+   "Val =0                       ack=3",
+   "Ts =0",
+   "Write (3)                                Write (7)",
+   "<3, 1>       1               <7, 2>",
+   "1",
+   "<val, ts>2=<3, 1>",
+   "<val, ts>3=<3, 1>",
+   "1                <val, ts>4=<7, 2>",
+   "<val, ts>4=<3, 1>",
+   "2",
+   "<val, ts>5=<7, 2>"
+  ],
+  "images": []
+ },
+ {
+  "n": 47,
+  "title": "Example",
+  "text": [
+   "Example",
+   "Val =0                       ack=3",
+   "Ts =0",
+   "Write (3)                                Write (7)",
+   "<3, 1>       1               <7, 2>",
+   "1",
+   "<val, ts>2=<3, 1>",
+   "<val, ts>3=<3, 1>",
+   "1                <val, ts>4=<7, 2>",
+   "<val, ts>4=<3, 1>",
+   "2",
+   "<val, ts>5=<7, 2>"
+  ],
+  "images": []
+ },
+ {
+  "n": 48,
+  "title": "(1,N) regular register",
+  "text": [
+   "(1,N) regular register",
+   "Correctness:",
+   "▪ Termination – from the properties of the",
+   "communication primitives and the assumption of a",
+   "majority of correct processes",
+   "▪ Validity – from the intersection property of the",
+   "quorums",
+   "Performance:",
+   "▪ Write –at most 2N messages",
+   "▪ Read - at most 2N messages"
+  ],
+  "images": [
+   {
+    "file": "img-048-176.png",
+    "w": 309,
+    "h": 91
+   },
+   {
+    "file": "img-048-177.png",
+    "w": 309,
+    "h": 91
+   }
+  ]
+ },
+ {
+  "n": 49,
+  "title": "Atomic Register Implementation",
+  "text": [
+   "Atomic Register Implementation",
+   "49"
+  ],
+  "images": []
+ },
+ {
+  "n": 50,
+  "title": "(1,N) Atomic Register: Interface",
+  "text": [
+   "(1,N) Atomic Register: Interface",
+   "Read()                  Write(v) WriteReturn()",
+   "ReadReturn()",
+   "Atomic Register"
+  ],
+  "images": []
+ },
+ {
+  "n": 51,
+  "title": "From (1,N) Regular to (1,N) Atomic Register",
+  "text": [
+   "From (1,N) Regular to (1,N) Atomic Register"
+  ],
+  "images": []
+ },
+ {
+  "n": 52,
+  "title": "(1,N) Atomic Register",
+  "text": [
+   "(1,N) Atomic Register",
+   "The algorithm consists of two phases",
+   "PHASE 1. We use a (1,N) regular register to build a (1,1) atomic register",
+   "PHASE 2. We use a set of (1,1) atomic registers to build a (1,N) atomic register",
+   "NOTATION:",
+   "Hereafter, rr and ra, will be sometimes used to respectively denote regular",
+   "register and atomic register"
+  ],
+  "images": [
+   {
+    "file": "img-052-178.png",
+    "w": 118,
+    "h": 67
+   },
+   {
+    "file": "img-052-179.png",
+    "w": 118,
+    "h": 67
+   },
+   {
+    "file": "img-052-180.png",
+    "w": 47,
+    "h": 67
+   },
+   {
+    "file": "img-052-181.png",
+    "w": 47,
+    "h": 67
+   },
+   {
+    "file": "img-052-182.png",
+    "w": 56,
+    "h": 67
+   },
+   {
+    "file": "img-052-183.png",
+    "w": 56,
+    "h": 67
+   },
+   {
+    "file": "img-052-184.png",
+    "w": 48,
+    "h": 67
+   },
+   {
+    "file": "img-052-185.png",
+    "w": 48,
+    "h": 67
+   },
+   {
+    "file": "img-052-186.png",
+    "w": 118,
+    "h": 67
+   },
+   {
+    "file": "img-052-187.png",
+    "w": 118,
+    "h": 67
+   },
+   {
+    "file": "img-052-188.png",
+    "w": 47,
+    "h": 67
+   },
+   {
+    "file": "img-052-189.png",
+    "w": 47,
+    "h": 67
+   },
+   {
+    "file": "img-052-190.png",
+    "w": 56,
+    "h": 67
+   },
+   {
+    "file": "img-052-191.png",
+    "w": 56,
+    "h": 67
+   },
+   {
+    "file": "img-052-192.png",
+    "w": 48,
+    "h": 67
+   },
+   {
+    "file": "img-052-193.png",
+    "w": 48,
+    "h": 67
+   },
+   {
+    "file": "img-052-194.png",
+    "w": 151,
+    "h": 62
+   },
+   {
+    "file": "img-052-195.png",
+    "w": 151,
+    "h": 62
+   },
+   {
+    "file": "img-052-196.png",
+    "w": 45,
+    "h": 62
+   },
+   {
+    "file": "img-052-197.png",
+    "w": 45,
+    "h": 62
+   }
+  ]
+ },
+ {
+  "n": 53,
+  "title": "(1,N) Regular Register→(1,1) Atomic Register: PHASE 1",
+  "text": [
+   "(1,N) Regular Register→(1,1) Atomic Register: PHASE 1",
+   "IDEA:",
+   "▪ p1 is the writer and p2 is the reader of the (1,1) atomic register, we aim to",
+   "implement",
+   "▪ We use a (1,N) regular register where p1 is the writer and p 2 is the reader",
+   "▪ Each write operation on the atomic register writes the pair (value, timestamp) into",
+   "the underlying regular register",
+   "▪ The reader tracks the timestamp of previously read values to avoid to read",
+   "something old"
+  ],
+  "images": [
+   {
+    "file": "img-053-198.png",
+    "w": 97,
+    "h": 62
+   },
+   {
+    "file": "img-053-199.png",
+    "w": 97,
+    "h": 62
+   }
+  ]
+ },
+ {
+  "n": 54,
+  "title": "(1,N)Regular Register→ (1,1)Atomic Register",
+  "text": [
+   "(1,N)Regular Register→ (1,1)Atomic Register",
+   "Read()                    Write(v) WriteReturn()",
+   "ReadReturn(v)",
+   "(1, 1) Atomic Register",
+   "Read()                    Write(v) WriteReturn()",
+   "ReadReturn(v)",
+   "(1, N) Regular Register"
+  ],
+  "images": []
+ },
+ {
+  "n": 55,
+  "title": "(1,N) Regular Register → (1,1) Atomic Register",
+  "text": [
+   "(1,N) Regular Register → (1,1) Atomic Register",
+   "Correctness:",
+   "◦ Termination – from the termination property of the regular register",
+   "◦ Validity – from the validity property of the regular register",
+   "◦ Ordering – from the validity property and from the fact that the read tracks the last value",
+   "read and its timestamp. A read operation always returns a value with a timestamp greater",
+   "or equal to the one of the previously read value",
+   "Performance:",
+   "◦ Write – Each write operation requests a write on a (1,N) regular register",
+   "◦ Read - Each read operation requests a read on a (1,N) regular register",
+   "◦ NOTE: no more msg w.r.t. (1,1) regular register implementation"
+  ],
+  "images": [
+   {
+    "file": "img-055-200.png",
+    "w": 198,
+    "h": 64
+   },
+   {
+    "file": "img-055-201.png",
+    "w": 198,
+    "h": 64
+   },
+   {
+    "file": "img-055-202.png",
+    "w": 67,
+    "h": 84
+   },
+   {
+    "file": "img-055-203.png",
+    "w": 67,
+    "h": 84
+   },
+   {
+    "file": "img-055-204.png",
+    "w": 40,
+    "h": 53
+   },
+   {
+    "file": "img-055-205.png",
+    "w": 40,
+    "h": 53
+   },
+   {
+    "file": "img-055-206.png",
+    "w": 88,
+    "h": 52
+   },
+   {
+    "file": "img-055-207.png",
+    "w": 88,
+    "h": 52
+   }
+  ]
+ },
+ {
+  "n": 56,
+  "title": "<v ts> = <0, 0>",
+  "text": [
+   "<v ts> = <0, 0>",
+   "wts=0",
+   "Write (5)",
+   "pw",
+   "wtsw=1                                                         Read()                    Write(v) WriteReturn()",
+   "ReadReturn(v)",
+   "Read() -> 5",
+   "pr",
+   "<v ts>r = <5, 1>",
+   "(1, 1) Atomic Register",
+   "Read()                    Write(v) WriteReturn()",
+   "Write (<5, 1>)                                                   ReadReturn(v)",
+   "pw",
+   "Read() -> <5, 1>                                 (1, N) Regular Register",
+   "pr"
+  ],
+  "images": []
+ },
+ {
+  "n": 57,
+  "title": "<v ts> = <0, 0>",
+  "text": [
+   "<v ts> = <0, 0>",
+   "wts=0",
+   "Write (5)",
+   "pw",
+   "wtsw=1                                                   Read()                    Write(v) WriteReturn()",
+   "ReadReturn(v)",
+   "Read() -> 5                 Read() -> 5",
+   "pr",
+   "<v ts>r = <5, 1>",
+   "(1, 1) Atomic Register",
+   "Read()                    Write(v) WriteReturn()",
+   "Write (<5, 1>)                                ReadReturn(v)",
+   "pw",
+   "Read() -> <5, 1>             Read() -> <0, 0>              (1, N) Regular Register",
+   "pr"
+  ],
+  "images": []
+ },
+ {
+  "n": 58,
+  "title": "(1,1)Atomic Register → (1,N) Atomic Register:",
+  "text": [
+   "(1,1)Atomic Register → (1,N) Atomic Register:",
+   "Phase 2",
+   "Read()                     Write(v)",
+   "ReadReturn(v)                WriteReturn()",
+   "(1, N) Atomic Register",
+   "Read()                     Write(v) WriteReturn()",
+   "ReadReturn(v)",
+   "(1,",
+   "(1,(1,   !)Atomic",
+   "Atomic",
+   "1)!)Atomic    Register",
+   "Register",
+   "Register"
+  ],
+  "images": []
+ },
+ {
+  "n": 59,
+  "title": "(1,1)Atomic Register → (1,N) Atomic Register:",
+  "text": [
+   "(1,1)Atomic Register → (1,N) Atomic Register:",
+   "Phase 2"
+  ],
+  "images": []
+ },
+ {
+  "n": 60,
+  "title": "(1,1)Atomic Register → (1,N) Atomic Register:",
+  "text": [
+   "(1,1)Atomic Register → (1,N) Atomic Register:",
+   "Phase 2"
+  ],
+  "images": []
+ },
+ {
+  "n": 61,
+  "title": "reader",
+  "text": [
+   "reader",
+   "pw      pr1       pr2",
+   "Write (5)             writer",
+   "pw                                             pw",
+   "Ackw=1 Ackw=2 Ackw=3                <5, 1>   <5, 1>   <5, 1>",
+   "pr1                                           pr1",
+   "pr2",
+   "pr2",
+   "Write (<5, 1>)",
+   "pw - pw",
+   "Write (<5, 1>)",
+   "pw – pr1",
+   "Write (<5, 1>)",
+   "pw – pr2"
+  ],
+  "images": []
+ },
+ {
+  "n": 62,
+  "title": "writer    reader pw       pr1       pr2",
+  "text": [
+   "writer    reader pw       pr1       pr2",
+   "Write (5)                                       pw    <5, 1>   <5, 1>   <5, 1>",
+   "pw",
+   "Ackw=1 Ackw=2 Ackw=3                             pr1",
+   "pr1                                                                         <5, 1>   <5, 1>   <5,1>",
+   "pr2",
+   "Read()",
+   "pr2",
+   "<v, ts>r2 = <5, 1>",
+   "Write (<5, 1>)",
+   "pw - pw",
+   "Write (<5, 1>)",
+   "pw – pr1",
+   "Read() - >",
+   "Write (<5, 1>)               <5, 1>",
+   "pw – pr2",
+   "Read() -> <0, 0>",
+   "pr1 – pr2",
+   "Read() -> <0, 0>    Write (<5, 1>)",
+   "pr2 – pr2",
+   "Write (<5, 1>)",
+   "pr2 – pr1",
+   "Write (<5, 1>)",
+   "pr2 – pw"
+  ],
+  "images": []
+ },
+ {
+  "n": 63,
+  "title": "writer    reader pw       pr1       pr2",
+  "text": [
+   "writer    reader pw       pr1       pr2",
+   "Write (5)                                 pw    <5, 1>            <5, 1>",
+   "pw",
+   "Ackw=1 Ackw=2                         Ackw=3          pr1",
+   "pr1                                               Read() -> 5",
+   "pr2   <5, 1>   <5, 1>   <5,1>",
+   "Read() -> 5",
+   "pr2",
+   "<v, ts>r2 = <5, 1>",
+   "Write (<5, 1>)",
+   "pw - pw",
+   "Write (<5, 1>)       Read() - >",
+   "pw – pr1                                               <0, 0>",
+   "Write (<5, 1>)",
+   "pw – pr2         Read() - >",
+   "<5, 1>",
+   "pr1 – pr2    Read() -> <0, 0>",
+   "pr2 – pr2    Read() -> <0, 0>   Write (<5, 1>)",
+   "Read() - >",
+   "pr2 – pr1                      Write (<5, 1>)       <5, 1>",
+   "pr2 – pw                        Write (<5, 1>)"
+  ],
+  "images": []
+ },
+ {
+  "n": 64,
+  "title": "(1,1) Atomic Register→ (1,N) Atomic Register",
+  "text": [
+   "(1,1) Atomic Register→ (1,N) Atomic Register",
+   "Correctness:",
+   "Termination – from the termination of the (1,1) atomic register",
+   "Validity – from the validity of the (1,1) atomic register.",
+   "Ordering - Consider a write operation w1 which writes value v1 with timestamp s1. Let w2 be a write which",
+   "precedes w1. Let v2 and s2 (s1 < s2) be the value and the timestamp corresponding to w2.",
+   "Let assume that a read returns v2: by the algorithm, for each j in [1;N], pi has written (s2,v2) in readers[r; i;",
+   "j].",
+   "For the ordering property of the underlying (1,1) atomic registers, each successive read will return a value",
+   "with timestamp greater or equal to s2. Then s1 cannot be returned.",
+   "Performance:",
+   "◦ Write – each write operation on a (1,N) atomic register requests N write operationsi on the (1,1) atomic registers.",
+   "◦ Read – Each read operation on a (1,N) atomic register requests to read N (1,1) atomic registers and to write N (1,1)",
+   "atomic registers."
+  ],
+  "images": []
+ },
+ {
+  "n": 65,
+  "title": "(1,N) Atomic Register: Fail-Stop Algorithm",
+  "text": [
+   "(1,N) Atomic Register: Fail-Stop Algorithm"
+  ],
+  "images": []
+ },
+ {
+  "n": 66,
+  "title": "Read-Impose Write-All Algorithm",
+  "text": [
+   "Read-Impose Write-All Algorithm",
+   "(1,N) Atomic Register",
+   "The algorithm is a modified version of the Read-One Write-All (1,N)",
+   "Regular Register",
+   "IDEA: “the read operation writes”",
+   "The algorithm is called “Read-Impose Write-All” because a read",
+   "operation imposes to all correct processes to update their local copy of",
+   "the register with the value read, unless they store a more recent value"
+  ],
+  "images": []
+ },
+ {
+  "n": 67,
+  "title": "Read-Impose Write-All (1,N) Atomic Register",
+  "text": [
+   "Read-Impose Write-All (1,N) Atomic Register",
+   "Read()                         Write(v) WriteReturn()",
+   "ReadReturn(v)",
+   "(1, N) Atomic Register",
+   "BeBcast(m) BeBDeliver(m)     Crash(p)        send(m) Deliver(m)",
+   "BeB                    P                  pp2p"
+  ],
+  "images": []
+ },
+ {
+  "n": 68,
+  "title": "Read-Impose Write-All (1,N)",
+  "text": [
+   "Read-Impose Write-All (1,N)",
+   "Atomic Register",
+   "Read() operation",
+   "Implementation",
+   "Write() operation",
+   "Implementation"
+  ],
+  "images": []
+ },
+ {
+  "n": 69,
+  "title": "Correct = {p1, p2, p3, p4}                 Writeset={p2}",
+  "text": [
+   "Correct = {p1, p2, p3, p4}                 Writeset={p2}",
+   "<Val, ts> =<0, 0>                                   Writeset={p2, p4}",
+   "Write (3)",
+   "<3, 1>                                Writeset={p2, p3, p4}",
+   "<val, ts>2=<3, 1>",
+   "<val, ts>3=<3, 1>                          Read () -> 3",
+   "<3, 1>",
+   "Read () - >3",
+   "<val, ts>4=<3, 1>"
+  ],
+  "images": []
+ },
+ {
+  "n": 70,
+  "title": "Read-Impose Write-All (1,N) Atomic Register",
+  "text": [
+   "Read-Impose Write-All (1,N) Atomic Register",
+   "Correctness:",
+   "◦ Termination – as for the Read-One Write-All (1,N) Regular Register.",
+   "◦ Validity - as for Read-One Write-All (1,N) Regular Register.",
+   "◦ Ordering – to complete a read operation, the reader process has to be sure that every other",
+   "process has in its local copy of the register a value with timestamp bigger or equal of the",
+   "timestamp of the value read. In this way, any successive read could not return an older",
+   "value.",
+   "Performance:",
+   "◦ Write - a write requests at most 2N messages",
+   "◦ Read - a read requests at most 2N messages"
+  ],
+  "images": []
+ },
+ {
+  "n": 71,
+  "title": "(1,N) Atomic Register: Fail-Silent Algorithm",
+  "text": [
+   "(1,N) Atomic Register: Fail-Silent Algorithm"
+  ],
+  "images": []
+ },
+ {
+  "n": 72,
+  "title": "Read-Impose Write-Majority (1,N) Atomic Register",
+  "text": [
+   "Read-Impose Write-Majority (1,N) Atomic Register",
+   "Failure model: crash",
+   "A majority of correct processes is assumed.",
+   "The algorithm is a variation of the Majority Voting (1,N) Regular",
+   "Register",
+   "IDEA: A read imposes to a majority of processes to have the",
+   "value read"
+  ],
+  "images": [
+   {
+    "file": "img-072-208.png",
+    "w": 96,
+    "h": 62
+   },
+   {
+    "file": "img-072-209.png",
+    "w": 96,
+    "h": 62
+   }
+  ]
+ },
+ {
+  "n": 73,
+  "title": "Read-Impose Write-Majority (1,N) Atomic Register",
+  "text": [
+   "Read-Impose Write-Majority (1,N) Atomic Register",
+   "Read()                   Write(v) WriteReturn()",
+   "ReadReturn(v)",
+   "Atomic Register",
+   "BeBcast(m) BeBDeliver(m) send(m) Deliver(m)",
+   "BeB                     pp2p"
+  ],
+  "images": []
+ },
+ {
+  "n": 74,
+  "title": "Read-Impose Write-Majority (1,N) Atomic Register",
+  "text": [
+   "Read-Impose Write-Majority (1,N) Atomic Register"
+  ],
+  "images": []
+ },
+ {
+  "n": 75,
+  "title": "Read-Impose Write-Majority (1,N) Atomic Register",
+  "text": [
+   "Read-Impose Write-Majority (1,N) Atomic Register"
+  ],
+  "images": []
+ },
+ {
+  "n": 76,
+  "title": "Read-Impose Write-Majority (1,N) Atomic Register",
+  "text": [
+   "Read-Impose Write-Majority (1,N) Atomic Register",
+   "Correctness:",
+   "◦ Termination – as Majority Voting (1,N) Regular Register",
+   "◦ Validity – as Majority Voting (1,N) Regular Register.",
+   "◦ Ordering – due to the fact that the read imposes the write of the",
+   "value read to a majority of processes and to the property of",
+   "intersection of quorums.",
+   "Performance:",
+   "◦ Write – at most 2N messages",
+   "◦ Read – at most 4N messages"
+  ],
+  "images": [
+   {
+    "file": "img-076-210.png",
+    "w": 250,
+    "h": 94
+   },
+   {
+    "file": "img-076-211.png",
+    "w": 250,
+    "h": 94
+   },
+   {
+    "file": "img-076-212.png",
+    "w": 68,
+    "h": 94
+   },
+   {
+    "file": "img-076-213.png",
+    "w": 68,
+    "h": 94
+   }
+  ]
+ },
+ {
+  "n": 77,
+  "title": "References",
+  "text": [
+   "References",
+   "C. Cachin, R. Guerraoui and L. Rodrigues. Introduction to Reliable and Secure",
+   "Distributed Programming, Springer, 2011",
+   "◦ Chapter 4 - until Section 4.3"
+  ],
+  "images": []
+ }
+]

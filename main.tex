@@ -1,29 +1,37 @@
 % ============================================================
-% main.tex -- university_notes variant
+% main.tex -- Dependable Distributed Systems: study notes
 % ------------------------------------------------------------
-% Project: Dependable Distributed Systems Notes
 % Thin skeleton only: no packages or formatting here.
-% Styling  -> style.sty
-% Metadata -> settings.tex
-% Compile with: lualatex -shell-escape main.tex
-%              biber main
-%              lualatex -shell-escape main.tex (x2, for refs/toc)
+%   Styling   -> style.sty (+ style/*.sty)
+%   Metadata  -> settings.tex  (also the print switches)
+%   Content   -> frontmatter/ chapters/ appendices/ backmatter/
+% Build: `make` (latexmk -lualatex -shell-escape).  One chapter only:
+%        make chapter CH=ch08      (needs one previous full build)
 % ============================================================
-
-\documentclass[a4paper,11pt]{report}
+\documentclass[a4paper,11pt,twoside,openright]{book}
 
 \input{settings.tex}
 \usepackage{style}
 
+% Quick single-chapter builds: lualatex "\def\onlychapters{chapters/ch08_x}\input{main}"
+\ifdefined\onlychapters\includeonly{\onlychapters}\fi
+
 \begin{document}
 
-\include{sections/00_titlepage}
-
+\frontmatter
+\include{frontmatter/00_titlepage}
+\include{frontmatter/01_preface}
 \tableofcontents
-\clearpage
+\include{frontmatter/02_notation}
 
-\include{sections/01_introduction}
+\mainmatter
+\input{chapters/_index}
 
-\printbibliography
+\appendix
+\input{appendices/_index}
+
+\backmatter
+\include{backmatter/bibliography}
+\include{backmatter/index}
 
 \end{document}

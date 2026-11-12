@@ -1,0 +1,268 @@
+[
+ {
+  "slide": 1,
+  "title": "From Web2.0 to Web3.0",
+  "images": [],
+  "text": [
+   "From Web2.0 to Web3.0",
+   "Andrea Vitaletti",
+   "vitaletti@diag.uniroma1.it",
+   "Code available at https://github.com/andreavitaletti/mkdocs/tree/main/andreavitaletti.github.io/docs/BC/code"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 2,
+  "title": "",
+  "images": [
+   {
+    "file": "s002_k1.png",
+    "w": 2048,
+    "h": 1024,
+    "bytes": 1234388
+   }
+  ],
+  "text": [
+   "SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Blockchain-Technology.jpg"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 3,
+  "title": "Web2",
+  "images": [
+   {
+    "file": "s003_k1.png",
+    "w": 750,
+    "h": 868,
+    "bytes": 50805
+   }
+  ],
+  "text": [
+   "Web2",
+   "https://www.preethikasireddy.com/post/the-architecture-of-a-web-3-0-application"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 4,
+  "title": "Web3",
+  "images": [
+   {
+    "file": "s004_k1.png",
+    "w": 1082,
+    "h": 1308,
+    "bytes": 91084
+   },
+   {
+    "file": "s004_k2.png",
+    "w": 323,
+    "h": 557,
+    "bytes": 41939
+   }
+  ],
+  "text": [
+   "Web3",
+   "Web3.js is a robust and flexible collection of TypeScript and JavaScript libraries that allows developers to interact with local or remote Ethereum nodes (or any EVM-compatible blockchain) over HTTP, IPC or WebSocket connections."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 5,
+  "title": "Web3",
+  "images": [
+   {
+    "file": "s005_k1.png",
+    "w": 1130,
+    "h": 1536,
+    "bytes": 120504
+   }
+  ],
+  "text": [
+   "Web3"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 6,
+  "title": "Web3",
+  "images": [
+   {
+    "file": "s006_k1.png",
+    "w": 1264,
+    "h": 1446,
+    "bytes": 123030
+   }
+  ],
+  "text": [
+   "Web3"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 7,
+  "title": "Connect the wallet",
+  "images": [
+   {
+    "file": "s007_k1.png",
+    "w": 410,
+    "h": 605,
+    "bytes": 32959
+   }
+  ],
+  "text": [
+   "Connect the wallet",
+   "https://metaschool.so/rpc/rootstockTestnet",
+   "https://rootstock.io/blog/remix-and-metamask-integration-on-rootstock-testnet-developer-guide/"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 8,
+  "title": "Get coins from faucet",
+  "images": [
+   {
+    "file": "s008_k1.png",
+    "w": 1204,
+    "h": 744,
+    "bytes": 97218
+   },
+   {
+    "file": "s008_k2.png",
+    "w": 410,
+    "h": 605,
+    "bytes": 47375
+   }
+  ],
+  "text": [
+   "Get coins from faucet",
+   "https://explorer.testnet.rsk.co/tx/0xed3cccc4c16471771730e6fb08dc309ac800467affd4e5b8e7e54ef9924e6929"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 9,
+  "title": "",
+  "images": [
+   {
+    "file": "s009_k1.png",
+    "w": 360,
+    "h": 660,
+    "bytes": 49169
+   },
+   {
+    "file": "s009_k2.png",
+    "w": 360,
+    "h": 660,
+    "bytes": 35545
+   },
+   {
+    "file": "s009_k3.png",
+    "w": 296,
+    "h": 704,
+    "bytes": 48521
+   }
+  ],
+  "text": [
+   "https://explorer.testnet.rootstock.io/address/0x4b0dac5616574bee18cb60e78f59b97b08520a9c"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 10,
+  "title": "Remixd",
+  "images": [
+   {
+    "file": "s010_k1.png",
+    "w": 535,
+    "h": 412,
+    "bytes": 61657
+   },
+   {
+    "file": "s010_k2.png",
+    "w": 1306,
+    "h": 430,
+    "bytes": 92422
+   }
+  ],
+  "text": [
+   "Remixd",
+   "remixd -s <absolute-path-to-the-shared-folder> --remix-ide https://remix.ethereum.org",
+   "https://github.com/andreavitaletti/mkdocs/blob/main/andreavitaletti.github.io/docs/BC/code/test.ts"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 11,
+  "title": "",
+  "images": [
+   {
+    "file": "s011_k1.png",
+    "w": 541,
+    "h": 243,
+    "bytes": 28815
+   }
+  ],
+  "text": [
+   "python3 -m http.server",
+   "https://github.com/andreavitaletti/mkdocs/blob/main/andreavitaletti.github.io/docs/BC/code/test.html"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 12,
+  "title": "",
+  "images": [
+   {
+    "file": "s012_k1.png",
+    "w": 1222,
+    "h": 278,
+    "bytes": 50054
+   },
+   {
+    "file": "s012_k2.png",
+    "w": 1149,
+    "h": 811,
+    "bytes": 162730
+   }
+  ],
+  "text": [
+   "python3 -m http.server",
+   "https://github.com/andreavitaletti/mkdocs/blob/main/andreavitaletti.github.io/docs/BC/code/SC.html"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 13,
+  "title": "Web3",
+  "images": [
+   {
+    "file": "s013_k1.png",
+    "w": 1268,
+    "h": 1486,
+    "bytes": 132417
+   }
+  ],
+  "text": [
+   "Web3"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 14,
+  "title": "Web3",
+  "images": [
+   {
+    "file": "s014_k1.png",
+    "w": 1302,
+    "h": 1476,
+    "bytes": 157788
+   }
+  ],
+  "text": [
+   "Web3",
+   "The Graph is an indexing protocol for organizing blockchain data and making it easily accessible with GraphQL"
+  ],
+  "notes": ""
+ }
+]

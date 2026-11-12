@@ -1,0 +1,693 @@
+[
+ {
+  "slide": 1,
+  "title": "Smart Contracts in Solidity",
+  "images": [],
+  "text": [
+   "Smart Contracts in Solidity",
+   "Andrea Vitaletti",
+   "vitaletti@diag.uniroma1.it"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 2,
+  "title": "",
+  "images": [
+   {
+    "file": "s002_k1.png",
+    "w": 1085,
+    "h": 555,
+    "bytes": 46093
+   },
+   {
+    "file": "s002_k2.png",
+    "w": 512,
+    "h": 512,
+    "bytes": 62663
+   }
+  ],
+  "text": [
+   "https://soliditylang.org/",
+   "code: https://github.com/andreavitaletti/solidity"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 3,
+  "title": "",
+  "images": [
+   {
+    "file": "s003_k1.png",
+    "w": 1249,
+    "h": 496,
+    "bytes": 62440
+   }
+  ],
+  "text": [
+   "https://remix-project.org/?lang=en"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 4,
+  "title": "",
+  "images": [
+   {
+    "file": "s004_k1.png",
+    "w": 496,
+    "h": 552,
+    "bytes": 44491
+   },
+   {
+    "file": "s004_k2.png",
+    "w": 526,
+    "h": 897,
+    "bytes": 74810
+   }
+  ],
+  "text": [
+   "https://ethereum-blockchain-developer.com/",
+   "https://remix.ethereum.org"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 5,
+  "title": "Remixd : give the Remix IDE access to a folder on your computer",
+  "images": [
+   {
+    "file": "s005_k1.png",
+    "w": 535,
+    "h": 412,
+    "bytes": 61657
+   },
+   {
+    "file": "s005_k2.png",
+    "w": 981,
+    "h": 631,
+    "bytes": 77228
+   }
+  ],
+  "text": [
+   "Remixd : give the Remix IDE access to a folder on your computer",
+   "remixd -s <absolute-path-to-the-shared-folder> --remix-ide https://remix.ethereum.org"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 6,
+  "title": "Storage Example",
+  "images": [],
+  "text": [
+   "https://docs.soliditylang.org/en/latest/introduction-to-smart-contracts.html#storage-example",
+   "Exercise: modify the storage to allow modification if and only if at least 5 wei are provided (i.e. receive eth from function call):",
+   "hint payable and  msg.value (see The Payable Modifier)",
+   "hint use require",
+   "Exercise: modify the storage to handle a structure containing a field address and an amount expressed as a unit (hint struct)",
+   "hint: struct",
+   "Exercise: modify storage to store a list of addresses",
+   "hint mapping",
+   "Storage Example"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 7,
+  "title": "Up to now",
+  "images": [],
+  "text": [
+   "Up to now",
+   "git log --oneline",
+   "750bc48 (HEAD -> master) mapping of struct",
+   "712c625 array of struct",
+   "d105cd5 use of the struct to store a name and an amount",
+   "1f42b1f use of revert to check conditions and notify users",
+   "5317a38 use payable and  msg.value note that no feedback to the user",
+   "599ec0d Original storage available on remix",
+   "https://github.com/andreavitaletti/solidity/commits",
+   "git reset and git revert",
+   "git show 5317a38:storage.sol"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 8,
+  "title": "Wrap up: The Wallet Example",
+  "images": [],
+  "text": [
+   "Wrap up: The Wallet Example",
+   "// SPDX-License-Identifier: MIT",
+   "pragma solidity ^0.8.0;",
+   "contract SimpleWallet {",
+   "address public owner;",
+   "constructor() {",
+   "owner = msg.sender; // Set contract deployer as the owner",
+   "}",
+   "// Allow contract to receive Ether",
+   "receive() external payable {}",
+   "// Fallback function (for non-empty calldata)",
+   "fallback() external payable {}",
+   "// Get wallet balance",
+   "function getBalance() public view returns (uint256) {",
+   "return address(this).balance;",
+   "}",
+   "// Send Ether to another address",
+   "function sendEther(address payable _to, uint256 _amount) public {",
+   "require(msg.sender == owner, \"Not the owner\");",
+   "require(address(this).balance >= _amount, \"Insufficient balance\");",
+   "(bool sent, ) = _to.call{value: _amount}(\"\");",
+   "require(sent, \"Failed to send Ether\");",
+   "}",
+   "// Change owner",
+   "function changeOwner(address _newOwner) public {",
+   "require(msg.sender == owner, \"Not the owner\");",
+   "owner = _newOwner;",
+   "}",
+   "}",
+   "Anyone can send Ether to the wallet (receive() and fallback() handle it).",
+   "Only the owner can send Ether from the wallet.",
+   "The owner can transfer ownership to another address.",
+   "getBalance() shows the contract\u2019s current balance."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 9,
+  "title": "Send Ether to the wallet",
+  "images": [
+   {
+    "file": "s009_k1.png",
+    "w": 296,
+    "h": 887,
+    "bytes": 40535
+   },
+   {
+    "file": "s009_k2.png",
+    "w": 786,
+    "h": 205,
+    "bytes": 20259
+   }
+  ],
+  "text": [
+   "Send Ether to the wallet",
+   "receive eth from plain transactions",
+   "// Allow contract to receive Ether",
+   "receive() external payable {}",
+   "// Fallback function (for non-empty calldata)",
+   "fallback() external payable {}",
+   "receive() is a function that gets priority over fallback() when a calldata is empty. But fallback gets precedence over receive when calldata does not fit a valid function signature."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 10,
+  "title": "OO when using the resources cost!",
+  "images": [
+   {
+    "file": "s010_k1.png",
+    "w": 225,
+    "h": 225,
+    "bytes": 7111
+   }
+  ],
+  "text": [
+   "//SPDX-License-Identifier: MIT",
+   "pragma solidity 0.8.15;",
+   "contract PaymentReceived {",
+   "address public from;",
+   "uint public amount;",
+   "constructor(address _from, uint _amount) {",
+   "from = _from;",
+   "amount = _amount;",
+   "}",
+   "}",
+   "contract Wallet {",
+   "PaymentReceived public payment;",
+   "function payContract() public payable {",
+   "payment = new PaymentReceived(msg.sender, msg.value);",
+   "}",
+   "}",
+   "//SPDX-License-Identifier: MIT",
+   "pragma solidity 0.8.15;",
+   "contract Wallet2 {",
+   "struct PaymentReceivedStruct {",
+   "address from;",
+   "uint amount;",
+   "}",
+   "PaymentReceivedStruct public payment;",
+   "function payContract() public payable {",
+   "payment = PaymentReceivedStruct(msg.sender, msg.value);",
+   "}",
+   "}",
+   "OO when using the resources cost!",
+   "GAS ?",
+   "Create a new contract \u201cPaymentReceived\u201d, then links it",
+   "interact with PaymentReceived",
+   "GAS?",
+   "You can directly interact with the payment public getter function without interacting with a separate contract"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 11,
+  "title": "Gas Optimization in Ethereum Smart Contracts: 10 Best Practices",
+  "images": [
+   {
+    "file": "s011_k1.png",
+    "w": 225,
+    "h": 225,
+    "bytes": 7111
+   }
+  ],
+  "text": [
+   "Gas Optimization in Ethereum Smart Contracts: 10 Best Practices",
+   "https://docs.soliditylang.org/en/latest/types.html",
+   "https://www.freecodecamp.org/news/what-are-solidity-modifiers/",
+   "https://github.com/harendra-shakya/solidity-gas-optimization"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 12,
+  "title": "Public vs External costs",
+  "images": [
+   {
+    "file": "s012_k1.png",
+    "w": 666,
+    "h": 658,
+    "bytes": 85174
+   },
+   {
+    "file": "s012_k2.png",
+    "w": 225,
+    "h": 225,
+    "bytes": 7111
+   }
+  ],
+  "text": [
+   "https://ethereum.stackexchange.com/questions/19380/external-vs-public-best-practices",
+   "public - all can access",
+   "external - Cannot be accessed internally, only externally",
+   "internal - only this contract and contracts deriving from it can access",
+   "private - can be accessed only from this contract",
+   "Public vs External costs"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 13,
+  "title": "Subcurrency Example",
+  "images": [],
+  "text": [
+   "Subcurrency Example",
+   "https://docs.soliditylang.org/en/latest/introduction-to-smart-contracts.html#subcurrency-example",
+   "https://solidity-by-example.org/events/",
+   "https://solidity-by-example.org/events-advanced/",
+   "Exercise: make a function to change the minter"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 14,
+  "title": "TOKENS",
+  "images": [
+   {
+    "file": "s014_k1.png",
+    "w": 900,
+    "h": 806,
+    "bytes": 355797
+   }
+  ],
+  "text": [
+   "TOKENS",
+   "In the blockchain ecosystem, a token is any digitally transferable asset between two people",
+   "Fungibility is the interchangeability of a good or asset with other specific goods/assets of the same type."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 15,
+  "title": "A library for secure smart contract development.",
+  "images": [
+   {
+    "file": "s015_k1.png",
+    "w": 1454,
+    "h": 653,
+    "bytes": 320251
+   }
+  ],
+  "text": [
+   "A library for secure smart contract development.",
+   "https://github.com/OpenZeppelin/openzeppelin-contracts",
+   "import \"@openzeppelin/contracts@4.4.0/token/ERC20/ERC20.sol\";"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 16,
+  "title": "Fungible Tokens: ERC20",
+  "images": [
+   {
+    "file": "s016_k1.png",
+    "w": 313,
+    "h": 313,
+    "bytes": 23960
+   }
+  ],
+  "text": [
+   "Fungible Tokens: ERC20",
+   "https://docs.openzeppelin.com/contracts/5.x/erc20",
+   "note: smart contrast works only on integers \u2192 decimals"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 17,
+  "title": "",
+  "images": [],
+  "text": [
+   "Exercise: implement the subcurrency functionalities compliant with ERC20 standard"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 18,
+  "title": "",
+  "images": [
+   {
+    "file": "s018_k1.png",
+    "w": 750,
+    "h": 360,
+    "bytes": 118167
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 19,
+  "title": "",
+  "images": [
+   {
+    "file": "s019_k1.png",
+    "w": 700,
+    "h": 1222,
+    "bytes": 903008
+   }
+  ],
+  "text": [
+   "https://www.cryptokitties.co/catalogue/cryptokitties",
+   "https://boredapeyachtclub.com/"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 20,
+  "title": "",
+  "images": [
+   {
+    "file": "s020_k1.png",
+    "w": 1800,
+    "h": 1200,
+    "bytes": 233904
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 21,
+  "title": "",
+  "images": [
+   {
+    "file": "s021_k1.png",
+    "w": 1400,
+    "h": 788,
+    "bytes": 145583
+   }
+  ],
+  "text": [
+   "https://blog.aelf.com/posts/testnet-vs-mainnet-guide-tokens"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 22,
+  "title": "https://www.alchemy.com/faucets/ethereum-sepolia",
+  "images": [
+   {
+    "file": "s022_k1.png",
+    "w": 1053,
+    "h": 921,
+    "bytes": 76157
+   },
+   {
+    "file": "s022_k2.png",
+    "w": 1246,
+    "h": 694,
+    "bytes": 129088
+   },
+   {
+    "file": "s022_k3.png",
+    "w": 647,
+    "h": 270,
+    "bytes": 21242
+   },
+   {
+    "file": "s022_k4.png",
+    "w": 634,
+    "h": 405,
+    "bytes": 37257
+   }
+  ],
+  "text": [
+   "https://www.alchemy.com/faucets/ethereum-sepolia",
+   "https://sepolia.etherscan.io/tx/0x080a105db508f6d326450c531909f2968a75832f41a91765346e11713cb04930"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 23,
+  "title": "https://sepolia.etherscan.io/tx/0x080a105db508f6d326450c531909f2968a75832f41a91765346e11713cb04930",
+  "images": [
+   {
+    "file": "s023_k1.png",
+    "w": 1385,
+    "h": 725,
+    "bytes": 89055
+   },
+   {
+    "file": "s023_k2.png",
+    "w": 438,
+    "h": 658,
+    "bytes": 51925
+   }
+  ],
+  "text": [
+   "https://sepolia.etherscan.io/tx/0x080a105db508f6d326450c531909f2968a75832f41a91765346e11713cb04930"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 24,
+  "title": "",
+  "images": [
+   {
+    "file": "s024_k1.png",
+    "w": 520,
+    "h": 689,
+    "bytes": 60779
+   },
+   {
+    "file": "s024_k2.png",
+    "w": 425,
+    "h": 711,
+    "bytes": 45485
+   },
+   {
+    "file": "s024_k3.png",
+    "w": 337,
+    "h": 242,
+    "bytes": 15959
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 25,
+  "title": "",
+  "images": [
+   {
+    "file": "s025_k1.png",
+    "w": 1024,
+    "h": 435,
+    "bytes": 269690
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 26,
+  "title": "Non-fungible tokens: ERC 721",
+  "images": [
+   {
+    "file": "s026_k1.png",
+    "w": 313,
+    "h": 313,
+    "bytes": 23960
+   }
+  ],
+  "text": [
+   "Non-fungible tokens: ERC 721",
+   "https://docs.openzeppelin.com/contracts/5.x/erc721"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 27,
+  "title": "",
+  "images": [
+   {
+    "file": "s027_k1.png",
+    "w": 1740,
+    "h": 976,
+    "bytes": 256723
+   },
+   {
+    "file": "s027_k2.png",
+    "w": 422,
+    "h": 659,
+    "bytes": 375594
+   },
+   {
+    "file": "s027_k3.png",
+    "w": 352,
+    "h": 709,
+    "bytes": 28276
+   }
+  ],
+  "text": [
+   "Smart contract: defines ownership and rules (on-chain).",
+   "Metadata: describes the NFT (off-chain, usually immutable).",
+   "Image / asset: the actual digital content referenced by metadata.",
+   "https://devpost.com/software/nft-me"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 28,
+  "title": "Why not storing in-chain",
+  "images": [],
+  "text": [
+   "Why not storing in-chain",
+   "A kilobyte of data is 640k gas",
+   "It might be too expensive"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 29,
+  "title": "Address vs Content",
+  "images": [
+   {
+    "file": "s029_k1.png",
+    "w": 2048,
+    "h": 1066,
+    "bytes": 226559
+   }
+  ],
+  "text": [
+   "Address vs Content",
+   "h(content1) mod 6",
+   "h(content2) mod 6"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 30,
+  "title": "Can you clone an NFT?",
+  "images": [],
+  "text": [
+   "Can you clone an NFT?",
+   "An NFT clone is created by replicating references, not ownership:",
+   "Copy the metadata Duplicate the JSON file (or reuse the same URI).",
+   "Reuse or copy the asset Point to the same image (e.g. IPFS hash) or upload a copy.",
+   "Deploy a new smart contract A different contract address = a different NFT collection.",
+   "Mint a new token The new tokenId + new contract makes it a distinct NFT."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 31,
+  "title": "Solidity by example Voting",
+  "images": [],
+  "text": [
+   "Solidity by example",
+   "Voting",
+   "https://docs.soliditylang.org/en/latest/solidity-by-example.html#voting",
+   "The constructor gets in input an array of proposal names as bytes32 https://www.devoven.com/encoding/string-to-bytes32",
+   "proposals are public, to access use the index, as well for the voters",
+   "weight = # of delegations received"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 32,
+  "title": "AUCTION",
+  "images": [
+   {
+    "file": "s032_k1.png",
+    "w": 100,
+    "h": 105,
+    "bytes": 3838
+   },
+   {
+    "file": "s032_k2.png",
+    "w": 100,
+    "h": 105,
+    "bytes": 2867
+   }
+  ],
+  "text": [
+   "AUCTION",
+   "my offer is hash(offer)",
+   "i know offer such that hash(offer)",
+   "2$",
+   "2$"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 33,
+  "title": "",
+  "images": [
+   {
+    "file": "s033_k1.png",
+    "w": 313,
+    "h": 313,
+    "bytes": 23960
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 34,
+  "title": "ZKP in Solidity",
+  "images": [
+   {
+    "file": "s034_k1.png",
+    "w": 640,
+    "h": 520,
+    "bytes": 88583
+   }
+  ],
+  "text": [
+   "ZKP in Solidity"
+  ],
+  "notes": ""
+ }
+]

@@ -1,14 +1,43 @@
 % ============================================================
-% references.bib
-% ------------------------------------------------------------
-% Project: Dependable Distributed Systems Notes
-% Bibliography database, consumed via biblatex/biber.
-% Add entries below; cite them in sections/*.tex with \cite{key}.
+% references.bib -- bibliography database (biblatex/biber)
+% RULE: add an entry only for sources actually cited; verify author/title/year/venue.
+% Citation keys: authorYEARkeyword  (e.g. lamport1978time)
 % ============================================================
-
-@misc{example2026,
-  author = {Example, Author},
-  title  = {Placeholder Reference},
-  year   = {2026},
-  note   = {Replace or remove this placeholder entry}
+@book{cachin2011introduction,
+  author    = {Cachin, Christian and Guerraoui, Rachid and Rodrigues, Lu{\'\i}s},
+  title     = {Introduction to Reliable and Secure Distributed Programming},
+  edition   = {2},
+  publisher = {Springer},
+  year      = {2011},
+  note      = {Main textbook of the course}
+}
+@article{lamport1978time,
+  author  = {Lamport, Leslie},
+  title   = {Time, Clocks, and the Ordering of Events in a Distributed System},
+  journal = {Communications of the ACM},
+  volume  = {21}, number = {7}, pages = {558--565}, year = {1978}
+}
+@article{fischer1985impossibility,
+  author  = {Fischer, Michael J. and Lynch, Nancy A. and Paterson, Michael S.},
+  title   = {Impossibility of Distributed Consensus with One Faulty Process},
+  journal = {Journal of the ACM},
+  volume  = {32}, number = {2}, pages = {374--382}, year = {1985}
+}
+@article{lamport1998parttime,
+  author  = {Lamport, Leslie},
+  title   = {The Part-Time Parliament},
+  journal = {ACM Transactions on Computer Systems},
+  volume  = {16}, number = {2}, pages = {133--169}, year = {1998}
+}
+@article{lamport1982byzantine,
+  author  = {Lamport, Leslie and Shostak, Robert and Pease, Marshall},
+  title   = {The Byzantine Generals Problem},
+  journal = {ACM Transactions on Programming Languages and Systems},
+  volume  = {4}, number = {3}, pages = {382--401}, year = {1982}
+}
+@misc{nakamoto2008bitcoin,
+  author = {Nakamoto, Satoshi},
+  title  = {Bitcoin: A Peer-to-Peer Electronic Cash System},
+  year   = {2008},
+  url    = {https://bitcoin.org/bitcoin.pdf}
 }

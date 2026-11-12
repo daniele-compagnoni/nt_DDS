@@ -1,0 +1,837 @@
+[
+ {
+  "n": 1,
+  "title": "Dependable Distributed Systems",
+  "text": [
+   "Dependable Distributed Systems",
+   "Master of Science in Engineering in",
+   "Computer Science",
+   "AA 2025/2026",
+   "LECTURE 4: TIME IN DIST RIBUTED SYSTEMS",
+   "P HY S IC A L CLO CK S A N D CLO CK S Y N CH RON I Z AT I ON"
+  ],
+  "images": [
+   {
+    "file": "img-001-000.png",
+    "w": 144,
+    "h": 144
+   },
+   {
+    "file": "img-001-001.png",
+    "w": 144,
+    "h": 144
+   }
+  ]
+ },
+ {
+  "n": 2,
+  "title": "Introduction",
+  "text": [
+   "Introduction",
+   "In a Distributed System",
+   "◦ Processes run on different nodes interconnected by mean of a network (LAN or",
+   "WAN)",
+   "◦ Processes cooperate to complete a computation",
+   "◦ Processes communicate only through message-based communications",
+   "Many applications require ordering between events and synchronization",
+   "to terminate correctly",
+   "◦ E.g. Ait traffic control, Network monitoring, measurement and control, Stock",
+   "market, buy and sell orders, etc…",
+   "TIME IS A CRITICAL FACTOR FOR",
+   "DISTRIBUTED SYSTEMS!"
+  ],
+  "images": [
+   {
+    "file": "img-002-002.png",
+    "w": 786,
+    "h": 44
+   },
+   {
+    "file": "img-002-003.png",
+    "w": 786,
+    "h": 44
+   },
+   {
+    "file": "img-002-004.png",
+    "w": 582,
+    "h": 44
+   },
+   {
+    "file": "img-002-005.png",
+    "w": 582,
+    "h": 44
+   }
+  ]
+ },
+ {
+  "n": 3,
+  "title": "Why Time is so Important?",
+  "text": [
+   "Why Time is so Important?",
+   "It is a quantity we are interested to measure",
+   "A lot of algorithms depends on time",
+   "◦ data consistency",
+   "◦ authentication",
+   "◦ double processing avoidance                         Data Store",
+   "update (a, x)                  read (a)",
+   "read (a)"
+  ],
+  "images": [
+   {
+    "file": "img-003-006.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-003-007.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-003-008.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-003-009.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-003-010.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-003-011.png",
+    "w": 202,
+    "h": 250
+   }
+  ]
+ },
+ {
+  "n": 4,
+  "title": "Why Time is so Important?",
+  "text": [
+   "Why Time is so Important?",
+   "It is a quantity we are interested to measure",
+   "A lot of algorithms depends on time",
+   "◦ data consistency",
+   "◦ authentication",
+   "◦ double processing avoidance                    Replica Data Store   Replica",
+   "1                    2",
+   "Ordering events is                                                         read (a)",
+   "update (a, x)",
+   "fundamental to solve                                           read (a)",
+   "these problems"
+  ],
+  "images": [
+   {
+    "file": "img-004-012.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-004-013.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-004-014.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-004-015.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-004-016.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-004-017.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-004-018.png",
+    "w": 379,
+    "h": 50
+   },
+   {
+    "file": "img-004-019.png",
+    "w": 379,
+    "h": 50
+   },
+   {
+    "file": "img-004-020.png",
+    "w": 433,
+    "h": 41
+   },
+   {
+    "file": "img-004-021.png",
+    "w": 433,
+    "h": 41
+   },
+   {
+    "file": "img-004-022.png",
+    "w": 321,
+    "h": 48
+   },
+   {
+    "file": "img-004-023.png",
+    "w": 321,
+    "h": 48
+   }
+  ]
+ },
+ {
+  "n": 5,
+  "title": "Why using time in a DS is difficult?",
+  "text": [
+   "Why using time in a DS is difficult?",
+   "re  e",
+   "a g       e",
+   "d   t o      t i m",
+   "n e e         o n",
+   "e",
+   "W com         m       e",
+   "a            en c",
+   "o n        f e r",
+   "r e"
+  ],
+  "images": [
+   {
+    "file": "img-005-024.png",
+    "w": 292,
+    "h": 172
+   }
+  ]
+ },
+ {
+  "n": 6,
+  "title": "System Model",
+  "text": [
+   "System Model",
+   "A distributed system is composed by a set ={p1, p2, …",
+   "pn} of n processes",
+   "int a=1             int a=7",
+   "Each process runs on a single mono-processor machine                        p1",
+   "with no shared memory                                                            p2",
+   "Each process pi has a state si that is changed by the",
+   "actions it takes during the algorithm execution                             p3   p4",
+   "◦ The state si includes all the values of variables maintained",
+   "by pi",
+   "Each process can communicate with other processes",
+   "only by exchanging messages"
+  ],
+  "images": []
+ },
+ {
+  "n": 7,
+  "title": "Computation Model",
+  "text": [
+   "Computation Model",
+   "Each process generates a sequence of events",
+   "◦ Internal event (event that transforms the process state)",
+   "◦ external event (send/receive)",
+   "◦ eik, k-th event generated by Pi",
+   "The evolution of the computation",
+   "can be represented with a space-",
+   "time diagram."
+  ],
+  "images": [
+   {
+    "file": "img-007-025.png",
+    "w": 371,
+    "h": 228
+   }
+  ]
+ },
+ {
+  "n": 8,
+  "title": "History of Computations",
+  "text": [
+   "History of Computations",
+   "We denote with →i the ordering relationship between two events in the same processes p i:",
+   "e →i e’ if and only if e is happened before e’ in pi",
+   "Local History",
+   "Sequence of events produced by a process",
+   "history(p1) = h1 = e11, e12, e13, e14, e15, e16            h1",
+   "Partial Local History",
+   "Prefix of local history",
+   "h1m= e11 … e1m",
+   "Global History",
+   "Set containing every local history",
+   "H = i hi per 1  i n                                                   h33"
+  ],
+  "images": [
+   {
+    "file": "img-008-026.png",
+    "w": 371,
+    "h": 228
+   },
+   {
+    "file": "img-008-027.png",
+    "w": 370,
+    "h": 81
+   },
+   {
+    "file": "img-008-028.png",
+    "w": 370,
+    "h": 81
+   },
+   {
+    "file": "img-008-029.png",
+    "w": 166,
+    "h": 81
+   },
+   {
+    "file": "img-008-030.png",
+    "w": 166,
+    "h": 81
+   }
+  ]
+ },
+ {
+  "n": 9,
+  "title": "Time in Distributed Systems (1/3)",
+  "text": [
+   "Time in Distributed Systems (1/3)",
+   "Timestamping",
+   "◦ Each process attaches a label to each event (using a timestamp).",
+   "In this way it should be possible to realize a global history of the",
+   "system.",
+   "“Naïf” solution",
+   "◦ Each process timestamps events by mean of its physical clock"
+  ],
+  "images": []
+ },
+ {
+  "n": 10,
+  "title": "Time in Distributed Systems (2/3)",
+  "text": [
+   "Time in Distributed Systems (2/3)",
+   "But… Is timestamping really a solution?",
+   "◦   It is always possible to define an order among events produced by the same",
+   "process!!!",
+   "◦ But what’s happen when we consider several distinct processes running on",
+   "different PCs?",
+   "In a distributed system in presence of network delay, processing delay, etc… it is",
+   "impossible to realize a common clock shared among every process."
+  ],
+  "images": []
+ },
+ {
+  "n": 11,
+  "title": "Time in Distributed Systems (3/3)",
+  "text": [
+   "Time in Distributed Systems (3/3)",
+   "Using timestamps it is possible to synchronize physical",
+   "clocks (with a certain degree of approximation), through",
+   "appropriate algorithms.",
+   "A process can label events using its physical local clock",
+   "(synchronized with a certain synchronization accuracy or",
+   "synchronization error)."
+  ],
+  "images": []
+ },
+ {
+  "n": 12,
+  "title": "Physical Computer Clocks",
+  "text": [
+   "Physical Computer Clocks",
+   "Application processes access a local clock obtained by operating",
+   "system reading a local hardware clock.",
+   "◦    Hardware clocks consist of an oscillator and a counting register that is",
+   "incremented at every tick of the oscillator.",
+   "At real time t, the operating system reads the hardware clock Hi(t),",
+   "therefore it produces the software clock",
+   "Ci(t)= Hi(t) +"
+  ],
+  "images": []
+ },
+ {
+  "n": 13,
+  "title": "Physical Computer Clocks",
+  "text": [
+   "Physical Computer Clocks",
+   "Ci(t) approximates the physical time t at process pi.",
+   "◦ Example: Ci(t) may be implemented by a 64-bit word, representing nanoseconds that have",
+   "elapsed at time t.",
+   "Generally this clock is not completely accurate",
+   "◦ it can be different from the real time t",
+   "◦ It can be different at any process due to the precision of the approximation",
+   "Ci can be used such as timestamp for event produced by pi.",
+   "But… How much should be smaller the granularity (resolution) of software clocks",
+   "(the time interval between two consecutive increments of software clock) to",
+   "distinguish between two different events?",
+   "Tresolution < T between two notable events"
+  ],
+  "images": []
+ },
+ {
+  "n": 14,
+  "title": "Parameters affecting the Clock Synchronization",
+  "text": [
+   "Parameters affecting the Clock Synchronization",
+   "accuracy",
+   "Different local clocks can have different values:",
+   "◦ Skew: “the difference in time between two clocks” |Ci(t) – Cj(t)| (Galli)",
+   "◦ Drift Rate: “the gradual misalignment of once synchronized clocks",
+   "caused by the slight inaccuracies of the time-keeping mechanisms”",
+   "(difference for time unit with respect to an ideal clock)",
+   "e.g. drift rate of 2microsec/sec means clock increases its value of",
+   "1sec+2microsec for each second.",
+   "◦ Ordinary quartz clocks deviate nearly by 1 sec in 11-12 days. (10-6 secs/sec).",
+   "◦ High-precision quartz clock drift rate is 10-7-10-8 secs/sec"
+  ],
+  "images": []
+ },
+ {
+  "n": 15,
+  "title": "Universal Time Coordinated (UTC)",
+  "text": [
+   "Universal Time Coordinated (UTC)",
+   "UTC is an international standard: the base of any international measure.",
+   "Based on International Atomic Time: 1 sec = time a cesium atom needs for",
+   "9192631770 state transitions.",
+   "◦ Pyhisical clocks based on atomic oscillators are the most accurate clocks (drift rate 10-",
+   "13)"
+  ],
+  "images": []
+ },
+ {
+  "n": 16,
+  "title": "Internal/External Synchronization",
+  "text": [
+   "Internal/External Synchronization",
+   "External Synchronization",
+   "◦ Processes synchronize their clock C i with an authoritative external",
+   "source S",
+   "◦ Let D>0 be the synchronization bound and S be the source of UTC",
+   "◦ Clocks Ci (for i = 1, 2, … N) are externally synchronized with a time",
+   "source S (UTC) if for each time interval I:",
+   "◦ |S(t) - Ci(t)| < D for i = 1, 2, … N and for real time t in I",
+   "We say that clocks Ci are accurate within the bound of D"
+  ],
+  "images": []
+ },
+ {
+  "n": 17,
+  "title": "Internal/External Synchronization",
+  "text": [
+   "Internal/External Synchronization",
+   "Internal Synchronization",
+   "◦ All the processes synchronize their clocks C i between them",
+   "◦ Let D>0 be the synchronization bound and let Ci and Cj the clocks",
+   "at processes pi and pj respectively",
+   "◦ Clocks are internally synchronized in a time interval I:",
+   "◦ | Ci(t) - Cj(t)| < D for i,j = 1, 2, … N and for all time t in I",
+   "We say that clocks Ci, Cj agree within the bound of D"
+  ],
+  "images": []
+ },
+ {
+  "n": 18,
+  "title": "Physical Clock Synchronization",
+  "text": [
+   "Physical Clock Synchronization",
+   "Notes:",
+   "Note that clocks that are internally synchronized are not necessarily externally",
+   "synchronized. i.e. even thought they agree with each other, they drift collectively",
+   "from the external time source.",
+   "On other hand, a set of processes P, externally synchronized within the bound of",
+   "D, is also internally synchronized within the bound of 2D.",
+   "◦ This property directly follows from the definition of internal and external clock",
+   "synchronization."
+  ],
+  "images": []
+ },
+ {
+  "n": 19,
+  "title": "Correct Clock (1/2)",
+  "text": [
+   "Correct Clock (1/2)",
+   "An hardware clock H is correct if its drift rate is within a limited bound of  > 0",
+   "(e.g. 10-6 secs/ sec).",
+   "1-ρ ≤ dC/dt ≤ 1+ρ",
+   "In presence of a correct hardware clock H we can measure a time interval [t,t’]",
+   "(for all t’>t) introducing only limited errors.",
+   "perfect",
+   "(1 –ρ )(t’ - t) ≤ H(t’) - H(t) ≤ (1 + ρ)(t’ - t)              clock",
+   "fast clock",
+   "◼   Max skew D: resynchronize at",
+   "least every D/2ρ seconds.",
+   "slow clock"
+  ],
+  "images": [
+   {
+    "file": "img-019-031.png",
+    "w": 332,
+    "h": 189
+   }
+  ]
+ },
+ {
+  "n": 20,
+  "title": "Correct Clock (2/2)",
+  "text": [
+   "Correct Clock (2/2)",
+   "Software clocks have to be monotone",
+   "t' > t → C(t’) > C(t)",
+   "The monotonic property can be guaranteed choosing opportune α and β.",
+   "◦ Note that α and β can be a function of time",
+   "Clock failure:",
+   "◦ crash failure – clock simply stops",
+   "◦ arbitrary failure – clock behaves arbitrarily (e.g. Y2K bug: the day after the 31/1/1999",
+   "becomes 1/1/1900 rather than 1/1/2000)",
+   "Correctness is no accuracy..."
+  ],
+  "images": []
+ },
+ {
+  "n": 21,
+  "title": "Synchronization",
+  "text": [
+   "Synchronization",
+   "Algorithms"
+  ],
+  "images": []
+ },
+ {
+  "n": 22,
+  "title": "Synchronization by mean of a Time Server",
+  "text": [
+   "Synchronization by mean of a Time Server",
+   "Centralized Time Service",
+   "◦ Request-driven",
+   "◦ Christian’s Algorithm",
+   "◦ Broadcast-based",
+   "◦ Berkeley Unix algorithm - Gusella & Zatti (1989)",
+   "Distributed Time Service (Network Time Protocol)"
+  ],
+  "images": []
+ },
+ {
+  "n": 23,
+  "title": "Christian’s Algorithm",
+  "text": [
+   "Christian’s Algorithm",
+   "External synchronization algorithm",
+   "Use a time server S that receives a signal from an UTS",
+   "source",
+   "Works (probabilistically) also in an asynchronous system",
+   "◦ Is based on message round trip time (RTT)",
+   "◦ Synchronization is reached only if RTTs are small with respect to the required accuracy"
+  ],
+  "images": []
+ },
+ {
+  "n": 24,
+  "title": "Christian’s Algorithm",
+  "text": [
+   "Christian’s Algorithm",
+   "A process p asks the current time through a message mr and receives t in mt from S",
+   "p sets its clock to t + Tround/2, Tround is round trip time experienced by p",
+   "m",
+   "r",
+   "m",
+   "p                                       t",
+   "Time server,S",
+   "Notes:",
+   "• A time server can crash",
+   "• Cristian suggests to use a cluster of synchronized time servers",
+   "• A time server can be attacked…"
+  ],
+  "images": []
+ },
+ {
+  "n": 25,
+  "title": "Accuracy",
+  "text": [
+   "Accuracy",
+   "Case 1                                                        p",
+   "Reply time is greater than estimate one (obtained by                           mr     mt",
+   "RTT/2), in particular is equal to (RTT-min)                              mr                   mt",
+   "S",
+   " = estimate of response – real time = (RTT/2) - (RTT -                  min               min",
+   "min) =",
+   "RTT/2",
+   "(-RTT+2min)/2 = -RTT/2 +min = -(RTT/2 - min)",
+   "RTT",
+   "Case 2",
+   "Reply time is smaller than estimate one (obtained by RTT/2), in particular is equal to (RTT-min)",
+   " = estimate of response – real time = (RTT/2) - min = + (RTT/2 - min)",
+   "Consequently the accuracy of Cristian’s algorithm is",
+   "± (RTT/2 – min) where min is the minimum transmission delay"
+  ],
+  "images": []
+ },
+ {
+  "n": 26,
+  "title": "Christian’s algorithm example",
+  "text": [
+   "Christian’s algorithm example",
+   "t=100 t=115   t=130                  t=155   t=170     t=185",
+   "Tp1= t+RTT/2=",
+   "130+(70/2)=",
+   "165",
+   "S",
+   "mt(t=130)",
+   "mr",
+   "p1          mr",
+   "mt(t=155)",
+   "p2",
+   "RTT1=70",
+   "RTT2=70                                        Tp2= t+RTT/2=",
+   "155+(70/2)=",
+   "190"
+  ],
+  "images": []
+ },
+ {
+  "n": 27,
+  "title": "In the previous scenario",
+  "text": [
+   "In the previous scenario",
+   "◦ If the minimum message transmission time is tmin= 30 then the",
+   "accuracy is ±5 (i.e. ± RTT/2-tmin = 70/2 – 30 = ± 5)",
+   "◦ If the minimum message transmission time is t min= 20 then the",
+   "accuracy is ±15 (i.e. ± RTT/2-tmin = 70/2 – 20 = ± 15)"
+  ],
+  "images": []
+ },
+ {
+  "n": 28,
+  "title": "Discussion",
+  "text": [
+   "Discussion",
+   "The synchronization server is a single point of failure",
+   "◦ There could exists periods in which the synchronization is not",
+   "possible -> Ask to multiple servers at the same time (synchronization",
+   "group)",
+   "Servers in the group may be arbitrarily faulty or malicious",
+   "◦ Add redundancy",
+   "◦ Use authentication"
+  ],
+  "images": []
+ },
+ {
+  "n": 29,
+  "title": "Berkeley’s Algorithm",
+  "text": [
+   "Berkeley’s Algorithm",
+   "Internal synchronization algorithm",
+   "◦ master-slave structure",
+   "◦ Based on steps",
+   "◦ gathering of all the clocks from other processes and computation of the difference",
+   "◦ computation of the correction"
+  ],
+  "images": []
+ },
+ {
+  "n": 30,
+  "title": "Measuring the difference between",
+  "text": [
+   "Measuring the difference between",
+   "clocks",
+   "The master process pm sends a message with a timestamp t1 (local clock value) to",
+   "each process of the system (pm included)",
+   "When a process pi receives a message from the master, it sends back a reply with",
+   "its timestamp t2 (local clock value)",
+   "When the master receives the reply message it reads the local clock (t 3) and",
+   "compute the difference between the clocks =(t1 + t3)/2 – t2"
+  ],
+  "images": []
+ },
+ {
+  "n": 31,
+  "title": "Synchronization Algorithm",
+  "text": [
+   "Synchronization Algorithm",
+   "Master behavior",
+   "◦ Computes of the differences pi between the master clock and the clock of every other",
+   "process pi (including also the master)",
+   "◦ Computes the average avg of all pi without considering faulty1 processes",
+   "◦ Computes the correction of each process (including faulty processes)",
+   "◦ Adgpi= avg - pi",
+   "Slaves behavior",
+   "◦ When a process receives the correction, it is applied to the local clock",
+   "◦ If the correction is a negative one, the process do not adjust the value but it slow down",
+   "its clock",
+   "1. A faulty process is a process that has a clock which differ from the one of the master more than a given threshold "
+  ],
+  "images": []
+ },
+ {
+  "n": 32,
+  "title": "Example",
+  "text": [
+   "Example",
+   "Faulty",
+   "Measuring the differences",
+   "Computing the average",
+   "• pm = 3:05 – 3:05 = 0",
+   "• Avg = (0 -10 -5) /3 = -5",
+   "• p1 = 3:05 – 2:55 = -10",
+   "• p2 = 3:05 – 3:00 = - 5",
+   "• p3 = 3:05 – 3:25 = 20"
+  ],
+  "images": [
+   {
+    "file": "img-032-032.png",
+    "w": 449,
+    "h": 356
+   },
+   {
+    "file": "img-032-033.png",
+    "w": 270,
+    "h": 176
+   }
+  ]
+ },
+ {
+  "n": 33,
+  "title": "Example",
+  "text": [
+   "Example",
+   "Compute and send the Correction",
+   "• Adjm = Avg - pm= -5 -0 = -5",
+   "• Adj1 = Avg - p1= -5 –(-10) = 5   Apply the correction",
+   "• Adj2 = Avg - p2= -5 –(-5) = 0",
+   "• Adj3 = Avg - p3= -5 -20 = -25"
+  ],
+  "images": [
+   {
+    "file": "img-033-034.png",
+    "w": 307,
+    "h": 260
+   },
+   {
+    "file": "img-033-035.png",
+    "w": 241,
+    "h": 171
+   }
+  ]
+ },
+ {
+  "n": 34,
+  "title": "Berkeley’s algorithm: accuracy",
+  "text": [
+   "Berkeley’s algorithm: accuracy",
+   "The protocol accuracy depends on the maximum round-trip",
+   "time",
+   "◦ The master does not consider clock values associated to RTT grater",
+   "than the maximum one",
+   "Fault tolerance:",
+   "◦ If the master crashes, another master is elected (in an unknown time)",
+   "◦ It is tolerant to arbitrary behavior (eg. slaves that send wrong values)",
+   "◦ Master process consider a certain number of clock values and these values",
+   "do not differ between them over a certain threshold"
+  ],
+  "images": []
+ },
+ {
+  "n": 35,
+  "title": "Berkeley Algorithm",
+  "text": [
+   "Berkeley Algorithm",
+   "◼ Observation: what does slowing down a clock mean?",
+   "◼ It is not possible to impose a clock value in past to slaves",
+   "that have a clock value greater than the new computed mean.",
+   " This action can violate the cause/effect ordering of the events",
+   "produced by the slave and the time monotonicity.",
+   "◼ Consequently we slow down clocks hiding interrupts.",
+   " Hiding interrupts, the local clock is not updated so that we have to",
+   "hide a number of interrupt equals to slowdown time divides the",
+   "interrupt period."
+  ],
+  "images": []
+ },
+ {
+  "n": 36,
+  "title": "Network Time Protocol (NTP)",
+  "text": [
+   "Network Time Protocol (NTP)",
+   "Time service over Internet - synchronizes clients with UTC:",
+   "Reliability by mean of redundant server and path",
+   "Primary servers are connected to UTC sources",
+   "Scalable",
+   "Secondary servers are synchronized to primary servers",
+   "Synchronization subnet - lowest level servers in users’",
+   "computers",
+   "1",
+   "2                                     2",
+   "3                              3                                       3"
+  ],
+  "images": []
+ },
+ {
+  "n": 37,
+  "title": "Network Time Protocol",
+  "text": [
+   "Network Time Protocol",
+   "Synchronization of clients relative to UTC on an Internet-wide scale",
+   "◦ NTP is a standard de facto for external clock synchronization of distributed system on",
+   "Internet",
+   "◦ NTP employs several security mechanisms (e.g. mechanisms for authentication of time",
+   "references) usually they are not required in a local area network",
+   "Based on a remote reading procedure like Cristian’s Algorithm",
+   "◦ NTP specification adds to the basic algorithm mechanisms for clustering, filtering and",
+   "evaluating data quality in order to minimize the synchronization"
+  ],
+  "images": []
+ },
+ {
+  "n": 38,
+  "title": "NTP – Server Synchronization",
+  "text": [
+   "NTP – Server Synchronization",
+   "The NTP hierarchy is reconfigurable in presence of faults",
+   "◦ Primary server that loses its connection with UTC-signal can become a secondary",
+   "server",
+   "◦ Secondary server that loses its connection with a primary server (e.g. a crash of the",
+   "primary server) can contact and connect itself to another primary."
+  ],
+  "images": []
+ },
+ {
+  "n": 39,
+  "title": "NTP Synchronization Modes",
+  "text": [
+   "NTP Synchronization Modes",
+   "Multicast: server periodically sends its actual time to its leaves in the LAN. Leaves",
+   "set their time using the received time assuming a certain delay. It is used in quick",
+   "LANs but it shows a low accuracy",
+   "Procedure call: server replies to requests with its actual timestamp (like",
+   "Cristian’s algorithm). High Accuracy and it is useful when it is not available hw",
+   "multicast.",
+   "Symmetrical: used to synchronize between pairs of time servers using messages",
+   "containing timing information. Only used in high level of hierarchy."
+  ],
+  "images": []
+ },
+ {
+  "n": 40,
+  "title": "Time in Asynchronous Systems",
+  "text": [
+   "Time in Asynchronous Systems",
+   "Physical Time: A global property…",
+   "Observable?                                                              ?",
+   "J0078842",
+   "BD06505_",
+   "NO in a distributed asynchronous system:",
+   "different clocks are synchronizable only with a",
+   "certain probability",
+   "•   The impossibility of perfect accuracy is due to unpredictability of",
+   "communication delay.",
+   "• We can introduce a bound for the accuracy only when we known the upper and lower",
+   "bounds for communication delays."
+  ],
+  "images": []
+ }
+]

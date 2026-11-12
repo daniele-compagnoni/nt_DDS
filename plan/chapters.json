@@ -1,0 +1,877 @@
+{
+ "parts": {
+  "1": "Foundations of Dependable Distributed Systems",
+  "2": "Time, Order and Coordination",
+  "3": "Agreement among Crash-Prone Processes",
+  "4": "Replication, Registers and Consistency",
+  "5": "Byzantine Fault Tolerance",
+  "6": "Information Dissemination",
+  "7": "Blockchain and Web3",
+  "8": "Quantitative Evaluation of Dependability and Performance"
+ },
+ "chapters": [
+  {
+   "id": "ch01",
+   "number": 1,
+   "target_pages": 21,
+   "slug": "distributed_systems_and_dependability",
+   "title": "Distributed Systems and Dependability",
+   "part": 1,
+   "file": "chapters/ch01_distributed_systems_and_dependability.tex",
+   "brief": "plan/chapters/01-distributed_systems_and_dependability.md",
+   "sources": [
+    {
+     "id": "L01",
+     "range": "8-50",
+     "desc": "core: DS definitions, challenges, dependability taxonomy"
+    },
+    {
+     "id": "B00",
+     "range": "1-13",
+     "desc": "centralised vs decentralised trust (motivation for blockchain)"
+    },
+    {
+     "id": "Q24",
+     "range": "2-8",
+     "desc": "recap of dependability attributes/threats/means"
+    },
+    {
+     "id": "Q22A",
+     "range": "2-3",
+     "desc": "dependability = functionality + performance"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch02",
+   "number": 2,
+   "target_pages": 16,
+   "slug": "modelling_distributed_systems",
+   "title": "Abstractions and System Models",
+   "part": 1,
+   "file": "chapters/ch02_modelling_distributed_systems.tex",
+   "brief": "plan/chapters/02-modelling_distributed_systems.md",
+   "sources": [
+    {
+     "id": "L02",
+     "range": "1-34",
+     "desc": "abstractions, composition model, processes, safety/liveness, failure and timing models"
+    },
+    {
+     "id": "B03",
+     "range": "7-14",
+     "desc": "distributed: graph model, concurrency, lack of global clock, failures, message passing"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch03",
+   "number": 3,
+   "target_pages": 12,
+   "slug": "point_to_point_links",
+   "title": "Point-to-Point Links",
+   "part": 1,
+   "file": "chapters/ch03_point_to_point_links.tex",
+   "brief": "plan/chapters/03-point_to_point_links.md",
+   "sources": [
+    {
+     "id": "L02",
+     "range": "35-46",
+     "desc": "fair-loss, stubborn and perfect point-to-point links"
+    },
+    {
+     "id": "EX1",
+     "range": "3",
+     "desc": "Ex5: perfect link between non-adjacent processes on a line (multi-hop)"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch04",
+   "number": 4,
+   "target_pages": 16,
+   "slug": "physical_time_and_clock_synchronisation",
+   "title": "Physical Time and Clock Synchronisation",
+   "part": 2,
+   "file": "chapters/ch04_physical_time_and_clock_synchronisation.tex",
+   "brief": "plan/chapters/04-physical_time_and_clock_synchronisation.md",
+   "sources": [
+    {
+     "id": "L04",
+     "range": "1-40",
+     "desc": "whole lecture"
+    },
+    {
+     "id": "EX1",
+     "range": "1",
+     "desc": "Ex1: internal/external synchronisation and Cristian accuracy with two channels"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch05",
+   "number": 5,
+   "target_pages": 12,
+   "slug": "logical_time",
+   "title": "Logical Time: Happened-Before, Lamport and Vector Clocks",
+   "part": 2,
+   "file": "chapters/ch05_logical_time.tex",
+   "brief": "plan/chapters/05-logical_time.md",
+   "sources": [
+    {
+     "id": "L05",
+     "range": "2-15",
+     "desc": "happened-before, scalar and vector clocks"
+    },
+    {
+     "id": "EX1",
+     "range": "1-2",
+     "desc": "Ex2, Ex3, Ex4: happened-before, timestamping, vector-clock debugging"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch06",
+   "number": 6,
+   "target_pages": 21,
+   "slug": "distributed_mutual_exclusion",
+   "title": "Distributed Mutual Exclusion",
+   "part": 2,
+   "file": "chapters/ch06_distributed_mutual_exclusion.tex",
+   "brief": "plan/chapters/06-distributed_mutual_exclusion.md",
+   "sources": [
+    {
+     "id": "L05",
+     "range": "16-46",
+     "desc": "problem, Lamport's and Ricart-Agrawala's algorithms"
+    },
+    {
+     "id": "L06",
+     "range": "1-32",
+     "desc": "coordinator, token ring, quorum-based algorithms"
+    },
+    {
+     "id": "EX2",
+     "range": "3-5",
+     "desc": "Ex4: make mutual-exclusion algorithms crash-tolerant (leader-based solution given)"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch07",
+   "number": 7,
+   "target_pages": 16,
+   "slug": "failure_detectors_and_leader_election",
+   "title": "Failure Detectors and Leader Election",
+   "part": 2,
+   "file": "chapters/ch07_failure_detectors_and_leader_election.tex",
+   "brief": "plan/chapters/07-failure_detectors_and_leader_election.md",
+   "sources": [
+    {
+     "id": "L07",
+     "range": "1-40",
+     "desc": "failure detector abstraction, P, <>P, leader election, Omega, crash-recovery variant"
+    },
+    {
+     "id": "EX2",
+     "range": "1-2",
+     "desc": "Ex1: failure detector with channel types A/B; Ex2: leader election on a line (solution given)"
+    },
+    {
+     "id": "EX3",
+     "range": "1",
+     "desc": "Ex2: perfect failure detector on a line with oracle"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch08",
+   "number": 8,
+   "target_pages": 15,
+   "slug": "broadcast_abstractions",
+   "title": "Broadcast Abstractions: BEB, Reliable and Uniform Reliable Broadcast",
+   "part": 3,
+   "file": "chapters/ch08_broadcast_abstractions.tex",
+   "brief": "plan/chapters/08-broadcast_abstractions.md",
+   "sources": [
+    {
+     "id": "L09",
+     "range": "1-34",
+     "desc": "BEB, RB, URB, probabilistic broadcast"
+    },
+    {
+     "id": "EX2",
+     "range": "3",
+     "desc": "Ex3: complete runs for URB / RB-not-URB / BEB-not-RB"
+    },
+    {
+     "id": "EX3",
+     "range": "1-3",
+     "desc": "Ex3: URB on a ring; Ex4: RRB under transient failures; Ex5 is FIFO broadcast (see ch11)"
+    },
+    {
+     "id": "XA",
+     "range": "1-3",
+     "desc": "Ex2 items 1-5, Ex4"
+    },
+    {
+     "id": "XB",
+     "range": "1-3",
+     "desc": "Ex2 items 1-5"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch09",
+   "number": 9,
+   "target_pages": 14,
+   "slug": "consensus",
+   "title": "Consensus and the FLP Impossibility",
+   "part": 3,
+   "file": "chapters/ch09_consensus.tex",
+   "brief": "plan/chapters/09-consensus.md",
+   "sources": [
+    {
+     "id": "L11",
+     "range": "1-20",
+     "desc": "consensus, flooding consensus, uniform consensus"
+    },
+    {
+     "id": "L12",
+     "range": "1-2",
+     "desc": "impossibility result"
+    },
+    {
+     "id": "B03",
+     "range": "15-23",
+     "desc": "consensus in synchronous/asynchronous systems, FLP, circumventing FLP"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch10",
+   "number": 10,
+   "target_pages": 15,
+   "slug": "paxos",
+   "title": "Paxos",
+   "part": 3,
+   "file": "chapters/ch10_paxos.tex",
+   "brief": "plan/chapters/10-paxos.md",
+   "sources": [
+    {
+     "id": "L12",
+     "range": "3-37",
+     "desc": "Paxos: roles, choosing a value, two phases, liveness"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch11",
+   "number": 11,
+   "target_pages": 23,
+   "slug": "ordered_broadcast",
+   "title": "Ordered Broadcast: FIFO, Causal and Total Order",
+   "part": 3,
+   "file": "chapters/ch11_ordered_broadcast.tex",
+   "brief": "plan/chapters/11-ordered_broadcast.md",
+   "sources": [
+    {
+     "id": "L13",
+     "range": "1-40",
+     "desc": "FIFO, causal, total order broadcast; relationships; exercises"
+    },
+    {
+     "id": "L14",
+     "range": "1-34",
+     "desc": "total order specification family and implementation with consensus"
+    },
+    {
+     "id": "EX4",
+     "range": "1-3",
+     "desc": "Ex1, Ex2, Ex6: causal order / TO sequences and completions"
+    },
+    {
+     "id": "EX3",
+     "range": "1,3",
+     "desc": "Ex1: causal sequences; Ex5: FIFO broadcast algorithm property analysis"
+    },
+    {
+     "id": "XA",
+     "range": "1-3",
+     "desc": "Ex2 items 6-10"
+    },
+    {
+     "id": "XB",
+     "range": "1-3",
+     "desc": "Ex2 items 6-10"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch12",
+   "number": 12,
+   "target_pages": 15,
+   "slug": "replication",
+   "title": "Replication and Consistency Criteria",
+   "part": 4,
+   "file": "chapters/ch12_replication.tex",
+   "brief": "plan/chapters/12-replication.md",
+   "sources": [
+    {
+     "id": "L15",
+     "range": "1-25",
+     "desc": "motivation, linearizability, primary-backup, active replication"
+    },
+    {
+     "id": "L18",
+     "range": "10-18",
+     "desc": "replication as a way to scale, models and requirements"
+    },
+    {
+     "id": "XB",
+     "range": "3",
+     "desc": "Ex5: linearizable set object"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch13",
+   "number": 13,
+   "target_pages": 23,
+   "slug": "shared_registers",
+   "title": "Shared Registers: Safe, Regular and Atomic",
+   "part": 4,
+   "file": "chapters/ch13_shared_registers.tex",
+   "brief": "plan/chapters/13-shared_registers.md",
+   "sources": [
+    {
+     "id": "L16",
+     "range": "1-77",
+     "desc": "register specifications and algorithms"
+    },
+    {
+     "id": "XA",
+     "range": "1-2",
+     "desc": "Ex3"
+    },
+    {
+     "id": "XB",
+     "range": "1-2",
+     "desc": "Ex3"
+    },
+    {
+     "id": "EX4",
+     "range": "2-3",
+     "desc": "Ex3: atomic register algorithm analysis; Ex4: atomic register on a ring; Ex5: values returned by reads"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch14",
+   "number": 14,
+   "target_pages": 16,
+   "slug": "cap_and_consistency",
+   "title": "Scaling Data Systems: CAP, PACELC and Weaker Consistency",
+   "part": 4,
+   "file": "chapters/ch14_cap_and_consistency.tex",
+   "brief": "plan/chapters/14-cap_and_consistency.md",
+   "sources": [
+    {
+     "id": "L18",
+     "range": "1-9",
+     "desc": "history, scaling relational databases"
+    },
+    {
+     "id": "L18",
+     "range": "19-51",
+     "desc": "CAP, ACID/BASE, PACELC, partitions, version vectors, CRDTs"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch15",
+   "number": 15,
+   "target_pages": 12,
+   "slug": "byzantine_broadcast",
+   "title": "Byzantine Faults: Authenticated Links and Byzantine Broadcast",
+   "part": 5,
+   "file": "chapters/ch15_byzantine_broadcast.tex",
+   "brief": "plan/chapters/15-byzantine_broadcast.md",
+   "sources": [
+    {
+     "id": "L19",
+     "range": "1-20",
+     "desc": "Byzantine processes, authenticated perfect links, Byzantine consistent and reliable broadcast"
+    },
+    {
+     "id": "XA",
+     "range": "3",
+     "desc": "Ex4 items on Byzantine faults (f=1)"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch16",
+   "number": 16,
+   "target_pages": 13,
+   "slug": "byzantine_registers",
+   "title": "Byzantine-Tolerant Registers",
+   "part": 5,
+   "file": "chapters/ch16_byzantine_registers.tex",
+   "brief": "plan/chapters/16-byzantine_registers.md",
+   "sources": [
+    {
+     "id": "L20",
+     "range": "1-24",
+     "desc": "safe, regular register under Byzantine faults, masking quorums"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch17",
+   "number": 17,
+   "target_pages": 16,
+   "slug": "byzantine_consensus",
+   "title": "Byzantine Consensus and the Generals Problem",
+   "part": 5,
+   "file": "chapters/ch17_byzantine_consensus.tex",
+   "brief": "plan/chapters/17-byzantine_consensus.md",
+   "sources": [
+    {
+     "id": "L21",
+     "range": "1-23",
+     "desc": "Byzantine consensus (weak/strong), generals problem, oral messages"
+    },
+    {
+     "id": "B03",
+     "range": "24-39",
+     "desc": "Byzantine consensus in the blockchain slides: simulation, oral messages and signatures, PBFT"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch18",
+   "number": 18,
+   "target_pages": 18,
+   "slug": "publish_subscribe",
+   "title": "Publish/Subscribe and Event Notification Services",
+   "part": 6,
+   "file": "chapters/ch18_publish_subscribe.tex",
+   "brief": "plan/chapters/18-publish_subscribe.md",
+   "sources": [
+    {
+     "id": "L22",
+     "range": "1-49",
+     "desc": "publish/subscribe paradigm, event-driven architecture, routing strategies, Siena, CBCB"
+    },
+    {
+     "id": "XA",
+     "range": "3",
+     "desc": "Ex5: topic-based pub/sub specification and algorithm"
+    },
+    {
+     "id": "XB",
+     "range": "3",
+     "desc": "Ex4: analysing a topic-based pub/sub algorithm"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch19",
+   "number": 19,
+   "target_pages": 24,
+   "slug": "blockchain_foundations",
+   "title": "Blockchain Foundations: Trust, Transactions and Ledgers",
+   "part": 7,
+   "file": "chapters/ch19_blockchain_foundations.tex",
+   "brief": "plan/chapters/19-blockchain_foundations.md",
+   "sources": [
+    {
+     "id": "B00",
+     "range": "1-13",
+     "desc": "dependability in decentralised systems, status quo"
+    },
+    {
+     "id": "B01",
+     "range": "1-60",
+     "desc": "blockchain introduction"
+    },
+    {
+     "id": "B03",
+     "range": "1-6",
+     "desc": "what is a blockchain; delay; technologies; keep it simple"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch20",
+   "number": 20,
+   "target_pages": 17,
+   "slug": "blockchain_building_blocks",
+   "title": "Cryptographic Building Blocks and the Bitcoin Data Model",
+   "part": 7,
+   "file": "chapters/ch20_blockchain_building_blocks.tex",
+   "brief": "plan/chapters/20-blockchain_building_blocks.md",
+   "sources": [
+    {
+     "id": "B02",
+     "range": "1-47",
+     "desc": "hash functions, chain of blocks, signatures, addresses, UTXO, nodes, Merkle trees"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch21",
+   "number": 21,
+   "target_pages": 23,
+   "slug": "proof_of_work_and_nakamoto_consensus",
+   "title": "Proof of Work and Nakamoto Consensus",
+   "part": 7,
+   "file": "chapters/ch21_proof_of_work_and_nakamoto_consensus.tex",
+   "brief": "plan/chapters/21-proof_of_work_and_nakamoto_consensus.md",
+   "sources": [
+    {
+     "id": "B03",
+     "range": "40-96",
+     "desc": "consensus in blockchain: forks, longest chain, difficulty, PoW, attacks, incentives, sustainability, scalability"
+    },
+    {
+     "id": "B03S",
+     "range": "1-16",
+     "desc": "safety and liveness of Bitcoin (Nakamoto analysis)"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch22",
+   "number": 22,
+   "target_pages": 21,
+   "slug": "proof_of_stake_and_modern_ledgers",
+   "title": "Proof of Stake, Algorand and DAG-Based Ledgers",
+   "part": 7,
+   "file": "chapters/ch22_proof_of_stake_and_modern_ledgers.tex",
+   "brief": "plan/chapters/22-proof_of_stake_and_modern_ledgers.md",
+   "sources": [
+    {
+     "id": "B03",
+     "range": "97-163",
+     "desc": "PoS concepts, Ethereum beacon chain, VRF, Algorand, IOTA tangle, technology choice"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch23",
+   "number": 23,
+   "target_pages": 24,
+   "slug": "smart_contracts_and_ethereum",
+   "title": "Smart Contracts and the Ethereum Virtual Machine",
+   "part": 7,
+   "file": "chapters/ch23_smart_contracts_and_ethereum.tex",
+   "brief": "plan/chapters/23-smart_contracts_and_ethereum.md",
+   "sources": [
+    {
+     "id": "B04",
+     "range": "1-73",
+     "desc": "Ethereum: accounts, transactions, state tree, EVM, gas, ABI, vulnerabilities"
+    },
+    {
+     "id": "B01",
+     "range": "52-57",
+     "desc": "smart contracts, world computer, DApps, oracles"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch24",
+   "number": 24,
+   "target_pages": 18,
+   "slug": "solidity_tokens_and_dapps",
+   "title": "Solidity, Tokens and Decentralised Applications",
+   "part": 7,
+   "file": "chapters/ch24_solidity_tokens_and_dapps.tex",
+   "brief": "plan/chapters/24-solidity_tokens_and_dapps.md",
+   "sources": [
+    {
+     "id": "B04S",
+     "range": "1-34",
+     "desc": "Solidity examples, gas optimisation, tokens ERC20/721, voting, auction, ZKP in Solidity"
+    },
+    {
+     "id": "B07",
+     "range": "1-14",
+     "desc": "from Web2 to Web3, wallets, faucets, Remix, serving a DApp front-end"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch25",
+   "number": 25,
+   "target_pages": 16,
+   "slug": "zero_knowledge_proofs",
+   "title": "Zero-Knowledge Proofs and SNARKs",
+   "part": 7,
+   "file": "chapters/ch25_zero_knowledge_proofs.tex",
+   "brief": "plan/chapters/25-zero_knowledge_proofs.md",
+   "sources": [
+    {
+     "id": "B05",
+     "range": "1-39",
+     "desc": "ZKP definition, SNARK, interactive and non-interactive arguments, circuits, applications to blockchains and images"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch26",
+   "number": 26,
+   "target_pages": 13,
+   "slug": "slas_and_capacity_planning",
+   "title": "SLAs, Performance Requirements and Capacity Planning",
+   "part": 8,
+   "file": "chapters/ch26_slas_and_capacity_planning.tex",
+   "brief": "plan/chapters/26-slas_and_capacity_planning.md",
+   "sources": [
+    {
+     "id": "Q22A",
+     "range": "1-25",
+     "desc": "SLA/SLO/SLI, ways to evaluate a system, capacity planning methodology, elasticity, scalability"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch27",
+   "number": 27,
+   "target_pages": 15,
+   "slug": "workload_modelling",
+   "title": "Workload Characterisation and Modelling",
+   "part": 8,
+   "file": "chapters/ch27_workload_modelling.tex",
+   "brief": "plan/chapters/27-workload_modelling.md",
+   "sources": [
+    {
+     "id": "Q22B",
+     "range": "1-35",
+     "desc": "workload model construction: characterisation, measures, analysis, clustering, arrival processes, distributions, validation, forecasting, benchmarks"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch28",
+   "number": 28,
+   "target_pages": 20,
+   "slug": "performance_models_and_queueing",
+   "title": "Performance Models: Operational Laws and Queueing Theory",
+   "part": 8,
+   "file": "chapters/ch28_performance_models_and_queueing.tex",
+   "brief": "plan/chapters/28-performance_models_and_queueing.md",
+   "sources": [
+    {
+     "id": "Q23A",
+     "range": "1-60",
+     "desc": "operational laws, utilisation/Little laws, M/M/1, M/M/k, Kendall notation, Jackson networks, bottlenecks, closed networks"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch29",
+   "number": 29,
+   "target_pages": 16,
+   "slug": "simulation",
+   "title": "System Simulation and Discrete-Event Simulation Tools",
+   "part": 8,
+   "file": "chapters/ch29_simulation.tex",
+   "brief": "plan/chapters/29-simulation.md",
+   "sources": [
+    {
+     "id": "Q23B",
+     "range": "1-41",
+     "desc": "simulation intro, DES components, next-event time advance, M/M/1 simulation example, SimPy, OMNeT++, dependability study example"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "ch30",
+   "number": 30,
+   "target_pages": 21,
+   "slug": "dependability_evaluation",
+   "title": "Quantitative Dependability Evaluation",
+   "part": 8,
+   "file": "chapters/ch30_dependability_evaluation.tex",
+   "brief": "plan/chapters/30-dependability_evaluation.md",
+   "sources": [
+    {
+     "id": "Q24",
+     "range": "1-67",
+     "desc": "reliability, availability, redundancy, combinatorial models, performability, chaos engineering"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "appA",
+   "number": null,
+   "slug": "exam_handbook",
+   "title": "Exam Handbook: Question Types and Solution Methods",
+   "part": null,
+   "file": "appendices/appA_exam_handbook.tex",
+   "brief": "plan/chapters/A1-exam_handbook.md",
+   "sources": [
+    {
+     "id": "XA",
+     "range": "1-3",
+     "desc": "all exercises"
+    },
+    {
+     "id": "XB",
+     "range": "1-3",
+     "desc": "all exercises"
+    },
+    {
+     "id": "L01",
+     "range": "2-7",
+     "desc": "exam format"
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "appB",
+   "number": null,
+   "slug": "solved_past_exams",
+   "title": "Past Exams and Exercise Sheets: Complete Solutions",
+   "part": null,
+   "file": "appendices/appB_solved_past_exams.tex",
+   "brief": "plan/chapters/A2-solved_past_exams.md",
+   "sources": [
+    {
+     "id": "XA",
+     "range": "1-3",
+     "desc": "Exam A 19/02/2025"
+    },
+    {
+     "id": "XB",
+     "range": "1-3",
+     "desc": "Exam B 29/01/2025"
+    },
+    {
+     "id": "EX1",
+     "range": "1-3",
+     "desc": ""
+    },
+    {
+     "id": "EX2",
+     "range": "1-5",
+     "desc": ""
+    },
+    {
+     "id": "EX3",
+     "range": "1-3",
+     "desc": ""
+    },
+    {
+     "id": "EX4",
+     "range": "1-3",
+     "desc": ""
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "appC",
+   "number": null,
+   "slug": "catalogue_of_abstractions",
+   "title": "Catalogue of Abstractions and Algorithms",
+   "part": null,
+   "file": "appendices/appC_catalogue_of_abstractions.tex",
+   "brief": "plan/chapters/A3-catalogue_of_abstractions.md",
+   "sources": [
+    {
+     "id": "L02",
+     "range": "1-46",
+     "desc": ""
+    },
+    {
+     "id": "L07",
+     "range": "1-40",
+     "desc": ""
+    },
+    {
+     "id": "L09",
+     "range": "1-34",
+     "desc": ""
+    },
+    {
+     "id": "L11",
+     "range": "1-20",
+     "desc": ""
+    },
+    {
+     "id": "L13",
+     "range": "1-40",
+     "desc": ""
+    },
+    {
+     "id": "L16",
+     "range": "1-77",
+     "desc": ""
+    }
+   ],
+   "status": "not-started"
+  },
+  {
+   "id": "appD",
+   "number": null,
+   "slug": "formula_sheet",
+   "title": "Formula and Threshold Sheet",
+   "part": null,
+   "file": "appendices/appD_formula_sheet.tex",
+   "brief": "plan/chapters/A4-formula_sheet.md",
+   "sources": [
+    {
+     "id": "L04",
+     "range": "1-40",
+     "desc": ""
+    },
+    {
+     "id": "Q23A",
+     "range": "1-60",
+     "desc": ""
+    },
+    {
+     "id": "Q24",
+     "range": "1-67",
+     "desc": ""
+    }
+   ],
+   "status": "not-started"
+  }
+ ]
+}

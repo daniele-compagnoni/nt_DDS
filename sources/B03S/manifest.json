@@ -1,0 +1,402 @@
+[
+ {
+  "slide": 1,
+  "title": "Safety and Liveness of Bitcoin \u2026 and their relationship with dependability",
+  "images": [],
+  "text": [
+   "Safety and Liveness of Bitcoin",
+   "\u2026 and their relationship with dependability",
+   "Andrea Vitaletti",
+   "vitaletti@diag.uniroma1.it"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 2,
+  "title": "Dependability in Distributed Systems",
+  "images": [],
+  "text": [
+   "Dependability in Distributed Systems",
+   "Dependability is an umbrella term that encompasses several key properties:",
+   "Availability: The system is operational and accessible when required.",
+   "Reliability: The system performs correctly over time without failure.",
+   "Safety: The system avoids catastrophic consequences (e.g. data corruption).",
+   "Integrity: The system resists unauthorized alterations.",
+   "Maintainability: The system can be repaired or updated efficiently."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 3,
+  "title": "Dependability Evaluation",
+  "images": [
+   {
+    "file": "s003_k1.png",
+    "w": 241,
+    "h": 342,
+    "bytes": 16502
+   },
+   {
+    "file": "s003_k2.png",
+    "w": 571,
+    "h": 382,
+    "bytes": 38130
+   },
+   {
+    "file": "s003_k3.png",
+    "w": 187,
+    "h": 91,
+    "bytes": 5053
+   },
+   {
+    "file": "s003_k4.png",
+    "w": 400,
+    "h": 146,
+    "bytes": 42680
+   }
+  ],
+  "text": [
+   "Dependability Evaluation",
+   "DEPENDABILITY",
+   "PERFORMANCE",
+   "&",
+   "WORKLOAD",
+   "From Data to Random Variable (Distribution)",
+   "logs"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 4,
+  "title": "Liveness and Security in Blockchain",
+  "images": [],
+  "text": [
+   "Liveness and Security in Blockchain",
+   "These terms are derived from formal distributed systems theory:",
+   "Liveness: Something good eventually happens. In blockchains, this usually means that honest transactions are eventually included in the ledger; i.e. committed by all honest nodes.",
+   "Safety (in the consensus sense): Nothing bad happens. In blockchain, this means that no two honest nodes see different committed transaction histories (consistency/finality); i.e. honest nodes do not commit different blocks at the same height"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 5,
+  "title": "",
+  "images": [],
+  "text": [
+   "Distributed Systems Dependability",
+   "Blockchain Properties",
+   "Informal Explanation",
+   "Availability",
+   "Liveness",
+   "If the blockchain has liveness, it means new transactions can be processed and included, making the system usable and \"alive\".",
+   "Integrity & Safety",
+   "Security",
+   "Security in blockchains ensures that no invalid transactions are confirmed, and no conflicting views of history are accepted. This maps directly to ensuring the system behaves safely and data is trustworthy.",
+   "Reliability",
+   "Security + Liveness",
+   "A blockchain is reliable if it always ensures both liveness and security under the defined adversarial model.",
+   "Maintainability",
+   "!!!",
+   "This is less commonly discussed in blockchain literature but is important in practice (e.g. for upgrades and protocol changes)."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 6,
+  "title": "Finality: the guarantee that a transaction cannot be reversed.",
+  "images": [],
+  "text": [
+   "Finality: the guarantee that a transaction cannot be reversed.",
+   "Probabilistic Finality (The \"Liveness\" Approach)",
+   "This is used by Bitcoin, Dogecoin, and older versions of Ethereum.",
+   "How it works: The blockchain never explicitly says \"This block is 100% final.\" Instead, as more blocks are added on top of your transaction, it becomes exponentially harder and more expensive to reverse it.",
+   "The User Experience: You send a transaction, and you have to wait.",
+   "0 Confirmations: The transaction is in the waiting room (mempool). It's not safe yet.",
+   "1 Confirmation: It's in a block. Mostly safe, but a small chance of a \"reorg\" (the chain changing its mind).",
+   "6 Confirmations: It is buried under 6 blocks of work. It is now statistically \"final\" (99.99% safe).",
+   "Trade-off: You get Liveness (the chain never stops), but you sacrifice speed of certainty. You have to wait for time to pass to feel safe.",
+   "Absolute (Deterministic) Finality (The \"Safety\" Approach)",
+   "This is used by BFT-like, Cosmos, Solana (mostly), and centralized payment systems.",
+   "How it works: A block is not added to the chain until a supermajority (usually 66%) of validators have signed it. Once that block is added, it is instantly final. It cannot be reversed unless 1/3 of the network conspires to commit fraud (which usually destroys their staked money).",
+   "The User Experience: The moment the transaction says \"Success,\" it is done. You don't need to wait for \"more confirmations.\"",
+   "Trade-off: You get Safety (instant certainty), but you risk Liveness. If the validators can't agree, the chain halts."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 7,
+  "title": "",
+  "images": [
+   {
+    "file": "s007_k1.png",
+    "w": 772,
+    "h": 559,
+    "bytes": 91081
+   },
+   {
+    "file": "s007_k2.png",
+    "w": 802,
+    "h": 641,
+    "bytes": 118889
+   }
+  ],
+  "text": [
+   "https://decentralizedthoughts.github.io/2019-11-29-Analysis-Nakamoto/",
+   "https://decentralizedthoughts.github.io/2023-10-30-Analysis-Nakamoto/",
+   "\u201cWhile the proof intuition, as outlined in that post, is still reasonably simple, the actual proof has become quite delicate and crafty over the years.\u201d"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 8,
+  "title": "Proof IntuitionAssumptions - Nakamoto consensus",
+  "images": [
+   {
+    "file": "s008_k1.png",
+    "w": 586,
+    "h": 113,
+    "bytes": 17223
+   }
+  ],
+  "text": [
+   "Proof IntuitionAssumptions - Nakamoto consensus",
+   "Longest chain wins. A node adopts the longest proof-of-work (PoW) chain to its knowledge (breaking ties arbitrarily) and attempts to mine a new block that extends this longest chain;",
+   "Disseminate blocks. Upon adopting a new longest chain, either through mining or by receiving from others, a node broadcasts the newly acquired block(s);",
+   "k-confirmation commit. A node commits a block if it is buried at least k blocks deep in the longest chain adopted by that node.",
+   "PoW modelled as a Poisson"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 9,
+  "title": "Mining as a Poisson Process",
+  "images": [
+   {
+    "file": "s009_k1.png",
+    "w": 325,
+    "h": 251,
+    "bytes": 24037
+   },
+   {
+    "file": "s009_k2.png",
+    "w": 73,
+    "h": 106,
+    "bytes": 930
+   },
+   {
+    "file": "s009_k3.png",
+    "w": 1165,
+    "h": 170,
+    "bytes": 8416
+   },
+   {
+    "file": "s009_k4.png",
+    "w": 468,
+    "h": 328,
+    "bytes": 6270
+   }
+  ],
+  "text": [
+   "Mining as a Poisson Process",
+   "Poisson: arrivals of a stream of memoryless events ( i.e. mining a Block).",
+   "During a time window of duration t, the probability of having k events (k blocks are mined) is",
+   "The average number of events (i.e. block mined) is",
+   "The inter-arrival time X between two consecutive events is an exponential distribution with parameter",
+   "in bitcoin \u2192 1 block every 10 min (600 sec)",
+   "in ethereum \u2192 1 block every  13 sec"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 10,
+  "title": "Tailgaters \u23f9",
+  "images": [
+   {
+    "file": "s010_k1.png",
+    "w": 1350,
+    "h": 360,
+    "bytes": 19011
+   }
+  ],
+  "text": [
+   "Tailgaters \u23f9",
+   "Taligater T and non-tailgater N both had time to receive the propagation of L",
+   "(> \u2206) and are consequently linked to L",
+   "T is mined in a time < \u2206 from N and consequently cannot hear the propagation of N",
+   "T and N represent two distinct legit stories",
+   "Lemma 5(i). Non-tailgaters (\u23f9,\u23f9) do not have the same height.",
+   "Assume all honest nodes; they follow the protocol",
+   "N",
+   "T",
+   "L"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 11,
+  "title": "What fraction of honest blocks are tailgaters vs. non-tailgaters?",
+  "images": [
+   {
+    "file": "s011_k1.png",
+    "w": 1350,
+    "h": 360,
+    "bytes": 19011
+   },
+   {
+    "file": "s011_k2.png",
+    "w": 323,
+    "h": 40,
+    "bytes": 4356
+   },
+   {
+    "file": "s011_k3.png",
+    "w": 38,
+    "h": 22,
+    "bytes": 1272
+   }
+  ],
+  "text": [
+   "What fraction of honest blocks are tailgaters vs. non-tailgaters?",
+   "Poisson: The gap time T between two blocks exponential",
+   "Non-tailgater (\u23f9,\u23f9) with probability g",
+   "Tailgater (\u23f9) with probability 1-g",
+   "In expectations the # of non-tailgaters grows as",
+   "Non-tailgaters all have different heights (Lemma 5(i)) \u2192 the longest chain grows at least at the rate of non-tailgaters \u2192 Liveness"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 12,
+  "title": "Looners \u23f9",
+  "images": [
+   {
+    "file": "s012_k1.png",
+    "w": 1350,
+    "h": 360,
+    "bytes": 19011
+   },
+   {
+    "file": "s012_k2.png",
+    "w": 53,
+    "h": 37,
+    "bytes": 1702
+   }
+  ],
+  "text": [
+   "Looners \u23f9",
+   "Lemma 5(ii). A loner (\u23f9) is the only honest block at its height.",
+   "Two honest nodes at the same height",
+   "The only honest block at its height",
+   "In expectations the # of looners grows as"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 13,
+  "title": "The adversary does not mines more blocks than honest nodes mine loners",
+  "images": [
+   {
+    "file": "s013_k1.png",
+    "w": 81,
+    "h": 134,
+    "bytes": 1420
+   },
+   {
+    "file": "s013_k2.png",
+    "w": 221,
+    "h": 157,
+    "bytes": 2843
+   },
+   {
+    "file": "s013_k3.png",
+    "w": 508,
+    "h": 157,
+    "bytes": 4980
+   },
+   {
+    "file": "s013_k4.png",
+    "w": 512,
+    "h": 512,
+    "bytes": 49241
+   }
+  ],
+  "text": [
+   "The adversary does not mines more blocks than honest nodes mine loners",
+   "Safety:",
+   "honest majority assumption taking into account network delay"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 14,
+  "title": "",
+  "images": [
+   {
+    "file": "s014_k1.png",
+    "w": 782,
+    "h": 310,
+    "bytes": 105466
+   },
+   {
+    "file": "s014_k2.png",
+    "w": 592,
+    "h": 472,
+    "bytes": 27838
+   },
+   {
+    "file": "s014_k3.png",
+    "w": 654,
+    "h": 142,
+    "bytes": 6280
+   },
+   {
+    "file": "s014_k4.png",
+    "w": 875,
+    "h": 157,
+    "bytes": 6299
+   },
+   {
+    "file": "s014_k5.png",
+    "w": 1308,
+    "h": 154,
+    "bytes": 7713
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 15,
+  "title": "",
+  "images": [
+   {
+    "file": "s015_k1.png",
+    "w": 761,
+    "h": 389,
+    "bytes": 59335
+   }
+  ],
+  "text": [
+   "https://arxiv.org/pdf/2203.06357"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 16,
+  "title": "Nakamoto Analysis",
+  "images": [
+   {
+    "file": "s016_k1.png",
+    "w": 362,
+    "h": 272,
+    "bytes": 22464
+   }
+  ],
+  "text": [
+   "Nakamoto Analysis",
+   "Section 11. Calculations of the whitepaper https://bitcoin.org/bitcoin.pdf",
+   "An Explanation of Nakamoto\u2019s Analysis of Double-spend Attacks https://arxiv.org/abs/1701.03977"
+  ],
+  "notes": ""
+ }
+]

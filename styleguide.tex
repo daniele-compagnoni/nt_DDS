@@ -1,0 +1,147 @@
+% ============================================================
+% styleguide.tex -- visual reference of EVERY environment and macro
+% Build: make styleguide   ->  build/styleguide/styleguide.pdf
+% Claude: copy patterns from here; never invent new environments.
+% ============================================================
+\documentclass[a4paper,11pt,twoside,openright]{book}
+\input{settings.tex}
+\usepackage{style}
+\begin{document}
+\frontmatter
+\begin{titlepage}\centering\vspace*{3cm}
+{\sffamily\bfseries\Huge Style Guide\par}\vspace{1cm}{\Large Every environment of the DDS notes\par}
+\end{titlepage}
+\tableofcontents
+\mainmatter
+\part{Reference}
+\chapter{Style guide}\label{ch:styleguide}
+
+\begin{learningobjectives}
+\begin{itemize}
+  \item Specify an abstraction as a \emph{module} with events and properties.
+  \item Execute an algorithm on an execution history and decide which specification it satisfies.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{Chapter~2.}
+\chaptersources{Lecture 9 (BEB, RB), exercise sheet~2.}
+
+\section{Text conventions}\label{sec:styleguide-text}
+A first mention of a technical term uses \term{perfect point-to-point link} (bold \emph{and} indexed). Use \emph{emphasis} sparingly. Process names are $p_1,\dots,p_n$; the set of processes is $\Pset$; $\self$ is the executing process. Events are written \ev{beb}{Broadcast}{m} and \evn{pl}{Init}. Cross-references always go through \verb|\cref|: see \cref{def:ds-guide-link}, \cref{sec:styleguide-text}, \cref{fig:ds-guide-bcast}. Citations: \cite{cachin2011introduction}.
+
+\section{Numbered environments (one shared counter)}
+\begin{definition}{Perfect link}{ds-guide-link}
+A \term{perfect point-to-point link} delivers every message sent between correct processes exactly once and creates none.
+\end{definition}
+\begin{property}{Validity}{ds-guide-validity}
+If a correct process $p$ sends $m$ to a correct $q$, then $q$ eventually delivers $m$.
+\end{property}
+\begin{theorem}{Quorum intersection}{ds-guide-qi}
+Any two majorities of $\Pset$ intersect in at least one process.
+\end{theorem}
+\begin{proof}
+Two disjoint majorities would contain more than $|\Pset|$ processes, a contradiction.
+\end{proof}
+\begin{lemma}{A helper}{ds-guide-lemma} Lemmas share the same counter. \end{lemma}
+\begin{example}{Two processes}{ds-guide-example}
+Worked examples are numbered too, so the reader can say ``see Example 3.4''.
+\end{example}
+
+\section{Call-out boxes}
+\begin{intuition}Why it works, in one paragraph, before the formalism.\end{intuition}
+\begin{keyidea}One sentence that carries the whole argument.\end{keyidea}
+\begin{recall}[Recall: safety vs liveness]A reminder of an earlier chapter.\end{recall}
+\begin{remark}A side remark.\end{remark}
+\begin{remark}[Beyond the course]Background not covered by the lectures; clearly flagged.\end{remark}
+\begin{pitfall}The typical wrong answer, and why it is wrong.\end{pitfall}
+\begin{examtip}Past exams asked this as ten true/false items. Method: \ldots\end{examtip}
+
+\section{Modules and algorithms}
+\begin{module}{Best-effort broadcast (beb)}{ds-guide-beb}
+\mhead{Events}
+\mevent{Request}{\ev{beb}{Broadcast}{m}}{broadcasts message $m$ to all processes.}
+\mevent{Indication}{\ev{beb}{Deliver}{p,m}}{delivers $m$ broadcast by $p$.}
+\mhead{Properties}
+\mprop{BEB1}{Validity}{If a correct process broadcasts $m$, every correct process eventually delivers $m$.}
+\mprop{BEB2}{No duplication}{No message is delivered more than once.}
+\mprop{BEB3}{No creation}{If a process delivers $m$ with sender $s$, then $m$ was broadcast by $s$.}
+\end{module}
+
+\begin{algorithm}[H]
+\caption{Basic broadcast (implements \texttt{beb}, uses \texttt{pl})}\label{alg:ds-guide-beb}
+\Implements{BestEffortBroadcast, \textbf{instance} \textit{beb}}\;
+\Uses{PerfectLinks, \textbf{instance} \textit{pl}}\;
+\Upon{\ev{beb}{Broadcast}{m}}{
+  \ForEach{$q \in \Pset$}{ \Trigger \ev{pl}{Send}{q,m}\; }
+}
+\Upon{\ev{pl}{Deliver}{p,m}}{ \Trigger \ev{beb}{Deliver}{p,m}\; }
+\end{algorithm}
+
+\section{Execution histories}
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.5,axis=1]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{1}{$m_1$}
+  \dsmsg{1}{1}{2}{2.4}\dsmsg{1}{1}{3}{3.0}
+  \dsdeliver{1}{1.2}{$m_1$}\dsdeliver{2}{2.4}{$m_1$}\dsdeliver{3}{3.0}{$m_1$}
+  \dscrash{1}{5}
+  \dsbcast{2}{6}{$m_2$}\dsdeliver{2}{6.3}{$m_2$}\dsdeliver{3}{7.5}{$m_2$}
+\end{dsdiagram}
+\dslegend
+\caption{A run of best-effort broadcast; $p_1$ crashes.}\label{fig:ds-guide-bcast}
+\end{figure}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10]{$p_1$,$p_2$,$p_3$}
+  \dsop[ds write]{1}{0.5}{3}{write($x$)}
+  \dsop[ds write]{1}{5}{7}{write($a$)}
+  \dsop[ds read]{2}{2}{4}{read$_1$}
+  \dsop[ds read]{3}{3.5}{6}{read$_2$}
+  \dsvline{4.7}{cut}
+\end{dsdiagram}
+\caption{Register history: operations are intervals.}
+\end{figure}
+
+\section{Tables, code and figures from slides}
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+\textbf{Primitive} & \textbf{Agreement} & \textbf{Needs FD?} & \textbf{Messages}\\\midrule
+BEB & none & no & $O(n)$\\
+Regular RB & correct processes & lazy: yes & $O(n^2)$\\
+Uniform RB & all processes & majority acks & $O(n^2)$\\\bottomrule
+\end{tabularx}
+\caption{Table captions go above tables.}
+\end{table}
+
+\begin{lstlisting}[language=Solidity,caption={A tiny contract.}]
+contract Counter {
+    uint256 public count;          // storage
+    function inc() external { count += 1; }
+}
+\end{lstlisting}
+
+Extracted raster images: \verb|tools/figure.py| writes \verb|assets/figures/chNN/name.png|; include them with
+\verb|\includegraphics[width=0.8\linewidth]{chNN/name}| inside a \texttt{figure} whose caption ends with \verb|\figsource{Lecture 9, slide 11}|.
+
+\section{End matter of a chapter}
+\begin{chaptersummary}\begin{itemize}\item Three to eight crisp bullets: what to remember.\end{itemize}\end{chaptersummary}
+\begin{reviewquestions}\begin{enumerate}\item State the validity property of BEB.\item Why is regular RB not uniform?\end{enumerate}\end{reviewquestions}
+\begin{tfquestions}\begin{enumerate}\item Regular RB implies URB. \hfill\emph{(T/F)}\end{enumerate}\end{tfquestions}
+
+\section{Exercises}
+\begin{exercise}{Check a run}{ds-guide-run}
+\exmeta{2}{Exam 19/02/2025, Ex.\,2}
+Does the run of \cref{fig:ds-guide-bcast} satisfy BEB? Justify.
+\end{exercise}
+
+\section{Solutions}
+\begin{solution}{exe:ds-guide-run}
+Yes: $p_1$ is faulty, so validity does not constrain it; $m_2$ is broadcast by the correct $p_2$ and delivered by all correct processes \ldots
+\end{solution}
+
+\appendix
+\chapter{An appendix}
+Appendices use the same environments.
+\backmatter
+\printbibliography
+\printindex
+\end{document}

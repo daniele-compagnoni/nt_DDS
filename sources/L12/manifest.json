@@ -1,0 +1,1035 @@
+[
+ {
+  "n": 1,
+  "title": "Dependable Distributed Systems",
+  "text": [
+   "Dependable Distributed Systems",
+   "Master of Science in Engineering in",
+   "Computer Science",
+   "AA 2025/2026",
+   "LECTURE 12: CONSEN SUS - PAXOS"
+  ],
+  "images": []
+ },
+ {
+  "n": 2,
+  "title": "Impossibility Result",
+  "text": [
+   "Impossibility Result",
+   "Impossibility of Consensus in asynchronous",
+   "systems in the presence also of a single",
+   "crash",
+   "Fisher, Lynch e Patterson (FLP result).",
+   "Ref: Journal of the ACM, Vol. 32, No. 2, April 1985."
+  ],
+  "images": []
+ },
+ {
+  "n": 3,
+  "title": "Paxos",
+  "text": [
+   "Paxos",
+   "The Paxos family of algorithms was introduced in 1999 to provide a viable",
+   "solution to consensus in asynchronous settings:",
+   "◦ Safety is always guaranteed",
+   "◦ The algorithm makes some progress (liveness) only when the network behaves in a",
+   "“good way” for long enough periods of time (partial synchrony)."
+  ],
+  "images": []
+ },
+ {
+  "n": 4,
+  "title": "Paxos – recap about properties",
+  "text": [
+   "Paxos – recap about properties",
+   "Let us think about what the protocol should do.",
+   "◦ Only a value that has been proposed may be chosen",
+   "◦ Only a single value is chosen",
+   "◦ A process never learns that a value has been chosen unless it actually has been"
+  ],
+  "images": []
+ },
+ {
+  "n": 5,
+  "title": "Paxos – System model and basic",
+  "text": [
+   "Paxos – System model and basic",
+   "assumptions",
+   "➢Agents operate at arbitrary speed, may fail by stopping (and may restart).",
+   "• Observation: Since all agents may fail after a value is chosen and then restart, a",
+   "solution is impossible unless some information can be remembered by an agent that",
+   "has failed and restarted.",
+   "➢ Messages can take arbitrarily long to be delivered, can be duplicated, and can",
+   "be lost, but they are not corrupted."
+  ],
+  "images": []
+ },
+ {
+  "n": 6,
+  "title": "Paxos - Actors",
+  "text": [
+   "Paxos - Actors",
+   "Actors in the basic Paxos protocol",
+   "◦ Proposers: propose a value",
+   "◦ Acceptors: processes that must commit on a final decided value",
+   "◦ Learners: passively assist to the decision and obtain the final decided value"
+  ],
+  "images": []
+ },
+ {
+  "n": 7,
+  "title": "Paxos: choosing a value",
+  "text": [
+   "Paxos: choosing a value",
+   "The easiest way to solve the problem is to have a single acceptor",
+   "◦ A proposer sends a proposal to the acceptor",
+   "◦ The acceptor choses the first proposed value it receives and informs",
+   "everybody about its choice",
+   "A",
+   "What if the only acceptor fails ?",
+   "v1            vn",
+   "=> We must have more than one acceptor                                   v2",
+   "P     P             P"
+  ],
+  "images": [
+   {
+    "file": "img-007-000.png",
+    "w": 45,
+    "h": 45
+   },
+   {
+    "file": "img-007-001.png",
+    "w": 45,
+    "h": 45
+   },
+   {
+    "file": "img-007-002.png",
+    "w": 49,
+    "h": 55
+   },
+   {
+    "file": "img-007-003.png",
+    "w": 49,
+    "h": 55
+   },
+   {
+    "file": "img-007-004.png",
+    "w": 44,
+    "h": 45
+   },
+   {
+    "file": "img-007-005.png",
+    "w": 44,
+    "h": 45
+   },
+   {
+    "file": "img-007-006.png",
+    "w": 47,
+    "h": 56
+   },
+   {
+    "file": "img-007-007.png",
+    "w": 47,
+    "h": 56
+   },
+   {
+    "file": "img-007-008.png",
+    "w": 45,
+    "h": 45
+   },
+   {
+    "file": "img-007-009.png",
+    "w": 45,
+    "h": 45
+   },
+   {
+    "file": "img-007-010.png",
+    "w": 47,
+    "h": 56
+   },
+   {
+    "file": "img-007-011.png",
+    "w": 47,
+    "h": 56
+   },
+   {
+    "file": "img-007-012.png",
+    "w": 45,
+    "h": 45
+   },
+   {
+    "file": "img-007-013.png",
+    "w": 45,
+    "h": 45
+   },
+   {
+    "file": "img-007-014.png",
+    "w": 47,
+    "h": 56
+   },
+   {
+    "file": "img-007-015.png",
+    "w": 47,
+    "h": 56
+   }
+  ]
+ },
+ {
+  "n": 8,
+  "title": "Paxos: choosing a value",
+  "text": [
+   "Paxos: choosing a value",
+   "Having Multiple acceptors                                                 A    A        A",
+   "◦ Each proposer sends a proposal to a set of acceptors",
+   "◦ Each acceptor needs to chose a value                          v1",
+   "vn",
+   "v2",
+   "P    P                 P",
+   "Each Acceptor may receive a different set of proposals"
+  ],
+  "images": [
+   {
+    "file": "img-008-016.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-008-017.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-008-018.png",
+    "w": 49,
+    "h": 55
+   },
+   {
+    "file": "img-008-019.png",
+    "w": 49,
+    "h": 55
+   },
+   {
+    "file": "img-008-020.png",
+    "w": 44,
+    "h": 44
+   },
+   {
+    "file": "img-008-021.png",
+    "w": 44,
+    "h": 44
+   },
+   {
+    "file": "img-008-022.png",
+    "w": 47,
+    "h": 55
+   },
+   {
+    "file": "img-008-023.png",
+    "w": 47,
+    "h": 55
+   },
+   {
+    "file": "img-008-024.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-008-025.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-008-026.png",
+    "w": 47,
+    "h": 55
+   },
+   {
+    "file": "img-008-027.png",
+    "w": 47,
+    "h": 55
+   },
+   {
+    "file": "img-008-028.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-008-029.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-008-030.png",
+    "w": 47,
+    "h": 55
+   },
+   {
+    "file": "img-008-031.png",
+    "w": 47,
+    "h": 55
+   },
+   {
+    "file": "img-008-032.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-008-033.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-008-034.png",
+    "w": 49,
+    "h": 55
+   },
+   {
+    "file": "img-008-035.png",
+    "w": 49,
+    "h": 55
+   },
+   {
+    "file": "img-008-036.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-008-037.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-008-038.png",
+    "w": 48,
+    "h": 55
+   },
+   {
+    "file": "img-008-039.png",
+    "w": 48,
+    "h": 55
+   },
+   {
+    "file": "img-008-040.png",
+    "w": 253,
+    "h": 199
+   }
+  ]
+ },
+ {
+  "n": 9,
+  "title": "Paxos: choosing a value",
+  "text": [
+   "Paxos: choosing a value",
+   "p1",
+   "V1",
+   "PROPOSERS",
+   "So far…",
+   "a1 received v1, v2 and v3",
+   "p2             a2 received v2 and v1",
+   "V2        a3 received v3",
+   "p3",
+   "V3",
+   "a1",
+   "How can we guarantee",
+   "ACCEPTORS                             that acceptors do not",
+   "a2",
+   "a3                       chose different values?"
+  ],
+  "images": [
+   {
+    "file": "img-009-041.png",
+    "w": 453,
+    "h": 42
+   },
+   {
+    "file": "img-009-042.png",
+    "w": 453,
+    "h": 42
+   },
+   {
+    "file": "img-009-043.png",
+    "w": 428,
+    "h": 45
+   },
+   {
+    "file": "img-009-044.png",
+    "w": 428,
+    "h": 45
+   }
+  ]
+ },
+ {
+  "n": 10,
+  "title": "Paxos: choosing a value",
+  "text": [
+   "Paxos: choosing a value",
+   "A    A        A",
+   "A possible solution….                                           v1",
+   "◦ An acceptor may accept at most one value",
+   "vn",
+   "◦ A value is chosen when a majority of acceptors accept it              v2",
+   "P     P                 P",
+   "The majority is needed to guarantee that only a value is accepted"
+  ],
+  "images": [
+   {
+    "file": "img-010-047.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-010-048.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-010-049.png",
+    "w": 49,
+    "h": 55
+   },
+   {
+    "file": "img-010-050.png",
+    "w": 49,
+    "h": 55
+   },
+   {
+    "file": "img-010-051.png",
+    "w": 44,
+    "h": 44
+   },
+   {
+    "file": "img-010-052.png",
+    "w": 44,
+    "h": 44
+   },
+   {
+    "file": "img-010-053.png",
+    "w": 47,
+    "h": 55
+   },
+   {
+    "file": "img-010-054.png",
+    "w": 47,
+    "h": 55
+   },
+   {
+    "file": "img-010-055.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-010-056.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-010-057.png",
+    "w": 47,
+    "h": 55
+   },
+   {
+    "file": "img-010-058.png",
+    "w": 47,
+    "h": 55
+   },
+   {
+    "file": "img-010-059.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-010-060.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-010-061.png",
+    "w": 47,
+    "h": 55
+   },
+   {
+    "file": "img-010-062.png",
+    "w": 47,
+    "h": 55
+   },
+   {
+    "file": "img-010-063.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-010-064.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-010-065.png",
+    "w": 49,
+    "h": 55
+   },
+   {
+    "file": "img-010-066.png",
+    "w": 49,
+    "h": 55
+   },
+   {
+    "file": "img-010-067.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-010-068.png",
+    "w": 45,
+    "h": 44
+   },
+   {
+    "file": "img-010-069.png",
+    "w": 48,
+    "h": 55
+   },
+   {
+    "file": "img-010-070.png",
+    "w": 48,
+    "h": 55
+   },
+   {
+    "file": "img-010-071.png",
+    "w": 253,
+    "h": 199
+   }
+  ]
+ },
+ {
+  "n": 11,
+  "title": "Paxos: choosing a value",
+  "text": [
+   "Paxos: choosing a value",
+   "Which value should be accepted by every",
+   "acceptor?",
+   "P1: An acceptor must accept the first proposal it receives",
+   "Problem: if several values are concurrently proposed by",
+   "different proposers, none of them could reach the needed",
+   "majority. We have a sort of deadlock."
+  ],
+  "images": [
+   {
+    "file": "img-011-072.png",
+    "w": 824,
+    "h": 44
+   },
+   {
+    "file": "img-011-073.png",
+    "w": 824,
+    "h": 44
+   },
+   {
+    "file": "img-011-074.png",
+    "w": 195,
+    "h": 44
+   },
+   {
+    "file": "img-011-075.png",
+    "w": 195,
+    "h": 44
+   }
+  ]
+ },
+ {
+  "n": 12,
+  "title": "Paxos: choosing a value",
+  "text": [
+   "Paxos: choosing a value",
+   "p1",
+   "V1",
+   "PROPOSERS",
+   "Given P1",
+   "p2              a1 received v1 first",
+   "a2 received v2 first",
+   "V2         a3 received v3 first",
+   "p3",
+   "V3",
+   "o  u l d",
+   "o r s  h",
+   "ce p t            le",
+   "a1",
+   "n a c          u  lti p",
+   "A             m",
+   "ACCEPTORS                                  ce p t            !",
+   "a2",
+   "a c          o sa  l s",
+   "a3                               pro  p"
+  ],
+  "images": [
+   {
+    "file": "img-012-076.png",
+    "w": 461,
+    "h": 181
+   },
+   {
+    "file": "img-012-077.png",
+    "w": 461,
+    "h": 181
+   },
+   {
+    "file": "img-012-078.png",
+    "w": 371,
+    "h": 154
+   },
+   {
+    "file": "img-012-079.png",
+    "w": 371,
+    "h": 154
+   },
+   {
+    "file": "img-012-080.png",
+    "w": 253,
+    "h": 120
+   },
+   {
+    "file": "img-012-081.png",
+    "w": 253,
+    "h": 120
+   }
+  ]
+ },
+ {
+  "n": 13,
+  "title": "Paxos: choosing a value",
+  "text": [
+   "Paxos: choosing a value",
+   "Solution",
+   "◦ We keep track of different proposal assigning them a proposal number that is unique",
+   "(total order of proposals)",
+   "◦ A value is chosen when a single proposal with that value has been accepted by a",
+   "majority of the acceptors (chosen proposal).",
+   "◦ We can allow multiple proposal to be accepted, but all accepted proposals must have",
+   "the same value.",
+   "P2: if a proposal with value v is chosen, every higher-numbered proposal that is",
+   "chosen has value v"
+  ],
+  "images": []
+ },
+ {
+  "n": 14,
+  "title": "Paxos: choosing a value",
+  "text": [
+   "Paxos: choosing a value",
+   "For a value v to be chosen, a proposal containing it must have been accepted by",
+   "at least one acceptor…",
+   "…thus:",
+   "P2a: if a proposal with value v is accepted, every higher-numbered proposal that",
+   "is accepted by any acceptor has value v",
+   "One more problem: What if a proposal with value v is accepted while an acceptor",
+   "c never saw it ?",
+   "A new proposer could wake up and propose to c a different value v’ that c must",
+   "accept due to P1"
+  ],
+  "images": []
+ },
+ {
+  "n": 15,
+  "title": "Paxos: choosing a value",
+  "text": [
+   "Paxos: choosing a value",
+   "We must slightly modify P2a to take into account this case:",
+   "P2b: if a proposal with value v is chosen, every higher-numbered proposal",
+   "issued by any proposer has value v",
+   "How can we guarantee P2b ?"
+  ],
+  "images": [
+   {
+    "file": "img-015-082.png",
+    "w": 699,
+    "h": 54
+   },
+   {
+    "file": "img-015-083.png",
+    "w": 699,
+    "h": 54
+   }
+  ]
+ },
+ {
+  "n": 16,
+  "title": "Paxos: choosing a value",
+  "text": [
+   "Paxos: choosing a value",
+   "Assume a proposal m with value v has been accepted",
+   "We should guarantee that any proposal n, with n>m has value v",
+   "We could prove it by induction on n assuming that every proposal with number",
+   "in [m, n-1] has value v",
+   "For m to be accepted there is a set C of acceptors (a majority) that accept it"
+  ],
+  "images": []
+ },
+ {
+  "n": 17,
+  "title": "Paxos: choosing a value",
+  "text": [
+   "Paxos: choosing a value",
+   "Therefore, the assumption that m has been accepted implies that:",
+   "◦ Every acceptor in C has accepted a proposal with number in [m,n-1] and",
+   "◦ every proposal in this range accepted by an acceptor has value v"
+  ],
+  "images": []
+ },
+ {
+  "n": 18,
+  "title": "Paxos: choosing a value",
+  "text": [
+   "Paxos: choosing a value",
+   "Given the intersection among majorities, we can conclude that a proposal",
+   "numbered n has value by ensuring that the following invariant is maintained:",
+   "P2c: For any v and n, if a proposal with value v and number n is issued, then",
+   "there is a set S consisting of a majority of acceptors such that either (a) no",
+   "acceptor in S has accepted any proposal numbered less than n, or (b) v is the",
+   "value of the highest-numbered proposal among all proposals numbered less",
+   "than n accepted by the acceptors in S.",
+   "By maintaining P2c we satisfy P2b."
+  ],
+  "images": []
+ },
+ {
+  "n": 19,
+  "title": "Paxos: how to ensure to choose a",
+  "text": [
+   "Paxos: how to ensure to choose a",
+   "value",
+   "P2c can be maintained by asking to a proposer that wants to propose a value",
+   "numbered n to learn the highest-numbered value with number less than n that",
+   "◦ has been accepted",
+   "◦ or will by accepted",
+   "by any acceptor in a majority."
+  ],
+  "images": []
+ },
+ {
+  "n": 20,
+  "title": "Paxos: learning about proposed",
+  "text": [
+   "Paxos: learning about proposed",
+   "values",
+   "Learning accepted values is easy",
+   "Instead of trying to predict the future, ask acceptors to promise they will not",
+   "accept proposals numbered less than n"
+  ],
+  "images": []
+ },
+ {
+  "n": 21,
+  "title": "Paxos: learning about proposed",
+  "text": [
+   "Paxos: learning about proposed",
+   "values",
+   "The protocol has two main phases:",
+   "◦ Phase 1: prepare request    response",
+   "◦ Phase 2: accept request    response"
+  ],
+  "images": [
+   {
+    "file": "img-021-084.png",
+    "w": 60,
+    "h": 51
+   },
+   {
+    "file": "img-021-085.png",
+    "w": 60,
+    "h": 51
+   },
+   {
+    "file": "img-021-086.png",
+    "w": 61,
+    "h": 51
+   },
+   {
+    "file": "img-021-087.png",
+    "w": 61,
+    "h": 51
+   }
+  ]
+ },
+ {
+  "n": 22,
+  "title": "Paxos",
+  "text": [
+   "Paxos",
+   "Phase 1",
+   "◦ 1) A proposer chooses a new proposal version number n , and sends a prepare",
+   "request (PREPARE,n) to a majority of acceptors:",
+   "◦ (a) Can I make a proposal with number n ?",
+   "◦ (b) if yes, do you suggest some value for my proposal?"
+  ],
+  "images": []
+ },
+ {
+  "n": 23,
+  "title": "Paxos: Phase 1",
+  "text": [
+   "Paxos: Phase 1",
+   "p1",
+   "PROPOSERS",
+   "(PREPARE, 1)",
+   "p2",
+   "p3",
+   "a1",
+   "ACCEPTORS",
+   "a2",
+   "a3"
+  ],
+  "images": []
+ },
+ {
+  "n": 24,
+  "title": "Paxos",
+  "text": [
+   "Paxos",
+   "Phase 1",
+   "◦ 2) If an acceptor receives a prepare request (PREPARE, n) and it will answer sending:",
+   "◦ (a) responds with a promise not to accept any more proposals numbered less than n.",
+   "◦ (b) suggests the value v’ of the highest-number proposal that it has accepted if any, else ⊥",
+   "o In particular, it will reply with the highest number less than n that is has accepted",
+   "◦ (ACK, n, n’, v’) if it exists",
+   "◦ or (ACK, n, ⊥ , ⊥) if not"
+  ],
+  "images": []
+ },
+ {
+  "n": 25,
+  "title": "Paxos: Phase 1",
+  "text": [
+   "Paxos: Phase 1",
+   "p1",
+   "PROPOSERS",
+   "(PREPARE, 1)",
+   "p2",
+   "(ACK, 1, ⊥, ⊥)",
+   "p3",
+   "(ACK, 1, ⊥, ⊥)",
+   "a1",
+   "ACCEPTORS",
+   "a2",
+   "a3"
+  ],
+  "images": []
+ },
+ {
+  "n": 26,
+  "title": "Paxos",
+  "text": [
+   "Paxos",
+   "Phase 1",
+   "◦ 2) If an acceptor receives a prepare request (PREPARE, n) with n lower than n’ from",
+   "any prepare request it has already responded, sends out (NACK, n’)",
+   "◦ (a) responds with a denial to proceed with the agreement as the proposal is too old."
+  ],
+  "images": []
+ },
+ {
+  "n": 27,
+  "title": "Paxos: Phase 1",
+  "text": [
+   "Paxos: Phase 1",
+   "p1",
+   "PROPOSERS",
+   "(PREPARE, 1)",
+   "p2",
+   "p3",
+   "(PREPARE, 2)",
+   "(NACK, 2)",
+   "(ACK, 2, ⊥, ⊥)",
+   "a1",
+   "ACCEPTORS",
+   "(ACK, 1, ⊥, ⊥)",
+   "a2",
+   "(ACK, 2, ⊥, ⊥)",
+   "a3"
+  ],
+  "images": []
+ },
+ {
+  "n": 28,
+  "title": "Paxos",
+  "text": [
+   "Paxos",
+   "Phase 2",
+   "◦ 3) If the proposer receives responses from a majority of the acceptors, then it can issue",
+   "an accept request (ACCEPT, n , v) with number n and value v:",
+   "◦ (a) n is the number that appears in the prepare request.",
+   "◦ (b) v is the value of the highest-numbered proposal among the responses (or the proposer’s own proposal if",
+   "none was received)."
+  ],
+  "images": []
+ },
+ {
+  "n": 29,
+  "title": "Paxos: Phase 2",
+  "text": [
+   "Paxos: Phase 2",
+   "p1",
+   "PROPOSERS",
+   "p2",
+   "p3",
+   "(PREPARE, 2)                        (ACCEPT 2, v)",
+   "(ACK, 2, ⊥, ⊥)",
+   "a1",
+   "ACCEPTORS",
+   "a2",
+   "(ACK, 2, ⊥, ⊥)",
+   "a3"
+  ],
+  "images": []
+ },
+ {
+  "n": 30,
+  "title": "Paxos",
+  "text": [
+   "Paxos",
+   "Phase 2",
+   "◦ 4) If the acceptor receives an accept request (ACCEPT, n , v) , it accepts the proposal",
+   "unless it has already responded to a prepare request having a number greater than n."
+  ],
+  "images": []
+ },
+ {
+  "n": 31,
+  "title": "Paxos",
+  "text": [
+   "Paxos",
+   "Learning the decided value",
+   "◦ Whenever acceptor accepts a proposal, respond to all learners (ACCEPT, n, v).",
+   "◦ Learner receives (ACCEPT, n, v) from a majority of acceptors, decides v, and sends",
+   "(DECIDE, v) to all other learners.",
+   "◦ Learners receive (DECIDE, v), decide v"
+  ],
+  "images": []
+ },
+ {
+  "n": 32,
+  "title": "Paxos: Phase 2",
+  "text": [
+   "Paxos: Phase 2",
+   "p1",
+   "PROPOSERS",
+   "p2",
+   "p3",
+   "(PREPARE, 2)                        (ACCEPT 2, v)",
+   "(ACK, 2, ⊥, ⊥)              (ACCEPT 2, v)                       (DECIDE v)",
+   "a1",
+   "ACCEPTORS",
+   "(ACCEPT 2, v)    (DECIDE v)",
+   "a2",
+   "(ACK, 2, ⊥, ⊥)",
+   "a3                                         (ACCEPT 2, v)                    (DECIDE v)"
+  ],
+  "images": []
+ },
+ {
+  "n": 33,
+  "title": "Paxos",
+  "text": [
+   "Paxos",
+   "Run example:"
+  ],
+  "images": [
+   {
+    "file": "img-033-088.png",
+    "w": 698,
+    "h": 336
+   },
+   {
+    "file": "img-033-089.png",
+    "w": 698,
+    "h": 336
+   }
+  ]
+ },
+ {
+  "n": 34,
+  "title": "Paxos: liveness",
+  "text": [
+   "Paxos: liveness",
+   "PROPOSERS",
+   "p1   (PREPARE, 1)                               (PREPARE, 3)",
+   "(PREPARE, 2)                                               (PREPARE, 4)",
+   "p2",
+   "(ACK, 1, ⊥, ⊥)",
+   "(ACK, 2, ⊥, ⊥)            Competing proposers",
+   "a1",
+   "may prevent Paxos",
+   "ACCEPTORS",
+   "a2",
+   "(ACK, 2, ⊥, ⊥)          (NACK, 2)            from terminating",
+   "(ACK, 3, ⊥, ⊥)     (NACK, 3)",
+   "a3"
+  ],
+  "images": [
+   {
+    "file": "img-034-090.png",
+    "w": 385,
+    "h": 45
+   },
+   {
+    "file": "img-034-091.png",
+    "w": 385,
+    "h": 45
+   },
+   {
+    "file": "img-034-092.png",
+    "w": 227,
+    "h": 42
+   },
+   {
+    "file": "img-034-093.png",
+    "w": 227,
+    "h": 42
+   },
+   {
+    "file": "img-034-096.png",
+    "w": 311,
+    "h": 46
+   },
+   {
+    "file": "img-034-097.png",
+    "w": 311,
+    "h": 46
+   }
+  ]
+ },
+ {
+  "n": 35,
+  "title": "Paxos",
+  "text": [
+   "Paxos",
+   "Solution: Proposers are “elected” using a leader election protocol",
+   "◦ Protocol becomes a 2-phase commit with a 3- phase commit when leader fails"
+  ],
+  "images": []
+ },
+ {
+  "n": 36,
+  "title": "Paxos",
+  "text": [
+   "Paxos",
+   "Is Paxos just a theoretical exercise ?",
+   "◦ Used but not widely. For example, Google uses Paxos in their lock server. Yahoo for",
+   "ZooKeeper",
+   "◦ One issue is that Paxos gets complex if we need to reconfigure it to change the set of",
+   "nodes running the protocol",
+   "◦ Another problem is that other more scalable alternatives are available"
+  ],
+  "images": []
+ },
+ {
+  "n": 37,
+  "title": "References",
+  "text": [
+   "References",
+   "[1] L. Lamport “Paxos Made Simple”, https://www.microsoft.com/en-",
+   "us/research/wp-content/uploads/2016/12/paxos-simple-Copy.pdf",
+   "And for very brave students… ☺",
+   "[2] L. Lamport. The part-time parliament. ACM Transactions on Computer",
+   "Systems, 16(2):133–169, May 1998."
+  ],
+  "images": []
+ }
+]

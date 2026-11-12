@@ -1,104 +1,165 @@
 % ============================================================
-% style.sty -- university_notes variant
+% style.sty -- Dependable Distributed Systems notes
 % ------------------------------------------------------------
-% Project: Dependable Distributed Systems Notes
-% All packages, layout, and formatting choices live here.
-% main.tex should remain a thin skeleton that only \input{}s
-% settings.tex, loads this package, and \include{}s sections.
+% Central styling file. main.tex stays a thin skeleton.
+% Sub-packages (all in style/):
+%   notes.sty        boxes, theorem-like envs, exercises, solutions
+%   algo.sty         pseudocode + module-specification boxes (Cachin style)
+%   tikz-ds.sty      space-time diagrams, register histories, helpers
+%   code.sty         listings setup (Solidity, Python, ...)
+% Build: lualatex -shell-escape (see Makefile / latexmkrc).
 % ============================================================
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{style}[2026/07/15 university_notes style]
+\ProvidesPackage{style}[2026/11/12 DDS notes style]
 
-% ============================================================
-% 1. ENGINE ENFORCEMENT -- LuaLaTeX only
-% ============================================================
-\RequirePackage{ifluatex}
+% ---- 1. Engine ---------------------------------------------
+\RequirePackage{iftex}
 \ifluatex\else
     \PackageError{style}%
-        {This template requires LuaLaTeX. Compile with `lualatex -shell-escape`}%
-        {Switch your compiler to LuaLaTeX (or latexmk -lualatex).}
+        {This template requires LuaLaTeX}%
+        {Compile with `latexmk -lualatex -shell-escape main.tex' (or `make').}
 \fi
 
-% ============================================================
-% 2. FONTS -- fontspec + unicode-math (no legacy inputenc/fontenc)
-% ============================================================
+% ---- 2. Print / screen switches (declared in settings.tex) ---
+% \ifprintbw    -> every colour is converted to grey (b/w laser printing)
+% \ifprintmode  -> black hyperlinks, no coloured link text
+% \ifshowtodo   -> render \todo{} notes (turn off for the final print)
+\ifprintbw
+    \PassOptionsToPackage{gray}{xcolor}
+\fi
+
+% ---- 3. Fonts ----------------------------------------------
 \RequirePackage{fontspec}
-\RequirePackage{unicode-math}
+\RequirePackage[math-style=ISO,bold-style=ISO]{unicode-math}
+\IfFontExistsTF{Libertinus Serif}{%
+    \setmainfont{Libertinus Serif}[Ligatures=TeX]
+    \setsansfont{Libertinus Sans}[Ligatures=TeX,Scale=MatchLowercase]
+    \setmathfont{Libertinus Math}
+}{%
+    \setmainfont{Latin Modern Roman}
+    \setsansfont{Latin Modern Sans}
+    \setmathfont{Latin Modern Math}
+}
+\setmonofont{Latin Modern Mono}[Scale=MatchLowercase]
 
-% Safe defaults available in any full TeX Live install.
-% Swap these for Sapienza-approved / personal fonts as desired.
-\setmainfont{Latin Modern Roman}
-\setsansfont{Latin Modern Sans}
-\setmonofont{Latin Modern Mono}
-% NB: LM Mono ships no true bold face; minted's bold syntax tokens will
-% trigger a harmless "font shape undefined, defaults substituted" warning.
-\setmathfont{Latin Modern Math}
-
-% Language support (Sapienza courses are frequently taught in Italian).
-% Default: English. Swap the option below to `italian` if needed.
 \RequirePackage{polyglossia}
 \setdefaultlanguage{english}
+\RequirePackage{csquotes}
+\RequirePackage{microtype}
 
-% ============================================================
-% 3. PAGE GEOMETRY
-% ============================================================
-\RequirePackage[a4paper,margin=2.5cm,headheight=15pt]{geometry}
+% ---- 4. Page geometry (A4, two-sided, binding offset) ------
+\RequirePackage[a4paper,twoside,
+    inner=3.0cm,outer=2.4cm,top=2.6cm,bottom=2.8cm,
+    headheight=14pt,headsep=0.9cm,footskip=1.1cm]{geometry}
+\linespread{1.07}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em plus 0.15em minus 0.1em}
+\RequirePackage{nowidow}
+\RequirePackage{emptypage}      % no running header on intentionally blank pages
+\setlength{\emergencystretch}{2em}
 
-% ============================================================
-% 4. BIBLIOGRAPHY -- biblatex + biber backend
-% ============================================================
-\RequirePackage[backend=biber,style=numeric,sorting=nyt]{biblatex}
+% ---- 5. Bibliography ---------------------------------------
+\RequirePackage[backend=biber,style=numeric,sorting=nyt,maxbibnames=6]{biblatex}
 \addbibresource{references.bib}
 
-% ============================================================
-% 5. CODE LISTINGS -- minted (requires lualatex -shell-escape)
-% ============================================================
-\RequirePackage{minted}
-\setminted{
-    frame=lines,
-    framesep=2mm,
-    baselinestretch=1.1,
-    fontsize=\footnotesize,
-    linenos,
-    breaklines
-}
-
-% ============================================================
-% 6. MATH & GRAPHICS
-% ============================================================
-\RequirePackage{amsthm}      % theorem environments (amssymb replaced by unicode-math)
+% ---- 6. Maths, tables, lists, graphics ---------------------
+\RequirePackage{mathtools}
+\RequirePackage{amsthm}
+\RequirePackage{booktabs}
+\RequirePackage{tabularx}
+\RequirePackage{array}
+\RequirePackage{multicol}
+\RequirePackage{enumitem}
+\setlist{nosep,leftmargin=*,topsep=0.3em}
 \RequirePackage{graphicx}
 \RequirePackage{xcolor}
+\RequirePackage{caption}
+\RequirePackage{subcaption}
+\captionsetup{font=small,labelfont={bf,sf},labelsep=period,format=hang}
+\RequirePackage{siunitx}
+\sisetup{group-separator={\,},group-minimum-digits=4,detect-all}
+\RequirePackage{xspace}
 
-% Approximate Sapienza institutional colour (verify against official
-% brand guidelines before publication-grade use).
-\definecolor{sapienzared}{HTML}{8C1D40}
+% ---- 7. Colour palette (luminance-separated => survives b/w) -
+\definecolor{sapienzared}{HTML}{8C1D40}   % brand accent / properties
+\definecolor{dsblue}{HTML}{1F4E79}        % definitions
+\definecolor{dsgreen}{HTML}{2E6B3E}       % examples
+\definecolor{dsamber}{HTML}{9A5B00}       % exam focus
+\definecolor{dsteal}{HTML}{14636B}        % algorithms / modules
+\definecolor{dsgray}{HTML}{4D4D4D}        % remarks
+\definecolor{dspurple}{HTML}{5B3A87}      % exercises
+\definecolor{dslight}{HTML}{F4F4F4}
+\graphicspath{{assets/figures/}{assets/logos/}{assets/}}
 
-% ============================================================
-% 7. HEADERS / FOOTERS
-% ============================================================
+% ---- 8. Headers / footers ----------------------------------
 \RequirePackage{fancyhdr}
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\courseName}
-\fancyhead[R]{\leftmark}
-\fancyfoot[C]{\thepage}
-\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[LE]{\small\textsf{\thepage}\quad\textit{\courseName}}
+\fancyhead[RO]{\small\textit{\leftmark}\quad\textsf{\thepage}}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\chaptermark}[1]{\markboth{\thechapter.\ #1}{}}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\textsf{\thepage}}\renewcommand{\headrulewidth}{0pt}}
 
-% ============================================================
-% 8. CHAPTER / SECTION TITLE STYLING
-% ============================================================
+% ---- 9. Sectioning -----------------------------------------
 \RequirePackage{titlesec}
+\titleformat{\part}[display]
+    {\centering\sffamily\bfseries\color{sapienzared}}
+    {\fontsize{28}{32}\selectfont\partname\ \thepart}{18pt}{\fontsize{34}{40}\selectfont}
 \titleformat{\chapter}[display]
-    {\normalfont\huge\bfseries\color{sapienzared}}
-    {\chaptertitlename\ \thechapter}{20pt}{\Huge}
-\titlespacing*{\chapter}{0pt}{0pt}{40pt}
+    {\sffamily\bfseries\color{sapienzared}}
+    {\fontsize{14}{16}\selectfont\MakeUppercase{\chaptertitlename}\ \thechapter}{8pt}
+    {\fontsize{26}{30}\selectfont}[\vspace{4pt}{\color{sapienzared}\titlerule[1.2pt]}]
+\titlespacing*{\chapter}{0pt}{-10pt}{26pt}
+\titleformat{\section}{\sffamily\Large\bfseries\color{dsblue}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\sffamily\large\bfseries\color{dsblue}}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\sffamily\normalsize\bfseries\color{dsgray}}{\thesubsubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{2.2ex plus 0.5ex}{1ex}
+\titlespacing*{\subsection}{0pt}{1.8ex plus 0.4ex}{0.8ex}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
 
-% ============================================================
-% 9. HYPERLINKS & CROSS-REFERENCES (load hyperref late)
-% ============================================================
-\RequirePackage[colorlinks=true,linkcolor=sapienzared,citecolor=sapienzared,urlcolor=blue]{hyperref}
-\RequirePackage{cleveref}
+\RequirePackage{tocloft}
+\renewcommand{\cftpartfont}{\sffamily\bfseries\Large\color{sapienzared}}
+\renewcommand{\cftchapfont}{\sffamily\bfseries}
+\renewcommand{\cftchappagefont}{\sffamily\bfseries}
+\renewcommand{\cftsecfont}{\sffamily\small}
+\renewcommand{\cftsecpagefont}{\sffamily\small}
+\setlength{\cftbeforepartskip}{1.5em}
+
+% ---- 10. Index ---------------------------------------------
+\RequirePackage{makeidx}
+\makeindex
+\renewcommand{\indexname}{Index of terms}   % built by latexmk (see latexmkrc)
+
+% ---- 11. Hyperlinks and cross-references (before the sub-packages: tcolorbox theorems need cleveref) ----------------------------
+\ifprintmode
+    \RequirePackage[hidelinks,bookmarksnumbered]{hyperref}
+\else
+    \RequirePackage[colorlinks=true,linkcolor=sapienzared,citecolor=dsblue,
+                    urlcolor=dsblue,bookmarksnumbered]{hyperref}
+\fi
+\RequirePackage{bookmark}
+\RequirePackage{xurl}
+\RequirePackage[nameinlink,capitalise,noabbrev]{cleveref}
+% ---- 12. Project sub-packages ------------------------------
+\RequirePackage{style/tikz-ds}
+\RequirePackage{style/code}
+\RequirePackage{style/notes}
+\RequirePackage{style/algo}
+
+
+\crefname{definition}{Definition}{Definitions}
+\crefname{property}{Property}{Properties}
+\crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{example}{Example}{Examples}
+\crefname{exercise}{Exercise}{Exercises}
+\crefname{module}{Module}{Modules}
+\crefname{algocf}{Algorithm}{Algorithms}
+\crefname{figure}{Figure}{Figures}
+\crefname{table}{Table}{Tables}
+
 
 \endinput

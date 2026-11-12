@@ -1,0 +1,366 @@
+[
+ {
+  "n": 1,
+  "title": "Dependable Distributed Systems",
+  "text": [
+   "Dependable Distributed Systems",
+   "Master of Science in Engineering in",
+   "Computer Science",
+   "AA 2025/2026",
+   "LECTURE 19: BROADCAST IN PRESENCE OF BYZANTIN E",
+   "PROCESSES"
+  ],
+  "images": []
+ },
+ {
+  "n": 2,
+  "title": "Recap on Byzantine processes",
+  "text": [
+   "Recap on Byzantine processes",
+   "Byzantine processes may",
+   "1. deviate arbitrarily from the instructions that an algorithm assigns to them",
+   "◦ creating fake messages",
+   "◦ dropping messages",
+   "◦ delay the deliveries",
+   "◦ altering the content of messages",
+   "◦ …",
+   "2. act as if they were deliberately preventing the algorithm from reaching its goals"
+  ],
+  "images": []
+ },
+ {
+  "n": 3,
+  "title": "Basic step to fight Byzantine",
+  "text": [
+   "Basic step to fight Byzantine",
+   "processes",
+   "Using cryptographic mechanisms to implement the authenticated perfect",
+   "links abstraction",
+   "… But, cryptography alone does not allow to tolerate Byzantine processes",
+   "◦ Considering an arbitrary-faulty sender, asking him/her to digitally sign every broadcast",
+   "message does not help at all (it may simply sign the two different messages)"
+  ],
+  "images": [
+   {
+    "file": "img-003-000.png",
+    "w": 170,
+    "h": 170
+   }
+  ]
+ },
+ {
+  "n": 4,
+  "title": "Correct and faulty state",
+  "text": [
+   "Correct and faulty state",
+   "As in the crash failure model, we distinguish between faulty and correct",
+   "processes",
+   "NOTE: a Byzantine process may act arbitrarily, and no mechanism can guarantee",
+   "anything that relates to its actions.",
+   "We do not define any “uniform” variants of primitives in the Byzantine failure",
+   "model."
+  ],
+  "images": [
+   {
+    "file": "img-004-001.png",
+    "w": 52,
+    "h": 71
+   },
+   {
+    "file": "img-004-002.png",
+    "w": 52,
+    "h": 71
+   }
+  ]
+ },
+ {
+  "n": 5,
+  "title": "Authenticated Perfect Link",
+  "text": [
+   "Authenticated Perfect Link",
+   "Send (msg)      Deliver(msg)",
+   "Authenticated Perfect Link",
+   "Same as Perfect",
+   "point-to-point links"
+  ],
+  "images": []
+ },
+ {
+  "n": 6,
+  "title": "Byzantine consistent broadcast",
+  "text": [
+   "Byzantine consistent broadcast",
+   "specification",
+   "The specification refers to",
+   "a single broadcast event!",
+   "Broadcast (msg) Deliver(msg)",
+   "Byzantine Consistent",
+   "Broadcast"
+  ],
+  "images": [
+   {
+    "file": "img-006-003.png",
+    "w": 169,
+    "h": 140
+   }
+  ]
+ },
+ {
+  "n": 7,
+  "title": "Byzantine consistent broadcast",
+  "text": [
+   "Byzantine consistent broadcast",
+   "implementation",
+   "Broadcast (msg) Deliver(msg)",
+   "Byzantine Consistent",
+   "Broadcast",
+   "Send (msg)      Deliver(msg)",
+   "Authenticated Perfect Link",
+   "Correctness is ensured if",
+   "N>3f"
+  ],
+  "images": [
+   {
+    "file": "img-007-004.png",
+    "w": 103,
+    "h": 65
+   },
+   {
+    "file": "img-007-005.png",
+    "w": 103,
+    "h": 65
+   }
+  ]
+ },
+ {
+  "n": 8,
+  "title": "Byzantine consistent broadcast",
+  "text": [
+   "Byzantine consistent broadcast",
+   "example",
+   "m",
+   "<echo, m>",
+   "<echo, m>"
+  ],
+  "images": []
+ },
+ {
+  "n": 9,
+  "title": "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (correct sender)",
+  "text": [
+   "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (correct sender)",
+   "sentechos1=T                          echos1= [m, ⏊, m, ⏊]    echos1= [m, ⏊, m, m]",
+   "echos1[m, ⏊, ⏊, ⏊]                            delivered1=t",
+   "sentechos3=T                                          echos3= [m, ⏊, m, m]",
+   "delivered3=t",
+   "sentechos4=T                                         echos4= [m, ⏊, m, m]",
+   "echos[⏊, ⏊, ⏊, ⏊]                                                          delivered4=t",
+   "Sentechos= F",
+   "Delivered = F"
+  ],
+  "images": []
+ },
+ {
+  "n": 10,
+  "title": "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (correct sender)",
+  "text": [
+   "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (correct sender)",
+   "sentechos1=T                          echos1= [m, ⏊, m, ⏊]    echos1= [m, ⏊, m, m]",
+   "echos1[m, ⏊, ⏊, ⏊]                            delivered1=t",
+   "sentechos3=T                                          echos3= [m, ⏊, m, m]",
+   "delivered3=t",
+   "sentechos4=T                                         echos4= [m, m1, m, m]",
+   "echos[⏊, ⏊, ⏊, ⏊]                              echos4= [m,m1, m, ⏊]        delivered4=t",
+   "Sentechos= F",
+   "Delivered = F"
+  ],
+  "images": []
+ },
+ {
+  "n": 11,
+  "title": "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (faulty sender)",
+  "text": [
+   "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (faulty sender)",
+   "sentechos1=T                          echos1= [m, ⏊, m, ⏊]    echos1= [m, ⏊, m, m]",
+   "echos1[m, ⏊, ⏊, ⏊]                           delivered1=t",
+   "m2",
+   "m2             echos2= [m2, m2, m1, m1]",
+   "m2",
+   "m1                                       echos2= [⏊, m2, m1, m1]",
+   "m1                                                                            echos3= [m1, m2, m1, m1]",
+   "m1                                          m1      m1",
+   "sentechos3=T",
+   "echos3= [⏊, m2, m1, m1]",
+   "m1",
+   "m1 m1",
+   "sentechos4=T                                          echos4= [m1, m2, m1, m1]",
+   "echos[⏊, ⏊, ⏊, ⏊]                           echos4[⏊, ⏊,m1, m1]",
+   "delivered4=t",
+   "Sentechos= F",
+   "echos4[⏊, ⏊, ⏊, m1]       echos4[⏊, m2, m1, m1]",
+   "Delivered = F"
+  ],
+  "images": []
+ },
+ {
+  "n": 12,
+  "title": "Byzantine Reliable Broadcast",
+  "text": [
+   "Byzantine Reliable Broadcast",
+   "specification",
+   "The specification refers to",
+   "a single broadcast event!",
+   "Broadcast (msg) Deliver(msg)",
+   "Byzantine Reliable",
+   "Broadcast"
+  ],
+  "images": [
+   {
+    "file": "img-012-006.png",
+    "w": 169,
+    "h": 140
+   }
+  ]
+ },
+ {
+  "n": 13,
+  "title": "Byzantine Reliable Broadcast",
+  "text": [
+   "Byzantine Reliable Broadcast",
+   "implementation"
+  ],
+  "images": []
+ },
+ {
+  "n": 14,
+  "title": "Byzantine Reliable Broadcast",
+  "text": [
+   "Byzantine Reliable Broadcast",
+   "example"
+  ],
+  "images": []
+ },
+ {
+  "n": 15,
+  "title": "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (correct sender)",
+  "text": [
+   "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (correct sender)",
+   "sentechos1=T                         echos1= [m, ⏊, m, ⏊]     echos1= [m, ⏊, m, m]",
+   "echos1[m, ⏊, ⏊, ⏊]                       sentready1=t",
+   "ready1= [m, ⏊, m, m]",
+   "sentechos3=T                     echos3= [m, ⏊, m, m]       ready3= [m, ⏊, m, m]",
+   "sentready3=t",
+   "echos[⏊, ⏊, ⏊, ⏊]",
+   "ready[⏊, ⏊, ⏊, ⏊]          sentechos4=T                 echos4= [m, ⏊, m, m]                    ready4= [m, ⏊, m, m]",
+   "Sentechos= F",
+   "sentready4 =t",
+   "Sentready=f",
+   "Delivered = F"
+  ],
+  "images": []
+ },
+ {
+  "n": 16,
+  "title": "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (faulty sender)",
+  "text": [
+   "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (faulty sender)",
+   "sentechos1=T",
+   "m2",
+   "ready2= [⏊, ⏊, m1, m1]",
+   "m2",
+   "echos2= [m2, m2, m1, m1]                            ready2= [⏊, m1, m1, m1]",
+   "m1                                            ready3= [⏊, ⏊, m1, m1]",
+   "echos3= [m1, m2, m1, m1]                                  ready3= [⏊, m1, m1, m1]",
+   "ready4= [⏊, ⏊, m1, m1]",
+   "m1",
+   "m1",
+   "sentechos4=T                                                               ready4= [⏊,m1, m1, m1]",
+   "echos[⏊, ⏊, ⏊, ⏊]                      echos4= [m1, m2, m1, m1]",
+   "Sentechos= F",
+   "Delivered = F"
+  ],
+  "images": []
+ },
+ {
+  "n": 17,
+  "title": "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (faulty sender)",
+  "text": [
+   "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (faulty sender)",
+   "sentechos1=T",
+   "m2",
+   "ready2= [⏊, ⏊, ⏊, m1]",
+   "m2",
+   "echos2= [m2, m2, m1, m1]",
+   "m1                                            ready3= [⏊, ⏊, ⏊, m1]",
+   "echos3= [m3, m2, m1, m1]",
+   "ready4= [⏊, ⏊, ⏊, m1]",
+   "m1",
+   "m1",
+   "sentechos4=T",
+   "echos[⏊, ⏊, ⏊, ⏊]                      echos4= [m1, m2, m1, m1]",
+   "Sentechos= F",
+   "Delivered = F"
+  ],
+  "images": []
+ },
+ {
+  "n": 18,
+  "title": "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (faulty sender)",
+  "text": [
+   "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (faulty sender)",
+   "sentechos1=T",
+   "m2                                                                m2",
+   "ready2= [⏊, ⏊, ⏊, m1]",
+   "m2",
+   "echos2= [m2, m2, m1, m1]                       ready2= [m2, ⏊, ⏊, m1]",
+   "m1                                            ready3= [⏊, ⏊, ⏊, m1]",
+   "echos3= [m3, m2, m1, m1]",
+   "ready4= [⏊, ⏊, ⏊, m1]",
+   "m1",
+   "m1",
+   "sentechos4=T",
+   "echos[⏊, ⏊, ⏊, ⏊]                      echos4= [m1, m2, m1, m1]",
+   "Sentechos= F",
+   "Delivered = F"
+  ],
+  "images": []
+ },
+ {
+  "n": 19,
+  "title": "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (faulty sender)",
+  "text": [
+   "Assumption for Correctness: N > 3f -> f=1, N=4 with p1 acting as sender (faulty sender)",
+   "sentechos1=T",
+   "m2                                                              m1",
+   "ready2= [m1, m1, ⏊",
+   "ready2= [⏊, ⏊, ⏊, m1]",
+   "m2",
+   "echos2= [m2, m2, m1, m1]                           ready2= [m1, ⏊, ⏊, m1]",
+   "m1                                            ready3= [⏊, ⏊, ⏊, m1]",
+   "echos3= [m3, m2, m1, m1]",
+   "ready3= [⏊, m1, ⏊, m1]",
+   "ready4= [⏊, ⏊, ⏊, m1]",
+   "m1",
+   "m1",
+   "sentechos4=T",
+   "echos[⏊, ⏊, ⏊, ⏊]                                                              ready4= [⏊, m1, ⏊, m1]",
+   "echos4= [m1, m2, m1, m1]",
+   "Sentechos= F",
+   "ready4= [⏊, m1, m1, m1]",
+   "Delivered = F"
+  ],
+  "images": []
+ },
+ {
+  "n": 20,
+  "title": "References",
+  "text": [
+   "References",
+   "C. Cachin, R. Guerraoui and L. Rodrigues. Introduction to Reliable and Secure",
+   "Distributed Programming, Springer, 2011",
+   "◦ Chapter 2 – Section 2.4.6",
+   "◦ Chapter 3 – Section 3.10 (except 3.10.4), Section 3.11"
+  ],
+  "images": []
+ }
+]

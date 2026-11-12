@@ -1,0 +1,550 @@
+[
+ {
+  "n": 1,
+  "title": "Dependable Distributed Systems",
+  "text": [
+   "Dependable Distributed Systems",
+   "Master of Science in Engineering in",
+   "Computer Science",
+   "AA 2025/2026",
+   "LECTURES 15: S OF TWARE RE PLICATION"
+  ],
+  "images": []
+ },
+ {
+  "n": 2,
+  "title": "Motivation",
+  "text": [
+   "Motivation",
+   "➢Fault Tolerance",
+   "➢ Guarantee the availability of a service (also called object) despite failures",
+   "➢Assuming p the failure probability of an object O. O’s availability is 1-p.",
+   "➢Replicating an object O on n nodes and assuming p the failure probability of",
+   "each replica, O’s availability is 1- pn (considering independent failures probability)",
+   "2"
+  ],
+  "images": []
+ },
+ {
+  "n": 3,
+  "title": "System Model",
+  "text": [
+   "System Model",
+   "The system is composed of a set of processes (clients)",
+   "◦ Processes are connected through Perfect point-to-point links",
+   "◦ Processes may fail by crash",
+   "Processes interacts wit a set of objects X located at different sites managed",
+   "managed by processes",
+   "◦ Each object has a state accessed trough a set of operations",
+   "◦ An operation by a process p i on an object x ∈ X is a pair invocation/response",
+   "◦ The operation invocation is noted [x op(arg) pi] where arg are the arguments of the operation op",
+   "◦ The operation response is noted [x ok(res) pi] where res is the result returned",
+   "◦ The pair invocation/response is noted [x op(arg)/ok(res) pi]",
+   "◦ After issuing an invocation a process is blocked until it receives the matching response"
+  ],
+  "images": []
+ },
+ {
+  "n": 4,
+  "title": "Replication: requirements",
+  "text": [
+   "Replication: requirements",
+   "In order to tolerate process crash failures a logical object must have several",
+   "physical replicas located at different sites of the distributed system",
+   "◦ replicas of an object x are noted x1, x2, … xl",
+   "◦ Invocation of replica xj located on site s is handled by a process pj also located on s",
+   "◦ We assume that pj crashes exactly when xj crashes",
+   "Replication is transparent to the client processes"
+  ],
+  "images": []
+ },
+ {
+  "n": 5,
+  "title": "Consistency criteria",
+  "text": [
+   "Consistency criteria",
+   "A consistency criterion defines the result returned by an operation",
+   "◦ It can be seen as a contract between the programmer and the system implementing",
+   "replication",
+   "Three main consistency criteria are defined in literature",
+   "◦ Linearizability",
+   "Strong Consistency",
+   "◦ Sequential consistency",
+   "◦ Causal consistency                 Weak Consistency",
+   "The three consistency criteria differ however in the definition of the most recent state"
+  ],
+  "images": []
+ },
+ {
+  "n": 6,
+  "title": "Linearizability",
+  "text": [
+   "Linearizability",
+   "Let us consider the precedence relation ( denoted ≺) and the concurrency",
+   "relation (denoted ||) defined between two operations.",
+   "An execution E is linearizable if there exists a sequence S including all operations",
+   "of E such that the following two conditions hold:",
+   "1. for any two operations O1 and O2 such that O1 ≺ O2, O1 appears before O2 in the",
+   "sequence S",
+   "2. the sequence S is legal i.e., for every object x the subsequence of S of which",
+   "operations are on x belongs to the sequential specification of x."
+  ],
+  "images": []
+ },
+ {
+  "n": 7,
+  "title": "Example: simple variable",
+  "text": [
+   "Example: simple variable",
+   "1.    LINEARIZZABILE",
+   "x write(a) p1         ok()                                   x read() p1   ok(b)",
+   "p1",
+   "p2                                   x write(b) p2   ok()",
+   "2.    NON LINEARIZZABILE",
+   "x write(a) p1         ok()                               x read() p1          ok(a)",
+   "p1",
+   "p2                                x write(b) p2        ok()",
+   "7"
+  ],
+  "images": []
+ },
+ {
+  "n": 8,
+  "title": "Example: FIFO Queue",
+  "text": [
+   "Example: FIFO Queue",
+   "x enq(a) pi          x ok() pi                  x deq() pi           x ok(b) pi",
+   "O1                                                O3",
+   "x enq(b) pj        x ok() pj                   x deq() pj           x ok(a) pj",
+   "O2                                            O4",
+   "Linearizable",
+   "S= {O2, O1, O3, O4}"
+  ],
+  "images": []
+ },
+ {
+  "n": 9,
+  "title": "Example: FIFO Queue",
+  "text": [
+   "Example: FIFO Queue",
+   "x enq(a) pi          x ok() pi                x deq() pi           x ok(b) pi                Not Legal wrt",
+   "the sequential",
+   "O1                                              O3                             specification of",
+   "a FIFO queue",
+   "x enq(b) pj        x ok() pj                 x deq() pj           x ok(b) pj",
+   "O2                                          O4",
+   "NON-Linearizable"
+  ],
+  "images": []
+ },
+ {
+  "n": 10,
+  "title": "A Sufficient Condition for",
+  "text": [
+   "A Sufficient Condition for",
+   "Linearizability",
+   "Replicas must agree on the set of invocations they handle and on",
+   "the order according to which they handle these invocations",
+   "Atomicity: Given an invocation [x op(arg) pi], if one replica of the object x handles",
+   "this invocation, then every correct replica of x also handles the invocation [x",
+   "op(arg) pi].",
+   "Ordering: Given two invocations [x op(arg) pi] and [x op(arg) pj] if two replicas",
+   "handle both the invocations, they handle them in the same order"
+  ],
+  "images": []
+ },
+ {
+  "n": 11,
+  "title": "Replication Techniques",
+  "text": [
+   "Replication Techniques",
+   "Two main techniques implementing linearizability:",
+   "◦ Primary Backup",
+   "◦ Active Replication",
+   "11"
+  ],
+  "images": []
+ },
+ {
+  "n": 12,
+  "title": "Passive Replication",
+  "text": [
+   "Passive Replication",
+   "PRIMARY-BACKUP"
+  ],
+  "images": []
+ },
+ {
+  "n": 13,
+  "title": "Primary Backup",
+  "text": [
+   "Primary Backup",
+   "◦ Primary:",
+   "◦ Receives invocations from clients and sends back the answers.",
+   "◦ Given an object x, prim(x) returns the primary of x.",
+   "◦ Backup:",
+   "◦ Interacts with prim(x)",
+   "◦ is used to guarantee fault tolerance by replacing a primary when crashes",
+   "13"
+  ],
+  "images": [
+   {
+    "file": "img-013-000.png",
+    "w": 67,
+    "h": 88
+   },
+   {
+    "file": "img-013-001.png",
+    "w": 67,
+    "h": 88
+   },
+   {
+    "file": "img-013-002.png",
+    "w": 172,
+    "h": 87
+   },
+   {
+    "file": "img-013-003.png",
+    "w": 172,
+    "h": 87
+   },
+   {
+    "file": "img-013-004.png",
+    "w": 49,
+    "h": 62
+   },
+   {
+    "file": "img-013-005.png",
+    "w": 49,
+    "h": 62
+   },
+   {
+    "file": "img-013-006.png",
+    "w": 96,
+    "h": 62
+   },
+   {
+    "file": "img-013-007.png",
+    "w": 96,
+    "h": 62
+   },
+   {
+    "file": "img-013-008.png",
+    "w": 50,
+    "h": 62
+   },
+   {
+    "file": "img-013-009.png",
+    "w": 50,
+    "h": 62
+   },
+   {
+    "file": "img-013-010.png",
+    "w": 52,
+    "h": 62
+   },
+   {
+    "file": "img-013-011.png",
+    "w": 52,
+    "h": 62
+   },
+   {
+    "file": "img-013-012.png",
+    "w": 56,
+    "h": 62
+   },
+   {
+    "file": "img-013-013.png",
+    "w": 56,
+    "h": 62
+   },
+   {
+    "file": "img-013-014.png",
+    "w": 67,
+    "h": 88
+   },
+   {
+    "file": "img-013-015.png",
+    "w": 67,
+    "h": 88
+   },
+   {
+    "file": "img-013-016.png",
+    "w": 181,
+    "h": 87
+   },
+   {
+    "file": "img-013-017.png",
+    "w": 181,
+    "h": 87
+   },
+   {
+    "file": "img-013-018.png",
+    "w": 96,
+    "h": 62
+   },
+   {
+    "file": "img-013-019.png",
+    "w": 96,
+    "h": 62
+   },
+   {
+    "file": "img-013-020.png",
+    "w": 50,
+    "h": 62
+   },
+   {
+    "file": "img-013-021.png",
+    "w": 50,
+    "h": 62
+   },
+   {
+    "file": "img-013-022.png",
+    "w": 52,
+    "h": 62
+   },
+   {
+    "file": "img-013-023.png",
+    "w": 52,
+    "h": 62
+   }
+  ]
+ },
+ {
+  "n": 14,
+  "title": "Primary Backup Scenario",
+  "text": [
+   "Primary Backup Scenario",
+   "14"
+  ],
+  "images": [
+   {
+    "file": "img-014-024.png",
+    "w": 1077,
+    "h": 429
+   }
+  ]
+ },
+ {
+  "n": 15,
+  "title": "Primary Backup:",
+  "text": [
+   "Primary Backup:",
+   "the case of no crash",
+   "1. When update messages are received by backups, they update",
+   "their state and send back the ack to prim(x).",
+   "2. prim(x) waits for an ack message from each correct backup",
+   "and then sends back the answer, res, to the client.",
+   "How to guarantee Linearizability: the order in which prim(x)",
+   "receive clients’ invocations define the order of the operation on",
+   "the object.",
+   "15"
+  ],
+  "images": []
+ },
+ {
+  "n": 16,
+  "title": "Primary Backup:",
+  "text": [
+   "Primary Backup:",
+   "Presence of Crash",
+   "Three scenarios :",
+   "o Scenario 1: Primary fails after the client receives the answer.",
+   "o Scenario 2: Primary fails before sending update messages",
+   "o Scenario 3: Primary fails after sending update messages and",
+   "before receiving all the ack messages.",
+   "In all cases there is the need of electing a new leader.",
+   "16"
+  ],
+  "images": [
+   {
+    "file": "img-016-025.png",
+    "w": 57,
+    "h": 78
+   },
+   {
+    "file": "img-016-026.png",
+    "w": 57,
+    "h": 78
+   }
+  ]
+ },
+ {
+  "n": 17,
+  "title": "Scenario 1",
+  "text": [
+   "Scenario 1",
+   "Primary fails after sending the answer",
+   "Two cases",
+   "1. Client does not receive the response due to perfect point-to-point link. If the response is lost, client retransmits",
+   "the request after a timeout",
+   "2. Client receives the answer, everybody is happy (but the primary ☺)",
+   "The new primary will recognize the request re-issued by the client as already processed and",
+   "sends back the result without updating the replicas",
+   "17"
+  ],
+  "images": [
+   {
+    "file": "img-017-027.png",
+    "w": 1077,
+    "h": 429
+   }
+  ]
+ },
+ {
+  "n": 18,
+  "title": "Scenario 2",
+  "text": [
+   "Scenario 2",
+   "Primary fails before sending update messages",
+   "Client does not get an answer and resends the requests after a",
+   "timeout",
+   "The new primary will handle the request as new",
+   "18"
+  ],
+  "images": [
+   {
+    "file": "img-018-028.png",
+    "w": 1077,
+    "h": 429
+   }
+  ]
+ },
+ {
+  "n": 19,
+  "title": "Scenario 3",
+  "text": [
+   "Scenario 3",
+   "Primary fails after sending update messages and",
+   "before receiving all the ack messages",
+   "How to Guarantee atomicity? update it is received either by all or by no one.",
+   "When a primary fails there is the need to elect another primary",
+   "among the correct replicas",
+   "19"
+  ],
+  "images": [
+   {
+    "file": "img-019-029.png",
+    "w": 1077,
+    "h": 429
+   }
+  ]
+ },
+ {
+  "n": 20,
+  "title": "Active Replication",
+  "text": [
+   "Active Replication"
+  ],
+  "images": []
+ },
+ {
+  "n": 21,
+  "title": "Active Replication",
+  "text": [
+   "Active Replication",
+   "There is no coordinator all replicas have the same role",
+   "Each replica is deterministic. If any replica starts from the same state and receives the",
+   "same input, they will produce the same output",
+   "As a matter of fact clients will receive the same response one from each replica",
+   "21"
+  ],
+  "images": []
+ },
+ {
+  "n": 22,
+  "title": "Active Replication",
+  "text": [
+   "Active Replication",
+   "22"
+  ],
+  "images": [
+   {
+    "file": "img-022-030.png",
+    "w": 976,
+    "h": 374
+   }
+  ]
+ },
+ {
+  "n": 23,
+  "title": "Active Replication",
+  "text": [
+   "Active Replication",
+   "How to Guarantee Linearizability",
+   "To ensure linearlizability we need to preserve:",
+   "◦ Atomicity: if a replica executes an invocation, all correct replicas execute the same",
+   "invocation.",
+   "◦ Ordering: (at least) no two correct replicas have to execute two invocations in",
+   "different order.",
+   "We need: TOTAL ORDER Broadcast",
+   "◦ INCLUDING THE CLIENTS!",
+   "23"
+  ],
+  "images": [
+   {
+    "file": "img-023-031.png",
+    "w": 46,
+    "h": 60
+   },
+   {
+    "file": "img-023-032.png",
+    "w": 46,
+    "h": 60
+   },
+   {
+    "file": "img-023-033.png",
+    "w": 134,
+    "h": 60
+   },
+   {
+    "file": "img-023-034.png",
+    "w": 134,
+    "h": 60
+   },
+   {
+    "file": "img-023-035.png",
+    "w": 46,
+    "h": 60
+   },
+   {
+    "file": "img-023-036.png",
+    "w": 46,
+    "h": 60
+   },
+   {
+    "file": "img-023-037.png",
+    "w": 127,
+    "h": 60
+   },
+   {
+    "file": "img-023-038.png",
+    "w": 127,
+    "h": 60
+   }
+  ]
+ },
+ {
+  "n": 24,
+  "title": "Active Replication",
+  "text": [
+   "Active Replication",
+   "Crash",
+   "Active Replication does not need recovery action upon the failure",
+   "of a replica",
+   "24"
+  ],
+  "images": []
+ },
+ {
+  "n": 25,
+  "title": "References",
+  "text": [
+   "References",
+   "Rachid Guerraoui and André Schiper: “Fault-Tolerance by Replication in",
+   "Distributed Systems”. In Proceedings of the 1996 Ada-Europe International",
+   "Conference on Reliable Software Technologies (Ada-Europe '96)."
+  ],
+  "images": []
+ }
+]

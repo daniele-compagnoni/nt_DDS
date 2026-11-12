@@ -1,0 +1,250 @@
+[
+ {
+  "slide": 1,
+  "title": "Introduction to DDS: Blockchain and Dependability",
+  "images": [],
+  "text": [
+   "Introduction to DDS: Blockchain and Dependability",
+   "Andrea Vitaletti",
+   "vitaletti@diag.uniroma1.it"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 2,
+  "title": "Network Architectures",
+  "images": [
+   {
+    "file": "s002_k1.png",
+    "w": 775,
+    "h": 159,
+    "bytes": 43922
+   },
+   {
+    "file": "s002_k2.png",
+    "w": 749,
+    "h": 256,
+    "bytes": 47917
+   },
+   {
+    "file": "s002_k3.png",
+    "w": 801,
+    "h": 247,
+    "bytes": 54812
+   },
+   {
+    "file": "s002_k4.png",
+    "w": 189,
+    "h": 190,
+    "bytes": 30365
+   },
+   {
+    "file": "s002_k5.png",
+    "w": 300,
+    "h": 150,
+    "bytes": 6424
+   }
+  ],
+  "text": [
+   "source: https://nvlpubs.nist.gov/nistpubs/ir/2018/NIST.IR.8202.pdf",
+   "thanks to https://www.youtube.com/watch?v=CEatlMM0QrQ",
+   "Network Architectures",
+   "Paul Baran",
+   "CENTRALIZED",
+   "DECENTRALIZED",
+   "DISTRIBUTED"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 3,
+  "title": "Dependability in \u201cDistributed\u201d Systems",
+  "images": [],
+  "text": [
+   "Dependability in \u201cDistributed\u201d Systems",
+   "Dependability is an umbrella term that encompasses several key properties:",
+   "Availability: The system is operational and accessible when required.",
+   "Reliability: The system performs correctly over time without failure.",
+   "Safety: The system avoids catastrophic consequences (e.g. data corruption).",
+   "Integrity: The system resists unauthorized alterations.",
+   "Maintainability: The system can be repaired or updated efficiently."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 4,
+  "title": "Dependability Evaluation",
+  "images": [
+   {
+    "file": "s004_k1.png",
+    "w": 241,
+    "h": 342,
+    "bytes": 16502
+   },
+   {
+    "file": "s004_k2.png",
+    "w": 571,
+    "h": 382,
+    "bytes": 38130
+   },
+   {
+    "file": "s004_k3.png",
+    "w": 187,
+    "h": 91,
+    "bytes": 5053
+   },
+   {
+    "file": "s004_k4.png",
+    "w": 400,
+    "h": 146,
+    "bytes": 42680
+   }
+  ],
+  "text": [
+   "Dependability Evaluation",
+   "DEPENDABILITY",
+   "PERFORMANCE",
+   "&",
+   "WORKLOAD",
+   "From Data to Random Variable (Distribution)",
+   "logs"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 5,
+  "title": "Examples of dominant distributed systems",
+  "images": [],
+  "text": [
+   "Examples of dominant distributed systems",
+   "Cloud Computing: Platforms like Amazon Web Services (AWS), Microsoft Azure, and Google Cloud Platform distribute resources across multiple data centers to provide scalable computing power and storage.",
+   "Online Marketplaces: E-commerce sites like Amazon and eBay use distributed systems to manage massive product catalogs, process orders, and handle inventory across many locations.",
+   "Distributed Databases: Systems like Apache Cassandra and MongoDB are designed to store and manage large datasets across multiple servers, offering high availability and fault tolerance.",
+   "Web Applications: Modern web applications often use a distributed, layered architecture, with different components like the user interface, business logic, and database running on separate servers."
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 6,
+  "title": "",
+  "images": [
+   {
+    "file": "s006_k1.png",
+    "w": 630,
+    "h": 304,
+    "bytes": 30191
+   }
+  ],
+  "text": [],
+  "notes": ""
+ },
+ {
+  "slide": 7,
+  "title": "Fact",
+  "images": [
+   {
+    "file": "s007_k1.png",
+    "w": 1080,
+    "h": 1080,
+    "bytes": 932309
+   }
+  ],
+  "text": [
+   "Fact",
+   "The vast majority of online services relies on the Client/Server Paradigm \u2026 even if distributed!"
+  ],
+  "notes": "IMPLICATIONS: very efficient, but trust (no formal proofs of correct execution), single point of failure, censorship"
+ },
+ {
+  "slide": 8,
+  "title": "The server is a black box",
+  "images": [],
+  "text": [
+   "The server is a black box",
+   "Client",
+   "Request",
+   "Response",
+   "A1",
+   "A2",
+   "A3",
+   "An",
+   "Server",
+   "We trust all actions are performed as expected!"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 9,
+  "title": "Consequence",
+  "images": [],
+  "text": [
+   "Consequence",
+   "Do we have any formal proof that our money deposited in a bank are not used for different proposes to the ones stated in the contract?",
+   "Do we have any formal proof that our data are deleted from a server when requested?",
+   "Do we have any formal proof our data are not delivered to third parties?",
+   "Do we have any formal proof \u2026"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 10,
+  "title": "",
+  "images": [
+   {
+    "file": "s010_k1.png",
+    "w": 1200,
+    "h": 1200,
+    "bytes": 541607
+   }
+  ],
+  "text": [
+   "https://www.statista.com/chart/18819/worldwide-market-share-of-leading-cloud-infrastructure-service-providers/"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 11,
+  "title": "Status quo in centralized services",
+  "images": [],
+  "text": [
+   "Status quo in centralized services",
+   "We trust the server",
+   "We can trust a certification authority that certifies the process has been carried out as expected",
+   "Usually there is not a formal proof (e.g. mathematical w.h.p.). We simply trust the certification authority respect a contract in view of its reputation",
+   "Incentives to behave correctly are due to the possible loss of reputation"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 12,
+  "title": "Can we overcome the need of trust in third parties intrinsic in centralized services?",
+  "images": [
+   {
+    "file": "s012_k1.gif",
+    "w": 400,
+    "h": 300,
+    "bytes": 945352
+   }
+  ],
+  "text": [
+   "Can we overcome the need of trust in third parties intrinsic in centralized services?"
+  ],
+  "notes": ""
+ },
+ {
+  "slide": 13,
+  "title": "Note",
+  "images": [],
+  "text": [
+   "Note",
+   "C/S is perfectly fine in many cases, probably the vast majority of the cases, and it is by far more efficient than blockchain based solutions",
+   "However",
+   "We have to be aware of what are the consequences of extensively employing C/S",
+   "In some cases Blockchain is a viable alternative and it is worth understanding when it is superior to C/S",
+   "No Trust",
+   "Transparency",
+   "Censorship Resistant"
+  ],
+  "notes": ""
+ }
+]
