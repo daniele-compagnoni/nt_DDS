@@ -1,6 +1,6 @@
 # Chapter 16 — Byzantine-Tolerant Registers
 
-- **Status:** not-started   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch16_byzantine_registers.tex`
 - **Part 5:** Byzantine Fault Tolerance
 - **Prerequisites (read their text first):** ch13, ch15
@@ -38,8 +38,8 @@ Use this as the skeleton; you may split or reorder when the pedagogy needs it, b
 
 Default: redraw in TikZ (`style/tikz-ds.sty`). Extract only screenshots/photos/charts via `tools/figure.py`.
 
-- [ ] TikZ: masking quorum intersection (|Q1 ∩ Q2| >= 2f+1)
-- [ ] TikZ: read with conflicting replies
+- [x] TikZ: masking quorum intersection (|Q1 ∩ Q2| >= 2f+1)
+- [x] TikZ: read with conflicting replies
 
 ## Beyond the slides (the notes must be more complete than the lectures)
 
@@ -63,27 +63,40 @@ Forward/backward links to: ch13, ch15, ch17
 
 ## Coverage checklist (auto-generated from the slide titles; tick when the concept is fully covered in the chapter)
 
-- [ ] `L20` p1 — Dependable Distributed Systems
-- [ ] `L20` p2 — Safe Register Specification
-- [ ] `L20` p3 — Safe Register
-- [ ] `L20` p4 — Byzantine Tolerant Safe Register (1,n)
-- [ ] `L20` p5 — Safe Register Intuition
-- [ ] `L20` p6 — How large should the quorum be?
-- [ ] `L20` p7 — Masking Quorum
-- [ ] `L20` p8 — N>4f
-- [ ] `L20` p9 — Assumption
-- [ ] `L20` p10 — N>4f
-- [ ] `L20` p11 — Regular Registers
-- [ ] `L20` p12-13 — Regular Register
-- [ ] `L20` p14-15 — N>3f Very
-- [ ] `L20` p16-17 — Regular Register
-- [ ] `L20` p18 — Intuition
-- [ ] `L20` p19-20 — Regular Register
-- [ ] `L20` p21 — Example
-- [ ] `L20` p22 — Regular Register
-- [ ] `L20` p23 — Exercise
-- [ ] `L20` p24 — References
+- [x] `L20` p1 — Dependable Distributed Systems
+- [x] `L20` p2 — Safe Register Specification
+- [x] `L20` p3 — Safe Register
+- [x] `L20` p4 — Byzantine Tolerant Safe Register (1,n)
+- [x] `L20` p5 — Safe Register Intuition
+- [x] `L20` p6 — How large should the quorum be?
+- [x] `L20` p7 — Masking Quorum
+- [x] `L20` p8 — N>4f
+- [x] `L20` p9 — Assumption
+- [x] `L20` p10 — N>4f
+- [x] `L20` p11 — Regular Registers
+- [x] `L20` p12-13 — Regular Register
+- [x] `L20` p14-15 — N>3f Very
+- [x] `L20` p16-17 — Regular Register
+- [x] `L20` p18 — Intuition
+- [x] `L20` p19-20 — Regular Register
+- [x] `L20` p21 — Example
+- [x] `L20` p22 — Regular Register
+- [x] `L20` p23 — Exercise
+- [x] `L20` p24 — References
 
 ## Writer's log (decisions, slide ambiguities/errors found, things to ask the professor)
 
-- (empty)
+- Plan: model+safe spec; masking quorums (N>4f derivation, lemma, alg 4.14, proof); regular spec; signed-data (alg 4.15) with proof; double-write (alg 4.16/4.17) with walk-through, why one phase fails, finite-write termination, slide-21 example, slide-23 exercise solved (NOT atomic, explicit new/old inversion); comparison tables.
+- Slide notes: slide 6 uses 'N>3f, quorum (N+f)/2' to show insufficiency (formalised); slide 13 annotates (N+f)/2 as '> 2f' for N=3f+1 (true only for that N). Slide 14/15 show quorum '(N+2f)/2' label (leftover from the safe-register slides) although the signed algorithm uses (N+f)/2; book uses (N+f)/2.
+- Reconstructed from memory of the textbook (Cachin et al., Alg. 4.14-4.17): the 'authentic'/'selectedmax' predicates and the retry in the read; verify against textbook if possible.
+- Extras: majority-quorum counterexample, quorum-size example, threshold table (k-formula N>=2f+k), write-back remark flagged Beyond the course.
+- Doubt: exe:ch16-twophase argument for N=4,f=1 is informal (ambiguity of the N-f view); the slide argument is equally informal.
+
+### Review 2026-11-13
+Sources re-read (L20 p2-5, 9-10, 13-15, 19-22 page images). Algorithms 4.14, 4.15, 4.16, 4.17 and the safe/regular modules match the slides; masking-quorum numbers (N=5,f=1: 4; N=9,f=2: 7; 8,2 -> 7>6; 7,1 -> 5), exe minN (9/7/7, 13/10/10), TF 1-10, traces, new/old inversion run (N=4) and the slide-21 example re-derived: correct. Lint 0/0, private build clean.
+- FIXED (ERROR) Section "Why the broadcast quorum is not enough": the writer's three acks were said to include "a correct but slow server that did not store the pair" (a slow server has not acked) and "only one correct server holds the pair" (actually two do: f+1). Rewritten with W={s1,s2,s4}, R={s1,s3,s4}.
+- FIXED (WARN) Introduction: "reader consults two other servers" impossible with N=3; example rewritten (Byzantine s2 acks without storing; reader meets {s2,s3}).
+- FIXED (WARN) Alg. 4.15 read: verifysig was called with q (the replying server); the pair is signed by the writer, so first argument is now w (the slide/textbook line uses q; likely a typo, logged here).
+- FIXED (NIT) solution of exe:ch16-trace referred to a nonexistent "reply set s1,s4,s5 with 3 replies" (statement lists four replies): sentence removed.
+- OPEN (NIT) Correctness sketch of the double-write register: authenticity of the last written pair relies on the reader continuing to wait until the >=N-2f>=f+1 correct servers of W have answered; add one sentence if space allows. Reconstructed predicates authentic/selectedmax now match slide 20 text.
+- OPEN (NIT) Safe-register validity proof treats the initial value as the default v0; fine, but state it in the model.

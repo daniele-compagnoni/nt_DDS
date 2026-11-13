@@ -1,9 +1,46 @@
 % ============================================================
 % frontmatter/01_preface.tex -- how to use this book
-% (written by Claude as the LAST step; see plan/PLAN.md)
 % ============================================================
 \chapter*{Preface}
 \addcontentsline{toc}{chapter}{Preface}
 \markboth{Preface}{Preface}
 
-\stubchapter{plan/PLAN.md (Preface section)}
+This book is a self-contained study text for the written exam of \emph{Dependable Distributed Systems}. It follows the topics of the course but is organised by concept, not by lecture: every definition is motivated, stated precisely, illustrated by a worked example and followed by the mistake students typically make and the way the exam asks about it. A reader who has never seen the course material should be able to understand every abstraction, execute every algorithm on a new scenario and answer the exam questions.
+
+\section*{How the book is organised}
+
+The book has eight parts.
+\begin{itemize}
+  \item \textbf{Foundations} (\cref{ch:distributed_systems_and_dependability,ch:modelling_distributed_systems,ch:point_to_point_links}): dependability, the notion of abstraction, system models and links. Notation and the way modules and algorithms are written are fixed here.
+  \item \textbf{Time, order and coordination} (\cref{ch:physical_time_and_clock_synchronisation,ch:logical_time,ch:distributed_mutual_exclusion,ch:failure_detectors_and_leader_election}).
+  \item \textbf{Agreement among crash-prone processes} (\cref{ch:broadcast_abstractions,ch:consensus,ch:paxos}).
+  \item \textbf{Replication, registers and consistency} (\cref{ch:ordered_broadcast,ch:replication,ch:shared_registers,ch:cap_and_consistency}).
+  \item \textbf{Byzantine fault tolerance} (\cref{ch:byzantine_broadcast,ch:byzantine_registers,ch:byzantine_consensus}) and \textbf{information dissemination} (\cref{ch:publish_subscribe}).
+  \item \textbf{Blockchain and Web3} (\cref{ch:blockchain_foundations}--\cref{ch:zero_knowledge_proofs}).
+  \item \textbf{Quantitative evaluation of dependability and performance} (\cref{ch:slas_and_capacity_planning}--\cref{ch:dependability_evaluation}).
+\end{itemize}
+Four appendices close the book: an exam handbook with a method for each question type, the past exams and exercise sheets solved completely, a catalogue of all abstractions and algorithms, and a sheet of formulas and thresholds.
+
+\section*{Anatomy of a chapter}
+
+Every chapter opens with learning objectives, prerequisites and the course material it covers, then develops the topic in the same rhythm: \emph{motivate, define, build intuition, work an example, warn, examine}. Coloured boxes mark the role of each piece of text: definitions, properties and theorems carry the statements to memorise; \emph{intuition} boxes give the idea in a few sentences; \emph{common mistake} boxes collect wrong answers; \emph{exam focus} boxes say how the topic is examined and give a method. Boxes titled \emph{Beyond the course} contain background that is not on the course material; they are safe to skip when time is short.
+
+Each chapter ends with a summary, review questions, true/false questions in exam style, exercises of increasing difficulty and complete solutions. The exercises include the questions of past exams and exercise sheets with their original wording.
+
+\section*{Specifications and algorithms}
+
+Every abstraction is given as a \emph{module}: its events and its numbered properties (for example PL1--PL3, BEB1--BEB3, RB1--RB4). The numbering follows the course, so that an exam answer can cite a property by its label. Algorithms are written in an event-driven pseudocode (\emph{upon event do}); each is followed by a line-by-line explanation, an execution trace, a correctness argument and its cost.
+
+\section*{Studying for the exam}
+
+\begin{enumerate}
+  \item \textbf{Learn the specifications verbatim.} The exam asks which property of a module a given execution violates; this is answered by checking the properties one by one, with attention to \emph{correct} versus \emph{faulty} processes.
+  \item \textbf{Practise execution histories.} Chapters on broadcast, ordered broadcast and registers contain many diagrams with the verdict and the property that decides it. Redraw them and change a hypothesis (``what if $p_3$ does not deliver $m_5$?'').
+  \item \textbf{Know the thresholds.} Majorities ($n>2f$), Byzantine bounds ($n>3f$, $n>4f$) and their reasons are collected in the formula sheet.
+  \item \textbf{Do the numbers.} Availability, clock synchronisation, queueing and simulation questions are computed; write the formula, substitute, give the unit and check plausibility.
+  \item \textbf{Write algorithms.} Practise reproducing a pseudocode from its idea and proving one property of it.
+\end{enumerate}
+
+\section*{Conventions}
+
+The text uses British spelling. Process names are $p_1,\dots,p_n$, the set of processes is $\Pset$, events are written \ev{module}{Event}{args}. The notation section lists every symbol. Where the course differs from the reference textbook~\cite{cachin2011introduction}, the course convention is followed and the difference is noted in a remark. Slides contain occasional typos; the book states the correct version, and the chapter notes mention each discrepancy found.

@@ -1,6 +1,6 @@
 # Chapter 1 — Distributed Systems and Dependability
 
-- **Status:** not-started   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch01_distributed_systems_and_dependability.tex`
 - **Part 1:** Foundations of Dependable Distributed Systems
 - **Prerequisites (read their text first):** none
@@ -44,10 +44,10 @@ Use this as the skeleton; you may split or reorder when the pedagogy needs it, b
 
 Default: redraw in TikZ (`style/tikz-ds.sty`). Extract only screenshots/photos/charts via `tools/figure.py`.
 
-- [ ] TikZ: fault->error->failure chain with 'activation' and 'propagation'
-- [ ] TikZ: service timeline (correct / incorrect / restoration, outage intervals)
-- [ ] TikZ: dependability tree (attributes / threats / means)
-- [ ] extract: any photo/screenshot only if informative (L01 examples slides 15-17)
+- [x] TikZ: fault->error->failure chain with 'activation' and 'propagation'
+- [x] TikZ: service timeline (correct / incorrect / restoration, outage intervals)
+- [x] TikZ: dependability tree (attributes / threats / means)
+- [x] extract: any photo/screenshot only if informative (L01 examples slides 15-17)
 
 ## Beyond the slides (the notes must be more complete than the lectures)
 
@@ -74,63 +74,76 @@ Forward/backward links to: ch02 (models), ch29 (quantitative), ch19 (trust)
 
 ## Coverage checklist (auto-generated from the slide titles; tick when the concept is fully covered in the chapter)
 
-- [ ] `L01` p8 — Distributed Systems
-- [ ] `L01` p9-11 — From concurrent to distributed
-- [ ] `L01` p12 — Definitions
-- [ ] `L01` p13 — Common points across definitions
-- [ ] `L01` p14 — Why Distributed Systems?
-- [ ] `L01` p15 — Distributed Systems: examples
-- [ ] `L01` p16-17 — Distributed Systems
-- [ ] `L01` p18 — Middleware and distributed
-- [ ] `L01` p19-20 — Primary Goal: Overcome the limitation
-- [ ] `L01` p21 — Trends in Distributed Systems
-- [ ] `L01` p22 — Pervasive networking and the
-- [ ] `L01` p23 — Mobile and Ubiquitous Computing
-- [ ] `L01` p24 — Distributed Multimedia Systems
-- [ ] `L01` p25 — Distributed computing as a utility
-- [ ] `L01` p26 — Dependability
-- [ ] `L01` p27 — Dependability Definition
-- [ ] `L01` p28 — An Alternative Dependability
-- [ ] `L01` p29-30 — Service Failure
-- [ ] `L01` p31 — Dependability Attributes (or
-- [ ] `L01` p32 — Secondary Dependability
-- [ ] `L01` p33 — Failures, Errors and Faults
-- [ ] `L01` p34 — The Means to Attain Dependability
-- [ ] `L01` p35 — Threats to Dependability during its
-- [ ] `L01` p36 — Dependable Distributed Systems
-- [ ] `L01` p37 — Heterogeneity
-- [ ] `L01` p38 — Openness
-- [ ] `L01` p39 — Openess
-- [ ] `L01` p40 — Security
-- [ ] `L01` p41 — Secondary Security Attributes
-- [ ] `L01` p42 — Dependability & Security
-- [ ] `L01` p43-46 — Scalability
-- [ ] `L01` p47 — Concurrency
-- [ ] `L01` p48-49 — Transparency
-- [ ] `L01` p50 — What will you learn?
-- [ ] `B00` s1 — Introduction to DDS: Blockchain and Dependability
-- [ ] `B00` s2 — Network Architectures
-- [ ] `B00` s3 — Dependability in “Distributed” Systems
-- [ ] `B00` s4 — Dependability Evaluation
-- [ ] `B00` s5 — Examples of dominant distributed systems
-- [ ] `B00` s6 — (untitled / figure only)
-- [ ] `B00` s7 — Fact
-- [ ] `B00` s8 — The server is a black box
-- [ ] `B00` s9 — Consequence
-- [ ] `B00` s10 — https://www.statista.com/chart/18819/worldwide-market-share-of-leading-cloud-inf
-- [ ] `B00` s11 — Status quo in centralized services
-- [ ] `B00` s12 — Can we overcome the need of trust in third parties intrinsic in centralized serv
-- [ ] `B00` s13 — Note
-- [ ] `Q24` s2 — Recall: Very Basics for Dependability Evaluation
-- [ ] `Q24` s3 — Recalls: Dependability
-- [ ] `Q24` s4 — Recalls: Threats
-- [ ] `Q24` s5 — Recalls: Means
-- [ ] `Q24` s6 — Example: Registers
-- [ ] `Q24` s7 — Downtime Cost
-- [ ] `Q24` s8 — Why (again) fault tolerance?
-- [ ] `Q22A` s2 — Dependability
-- [ ] `Q22A` s3 — (untitled / figure only)
+- [x] `L01` p8 — Distributed Systems
+- [x] `L01` p9-11 — From concurrent to distributed
+- [x] `L01` p12 — Definitions
+- [x] `L01` p13 — Common points across definitions
+- [x] `L01` p14 — Why Distributed Systems?
+- [x] `L01` p15 — Distributed Systems: examples
+- [x] `L01` p16-17 — Distributed Systems
+- [x] `L01` p18 — Middleware and distributed
+- [x] `L01` p19-20 — Primary Goal: Overcome the limitation
+- [x] `L01` p21 — Trends in Distributed Systems
+- [x] `L01` p22 — Pervasive networking and the
+- [x] `L01` p23 — Mobile and Ubiquitous Computing
+- [x] `L01` p24 — Distributed Multimedia Systems
+- [x] `L01` p25 — Distributed computing as a utility
+- [x] `L01` p26 — Dependability
+- [x] `L01` p27 — Dependability Definition
+- [x] `L01` p28 — An Alternative Dependability
+- [x] `L01` p29-30 — Service Failure
+- [x] `L01` p31 — Dependability Attributes (or
+- [x] `L01` p32 — Secondary Dependability
+- [x] `L01` p33 — Failures, Errors and Faults
+- [x] `L01` p34 — The Means to Attain Dependability
+- [x] `L01` p35 — Threats to Dependability during its
+- [x] `L01` p36 — Dependable Distributed Systems
+- [x] `L01` p37 — Heterogeneity
+- [x] `L01` p38 — Openness
+- [x] `L01` p39 — Openess
+- [x] `L01` p40 — Security
+- [x] `L01` p41 — Secondary Security Attributes
+- [x] `L01` p42 — Dependability & Security
+- [x] `L01` p43-46 — Scalability
+- [x] `L01` p47 — Concurrency
+- [x] `L01` p48-49 — Transparency
+- [x] `L01` p50 — What will you learn?
+- [x] `B00` s1 — Introduction to DDS: Blockchain and Dependability
+- [x] `B00` s2 — Network Architectures
+- [x] `B00` s3 — Dependability in “Distributed” Systems
+- [x] `B00` s4 — Dependability Evaluation
+- [x] `B00` s5 — Examples of dominant distributed systems
+- [x] `B00` s6 — (untitled / figure only)
+- [x] `B00` s7 — Fact
+- [x] `B00` s8 — The server is a black box
+- [x] `B00` s9 — Consequence
+- [x] `B00` s10 — https://www.statista.com/chart/18819/worldwide-market-share-of-leading-cloud-inf
+- [x] `B00` s11 — Status quo in centralized services
+- [x] `B00` s12 — Can we overcome the need of trust in third parties intrinsic in centralized serv
+- [x] `B00` s13 — Note
+- [x] `Q24` s2 — Recall: Very Basics for Dependability Evaluation
+- [x] `Q24` s3 — Recalls: Dependability
+- [x] `Q24` s4 — Recalls: Threats
+- [x] `Q24` s5 — Recalls: Means
+- [x] `Q24` s6 — Example: Registers
+- [x] `Q24` s7 — Downtime Cost
+- [x] `Q24` s8 — Why (again) fault tolerance?
+- [x] `Q22A` s2 — Dependability
+- [x] `Q22A` s3 — (untitled / figure only)
 
 ## Writer's log (decisions, slide ambiguities/errors found, things to ask the professor)
 
-- (empty)
+- Sources read: L01 pp.8-50 (text digest + page renders of 31-35), B00 s1-13, Q24 s2-8, Q22A s2-3 (text digests; picture-only slides B00 s6/s10/s12 omitted: market-share chart, GIF).
+- Omitted deliberately: L01 pp.1-7 and 51 (course logistics, references), Statista URL slide.
+- Added beyond slides (flagged): fault taxonomy (accidental/malicious, permanent/transient/intermittent), MTTF/MTTR availability, 1-(1-p)^N scale example, Baran architectures figure, roadmap table.
+- Q24 s6 'Example: Registers' is two images (not rendered here); replaced by own example of means applied to a replicated register.
+- Notes: L01 lists 'Availability/Integrity' under both dependability and security; kept both, explained qualifier (improper vs unauthorised).
+- Figures: all TikZ (no extraction). Extraction of L01 p15-17 photos skipped (decorative).
+- Ch01 uses forward labels to ch:modelling_distributed_systems (ch02) and others; verify when those chapters exist.
+
+### Review 2026-11-13
+Re-read L01 8-50 (all page images), Q24 s4-6, B00 s1-13, Q22A s2-3 against the chapter; lint 0/0, private build clean.
+- No ERROR found: all definitions (dep1/dep2, correct service, attributes, secondary, security attributes, fault/error/failure, means, openness table, transparency table) match the slides; numeric examples recomputed (43070/43200, 500/502, 35 h/year, 1-e^-1, 1000/1004, MTTR 0.1 h, 10 failures/day) correct.
+- FIXED (WARN): slide L01 p49 warning (performance of a distributed solution is not always better than a centralised one) was missing: added to the transparency pitfall. Q24 s8 quote now attributed to the course ("at Google's scale").
+- WARN (not fixed): life-cycle figure omits the slide's 'Maintenance' and 'Review' phases (text mentions them); Beyond-brief item '3 real-world incidents per attribute' not provided (table gives one example each); Q24 s6 register example replaced by own text (slide shows Read-One Write-All with P vs Majority Voting: could mention both).
+- NIT: ch01 TF has only 7 items (>=6 OK).

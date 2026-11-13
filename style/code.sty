@@ -4,10 +4,10 @@
 \RequirePackage{listings}
 \RequirePackage{xcolor}
 
-\definecolor{codekw}{HTML}{1F4E79}
-\definecolor{codecm}{HTML}{5C6B5C}
-\definecolor{codestr}{HTML}{8C1D40}
-\definecolor{codebg}{HTML}{F7F7F4}
+\definecolor{codekw}{rgb}{0.122,0.306,0.475}
+\definecolor{codecm}{rgb}{0.361,0.420,0.361}
+\definecolor{codestr}{rgb}{0.549,0.114,0.251}
+\definecolor{codebg}{rgb}{0.969,0.969,0.957}
 
 \lstdefinelanguage{Solidity}{
   morekeywords={pragma,solidity,contract,interface,library,import,is,function,returns,return,
@@ -40,4 +40,6 @@
 % In-line code:  \code{x = y}   |   Block:  \begin{lstlisting}[language=Solidity,caption={...}]
 \newcommand{\code}[1]{\texttt{\small #1}}
 \renewcommand{\lstlistingname}{Listing}
+\crefname{lstlisting}{Listing}{Listings}
+\Crefname{lstlisting}{Listing}{Listings}
 \endinput

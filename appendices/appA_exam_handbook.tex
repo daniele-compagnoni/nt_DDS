@@ -2,4 +2,343 @@
 % Brief: plan/chapters/A1-exam_handbook.md
 \chapter{Exam Handbook: Question Types and Solution Methods}\label{app:exam_handbook}
 
-\stubchapter{plan/chapters/A1-exam_handbook.md}
+The exam is a written test on ``any topic contained in the final syllabus''. This appendix turns the chapters into a procedure: it describes the observed structure of the test (\cref{sec:appA-format}), gives one method sheet per question type (\cref{sec:appA-methods}), lists the wording and reasoning traps that cost points (\cref{sec:appA-traps}) and proposes an order of study by expected yield (\cref{sec:appA-plan}). Nothing here replaces the chapters: every sheet names the chapter and the worked examples where its method is proved and exercised, and the numeric formulas are collected in \cref{app:formula_sheet}. The two past exams, solved in full, are in \cref{app:solved_past_exams}.
+
+%============================================================
+\section{Format and what is asked}\label{sec:appA-format}
+
+The course carries $9$ credits; the exam is a written test whose scope is the final syllabus, announced at the end of the course. The two past tests available (Exam~A of 19/02/2025 and Exam~B of 29/01/2025) have the same five-exercise structure, summarised in \cref{tab:appA-structure}. They contain only the distributed-systems core; the chapters on blockchain (\cref{ch:blockchain_foundations} to \cref{ch:zero_knowledge_proofs}) and on performance and dependability evaluation (\cref{ch:slas_and_capacity_planning} to \cref{ch:dependability_evaluation}) have no past items, so the type of question for those topics (definitions, short derivations, numeric exercises) is inferred from the exercise style of the course; check the final syllabus for which of them are included.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}c Y Y l@{}}
+\toprule
+\textbf{Ex.} & \textbf{Exam A (19/02/2025)} & \textbf{Exam B (29/01/2025)} & \textbf{Method sheet}\\\midrule
+1 & Dependability: definition, attributes, means (essay) & Eventual leader election: specification, implementation, system model (essay) & 5, 6; \cref{ch:distributed_systems_and_dependability}, \cref{ch:failure_detectors_and_leader_election}\\
+2 & Ten true/false on a \emph{broadcast history} (BEB, RB, URB, FIFO, TO variants, hypotheticals) & the same format & 1, 2; \cref{ch:broadcast_abstractions}, \cref{ch:ordered_broadcast}\\
+3 & Ten true/false on a \emph{register history} (regular versus atomic) & the same format & 3; \cref{ch:shared_registers}\\
+4 & Analyse an algorithm: flooding on a $9$-node topology with $f$ crash or Byzantine nodes & Analyse a topic-based publish/subscribe algorithm under synchrony & 7; \cref{ch:byzantine_broadcast}, \cref{ch:publish_subscribe}\\
+5 & \emph{Write pseudocode}: topic-based publish/subscribe with brokers & \emph{Write pseudocode}: linearizable replicated set from URB and a perfect failure detector & 4; \cref{ch:publish_subscribe}, \cref{ch:replication}\\\bottomrule
+\end{tabularx}
+\caption{Observed structure of the exam. The exercise sheets add numeric items (clock synchronisation, timestamps), derivations of failure-detector feasibility, mutual exclusion and register algorithms; see \cref{tab:appA-sheets}.}\label{tab:appA-structure}
+\end{table}
+
+Three kinds of work recur, and a good answer to each is recognisably different:
+
+\begin{description}
+  \item[Essay with structure (Ex.\,1).] ``Define, specify, implement, discuss the model.'' The statement asks for all of these, so the answer should give the specification in \emph{verbatim-quality} form (events and labelled properties), describe the implementation step by step, and discuss the \emph{system model} explicitly (processes, links, timing, failure detector, $f$).
+  \item[Decide and motivate (Ex.\,2, 3, and the T/F items of the chapters).] Every statement needs a verdict \emph{and} a motivation that cites the property by label and the processes and messages involved. The statements ask for a motivation, so a bare ``true'' is an incomplete answer.
+  \item[Construct (Ex.\,4, 5).] Either analyse a given algorithm (which nodes deliver, which property survives which fault) or write new pseudocode from a specification in the course notation, with a correctness argument.
+\end{description}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y l@{}}
+\toprule
+\textbf{Sheet} & \textbf{Topic} & \textbf{Chapter}\\\midrule
+EX1 Ex.\,1, 2--4, 5 & Cristian bounds, internal/external synchronisation; happened-before, scalar and vector timestamps; perfect link on a line & \cref{ch:physical_time_and_clock_synchronisation}, \cref{ch:logical_time}, \cref{ch:point_to_point_links}\\
+EX2 & failure detectors with timely/probabilistic channels; leader election on a line; URB completions; mutual exclusion with a perfect detector & \cref{ch:failure_detectors_and_leader_election}, \cref{ch:broadcast_abstractions}, \cref{ch:distributed_mutual_exclusion}\\
+EX3 & causal sequences, FIFO but not causal, detector on a line, URB on a ring, regular RB with transient failures, FIFO over fair-loss links & \cref{ch:ordered_broadcast}, \cref{ch:failure_detectors_and_leader_election}, \cref{ch:broadcast_abstractions}\\
+EX4 & causal and total order sequences, atomic register with $\mdlgwhtdiamond\mathcal P$, atomic register on a ring, possible read values & \cref{ch:ordered_broadcast}, \cref{ch:shared_registers}\\\bottomrule
+\end{tabularx}
+\caption{Exercise sheets and the chapters that solve them.}\label{tab:appA-sheets}
+\end{table}
+
+%============================================================
+\section{Method sheets}\label{sec:appA-methods}
+
+\subsection{Sheet 1 --- Deciding BEB, RB or URB on a run}\label{sec:appA-beb}
+
+\emph{Given a drawn run, which is the strongest of BEB, regular RB and uniform RB that it satisfies?} The full procedure with the decision chart is in \cref{fig:ch08-flowchart} (page~\pageref{fig:ch08-flowchart}); the comparison of the three is \cref{tab:ch08-compare}.
+
+\begin{examtip}[Method: the four questions, in this order]
+\textbf{(0)} Mark each process \emph{correct} or \emph{faulty} (a crash is drawn $\Rightarrow$ faulty; a hypothetical ``$p$ does not crash'' makes it correct) and write the delivery matrix: for each message, its broadcaster and who delivers it. \textbf{(1)} No creation and no duplication (BEB2, BEB3 $=$ RB2, RB3): every delivery follows a broadcast of that message and occurs at most once per process. If violated: no specification. \textbf{(2)} BEB1/RB1 validity: every message broadcast by a \emph{correct} process is delivered by every correct process (including the sender itself). If violated: nothing. \textbf{(3)} RB4: every message delivered by a \emph{correct} process is delivered by all correct processes. If violated: the run is not RB (but may be BEB). \textbf{(4)} URB4: every message delivered by \emph{any} process, even a faulty one, is delivered by all correct processes. If it holds: URB. Motivate by naming the property, the message and the processes (``RB4 fails: $p_2$, correct, delivers $m_1$, $p_3$, correct, never does'').
+\end{examtip}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9,yu=1.2cm]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{1}{$m_1$}
+  \dsmsg{1}{1}{2}{2.4}
+  \dsdeliver{1}{1.2}{$m_1$}\dsdeliver{2}{2.4}{$m_1$}
+  \dscrash{1}{3.5}
+  \dsbcast{3}{5}{$m_2$}\dsdeliver{3}{5.2}{$m_2$}\dsmsg{3}{5}{2}{6.4}\dsdeliver{2}{6.4}{$m_2$}
+\end{dsdiagram}
+\dslegend
+\caption{A run for Sheet~1. $p_1$ crashes; $p_2,p_3$ are correct. $p_1$ and $p_2$ deliver $m_1$ but $p_3$ never does; $m_2$ is delivered by $p_2,p_3$.}\label{fig:appA-beb}
+\end{figure}
+
+\begin{example}{Reading \cref{fig:appA-beb} and two hypotheticals}{appA-beb}
+Faulty: $p_1$. No creation, no duplication hold. Validity: $m_2$ is broadcast by the correct $p_3$ and delivered by $p_3$ and $p_2$ (the only other correct process): holds; $m_1$ is broadcast by the faulty $p_1$, so validity does not constrain it. RB4: $m_1$ is delivered by the correct $p_2$ but not by the correct $p_3$: \emph{violated}. The strongest specification is therefore \textbf{BEB} (not RB, not URB).
+\emph{If $p_2$ does not deliver $m_1$:} only the faulty $p_1$ delivers $m_1$; RB4 now holds (no \emph{correct} process delivered it) while URB4 fails ($p_1$, faulty, delivered $m_1$ and $p_3$ did not): the run is \textbf{RB, not URB}. \emph{If $p_3$ also delivers $m_1$:} the run satisfies URB4 for $m_1$ and, with $m_2$ delivered by all correct processes, is \textbf{URB}.
+\end{example}
+
+\begin{pitfall}
+Faulty processes constrain nothing in BEB and RB, \emph{except} that what they deliver counts in URB. A common wrong verdict is ``not RB because $p_1$ (faulty) did not deliver $m_2$''. Conversely, a hypothetical that makes a process correct (``assume $p_3$ does not crash'') can only add obligations. More traps: \cref{sec:appA-traps}. Worked exam histories: \cref{exe:ch08-xa}, \cref{exe:ch08-xb}.
+\end{pitfall}
+
+\subsection{Sheet 2 --- FIFO, causal and the total-order variants}\label{sec:appA-to}
+
+\emph{Which ordering guarantees does a history satisfy, and which delivery sequences are legal?} Definitions: FRB5 and CRB5 (\cref{sec:ch11-fifo,sec:ch11-causal}); \sloppy the family $\mathrm{TO}(A,O)$ with $A\in\{\mathrm{UA},\mathrm{NUA}\}$ and $O\in\{\mathrm{SUTO},\mathrm{WUTO},\mathrm{SNUTO},\mathrm{WNUTO}\}$ (\cref{def:ch11-agreement,def:ch11-ordering}); the lattice is \cref{fig:ch11-lattice} (strongest $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$, weakest $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Property} & \textbf{Violated when\dots} & \textbf{Who is constrained}\\\midrule
+FIFO (FRB5) & a process delivers $m_2$ before $m_1$ though the same sender broadcast $m_1$ first & \emph{correct} processes only\\
+Causal (CRB5) & a process delivers $m_2$ before $m_1$ with $m_1\to m_2$ (same sender order, deliver-then-broadcast, transitivity) & \emph{all} processes\\
+UA / NUA & a message delivered by any process / by a correct process is missed by a correct one & faulty deliveries count only for UA\\
+WNUTO & two \emph{correct} processes deliver a common pair in opposite order & correct\\
+WUTO & any two processes (faulty included) deliver a common pair in opposite order & all\\
+SUTO & some process delivers $m$ before $m'$ and a process delivers $m'$ without having delivered $m$ (a \emph{hole}, or an inversion) & all\\\bottomrule
+\end{tabularx}
+\caption{What each ordering property forbids. ``Strong'' adds \emph{no holes} to ``weak'' (the delivered sequences are prefixes of one sequence); ``uniform'' extends the constraint from correct to all processes.}\label{tab:appA-to}
+\end{table}
+
+\begin{examtip}[Method: classify a history]
+Follow \cref{sec:ch11-exam}: (1) mark correct/faulty and write each delivery sequence; (2) compare delivered sets of correct processes (differ $\Rightarrow$ no TO property); (3) is a message delivered by a faulty process only? yes $\Rightarrow$ NUA, otherwise UA; (4) inverted pair among correct processes $\Rightarrow$ no TO; inverted pair involving a faulty process $\Rightarrow$ not WUTO; hole or diverging tail $\Rightarrow$ not SUTO; (5) check FIFO per sender and causal order separately (derive $\to$ first). \emph{Total order implies neither FIFO nor causal order, and vice versa.}
+\end{examtip}
+
+\begin{examtip}[Method: hypotheticals and ``list all sequences'']
+A hypothetical changes the run: redraw the sequences and redo the method. Removing a delivery at a \emph{correct} process breaks agreement; at a \emph{faulty} process it may create a hole (breaking SUTO) or remove an extra message (restoring UA). ``Assume $p$ does not crash'' usually makes the run \emph{worse}; ``assume $p$ crashes'' usually \emph{better}. To list all causal sequences: derive $\to$, enumerate the linear extensions, keep those compatible with the deliveries already drawn; with total order every process delivers the same extension (\cref{ex:ch11-whatif}, \cref{ex:ch11-co-seq}).
+\end{examtip}
+
+\begin{example}{A fresh check}{appA-to}
+$p_1,p_2$ correct deliver $m_1m_2m_3$; faulty $p_3$ delivers $m_2m_1$ and crashes. Sets agree, $p_3$'s messages are among them: UA. The correct processes order everything identically but $p_3$ inverts $(m_1,m_2)$: WUTO fails, WNUTO holds: $\mathrm{TO}(\mathrm{UA},\mathrm{WNUTO})$. If $p_3$ did \emph{not} deliver $m_1$ (sequence $m_2$ only), the inversion disappears but $p_3$ has a hole ($m_1$ before $m_2$ elsewhere): $\mathrm{TO}(\mathrm{UA},\mathrm{WUTO})$, not SUTO. If $p_3$ were correct with the same short sequence, agreement would fail ($m_3$ missing): no TO property.
+\end{example}
+
+\begin{pitfall}
+FIFO and causal order are properties of the \emph{sequence of one process relative to the broadcasts}; total order compares \emph{two processes}. Do not infer FIFO from ``everybody delivers the same sequence'', and do not forget that the quantifier of FRB5 is on \emph{correct} processes while CRB5 constrains everyone.
+\end{pitfall}
+
+\subsection{Sheet 3 --- Reading register histories}\label{sec:appA-reg}
+
+\emph{Which values may each read return, and which statements about the history are true?} Definitions: \cref{sec:ch13-spec} (RR1--RR2, AR1--AR3); method and the two exam histories: \cref{sec:ch13-exam}, \cref{tab:ch13-examA,tab:ch13-examB}.
+
+\begin{examtip}[Method: allowed values, then constraints, then verdicts]
+\textbf{Step 1.} Number the writes in the writer's order ($0$ for the initial value). A write whose process crashes is \emph{failed}: concurrent with every later operation. \textbf{Step 2 (regular).} For each read $r$: let $w_\ell$ be the last write that \emph{responded before $r$ was invoked}; the allowed set is $\{w_\ell\}\cup\{\text{writes concurrent with }r\}$. \textbf{Step 3 (atomic).} For each pair of reads with $r_i\prec r_j$ (response of $r_i$ before invocation of $r_j$, \emph{any} processes), add the constraint $\mathrm{value}(r_i)\le\mathrm{value}(r_j)$ in write order (AR3). Overlapping reads are unconstrained. \textbf{Step 4.} Evaluate each statement: ``may return'' $=$ membership in the allowed set; ``must/only/necessarily'' $=$ all admissible runs; ``iff'' $=$ both directions; a hypothetical (``if $r_2$ returns $a$'') restricts the runs and, through Step~3, may shrink the sets of later reads.
+\end{examtip}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.6,yu=0.95cm]{$p_1$,$p_2$,$p_3$}
+  \dsop[ds write]{1}{0.2}{1.6}{write($a$)}\dsop[ds write]{1}{3}{6}{write($b$)}
+  \dsop[ds read]{2}{1.9}{2.7}{$r_1$}\dsop[ds read]{2}{6.6}{7.6}{$r_4$}
+  \dsop[ds read]{3}{3.9}{5}{$r_2$}\dsop[ds read]{3}{5.2}{6.3}{$r_3$}
+\end{dsdiagram}
+\caption{A history for Sheet~3 (initial value $0$; $p_1$ writes $a$, then $b$).}\label{fig:appA-reg}
+\end{figure}
+
+\begin{example}{Allowed values for \cref{fig:appA-reg}}{appA-reg}
+Writes in order: $0$, $a$, $b$. $r_1$ starts after $\mathrm{write}(a)$ responded and before $\mathrm{write}(b)$ is invoked: only $a$. $r_2$ and $r_3$ overlap $\mathrm{write}(b)$ (which ends at $6$; $r_3$ starts at $5.2$): each may return $a$ or $b$ (regular). $r_4$ starts after $\mathrm{write}(b)$ responded: only $b$. \emph{Atomic:} $r_2\prec r_3$ (response $5$ before invocation $5.2$), so $r_2=b\Rightarrow r_3=b$, i.e.\ the pair $(r_2,r_3)=(b,a)$ is a \emph{new/old inversion}: allowed by a regular register, forbidden by an atomic one. ``$r_3$ may return $a$'' is true for regular, true for atomic as well \emph{provided} $r_2=a$; ``if $r_2$ returned $b$ then $r_3$ must return $b$'' is true for atomic only.
+\end{example}
+
+\begin{pitfall}
+Atomicity does not say ``reads return the latest value'': concurrent reads may return different values as long as no inversion between \emph{preceding} reads exists. Also, a read that overlaps a \emph{failed} write may return its value even if it starts much later; and an operation interval is \emph{not} a point: do not compare start times when the intervals overlap. Register algorithms and their thresholds: \cref{tab:ch13-algs,tab:ch13-thresholds}.
+\end{pitfall}
+
+\subsection{Sheet 4 --- Writing a distributed algorithm in the course notation}\label{sec:appA-alg}
+
+\emph{Write pseudocode that implements a given specification from given primitives.} (Exam Ex.\,5; models: \cref{exe:ch12-xb5}, \cref{exe:ch18-xa5}; method for replication: \cref{sec:ch12-design}.)
+
+\begin{examtip}[Method: eight steps]
+(1) \emph{List the primitives you may use} (perfect links, BEB/URB, perfect or eventually perfect detector, total-order broadcast, consensus) and the failure model; use \emph{only} these. (2) Choose the \emph{technique} from them (\cref{tab:appA-technique}). (3) Write the header: \textbf{Implements}, \textbf{Uses}, with instance names. (4) \textbf{Init}: every variable with its initial value. (5) One \textbf{upon} per request or indication (client call, delivery, detector event, timeout). (6) Guard every \textbf{trigger} with its condition; use unique identifiers for requests so that retransmissions are detected. (7) Explain the code line by line in two or three sentences. (8) Argue each property of the specification (termination, validity, agreement/consistency), one paragraph each, and say what happens when a process crashes at each step.
+\end{examtip}
+
+\begin{algorithm}[ht]
+\caption{Template of an answer (names in italics are placeholders)}\label{alg:appA-template}
+\Implements{\textit{Target}, \textbf{instance} \textit{tgt}}\;
+\Uses{\textit{Primitive}, \textbf{instance} \textit{prim}; \textit{PerfectFailureDetector}, \textbf{instance} $\mathcal P$}\;
+\Upon{\ev{tgt}{Init}{}}{ $\mathit{state}\leftarrow\ldots$;\quad $\mathit{correct}\leftarrow\Pset$;\quad $\mathit{pending}\leftarrow\emptyset$\; }
+\Upon{\ev{tgt}{Request}{\mathit{id},x}}{ \Trigger \ev{prim}{Broadcast}{[\textsc{Op},\mathit{id},x]}\; }
+\Upon{\ev{prim}{Deliver}{p,[\textsc{Op},\mathit{id},x]}}{
+  \If{$\mathit{id}\notin\mathit{done}$}{ apply $x$ to $\mathit{state}$;\quad $\mathit{done}\leftarrow\mathit{done}\cup\{\mathit{id}\}$\; }
+  \Trigger \ev{tgt}{Response}{\mathit{id},\mathit{result}}\;
+}
+\Upon{\ev{\mathcal P}{Crash}{p}}{ $\mathit{correct}\leftarrow\mathit{correct}\setminus\{p\}$\; }
+\end{algorithm}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}Y Y Y@{}}
+\toprule
+\textbf{If the problem asks for\dots} & \textbf{and you may use\dots} & \textbf{then\dots}\\\midrule
+a replicated, linearizable object & total-order broadcast (or consensus) & active replication: broadcast every invocation (clients included), execute in delivery order (\cref{alg:ch12-active})\\
+the same & only URB and a perfect detector & primary-backup: the primary orders, updates are URB-broadcast, the primary answers after the correct backups acknowledged; election of a new primary on a crash; duplicate detection (\cref{alg:ch12-pb})\\
+a register & perfect detector or a majority of correct processes & ROWA with $\mathcal P$, or timestamps and majority quorums (\cref{tab:ch13-algs})\\
+agreement on a value & crash model, synchrony & flooding consensus; asynchronous with partial synchrony: Paxos (\cref{ch:consensus,ch:paxos})\\
+a leader & $\mathcal P$ / $\mdlgwhtdiamond\mathcal P$ & highest-ranked non-detected / non-suspected process (\cref{tab:ch07-summary-models})\\
+topic-based event delivery & perfect links, brokers & routing by flooding or per-topic broker tables, FIFO by sequence numbers (\cref{ch:publish_subscribe})\\\bottomrule
+\end{tabularx}
+\caption{Choosing the technique from the primitives (the first step of Sheet~4).}\label{tab:appA-technique}
+\end{table}
+
+\begin{pitfall}
+Typical mistakes: using a primitive that the statement did not give (for example total-order broadcast when only URB is available); forgetting duplicate detection after a retransmission; answering a client before the required acknowledgements; pseudocode without \textbf{Init}; claims of correctness without saying \emph{which} property is proved by \emph{which} line.
+\end{pitfall}
+
+\subsection{Sheet 5 --- Writing a specification}\label{sec:appA-spec}
+
+\emph{State an abstraction in the course notation.} A specification is a \emph{module}: a name, \emph{events} (requests the upper layer issues, indications it receives) and \emph{labelled properties} in quantified form. Examples to imitate: $\mathcal P$ (PFD1--2), $\mdlgwhtdiamond\mathcal P$ (EPFD1--2), $\Omega$ (ELD1--2, \cref{mod:omega}), BEB, RB, URB (\cref{ch:broadcast_abstractions}), registers (\cref{ch:shared_registers}), consensus (C1--C4, \cref{ch:consensus}).
+
+\begin{examtip}[Method: from a sentence to a module]
+(1) Name the abstraction and its \emph{instance}. (2) Events: what does the caller ask (\textsf{Broadcast}, \textsf{Propose}, \textsf{Read})? What does it learn (\textsf{Deliver}, \textsf{Decide}, \textsf{Trust})? (3) Properties, in this order: \emph{validity/termination} (liveness: ``if a \emph{correct} process\dots then eventually\dots''), \emph{no duplication} and \emph{no creation/integrity} (safety), \emph{agreement} (who must agree: correct processes or all), then ordering or consistency properties. (4) Check each quantifier: \emph{correct} versus \emph{any}, ``some'' versus ``every'', ``eventually'' versus ``never''. (5) Label every property as safety or liveness in one line; a safety property has a finite counter-example prefix, a liveness one does not. (6) State the system model under which the specification is implemented.
+\end{examtip}
+
+\begin{example}{The two layers of a specification}{appA-spec}
+\emph{Eventual leader detector $\Omega$} (Exam~B, Ex.\,1): indication \ev{\text{Ω}}{Trust}{p}; \textbf{ELD1} there is a time after which every correct process trusts some correct process; \textbf{ELD2} there is a time after which no two correct processes trust different correct processes. Both are liveness; nothing forbids several simultaneous leaders for an arbitrary time. Contrast: \emph{leader election} LE1--LE2 (\cref{tab:ch07-le-vs-omega}) has the safety property LE2 (a leader is elected only after all previous leaders crashed) and needs a stronger system model. \emph{Finite duplication} FLL2 of the fair-loss link also looks like a safety property but is of the liveness kind, because only an \emph{infinite} number of deliveries violates it (\cref{sec:ch03-fll}).
+\end{example}
+
+\subsection{Sheet 6 --- Discussing a system model}\label{sec:appA-model}
+
+\emph{``Describe the implementation, discussing in detail the system model.''} Use the checklist \cref{tab:ch02-model-checklist} and answer all six questions, each in one or two sentences with a reason.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Axis} & \textbf{What to say (and why it is needed)}\\\midrule
+Processes & crash-stop / crash-recovery / Byzantine; known static membership and unique ordered identifiers; bound $f$ and the relation to $N$ ($N>2f$, $N>3f$)\\
+Links & perfect, fair-loss, authenticated; how perfect links are obtained (retransmission and duplicate elimination, \cref{ch:point_to_point_links}); FIFO or not\\
+Timing & asynchronous / partially synchronous / synchronous (known $\delta$, $\sigma$, drift); which step of the algorithm needs which bound (timeout $\Delta\ge2\delta+\sigma$)\\
+Failure detector & which class ($\mathcal P$, $\mdlgwhtdiamond\mathcal P$, $\Omega$), what the algorithm needs from completeness and from accuracy\\
+Storage & stable storage and epochs in the crash-recovery model\\
+Why this is the minimum & the impossibility that forbids weaker assumptions (FLP, \cref{thm:ch09-flp}; $3f$ bound, \cref{thm:ch15-necessity}; CAP, \cref{thm:ch14-cap}) and what is lost when an assumption is dropped\\\bottomrule
+\end{tabularx}
+\caption{Axes of a system-model discussion.}\label{tab:appA-model}
+\end{table}
+
+A model answer for Exam~B Ex.\,1 is \cref{exe:ch07-xb1}; the structure of the dependability essay of Exam~A Ex.\,1 (definition, attributes, threats, means, with examples) is given in \cref{ch:distributed_systems_and_dependability} (\cref{tab:ch01-attributes,tab:ch01-means}).
+
+\begin{examtip}
+Never state a model implicitly. If an algorithm uses a timeout, say that the system must be (at least partially) synchronous and \emph{what} fails when the bound is violated (a correct process is suspected: accuracy is lost). If an algorithm waits for $N-f$ replies, say why this does not block ($N-f$ processes are correct) and what the intersection argument needs.
+\end{examtip}
+
+\subsection{Sheet 7 --- Thresholds and quorums}\label{sec:appA-quorum}
+
+\emph{Is $N$ large enough for $f$ faulty processes? What is the quorum size?} Use one recipe (derived in \cref{sec:appD-thresholds}): a quorum $Q$ must be formable by the processes that answer, $Q\le N-f$, and two quorums must share $k$ processes, $2Q-N\ge k$; this gives $N\ge2f+k$.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l c Y l@{}}
+\toprule
+\textbf{Faults} & \textbf{Shared $k$} & \textbf{Why} & \textbf{Bound}\\\midrule
+crash & $1$ & one process that saw the earlier operation & $N>2f$\\
+Byzantine, one common \emph{correct} process & $f+1$ & the common set may contain $f$ liars & $N>3f$\\
+Byzantine, outvoting $f$ liars (no signatures, one phase) & $2f+1$ & $f+1$ correct vouch against $f$ liars & $N>4f$\\\bottomrule
+\end{tabularx}
+\caption{The three resilience bounds as one recipe. Full table with all algorithms: \cref{tab:appD-thresholds}; derivations: \cref{thm:ch13-quorum-intersection} (majorities), \cref{thm:ch15-necessity,thm:ch17-three} ($3f$), \cref{tab:ch16-thresholds} ($4f$).}\label{tab:appA-quorum}
+\end{table}
+
+\begin{examtip}[Method: three-line answer]
+(1) Name the fault model and the property that needs the intersection (``the read must see the last write'', ``two echo quorums must share a correct process''). (2) Write $2Q-N\ge k$ and $Q\le N-f$ and solve: $N\ge2f+k$. (3) Compute with the numbers: e.g.\ $f=2$ Byzantine echo: $N\ge7$, quorum $>\frac{N+f}2=4.5$, i.e.\ $5$. For an impossibility (``$N=3$, $f=1$''): build two indistinguishable scenarios, one where the silent process is faulty and one where the speaking one is (\cref{thm:ch17-three}).
+\end{examtip}
+
+\begin{pitfall}
+Do not use $N>3f$ for crash faults or $N>2f$ for Byzantine ones; do not confuse ``more than $N/2$'' (strict) with ``at least $N/2$''; and do not write the quorum as $N-f$ when the algorithm requires a smaller one (an \emph{echo} quorum is $>\frac{N+f}2$: for $N=3f+1$ this equals $2f+1=N-f$, but for larger $N$ it is smaller than $N-f$; the \emph{delivery} threshold of BRB is $2f+1$ whatever $N$ is).
+\end{pitfall}
+
+\subsection{Sheet 8 --- Numeric methods}\label{sec:appA-numeric}
+
+\emph{Quantitative questions} (clocks, timestamps, queueing, availability, blockchain parameters) are solved with the formulas of \cref{app:formula_sheet}; the general procedure is the method box of that appendix. \Cref{tab:appA-numeric} maps each type to its formulas and its worked example.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}Y Y l@{}}
+\toprule
+\textbf{Question type} & \textbf{Formulas (\cref{app:formula_sheet})} & \textbf{Worked in}\\\midrule
+Cristian accuracy; Berkeley corrections; resynchronisation interval; internal/external bounds & \cref{tab:appD-clock,tab:appD-sync} & \cref{exe:ch04-cristian-num,exe:ch04-berkeley-num,exe:ch04-skew,exe:ch04-ex1}\\
+Scalar/vector timestamps, causal relation, reconstruct a run & \cref{tab:appD-logical} & \cref{exe:ch05-ex2,exe:ch05-ex3,exe:ch05-ex4}\\
+Message counts of mutual exclusion; Maekawa voting sets & \cref{tab:appD-costs} & \cref{exe:ch06-counts,exe:ch06-quorum9}\\
+Quorum sizes, minimum $N$, maximum $f$ & \cref{tab:appD-thresholds,tab:appD-maxf} & \cref{exe:ch13-quorum,exe:ch16-minN,exe:ch17-count}\\
+Utilisation, Little, M/M/1, M/M/$k$, Jackson & \cref{tab:appD-oplaws,tab:appD-queues,tab:appD-jackson} & \cref{exe:ch28-ops,exe:ch28-mm1,exe:ch28-mmk,exe:ch28-jackson}\\
+Downtime budget, nines, SLA/SLO/SLI & \cref{tab:appD-nines} & \cref{exe:ch26-downtime}\\
+Failure rate, MTTF, availability, serial/parallel, $M$-out-of-$N$, performability & \cref{tab:appD-comp,tab:appD-comb} & \cref{exe:ch30-ex-rate,exe:ch30-ex-kofn,exe:ch30-ex-perf}\\\bottomrule
+\end{tabularx}
+\caption{Numeric question types, formulas and the exercises that solve them.}\label{tab:appA-numeric}
+\end{table}
+
+%============================================================
+\section{Common traps}\label{sec:appA-traps}
+
+\subsection{Wording traps in true/false items}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Wording} & \textbf{How to read it}\\\midrule
+``can return only $v$'' / ``must return $v$'' & \emph{every} admissible run returns $v$: one counter-run makes it false. Look for a concurrent write or a failed write\\
+``may / can return $v$'' & \emph{some} admissible run returns $v$: exhibit it. Then check that it is consistent with the other reads of the history\\
+``if and only if'' & prove \emph{both} directions; one false direction makes the item false\\
+``at least / at most'' & check the boundary value itself ($N>2f$ versus $N\ge2f$)\\
+``some process delivers'' versus ``a correct process delivers'' & uniform (any process, faulty included) versus regular agreement\\
+``eventually'' & liveness: a finite prefix can never refute it; ``never'' or ``at most once'' is safety\\
+``satisfies RB'' & RB1--RB4 \emph{all}; remember that URB implies RB implies BEB, so a URB run \emph{does} satisfy RB\\
+``strongest specification'' & the strongest that holds, not the weakest; check them from the strongest down\\\bottomrule
+\end{tabularx}
+\caption{Phrases that change the verdict.}\label{tab:appA-wording}
+\end{table}
+
+\subsection{Hypotheticals and crash versus correct}
+
+A hypothetical (``if $p_3$ does not deliver $m_5$'', ``if $p_2$ does not crash'', ``if $r_2$ returned $a$'') defines a \emph{new run}: redraw it, re-label correct and faulty processes, and redo the whole method from Step~0. Three rules prevent most mistakes.
+\begin{enumerate}
+  \item \textbf{Crash drawn $\Rightarrow$ faulty, no crash drawn $\Rightarrow$ correct.} A process that merely stops delivering in the picture is correct if no crash symbol is drawn: it \emph{must} deliver everything the others deliver (validity and agreement).
+  \item \textbf{Removing a delivery is not neutral.} At a correct process it breaks agreement (or validity) whenever the message is delivered elsewhere; at a faulty one it may create a hole or remove the only witness of non-uniformity.
+  \item \textbf{A faulty process is constrained only where the specification says ``any process''}: URB4, UA, WUTO/SUTO, CRB5; not by BEB1, RB1, RB4, FRB5.
+\end{enumerate}
+
+\subsection{Conceptual traps catalogue}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y l@{}}
+\toprule
+\textbf{Topic} & \textbf{Wrong belief and the correction} & \textbf{See}\\\midrule
+Cristian & accuracy is $\pm\mathit{RTT}/2$; correct: $\pm(\mathit{RTT}/2-\mathit{min})$ & \cref{thm:ch04-cristian-acc}\\
+Berkeley & faulty clocks are not corrected; correct: they are excluded from the average but \emph{receive} the correction & \cref{ex:ch04-berkeley}\\
+Clock bounds & internal sync implies external; correct: only external $D$ $\Rightarrow$ internal $2D$ & \cref{thm:ch04-int-ext}\\
+Scalar clocks & $L(e)<L(e')$ means $e\to e'$; correct: only the converse holds & \cref{thm:ch05-scalar-limit}\\
+Mutual exclusion & Ricart--Agrawala needs FIFO channels; correct: Lamport does, RA does not; Maekawa can deadlock & \cref{tab:ch06-compare}\\
+Failure detectors & $\mdlgwhtdiamond\mathcal P$ never errs; correct: it errs finitely often, then is perfect; $\Omega$ allows several leaders for a while & \cref{tab:ch07-p-vs-ep}\\
+Links & fair-loss delivers every message; correct: FLL1 concerns \emph{infinitely many} sends; FLL2 (finite duplication) is of the liveness kind & \cref{sec:ch03-fll}\\
+Broadcast & RB tolerates a sender crash for everybody; correct: only agreement among \emph{correct} processes (RB4); uniform agreement needs URB & \cref{tab:ch08-compare}\\
+Majority-ack URB & works with any number of crashes; correct: $f<N/2$ is necessary & \cref{thm:ch08-majority-needed}\\
+Total order & total order implies FIFO or causal; correct: independent axes & \cref{fig:ch11-hierarchy}\\
+Consensus & flooding consensus is uniform; correct: a process may decide at round~1 and crash; uniform needs $N$ rounds & \cref{tab:ch09-complexity}\\
+FLP & consensus is impossible in every system; correct: in the asynchronous model with one crash and deterministic algorithms; circumvented by partial synchrony, detectors, randomisation & \cref{thm:ch09-flp}\\
+Paxos & Paxos always terminates; correct: safe always, live under stability (a stable leader) & \cref{thm:ch10-liveness}\\
+Registers & a regular register is atomic when it is read often enough; correct: new/old inversions occur at one reader (removed by timestamps) and across \emph{two readers} (removed only by write-back) & \cref{fig:ch13-inversion}\\
+Replication & linearizable means ``same value for overlapping reads''; correct: real-time order is the constraint & \cref{def:ch12-lin}\\
+CAP & ``choose two of three''; correct: during a partition choose C or A; PACELC adds latency versus consistency & \cref{thm:ch14-cap}\\
+Byzantine & signatures prevent equivocation; correct: a signer can sign two values (BCB needs the echo quorum) & \cref{sec:ch15-bcb}\\
+Byzantine bounds & $N>3f$ for every Byzantine problem; correct: $\mathrm{SM}(m)$ any $N$; safe register without signatures $N>4f$ & \cref{tab:ch17-om-sm}\\
+Blockchain & PoW is safe whenever the adversary has less than $50\,\%$ of the power; correct: the sufficient condition is the stricter $g^2\alpha>\beta$ (network delay discounts honest power) and finality is only probabilistic & \cref{tab:ch21-finality}\\
+Performance & bottleneck is the slowest station per visit; correct: the largest demand $D_i=V_iS_i$ & \cref{ex:ch28-jackson}\\
+Dependability & availability equals reliability; correct: $A$ needs MTTR, $R(t)$ does not & \cref{ex:ch30-avail-ex}\\\bottomrule
+\end{tabularx}
+\caption{Frequent wrong beliefs, with the chapter location of the correction.}\label{tab:appA-traps}
+\end{table}
+
+\begin{keyidea}
+Before answering any item, ask three questions: \emph{Which processes are correct in this run?}  \emph{Which property is the item really about (safety or liveness, regular or uniform, correct or any)?}  \emph{Which assumption of the system model does the item silently use?}
+\end{keyidea}
+
+%============================================================
+\section{Study plan}\label{sec:appA-plan}
+
+The order below follows the expected yield: the exercises that recur in every past exam first, then the topics that appear as essay or design questions, then the rest of the syllabus. Within each step, read the chapter summary, redo the worked examples \emph{without looking}, and solve the exercises of the chapter (past-exam items first).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}c l Y Y@{}}
+\toprule
+\textbf{Step} & \textbf{Chapters} & \textbf{Why / what to be able to do} & \textbf{Check yourself with}\\\midrule
+1 & \cref{ch:broadcast_abstractions}, \cref{ch:ordered_broadcast} & decide BEB/RB/URB, TO variants, FIFO, causal on a history; algorithms; hypotheticals (Ex.\,2 in every exam) & \cref{exe:ch08-xa,exe:ch08-xb,exe:ch11-xa,exe:ch11-xb}\\
+2 & \cref{ch:shared_registers} & allowed read values; regular versus atomic; the four algorithms (Ex.\,3) & \cref{exe:ch13-examA,exe:ch13-examB}\\
+3 & \cref{ch:modelling_distributed_systems}, \cref{ch:point_to_point_links}, \cref{ch:failure_detectors_and_leader_election} & specifications, models, detectors, leader election (Ex.\,1 of exam B) & \cref{exe:ch07-xb1}\\
+4 & \cref{ch:replication}, \cref{ch:publish_subscribe} & write pseudocode for replicated objects and pub/sub (Ex.\,5) & \cref{exe:ch12-xb5,exe:ch18-xa5,exe:ch18-xb4}\\
+5 & \cref{ch:distributed_systems_and_dependability}, \cref{ch:byzantine_broadcast} & dependability essay (Ex.\,1 of exam A); flooding with faults, $N>3f$ (Ex.\,4) & \cref{exe:ch08-xa4,exe:ch15-xa4}\\
+6 & \cref{ch:consensus}, \cref{ch:paxos}, \cref{ch:byzantine_registers}, \cref{ch:byzantine_consensus}, \cref{ch:cap_and_consistency} & agreement problems, FLP, Paxos safety, Byzantine registers and consensus, CAP & \cref{exe:ch09-trace,exe:ch10-trace,exe:ch16-trace,exe:ch17-om1-lt}\\
+7 & \cref{ch:physical_time_and_clock_synchronisation}, \cref{ch:logical_time}, \cref{ch:distributed_mutual_exclusion} & numeric and trace exercises of the sheets & \cref{exe:ch04-cristian-num,exe:ch05-ex3,exe:ch06-lamport-sim}\\
+8 & \cref{ch:blockchain_foundations} to \cref{ch:zero_knowledge_proofs} & definitions, PoW/PoS comparisons, Ethereum model, contracts, ZK basics: confirm the syllabus & chapter summaries and T/F items\\
+9 & \cref{ch:slas_and_capacity_planning} to \cref{ch:dependability_evaluation} & numeric exercises: operational laws, M/M/1, Jackson, availability; confirm the syllabus & \cref{app:formula_sheet}, exercises of the chapters\\\bottomrule
+\end{tabularx}
+\caption{Order of study by yield. Steps 1--5 cover every exercise of the past exams.}\label{tab:appA-plan}
+\end{table}
+
+\paragraph{With three days left.} Day~1: steps 1 and 2 (redo the ten T/F of exams A and B for broadcast and registers, aloud, citing property labels). Day~2: steps 3, 4 and 5 (write the specification of $\mathcal P$, $\mdlgwhtdiamond\mathcal P$, $\Omega$, BEB/RB/URB, a register and consensus from memory; write one replication algorithm and one pub/sub algorithm; redo the two thresholds recipes). Day~3: steps 6 to 9 at the level of the chapter summaries and the formula sheet; end with a timed pass through one past exam.
+
+\begin{examtip}
+For every definition, the minimum you must produce from memory is: \emph{events}, \emph{each labelled property}, \emph{the system model}. For every algorithm: \emph{what it uses}, \emph{the idea in one sentence}, \emph{the key line} (where a message is sent, where a delivery is triggered), \emph{one trace} and \emph{the threshold} it needs. The catalogue of all modules and algorithms with their models is \cref{app:catalogue_of_abstractions}.
+\end{examtip}

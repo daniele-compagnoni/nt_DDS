@@ -1,8 +1,854 @@
 % ============================================================
 % ch30_dependability_evaluation.tex  --  Chapter 30: Quantitative Dependability Evaluation
-% Brief : plan/chapters/30-dependability_evaluation.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:dependability_evaluation  sec:ch30-*  def:/prop:/thm:/ex:/exe:  fig:ch30-*
+% Brief : plan/chapters/30-dependability_evaluation.md
 % ============================================================
 \chapter{Quantitative Dependability Evaluation}\label{ch:dependability_evaluation}
 
-\stubchapter{plan/chapters/30-dependability_evaluation.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Define failure rate, failure function, reliability function, MTTF, MTBF, MTTR and availability, and compute them from data (the replica example).
+  \item Explain the bathtub curve of hardware and the failure-rate profile of software over their lifetime.
+  \item Compute reliability and availability of serial, parallel and $M$-out-of-$N$ systems, derive the formulas, and compare designs.
+  \item Explain redundancy versus diversity, hot versus cold standby, and availability classes in SLAs (the ``nines'').
+  \item Compute the performability of a system by state enumeration (components $A$, $B$ with two instances, $C$).
+  \item Explain the principles of chaos engineering (hypothesis on steady state, real-world events, production, automation, blast radius) and security chaos engineering.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:distributed_systems_and_dependability}: dependability attributes, threats, means. \Cref{ch:slas_and_capacity_planning}: SLAs and availability targets. \Cref{ch:performance_models_and_queueing}, \cref{ch:simulation}: performance models and simulation (the analytical counterpart of this chapter).}
+\chaptersources{Lecture on dependability evaluation: recall of dependability, downtime cost, redundancy and diversity, reliability and availability definitions, combinatorial models, SLA classes, performability, and the extra material on chaos engineering.}
+
+A distributed system is built from components that fail. The algorithms of the previous chapters tolerate some of these failures, but a designer must also answer \emph{quantitative} questions: how often will the service be down, for how long, and does a given design reach the availability promised in the SLA? Is it worth buying a second server, or is it better to improve the repair procedure? This chapter provides the mathematics: the quantitative definitions of the dependability attributes of \cref{ch:distributed_systems_and_dependability} (\emph{fault forecasting}, in the vocabulary of the means), the analytical models that combine component figures into system figures, and a way to merge dependability and performance (\emph{performability}). In the last part, chaos engineering shows how large companies evaluate dependability experimentally in production.
+
+%------------------------------------------------------------
+\section{Why quantify dependability}\label{sec:ch30-why}
+
+\emph{Why is fault tolerance needed again, what does downtime cost, and how can dependability be evaluated?}
+
+The attributes of \cref{def:attributes} were defined qualitatively: availability is \emph{readiness} for correct service, reliability its \emph{continuity}. The means of dependability (\cref{def:means}) are fault prevention, tolerance, removal and forecasting. Evaluation belongs to \emph{forecasting}: estimating the present number, the future incidence and the likely consequences of faults. In the replicated registers of \cref{ch:shared_registers}, for instance, fault \emph{tolerance} is obtained by replication (redundancy), fault \emph{removal} by verification and testing of the algorithm, fault \emph{prevention} by careful design, and fault \emph{forecasting} is precisely what this chapter does: how many replicas are needed to reach a target availability?
+
+\paragraph{Downtime has a cost.} Surveys of enterprises show that one hour of server downtime costs from many thousands to millions of currency units, depending on the business (lost revenue, productivity, reputation). The conclusion is a guideline: \emph{instead of minimising the cost of downtime, minimise the chance of it happening}.
+
+\paragraph{Why fault tolerance, again?} Should one care about making a system fault tolerant at all? Think of scale. Let a system have $N$ components, each with a small fault probability $p$ in a given interval. The number of faults is about $Np$, and the probability of at least one fault is $1-(1-p)^N$, which tends to $1$ as $N$ grows. Dependencies between components add cascading effects. A well-known remark is that ``at Google's scale, failures with one in a million odds occur several times a second''.
+
+\begin{example}{Rare events at scale}{ch30-scale}
+A service performs $10^7$ operations per second, each exposed to an independent event of probability $10^{-6}$. The expected number of events is $10^7\times10^{-6}=10$ per second: an event that is ``one in a million'' happens ten times every second. (Illustrative numbers.)
+\end{example}
+
+\subsection{Redundancy}
+
+Fault tolerance is achieved through \term{redundancy}: the addition of information, resources or time beyond what is needed for normal system operation. Redundancy provides additional capabilities, but has an impact on performance, size, weight and power consumption.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Kind} & \textbf{Definition} & \textbf{Example}\\\midrule
+Hardware & extra hardware, to detect or tolerate faults & replicated servers, disks, power supplies\\
+Software & extra software beyond what the function needs, to detect and possibly tolerate faults & independently written versions, assertions, recovery blocks\\
+Information & extra information beyond what is needed & error-detecting and error-correcting codes, checksums\\
+Time & additional time to perform the functions, so that faults can be detected and often tolerated & re-execution, retransmission; tolerates \emph{transient} faults\\\bottomrule
+\end{tabularx}
+\caption{The four kinds of redundancy.}\label{tab:ch30-redundancy}
+\end{table}
+
+\subsection{Redundancy versus diversity}
+
+Redundancy improves dependability (availability, reliability) but \emph{alone} does not guarantee a higher level of \emph{security} (robustness against external, malicious faults): if the replicas are exact clones, an attacker who finds one vulnerability owns all of them, and has no harder time than before. To improve security one needs \term{diversity} in hardware, software and network configuration. The same remark applies to accidental faults: a design bug is replicated in every clone (\emph{common-mode failure}), which violates the independence assumption of the models below (see \cref{sec:ch30-comb}).
+
+\subsection{How to evaluate dependability}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Experimental (heuristic)} & \textbf{Analytical}\\\midrule
+Idea & build a prototype, collect empirical data, estimate the metrics statistically & obtain the metrics from a mathematical model of the system\\
+Drawbacks & far more expensive and complex; the prototype may be impossible to build; needs long observation periods & the model may not represent the real structure or component behaviour adequately\\
+Complement & chaos engineering (\cref{sec:ch30-chaos}) & simulation models (\cref{ch:simulation}) as a complementary tool\\\bottomrule
+\end{tabularx}
+\caption{Techniques for dependability evaluation.}\label{tab:ch30-techniques}
+\end{table}
+
+The rest of the chapter develops the analytical approach.
+
+%------------------------------------------------------------
+\section{Reliability}\label{sec:ch30-reliability}
+
+\emph{How is the continuity of service measured, and what is the probability that a component survives until time $t$?}
+
+\subsection{The attributes as functions of time}
+
+\begin{definition}{Reliability and availability}{ch30-rel-avail}
+\begin{itemize}
+  \item \term{Reliability} $R(t)$: the \emph{conditional} probability that the system performs correctly throughout the interval $[t_0,t]$, given that it was performing correctly at the instant $t_0$. No failure occurs in $[t_0,t]$.
+  \item \term{Availability} $A(t)$ (point availability): the probability that the system is operating correctly and is available to perform its functions at the instant $t$. The interval $[t_0,t]$ may contain failures and repairs, provided the system is up \emph{at} $t$.
+\end{itemize}
+\end{definition}
+
+Reliability thus forbids failures in the whole interval; availability does not: a system can have $R(t)\approx0$ and $A(t)\approx1$ if it fails often but is repaired immediately (see \cref{sec:ch30-avail}). This is the quantitative form of ``continuity'' versus ``readiness''.
+
+\subsection{Failure rate}
+
+\begin{definition}{Failure rate}{ch30-failurerate}
+The \term{failure rate} $\lambda$ of a component is the rate at which it fails:
+\[
+\lambda=\frac{\text{number of failures}}{\text{operating time}}\qquad[\text{failures per unit of time}].
+\]
+The \emph{operating time} is the total time during which the components have been working, \emph{including} the components that did not fail. $\lambda(t)$ denotes the failure rate at time $t$ when it depends on time.
+\end{definition}
+
+\begin{example}{Twenty replicas}{ch30-replicas}
+Twenty independent replicas of a component operate for $1000$ hours. Six of them fail, at hours $550,\,480,\,680,\,790,\,860,\,620$. The operating time is the lifetime of the six failed ones plus the full period of the fourteen survivors:
+\[
+550+480+680+790+860+620+14\times1000 = 3980+14000 = 17\,980\ \text{h}.
+\]
+Hence
+\[
+\lambda=\frac{6}{17\,980}\approx 3.34\times10^{-4}\ \text{failures per hour}\ (=0.000334\text{/h}),
+\qquad \mathrm{MTTF}=\frac1\lambda=\frac{17\,980}{6}\approx 2997\ \text{h}.
+\]
+Sanity check: the average observed lifetime of the failed ones is $3980/6\approx663$ h, much shorter than $2997$ h, because the survivors are ``censored'' (not yet failed) at $1000$ h; counting them in the denominator is exactly what makes the estimate correct. The fraction that survived $1000$ h is $14/20=0.70$; the model $R(1000)=e^{-\lambda\cdot1000}=e^{-0.3337}=0.716$ agrees.
+\end{example}
+
+\begin{pitfall}
+Do not compute the failure rate as ``failures divided by the \emph{number of components}'' or by the length of the observation period ($6/1000$ or $6/20$). The denominator is the \emph{total accumulated operating time} of all components.
+\end{pitfall}
+
+\subsection{The bathtub curve}
+
+The failure rate of hardware is not constant over the life of a component (\cref{fig:ch30-bathtub}). It has three phases:
+\begin{enumerate}
+  \item \emph{early life} (``infant mortality''): the rate is high and \emph{decreasing}, due to manufacturing defects that show up early;
+  \item \emph{useful life}: the rate is (approximately) \emph{constant}, failures are random;
+  \item \emph{wear-out}: the rate \emph{increases} as components age.
+\end{enumerate}
+The three regions are conventionally numbered I, II, III.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\linewidth, height=5.4cm, xmin=0, xmax=10, ymin=0, ymax=1.0, xlabel={time}, ylabel={failure rate $\lambda(t)$}, xtick=\empty, ytick=\empty, axis lines=left, clip=false]
+\addplot[thick, domain=0:10, samples=100] {0.12 + 0.6*exp(-2.2*x) + 0.0006*exp(0.95*x)};
+\draw[dashed, gray] (axis cs:1.8,0) -- (axis cs:1.8,0.95);
+\draw[dashed, gray] (axis cs:7.2,0) -- (axis cs:7.2,0.95);
+\draw[dashed, gray] (axis cs:0,0.135) -- (axis cs:10,0.135);
+\node[font=\footnotesize, align=center] at (axis cs:0.9,0.6) {I: early life\\(infant mortality)};
+\node[font=\footnotesize, align=center] at (axis cs:4.5,0.45) {II: useful life\\(constant rate)};
+\node[font=\footnotesize, align=center] at (axis cs:8.7,0.55) {III: wear-out};
+\end{axis}
+\end{tikzpicture}
+\caption{The bathtub curve (schematic): the hardware failure rate falls in the early phase, is constant in the useful life and rises in the wear-out region.}\label{fig:ch30-bathtub}
+\end{figure}
+
+\subsection{Failure function and reliability function}
+
+Let $T$ be the (random) time to first failure of a component, started at $t=0$.
+
+\begin{definition}{Failure function}{ch30-Q}
+The \term{failure function} $Q(t)=\Pr[T\le t]$ is the probability that the component fails for the first time in the interval $(0,t)$. It is a cumulative distribution function: $Q(0)=0$; $0\le Q(t)\le Q(t+\Delta t)$ for $\Delta t\ge 0$ (non-decreasing); $Q(t)\to1$ as $t\to\infty$.
+\end{definition}
+
+\begin{definition}{Reliability function}{ch30-R}
+The \term{reliability function} is $R(t)=1-Q(t)=\Pr[T>t]$, the probability that the component functions correctly in $(0,t)$. $R(0)=1$; $1\ge R(t)\ge R(t+\Delta t)$ (non-increasing); $R(t)\to0$ as $t\to\infty$.
+\end{definition}
+
+With the \emph{failure density} $q(t)=\mathrm{d}Q(t)/\mathrm{d}t=-\mathrm{d}R(t)/\mathrm{d}t$, the instantaneous failure rate is the conditional density of failing at $t$ given survival until $t$:
+\begin{equation}\label{eq:ch30-hazard}
+\lambda(t)=\frac{q(t)}{R(t)}=-\frac{1}{R(t)}\frac{\mathrm{d}R(t)}{\mathrm{d}t}.
+\end{equation}
+This is the continuous version of ``failures over operating time'': in a short interval $\Delta t$, $\lambda(t)\Delta t$ is the fraction of the components still working at $t$ that fail within $\Delta t$.
+
+\begin{theorem}{Reliability from the failure rate}{ch30-exp-general}
+For any failure rate $\lambda(t)$,
+\[
+R(t)=\exp\Big[-\int_0^t\lambda(s)\,\mathrm{d}s\Big].
+\]
+If $\lambda(t)=\lambda$ is constant, then $R(t)=e^{-\lambda t}$ (exponential reliability).
+\end{theorem}
+\begin{proof}
+\Cref{eq:ch30-hazard} reads $\mathrm{d}(\ln R(t))/\mathrm{d}t=-\lambda(t)$. Integrating from $0$ with $R(0)=1$ gives $\ln R(t)=-\int_0^t\lambda(s)\,\mathrm{d}s$. For constant $\lambda$ the integral is $\lambda t$.
+\end{proof}
+
+\begin{theorem}{Mean time to failure}{ch30-mttf}
+The \term{MTTF} (mean time to failure, the expected operating time before the first failure) is
+\[
+\mathrm{MTTF}=\int_0^\infty t\,q(t)\,\mathrm{d}t=\int_0^\infty R(t)\,\mathrm{d}t .
+\]
+For constant failure rate, $\mathrm{MTTF}=1/\lambda$.
+\end{theorem}
+\begin{proof}
+Since $q=-R'$, integration by parts gives $\int_0^\infty t\,q(t)\,\mathrm{d}t=-[tR(t)]_0^\infty+\int_0^\infty R(t)\,\mathrm{d}t$. The boundary term vanishes (at $0$ because of the factor $t$, at $\infty$ because $R(t)$ decays faster than $1/t$ for every component with finite mean). For $R=e^{-\lambda t}$: $\int_0^\infty e^{-\lambda t}\mathrm{d}t=1/\lambda$.
+\end{proof}
+
+So, with a constant failure rate, $\lambda=1/\theta$ where $\theta=\mathrm{MTTF}$ is the operating time (cycle) divided by the number of failures, as in the formulas of \cref{def:ch30-failurerate}.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.9\linewidth, height=6cm, xmin=0, xmax=6000, ymin=0, ymax=1.02, xlabel={time $t$ (hours)}, ylabel={$R(t)=e^{-t/\mathrm{MTTF}}$}, legend pos=north east, grid=major, grid style={dashed,gray!40}]
+\addplot[thick, domain=0:6000, samples=80] {exp(-x/5000)};
+\addplot[thick, dashed, domain=0:6000, samples=80] {exp(-x/2500)};
+\addplot[thick, dotted, domain=0:6000, samples=80] {exp(-x/500)};
+\legend{MTTF $=5000$, MTTF $=2500$, MTTF $=500$}
+\addplot[only marks, mark=*, mark size=1.5pt] coordinates {(5000,0.3679) (2500,0.3679) (500,0.3679)};
+\end{axis}
+\end{tikzpicture}
+\caption{Exponential reliability for three values of the MTTF (equal to $1/\lambda$). Whatever the MTTF, at $t=\mathrm{MTTF}$ the reliability is $e^{-1}\approx0.368$ (dots).}\label{fig:ch30-exp}
+\end{figure}
+
+\begin{example}{Reading the exponential curves}{ch30-exp-ex}
+For $\mathrm{MTTF}=2500$ h: $R(1000)=e^{-0.4}=0.670$; $R(2500)=e^{-1}=0.368$; $R(5000)=e^{-2}=0.135$. For $\mathrm{MTTF}=500$ h: $R(500)=0.368$ and $R(2500)=e^{-5}=0.0067$. The probability of surviving beyond the MTTF is only about $37\,\%$, and the median lifetime is $\ln2\cdot\mathrm{MTTF}\approx0.69\,\mathrm{MTTF}$.
+\end{example}
+
+\begin{pitfall}
+``MTTF $=2500$ h'' does \emph{not} mean the component works for $2500$ hours and then fails: with exponential lifetimes $63\,\%$ of the components fail \emph{before} the MTTF. Also, a constant failure rate is a model of the useful life only; it is \emph{not} valid in the infant-mortality and wear-out phases of \cref{fig:ch30-bathtub}.
+\end{pitfall}
+
+\begin{remark}[Weibull distribution, details beyond the course]
+When $\lambda(t)$ is not constant, a standard model is the \emph{Weibull distribution}: $R(t)=\exp[-(t/\eta)^\beta]$, with failure rate $\lambda(t)=\frac\beta\eta(t/\eta)^{\beta-1}$ and $\mathrm{MTTF}=\eta\,\Gamma(1+1/\beta)$. The shape $\beta<1$ models infant mortality (decreasing rate), $\beta=1$ the exponential case (constant rate $1/\eta$), $\beta>1$ wear-out (increasing rate). For $\beta=1$: $\mathrm{MTTF}=\eta$; for $\beta=3$: $\Gamma(4/3)=0.893$, hence $\mathrm{MTTF}=0.893\,\eta$.
+\end{remark}
+
+\subsection{Software failure rate}
+
+The failure rate profile of software differs from hardware (\cref{fig:ch30-software}): software does not wear out, but it is \emph{changed}. During \emph{test and debug} the rate decreases as faults are removed. In the \emph{useful life} each \emph{upgrade} (new features, patches) introduces new faults and the rate jumps up, then decays again as the new faults are found; successive jumps tend to be lower. At \emph{obsolescence} no more upgrades are made and the rate is flat: the software is no longer maintained and the environment around it changes.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.92\linewidth, height=5.2cm, xmin=0, xmax=12, ymin=0, ymax=1.1, xlabel={time}, ylabel={failure rate}, xtick=\empty, ytick=\empty, axis lines=left, clip=false]
+\addplot[thick, domain=0:3.5, samples=40] {0.2+0.8*exp(-0.7*x)};
+\addplot[thick, domain=3.5:6, samples=30] {0.2+0.5*exp(-1.1*(x-3.5))};
+\addplot[thick, domain=6:8, samples=30] {0.17+0.3*exp(-1.4*(x-6))};
+\addplot[thick, domain=8:10.2, samples=30] {0.15+0.4*exp(-1.4*(x-8))};
+\addplot[thick, domain=10.2:12, samples=10] {0.15};
+\draw[dashed, gray] (axis cs:3.5,0) -- (axis cs:3.5,1.05);
+\draw[dashed, gray] (axis cs:10.2,0) -- (axis cs:10.2,1.05);
+\node[font=\footnotesize] at (axis cs:1.7,1.0) {test/debug};
+\node[font=\footnotesize] at (axis cs:6.8,1.0) {useful life};
+\node[font=\footnotesize] at (axis cs:11.1,1.0) {obsolescence};
+\node[font=\scriptsize, rotate=90] at (axis cs:3.2,0.55) {upgrade};
+\node[font=\scriptsize, rotate=90] at (axis cs:5.7,0.4) {upgrade};
+\node[font=\scriptsize, rotate=90] at (axis cs:7.7,0.4) {upgrade};
+\end{axis}
+\end{tikzpicture}
+\caption{Software failure rate over its lifetime (schematic): decreasing during test and debug, spikes at each upgrade during useful life, flat at obsolescence.}\label{fig:ch30-software}
+\end{figure}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Hardware} & \textbf{Software}\\\midrule
+Early phase & infant mortality: decreasing & test/debug: decreasing\\
+Middle phase & constant (random failures) & decreasing between upgrades, jumps at each upgrade\\
+Late phase & wear-out: increasing & obsolescence: flat (no more changes)\\
+Cause & physical ageing & design faults, changed code and environment\\\bottomrule
+\end{tabularx}
+\caption{Failure-rate profiles of hardware and software over their lifetime.}\label{tab:ch30-hw-sw}
+\end{table}
+
+\begin{examtip}
+Typical requests: \emph{define} failure rate, $R(t)$, $Q(t)$, MTTF; \emph{compute} $\lambda$ and MTTF from a table of failure times (do not forget the survivors' operating time); \emph{sketch and explain} the bathtub curve and the software profile; \emph{compute} $R(t)=e^{-\lambda t}$ at a given $t$. Always state the unit of $\lambda$ (per hour) and make $t$ use the same unit.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Repairable systems and availability}\label{sec:ch30-avail}
+
+\emph{What changes when failed components are repaired?}
+
+For a repairable system, besides the event ``fault occurrence'' one must consider the event ``repair'' or ``replacement'' of the faulty component. Two further quantities are needed:
+\begin{itemize}
+  \item \term{MTBF} (the course: ``Mean Time Between Faults''): the expected time before a new failure, i.e.\ the mean duration of an \emph{up} period;
+  \item \term{MTTR} (Mean Time To Repair): the average time to repair or replace a faulty entity, i.e.\ the mean duration of a \emph{down} period.
+\end{itemize}
+
+\begin{remark}[Conventions]
+Many formulas (and the notation of the course) use MTBF as the mean time of correct operation between two failures, which is what \cref{ch:distributed_systems_and_dependability} calls MTTF. In the textbook-strict usage, \emph{MTBF}$=\mathrm{MTTF}+\mathrm{MTTR}$ is the mean time between the \emph{starts} of two consecutive failures, so that the cycle up-down has length MTBF. The two coincide up to a small error when $\mathrm{MTTR}\ll\mathrm{MTTF}$. This book writes the availability formula with MTTF as in \cref{ch:distributed_systems_and_dependability}: $A=\mathrm{MTTF}/(\mathrm{MTTF}+\mathrm{MTTR})$; whenever a source writes $\mathrm{MTBF}/(\mathrm{MTBF}+\mathrm{MTTR})$ it means this formula.
+\end{remark}
+
+\subsection{Availability}
+
+\begin{definition}{Availability}{ch30-availability}
+The \term{point availability} $A(t)$ is the probability that the system is operational (up and running) at time $t$. The \term{steady-state availability} is $A(\infty)=\lim_{t\to\infty}A(t)$, the long-run \emph{fraction of time} the system is operational. Availability is assumed here with independent fault occurrences and repairs among components.
+\end{definition}
+
+Model a component as the two-state system of \cref{fig:ch30-markov}: \textsc{Up} fails at rate $\lambda=1/\mathrm{MTTF}$, \textsc{Down} is repaired at rate $\mu=1/\mathrm{MTTR}$.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+  \node[ds node, minimum size=1.2cm] (u) at (0,0) {Up};
+  \node[ds node, minimum size=1.2cm] (d) at (5,0) {Down};
+  \draw[ds darrow] (u) to[bend left=35] node[above]{$\lambda=1/\mathrm{MTTF}$} (d);
+  \draw[ds darrow] (d) to[bend left=35] node[below]{$\mu=1/\mathrm{MTTR}$} (u);
+\end{tikzpicture}
+\caption{Two-state model of a repairable component.}\label{fig:ch30-markov}
+\end{figure}
+
+\begin{theorem}{Steady-state availability}{ch30-A}
+In the two-state model,
+\[
+\pi_U=A(\infty)=\frac{\mu}{\lambda+\mu}=\frac{\mathrm{MTTF}}{\mathrm{MTTF}+\mathrm{MTTR}},\qquad
+\pi_D=\frac{\lambda}{\lambda+\mu}=\frac{\mathrm{MTTR}}{\mathrm{MTTF}+\mathrm{MTTR}} .
+\]
+\end{theorem}
+\begin{proof}[Derivation (balance equations)]
+In steady state the probability flow out of \textsc{Up} equals the flow into it: $\lambda\,\pi_U=\mu\,\pi_D$. Together with the normalisation $\pi_U+\pi_D=1$: $\pi_D=\lambda\pi_U/\mu$, so $\pi_U(1+\lambda/\mu)=1$ and $\pi_U=\mu/(\lambda+\mu)$. Substituting $\lambda=1/\mathrm{MTTF}$ and $\mu=1/\mathrm{MTTR}$ gives the second form.
+\end{proof}
+
+\begin{proof}[Derivation (transition matrix and eigenvalue~$1$)]
+Let one step be a short time unit and let $\lambda,\mu$ be the probabilities of the transitions Up$\to$Down and Down$\to$Up in one step: $P=\begin{pmatrix}1-\lambda&\lambda\\\mu&1-\mu\end{pmatrix}$. The long-run distribution $\pi=(\pi_U,\pi_D)$ is the left eigenvector of $P$ for the \emph{eigenvalue $1$}: $\pi=\pi P$ with $\pi_U+\pi_D=1$. The first component gives $\pi_U=\pi_U(1-\lambda)+\pi_D\mu$, i.e.\ $\lambda\pi_U=\mu\pi_D$, hence $\pi_U/\pi_D=\mu/\lambda$ and, by normalisation, $\pi_D(\mu/\lambda+1)=1$, so $\pi_D=\lambda/(\lambda+\mu)$ and $\pi_U=\mu/(\lambda+\mu)$. (The other eigenvalue of $P$ is $1-\lambda-\mu$, of modulus smaller than $1$ when $0<\lambda+\mu<2$: the chain converges to $\pi$.)
+\end{proof}
+
+\begin{remark}[Beyond the course: availability over time]
+Solving $\mathrm{d}p_U/\mathrm{d}t=-\lambda p_U+\mu(1-p_U)$ with $p_U(0)=1$ gives $A(t)=\frac{\mu}{\lambda+\mu}+\frac{\lambda}{\lambda+\mu}e^{-(\lambda+\mu)t}$: the point availability starts at $1$ and converges exponentially fast to the steady-state value. For $\mathrm{MTTF}=500$ h and $\mathrm{MTTR}=2$ h ($\lambda=0.002$, $\mu=0.5$ per hour): $A(1)=0.99843$, $A(10)=0.99604$, and $A(\infty)=500/502=0.99602$ already after a few hours, because $\lambda+\mu\approx0.5$ per hour.
+\end{remark}
+
+\begin{example}{Availability and reliability are different}{ch30-avail-ex}
+A server has $\mathrm{MTTF}=500$ h and $\mathrm{MTTR}=2$ h: $A=500/502=0.99602$ (about $35$ hours of downtime per year). Reducing the repair time to $1$ h gives $A=500/501=0.99800$ without changing reliability: $R(t)=e^{-t/500}$ is the same. Conversely, an MTTF of $1$ s with an MTTR of $1$ ms gives $A=0.999$ but $R(10\,\mathrm{s})=e^{-10}\approx4.5\times10^{-5}$.
+\end{example}
+
+\begin{pitfall}
+Availability $\neq$ reliability. $A$ depends on \emph{both} MTTF and MTTR; $R(t)$ depends only on the failure behaviour. Improving \emph{maintainability} (shorter MTTR) improves availability and leaves reliability untouched. Redundancy with fast failover improves both.
+\end{pitfall}
+
+\subsection{Availability classes and the ``nines''}
+
+SLAs (\cref{ch:slas_and_capacity_planning}) express availability targets as a number of \emph{nines}. With a year of $365\times24\times60=525\,600$ minutes, the yearly downtime is $525\,600\,(1-A)$ minutes.
+
+\begin{table}[ht]\centering\small
+\begin{tabular}{@{}c r r l@{}}
+\toprule
+\textbf{Class} & \textbf{Availability} & \textbf{Unavailable (min/year)} & \textbf{System type}\\\midrule
+1 & $90\,\%$ & $52\,560$ & Unmanaged\\
+2 & $99\,\%$ & $5\,256$ & Managed\\
+3 & $99.9\,\%$ & $525.6$ & Well-managed\\
+4 & $99.99\,\%$ & $52.56$ & Fault-tolerant\\
+5 & $99.999\,\%$ & $5.256$ & Highly available\\
+6 & $99.9999\,\%$ & $0.5256$ & Very highly available\\
+7 & $99.99999\,\%$ & $0.05256$ & Ultra available\\\bottomrule
+\end{tabular}
+\caption{Availability classes (class $c$ has $c$ nines). The yearly downtimes are recomputed here as $525\,600\times10^{-c}$ minutes.}\label{tab:ch30-nines}
+\end{table}
+
+\begin{example}{From MTTF and MTTR to the class}{ch30-nines-ex}
+$\mathrm{MTTF}=2000$ h, $\mathrm{MTTR}=3$ h: $A=2000/2003=0.998502$, unavailability $1.498\times10^{-3}$, i.e.\ $787$ min $\approx13.1$ h per year; the number of nines is $-\log_{10}(1-A)=2.82$, so the system is in class $2$ (``managed'': it falls short of $99.9\,\%$). To reach $99.99\,\%$ with the same MTTF the repair time must satisfy $\mathrm{MTTR}\le\mathrm{MTTF}\,(1-A)/A=2000\times10^{-4}/0.9999=0.2$ h $=12$ minutes.
+\end{example}
+
+\begin{pitfall}
+Each additional nine divides the allowed downtime by ten, not by two: from class $3$ to class $4$ the budget drops from $526$ to $53$ minutes a year. Also, the dependability of a service is not the one of its parts: availability requirements of $99.99\,\%$ cannot be met by chaining components that individually have $99.9\,\%$ (see \cref{sec:ch30-comb}).
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Combinatorial models}\label{sec:ch30-comb}
+
+\emph{How are the figures of the components combined into the figures of the system?}
+
+A combinatorial model computes the reliability $R(t)$ or the availability $A$ of a system from those of its components and from the way they are interconnected, assuming that the components fail and are repaired \emph{independently}. The structure is drawn as a \emph{reliability block diagram} (RBD): the system works if there is a path from the input to the output through working blocks. The most common interconnections are serial, parallel and the hybrid $M$-out-of-$N$.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[every node/.style={font=\small}, blk/.style={draw,thick,minimum width=0.8cm,minimum height=0.6cm,inner sep=1pt}]
+  % serial
+  \node[anchor=east] at (-0.3,0) {(a)};
+  \node[blk] (s1) at (1,0) {$C_1$}; \node[blk] (s2) at (2.4,0) {$C_2$}; \node[blk] (s3) at (3.8,0) {$C_k$};
+  \draw[ds link] (0,0) -- (s1) -- (s2); \draw[ds link, dashed] (s2) -- (s3); \draw[ds link] (s3) -- (4.8,0);
+  \fill (0,0) circle (1.5pt); \fill (4.8,0) circle (1.5pt);
+  % parallel
+  \node[anchor=east] at (6.4,0) {(b)};
+  \node[blk] (pa) at (8.2,0.8) {$C_1$}; \node[blk] (pb) at (8.2,0) {$C_2$}; \node[blk] (pc) at (8.2,-0.8) {$C_k$};
+  \draw[ds link] (6.7,0) -- (7.2,0); \draw[ds link] (7.2,0.8) -- (7.2,-0.8);
+  \draw[ds link] (7.2,0.8) -- (pa); \draw[ds link] (7.2,0) -- (pb); \draw[ds link] (7.2,-0.8) -- (pc);
+  \draw[ds link] (pa) -- (9.2,0.8); \draw[ds link] (pb) -- (9.2,0); \draw[ds link] (pc) -- (9.2,-0.8);
+  \draw[ds link] (9.2,0.8) -- (9.2,-0.8); \draw[ds link] (9.2,0) -- (9.7,0);
+  \fill (6.7,0) circle (1.5pt); \fill (9.7,0) circle (1.5pt);
+  \node[font=\footnotesize] at (8.2,-1.35) {works if at least one works};
+  \node[font=\footnotesize] at (2.4,-1.35) {works if all work};
+\end{tikzpicture}
+\caption{Reliability block diagrams: (a) serial interconnection of $k$ components, (b) parallel interconnection. The $M$-out-of-$N$ system (\cref{def:ch30-mofn}) needs at least $M$ of $N$ identical parallel blocks.}\label{fig:ch30-rbd}
+\end{figure}
+
+\subsection{Serial interconnection}
+
+\begin{definition}{Serial system}{ch30-serial}
+$K$ entities are \term{serially interconnected} when the functioning of the system depends on the correct functioning of \emph{all} the $K$ entities. With independent entities of reliability $R_i(t)$ and availability $A_i$:
+\[
+R(t)=\prod_{i=1}^KR_i(t),\qquad A=\prod_{i=1}^KA_i .
+\]
+\end{definition}
+
+The derivation is the product rule: ``the probability of an event expressed as the intersection of independent events is the product of their probabilities''. The system works iff $C_1$ works and $C_2$ works and $\dots$. Consequences: the system is \emph{less} reliable/available than its weakest component, since each factor is at most $1$. For exponential components $R(t)=\prod e^{-\lambda_it}=e^{-(\sum\lambda_i)t}$: the system is again exponential with failure rate $\lambda_s=\sum_i\lambda_i$ and $\mathrm{MTTF}_s=1/\sum_i\lambda_i$: \emph{failure rates add up}.
+
+\subsection{Parallel interconnection}
+
+\begin{definition}{Parallel system}{ch30-parallel}
+$K$ entities are interconnected \term{in parallel} when the functioning of the system is guaranteed even if just a single entity works. The system fails only if \emph{all} $K$ entities fail:
+\[
+R(t)=1-\prod_{i=1}^K\big(1-R_i(t)\big),\qquad A=1-\prod_{i=1}^K\big(1-A_i\big).
+\]
+\end{definition}
+
+The derivation is the product of the failure probabilities $1-R_i$, $1-A_i$ (independence) and the complement. For $K$ identical components of availability $a$: $A=1-(1-a)^K$; each added replica multiplies the unavailability by $(1-a)$.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Serial} & \textbf{Parallel} & \textbf{$M$-out-of-$N$}\\\midrule
+System works if & all $K$ work & at least $1$ works & at least $M$ of $N$ work\\
+Availability (identical $a$) & $a^K$ & $1-(1-a)^K$ & $\sum_{i=0}^{N-M}\binom Ni a^{N-i}(1-a)^i$\\
+Compared to one component & worse & better & between serial ($M=N$) and parallel ($M=1$)\\
+Exponential failure rates & $\lambda_s=\sum\lambda_i$ & not exponential & not exponential\\
+Typical use & chain of required services (web, application, database) & replicated service & quorum systems, majority voting\\\bottomrule
+\end{tabularx}
+\caption{Serial, parallel and $M$-out-of-$N$ compared. Serial is parallel's dual: serial multiplies availabilities, parallel multiplies unavailabilities.}\label{tab:ch30-comparison}
+\end{table}
+
+\subsection{Hybrid $M$-out-of-$N$}
+
+\begin{definition}{$M$-out-of-$N$ system}{ch30-mofn}
+An \term{$M$-out-of-$N$} system of $N$ identical, independent entities works as long as there are at least $M$ correct entities, i.e.\ at most $K=N-M$ entities fail. With $R_c(t)$ and $A_c$ the reliability and availability of one entity:
+\[
+R(t)=\sum_{i=0}^{K}\binom Ni R_c(t)^{N-i}\big(1-R_c(t)\big)^i,\qquad
+A=\sum_{i=0}^{K}\binom Ni A_c^{N-i}(1-A_c)^i,\qquad\binom Ni=\frac{N!}{i!\,(N-i)!}.
+\]
+\end{definition}
+
+\begin{proof}[Derivation]
+The number of working entities at a given time is a binomial random variable: each of the $N$ entities is up with probability $A_c$ independently. The probability that exactly $N-i$ are up and $i$ are down is $\binom Ni A_c^{N-i}(1-A_c)^i$ (choose which $i$ are down). The system works iff at most $K$ are down, i.e.\ $i=0,\dots,K$; the events are disjoint, so their probabilities add. The same holds for $R(t)$ with $R_c(t)$. In particular: all $N$ correct has probability $R_c^N$; exactly $N-1$ correct has $N R_c^{N-1}(1-R_c)$; $N-2$ correct has $\binom N2R_c^{N-2}(1-R_c)^2$; and so on.
+\end{proof}
+
+Special cases: $M=N$ ($K=0$) gives the serial formula $A_c^N$; $M=1$ ($K=N-1$) gives the parallel formula $1-(1-A_c)^N$ (the sum of all terms is $1$ and the missing term is $(1-A_c)^N$).
+
+\begin{example}{2-out-of-3}{ch30-tmr}
+Three identical servers with $A_c=0.9$ and the service needs at least two: $A=\binom30 0.9^3+\binom31 0.9^2\times0.1=0.729+0.243=0.972$. Compare: one server $0.9$; three in parallel $1-0.1^3=0.999$; three in series $0.729$. A \emph{majority} system $3$-out-of-$5$ with the same $A_c$ has $A=0.9^5+5\times0.9^4\times0.1+10\times0.9^3\times0.01=0.59049+0.32805+0.0729=0.99144$.
+\end{example}
+
+\begin{remark}[Beyond the course: triple modular redundancy]
+A 2-out-of-3 system of exponential components has $R(t)=3R_c^2-2R_c^3$, with $R_c=e^{-\lambda t}$. This is greater than $R_c$ iff $\tfrac12<R_c<1$, i.e.\ iff $t<\ln2/\lambda$: for long missions the single component is better. Its MTTF is $\int_0^\infty(3e^{-2\lambda t}-2e^{-3\lambda t})\,\mathrm dt=\frac3{2\lambda}-\frac2{3\lambda}=\frac5{6\lambda}$, \emph{lower} than the $1/\lambda$ of one component, although $R(t)$ is higher for short missions. Redundancy that needs a \emph{majority} must be repaired in time to be useful.
+\end{remark}
+
+\subsection{Evaluation example: which solution is more available?}
+
+Four services $S_1,\dots,S_4$ must all work (serial), each with availability $A_i=0.9$. Three designs (\cref{fig:ch30-designs}):
+\begin{itemize}
+  \item $s$: the plain chain: $A_s=0.9^4=0.6561$;
+  \item $d_1$: \emph{two parallel chains}, each $S_1S_2S_3S_4$ (replicate the whole system): $A_{d_1}=1-(1-0.9^4)^2=1-0.3439^2=0.8817$;
+  \item $d_2$: a chain of four stages, each stage a \emph{parallel pair} (replicate each component): each stage has $A=1-(1-0.9)^2=0.99$, so $A_{d_2}=0.99^4=0.9606$.
+\end{itemize}
+Same hardware (eight components) for $d_1$ and $d_2$, yet $d_2$ is far better: redundancy at the \emph{component} level is more effective than at the \emph{system} level, because a failure in $S_1$ of chain~1 and in $S_2$ of chain~2 kills $d_1$ but is tolerated by $d_2$.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[every node/.style={font=\footnotesize}, blk/.style={draw,thick,minimum width=0.6cm,minimum height=0.5cm,inner sep=1pt}]
+  % d1
+  \node at (-0.7,0.9) {$d_1$};
+  \foreach \r/\y in {u/0, v/1.2}{
+    \foreach \x/\n in {0.8/1,1.7/2,2.6/3,3.5/4}{\node[blk] (a\n\r) at (\x,\y) {$S_\n$};}
+    \draw[ds link] (0.2,\y) -- (a1\r) -- (a2\r) -- (a3\r) -- (a4\r) -- (4.1,\y);}
+  \draw[ds link] (0.2,0) -- (0.2,1.2); \draw[ds link] (4.1,0) -- (4.1,1.2);
+  \draw[ds link] (-0.1,0.6) -- (0.2,0.6); \draw[ds link] (4.1,0.6) -- (4.4,0.6);
+  % d2
+  \node at (5.6,0.9) {$d_2$};
+  \foreach \x/\n in {6.4/1,7.6/2,8.8/3,10.0/4}{
+    \node[blk] at (\x,0) {$S_\n$}; \node[blk] at (\x,1.2) {$S_\n$};
+    \draw[ds link] (\x-0.5,0) -- (\x-0.3,0); \draw[ds link] (\x+0.3,0) -- (\x+0.5,0);
+    \draw[ds link] (\x-0.5,1.2) -- (\x-0.3,1.2); \draw[ds link] (\x+0.3,1.2) -- (\x+0.5,1.2);
+    \draw[ds link] (\x-0.5,0) -- (\x-0.5,1.2); \draw[ds link] (\x+0.5,0) -- (\x+0.5,1.2);
+  }
+  \foreach \x in {6.9,8.1,9.3}{\draw[ds link] (\x,0.6) -- (\x+0.2,0.6);}
+  \draw[ds link] (5.9,0.6) -- (5.9,0.6); \draw[ds link] (10.5,0.6) -- (10.7,0.6); \draw[ds link] (5.9,0.6) -- (5.9,0.6);
+\end{tikzpicture}
+\caption{Two redundant designs with eight components: $d_1$ replicates the whole chain, $d_2$ replicates each component. With $A_i=0.9$: $A_{d_1}=0.8817$, $A_{d_2}=0.9606$ (the plain chain has $0.6561$).}\label{fig:ch30-designs}
+\end{figure}
+
+\begin{pitfall}
+All the formulas assume \emph{independent} failures and repairs. A shared power supply, a common software bug (identical clones) or a single network switch is a \emph{common-cause} failure that makes the parallel formula far too optimistic. This is the quantitative reason why replicas must be diverse (\cref{sec:ch30-why}) and placed in different failure domains. Another frequent slip: using $A=1-\prod(1-A_i)$ for components that are all \emph{required} (serial) or $\prod A_i$ for components of which one suffices.
+\end{pitfall}
+
+\begin{keyidea}
+Serial multiplies \emph{availabilities}; parallel multiplies \emph{unavailabilities}; $M$-out-of-$N$ sums a binomial tail. To increase availability: shorten each stage's weakest link first, and replicate at the finest granularity that failures allow.
+\end{keyidea}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\linewidth, height=5.4cm, xmin=1, xmax=6, ymin=0.85, ymax=1.0005, xlabel={number $N$ of replicas}, ylabel={availability}, xtick={1,2,3,4,5,6}, legend pos=south east, grid=major, grid style={dashed,gray!40}]
+\addplot[thick, mark=*] coordinates {(1,0.9) (2,0.99) (3,0.999) (4,0.9999) (5,0.99999) (6,0.999999)};
+\addplot[thick, dashed, mark=square*] coordinates {(2,0.81) (3,0.972) (4,0.9477) (5,0.99144) (6,0.98415)};
+\legend{1-out-of-$N$ (parallel), majority $\lceil (N+1)/2\rceil$-out-of-$N$}
+\end{axis}
+\end{tikzpicture}
+\caption{Availability of $N$ replicas of availability $0.9$: needing only one (parallel) or a majority. Odd $N$ is more economical for a majority: $N=4$ ($M=3$) is less available than $N=3$ ($M=2$).}\label{fig:ch30-replicas}
+\end{figure}
+
+\subsection{Standard techniques to increase a component's availability}
+
+Replacing a component by a redundant group needs a policy for the spare:
+\begin{itemize}
+  \item \term{Hot standby}: a working replica, ready to take part in the system immediately (it is running and kept up to date). Failover is fast; the cost is the resources of the spare, which is always running (and may itself fail).
+  \item \term{Cold standby}: a replica that can be started and, \emph{after a period of time}, is ready to be part of the system. It saves resources and wear, but the failover time lengthens each outage.
+\end{itemize}
+Parallel formulas fit \emph{hot} standby with instantaneous, perfect failover. The failover time is part of the outage in the other cases.
+
+\begin{remark}[Beyond the course: a simple cold-standby estimate]
+Suppose a primary with $\mathrm{MTTF}=1000$ h is backed by a cold spare that needs $5$ minutes to start, and that the spare does not fail in the meantime. Each primary failure causes about $5$ minutes of downtime, so $A\approx1000\,\mathrm h/(1000\,\mathrm h+5/60\,\mathrm h)=0.999917$, about $44$ minutes of downtime per year; a hot standby with a $1$ s failover would reduce this to about $0.2$ minutes (rough estimates).
+\end{remark}
+
+Whatever the technique, redundancy only protects if the failed unit is \emph{repaired or replaced} before the next failure: replacement should enter service in less than the mean time between failures (see \cref{sec:ch30-chaos}).
+
+\begin{examtip}
+Availability computations are the most frequent numeric exam item. Method: (1) convert all rates and repair times to the \emph{same unit} and compute each component's $a_i=\mu_i/(\lambda_i+\mu_i)=1/(1+\lambda_i\mathrm{MTTR}_i)$; (2) reduce parallel/$M$-out-of-$N$ groups to a single equivalent availability; (3) multiply the serial stages; (4) compare with the target; (5) convert to minutes of downtime per year if asked. Write the RBD first.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Performability}\label{sec:ch30-perfability}
+
+\emph{What if the system is not simply up or down, but works at reduced performance after some faults?}
+
+\begin{definition}{Performability}{ch30-performability}
+\term{Performability} is an aggregated measure of availability and performance. To compute it: (1) identify the \emph{states} in which the system can be found with respect to possible faults; (2) compute the \emph{probability} of being in each state; (3) compute the \emph{performance metric} (the reward) in each state; (4) \emph{aggregate}: $\text{performability}=\sum_{s}\Pr[s]\cdot\mathrm{perf}(s)$.
+\end{definition}
+
+If the performance in a state is $1$ when the service is available and $0$ otherwise, performability reduces to availability. With graded performance (throughput, response time) it also captures \emph{degraded} states. For $n$ binary components there are $2^n$ states; if the components are independent, the probability of a state is the product of the component probabilities (each factor $a_i$ if the component is up, $1-a_i$ if down). The states are connected by transitions for failures and repairs (every component can fail or be repaired); in steady state with independent components the state probabilities are products, as used below.
+
+\subsection{Worked example: components $A$, $B$, $C$}
+
+A service is provided by three types of components (say database, web server, application) $A$, $B$, $C$. At least one instance of each type must be available. One instance is deployed for $A$ and for $C$, two instances for $B$. Failures and recoveries are independent. The failure rates are $0.2$, $0.5$ and $0.3$ failures per \emph{day}; the average repair times are $2$ h, $3$ h and $1.5$ h. \emph{Is the service available at least $98\,\%$ of the time? If not, is the target met by adding an instance of one of the components?}
+
+\paragraph{Step 1: component availabilities.} Convert to a common unit (per day, so $\mu=24/\mathrm{MTTR}_{\mathrm h}$): $\mu_A=12$, $\mu_B=8$, $\mu_C=16$ per day. Then $a=\mu/(\lambda+\mu)$:
+\[
+a_A=\frac{12}{12.2}=0.983607,\quad a_B=\frac{8}{8.5}=0.941176,\quad a_C=\frac{16}{16.3}=0.981595 .
+\]
+(Equivalently $\mathrm{MTTF}_A=1/0.2=5$ days $=120$ h and $a_A=120/(120+2)$.)
+
+\paragraph{Step 2: the $B$ group.} Two instances in parallel: $a_{B}^{\mathrm{sys}}=1-(1-0.941176)^2=1-0.058824^2=0.996540$.
+
+\paragraph{Step 3: serial composition.}
+\[
+A_{\mathrm{service}}=a_A\cdot a_B^{\mathrm{sys}}\cdot a_C=0.983607\times0.996540\times0.981595=0.96216\ (96.22\,\%).
+\]
+The target of $98\,\%$ is \emph{not} met: about $0.0378\times525\,600\approx19\,900$ minutes ($\approx331$ h) of downtime per year.
+
+\paragraph{Step 4: one more instance.}
+
+\begin{table}[ht]\centering\small
+\begin{tabular}{@{}l c c r@{}}
+\toprule
+\textbf{Configuration} ($A$,$B$,$C$ instances) & \textbf{Service availability} & \textbf{Meets $98\,\%$?} & \textbf{Downtime (h/year)}\\\midrule
+$(1,2,1)$ baseline & $0.96216$ & no & $331$\\
+$(2,2,1)$ add an $A$ & $0.97794$ & no & $193$\\
+$(1,3,1)$ add a $B$ & $0.96531$ & no & $304$\\
+$(1,2,2)$ add a $C$ & $0.97987$ & no (just below) & $176$\\
+$(2,2,2)$ add an $A$ and a $C$ & $0.99593$ & yes & $36$\\\bottomrule
+\end{tabular}
+\caption{The effect of an extra instance on the service of the example (target $98\,\%$). The best single addition, a second $C$ ($0.979871$), misses the target by $0.00013$; adding both a second $A$ and a second $C$ meets it.}\label{tab:ch30-abc}
+\end{table}
+
+For instance with a second $A$: $a_A^{\mathrm{sys}}=1-0.016393^2=0.999731$, so $A=0.999731\times0.996540\times0.981595=0.97794$. With a second $C$: $a_C^{\mathrm{sys}}=1-0.018405^2=0.999661$ and $A=0.983607\times0.996540\times0.999661=0.97987<0.98$. A third $B$ is useless (the $B$ group is already at $0.99654$, the \emph{bottleneck} are the single instances of $A$ and $C$ with availabilities $0.9836$ and $0.9816$). \emph{Answer: no single additional instance reaches $98\,\%$; the target needs two additional instances (e.g.\ one $A$ and one $C$).}
+
+\begin{intuition}
+In a serial chain the availability is dominated by the least available stage. Replicating the already highly available stage ($B$) is wasted money; the benefit of a replica is largest where the unavailability is largest: the weakest stages $A$ and $C$ (unavailabilities $1.64\,\%$ and $1.84\,\%$).
+\end{intuition}
+
+\subsection{Performability by state enumeration}
+
+Suppose now that the service \emph{degrades} gracefully: it works only if $A$, $C$ and at least one $B$ are up, and its capacity is $50$ requests per second per $B$ instance that is up. The states are the $2^4=16$ combinations $(A,B_1,B_2,C)$ of up (1) and down (0), with probability the product of the factors of Step~1 (\cref{tab:ch30-states}).
+
+\begin{table}[ht]\centering\footnotesize
+\begin{tabular}{@{}c r c r @{\qquad} c r c r@{}}
+\toprule
+$A\,B_1B_2\,C$ & probability & up? & capacity & $A\,B_1B_2\,C$ & probability & up? & capacity\\\midrule
+1\,1\,1\,1 & $0.855256$ & yes & 100 & 0\,1\,1\,1 & $0.014254$ & no & 0\\
+1\,1\,1\,0 & $0.016036$ & no & 0 & 0\,1\,1\,0 & $0.000267$ & no & 0\\
+1\,1\,0\,1 & $0.053453$ & yes & 50 & 0\,1\,0\,1 & $0.000891$ & no & 0\\
+1\,1\,0\,0 & $0.001002$ & no & 0 & 0\,1\,0\,0 & $0.000017$ & no & 0\\
+1\,0\,1\,1 & $0.053453$ & yes & 50 & 0\,0\,1\,1 & $0.000891$ & no & 0\\
+1\,0\,1\,0 & $0.001002$ & no & 0 & 0\,0\,1\,0 & $0.000017$ & no & 0\\
+1\,0\,0\,1 & $0.003341$ & no & 0 & 0\,0\,0\,1 & $0.000056$ & no & 0\\
+1\,0\,0\,0 & $0.000063$ & no & 0 & 0\,0\,0\,0 & $0.000001$ & no & 0\\\bottomrule
+\end{tabular}
+\caption{The $16$ states of the example with their probabilities, whether the service is up, and its capacity in requests per second. The probabilities sum to $1$.}\label{tab:ch30-states}
+\end{table}
+
+Aggregating:
+\begin{align*}
+\text{availability} &=0.855256+0.053453+0.053453+\text{(states with no service: 0)}=0.962162,\\
+\text{expected capacity} &=100\times0.855256+50\times(0.053453+0.053453)=85.526+5.345=90.87\ \text{req/s}.
+\end{align*}
+The same value follows from the factorisation $a_Aa_C\,(100\Pr[2B]+50\Pr[1B])=0.96553\times(88.581+5.536)=90.87$, with $\Pr[2B]=0.941176^2=0.885813$ and $\Pr[1B]=2\times0.941176\times0.058824=0.110727$. The nominal capacity is $100$: the expected delivered capacity is $90.87\,\%$ of it, \emph{lower than the availability} would suggest, because the degraded state $(1,1,0,1)$ and its twin are counted at half capacity.
+
+\begin{pitfall}
+Performability is not availability times nominal performance, and not the performance of the best state. Each state's reward must be weighted by the probability of \emph{that} state, including degraded ones. Another frequent error: forgetting that the state probabilities must sum to $1$ (check!).
+\end{pitfall}
+
+\begin{examtip}
+``Compute the performability'': list the states (components up/down), compute each probability from the component availabilities, assign the performance (or $1$/$0$ for availability), and sum probability $\times$ reward. For identical instances group the states by the \emph{number} of instances that are up (binomial), as done for $B$.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Chaos engineering (extra material)}\label{sec:ch30-chaos}
+
+\emph{How do large companies evaluate and prove dependability in production?}
+
+\subsection{Motivation}
+
+Solutions to distributed-system problems are designed over a set of \emph{assumptions} (the system model, \cref{ch:modelling_distributed_systems}) and their correctness relies on these assumptions. What events can invalidate an assumption? How probable are they? What happens if some are violated? The dependability of today's large services is evaluated and proved in practice by \term{chaos engineering}: Netflix, Google, Amazon, Microsoft, Dropbox, Uber and many others practise it. It follows dependability evaluation and testing, and has two prerequisites: being almost sure that the system is resilient to real-world events such as service failures and latency spikes, and having a \emph{monitoring system} that determines the current state of the system.
+
+\paragraph{Birth.} The story begins at Netflix in 2008: the move from its own data centre to the cloud required horizontally scaled components and the removal of single points of failure (the move took eight years to complete). On AWS, instances occasionally disappeared with no warning, and the streaming service suffered availability deficits due to the frequency of such events. The answer was \emph{Chaos Monkey}: a simple application that goes through a list of clusters, picks one instance at random from each and, during \emph{business hours}, turns it off without warning. Engineers could respond when resources were available, and everybody was forced to be robust to vanishing instances (the tool does not suggest the solution). After a rolling outage of elastic load balancers on 24 December 2012, the idea was extended to whole \emph{regions}: AWS would not allow Netflix to take a region offline, so the loss was simulated (\emph{Chaos Kong}). By 2015 Netflix had Chaos Monkey for the small scale (vanishing instances) and Chaos Kong for the large scale (vanishing regions).
+
+\subsection{Complex systems}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+\toprule
+\textbf{Simple systems} & \textbf{Complex systems}\\\midrule
+Linear & Nonlinear\\
+Predictable output & Unpredictable behaviour\\
+Comprehensible: one person can understand all parts, how they work and how they contribute to the output & Impossible to build a complete mental model: so many moving parts, or parts changing so quickly, that nobody can hold the model in their head\\\bottomrule
+\end{tabularx}
+\caption{Simple versus complex systems. Chaos engineering was born of necessity in a complex distributed software system.}\label{tab:ch30-complex}
+\end{table}
+
+\begin{definition}{Chaos engineering}{ch30-chaos}
+\term{Chaos engineering} is the discipline of experimenting on a distributed system in order to build confidence in the system's capability to withstand turbulent conditions in production, by facilitating experiments that uncover systemic weaknesses.
+\end{definition}
+
+\subsection{The five principles}
+
+\begin{enumerate}
+  \item \textbf{Build a hypothesis around steady-state behaviour.} Define the \emph{steady state} as a measurable output of the system that indicates normal behaviour (expected values of business metrics, e.g.\ requests served per second). The metric must relate to the impact on clients, be cheap and accurate to collect and have low latency (almost real time). \emph{Hypothesise} that the steady state continues in both the control group and the experimental group.
+  \item \textbf{Vary real-world events.} Inject variables that reflect real events: crashed servers, malfunctioning disks, severed network connections. From the distributed-system perspective almost all interesting availability experiments can be driven by affecting \emph{latency} or \emph{response type}: terminating an instance is a special case of infinite latency. Then try to \emph{disprove} the hypothesis by looking for a difference in steady state.
+  \item \textbf{Run experiments in production.} Experimenting on staging builds confidence in staging, not in the real system. The principle is controversial: regulations may preclude it and there may be technical barriers; in most cases one starts in staging and moves to production gradually, once the kinks of the tooling are worked out.
+  \item \textbf{Automate experiments to run continuously.} To cover more experiments than humans can manually, to scale out the search for vulnerabilities and to re-verify the assumptions as the unknown parts of the system change.
+  \item \textbf{Minimise the blast radius.} With tightly orchestrated, controlled experiments, the impact of a disproved hypothesis on customer traffic is minimal.
+\end{enumerate}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Testing} & \textbf{Experimentation}\\\midrule
+Knowledge & asserts a property \emph{already known} to the engineer; no new knowledge & proposes a hypothesis; creates \emph{new} knowledge\\
+Outcome & the assertion collapses to true or false & confidence grows while the hypothesis is not disproved; if disproved, something new is learnt\\
+Complex systems & opaque to this kind of analysis & suited to systems that cannot be fully modelled\\\bottomrule
+\end{tabularx}
+\caption{Experimentation, not testing.}\label{tab:ch30-exp-test}
+\end{table}
+
+\begin{example}{An experiment on a streaming service}{ch30-chaos-ex}
+\emph{Steady state}: the number of video starts per second (a business metric with low latency). \emph{Hypothesis}: starts per second stay within $5\,\%$ of normal in both the control group and the experimental group when $10\,\%$ of the instances of the recommendation service are terminated. \emph{Real-world event}: terminate instances (infinite latency). \emph{Blast radius}: only $1\,\%$ of customer traffic goes to the experimental group, with an automatic abort if the metric leaves its bounds. \emph{Automation}: the experiment runs every day. (Illustrative.)
+\end{example}
+
+\paragraph{About the blast radius.} The Chernobyl disaster (1986) is an example of an experiment with no safety measures: workers tested whether the core could still be cooled during a power loss, safety personnel were not present or coordinated, and a supposed shutdown led to power surges, explosions and fires; within a few weeks thirty-one people died. Hence: architect experiments with high \emph{granularity}, targeting the smallest possible unit of the system, keep an eye on the metrics and be ready to \emph{terminate the experiment quickly} if something goes wrong in unexpected and impactful ways.
+
+\subsection{``Hope is not a strategy''}
+
+Disaster testing proves resilience when failures are handled gracefully and exposes reliability risks in a \emph{controlled} way when they are not, allowing thorough analysis and preemptive mitigation, instead of waiting for problems to appear by circumstance, when severity and time pressure amplify missteps and force risky decisions on incomplete information. It also lets teams become familiar with uncommon \emph{combinations} of failures. Engineers are often unaware of the implicit assumptions in their systems until unforeseen circumstances challenge them; besides random failures there are purposeful events (software updates, OS patches, hardware and facility maintenance). One must be open to unexpected consequences and practise recovery; a difficult aspect is proving that the results have \emph{business value}.
+
+\paragraph{Getting to basic fault tolerance.} First keep spare capacity online. Then remove malfunctioning computers from service \emph{automatically}, and go on to \emph{automatic replacement}. Replacement instances must enter service in less than the mean time between failures (otherwise the redundancy is exhausted).
+
+\paragraph{DiRT (Google).} Disaster Recovery Testing prefers ``controlled chaos'': tests must have no service-level-objective-breaking impact on external systems or users, service levels must not fall below the standard objectives set by the owning teams, and the cost of internal disruptions and lost goodwill must be weighed against what is to be learnt. Classes of experiments of such programmes include running at service levels, running without dependencies, people outages, release and rollback, incident-management procedures, datacentre operations, capacity management, business-continuity plans, data integrity, networks, monitoring and alerting, and ``reboot everything''.
+
+\paragraph{Prioritising experiments.} All possible incidents cannot be identified, let alone covered. Prioritise classes of incidents by two questions: \emph{how often} does it happen, and \emph{how likely are we to handle it gracefully}? Some events can be accepted as total loss; others must never take the service down: prioritise experiments against these, and any event that is imminent first. The answers must follow the business needs and the reliability goals agreed with customers; check with stakeholders that plans fall within acceptable margins.
+
+\subsection{Security chaos engineering}
+
+\term{Security chaos engineering} (SCE) allows teams to discover system weaknesses proactively and safely, before they disrupt business. There is no single root cause of failure; most malware and attackers exploit the \emph{low-hanging fruit}: weak or default passwords, outdated software, unencrypted data, weak security measures, and above all humans' lack of understanding of how the complex system actually works. Security incidents are poor detection signals: when one is triggered it is already too late. SCE introduces \emph{observability} plus rigorous \emph{experimentation}: security events are injected continuously into the system, which feeds back understanding of how it functions and lets teams find unknown vulnerabilities before they become crises. It addresses gaps of Red and Purple Team exercises (collaboration of offensive and defensive tactics), which remain valuable, by using simple, isolated, controlled experiments instead of complex attack chains involving hundreds or thousands of changes.
+
+\term{ChaoSlingr} is an SCE tool, originally designed for AWS, that proactively introduces known security failure conditions through a series of experiments to determine how effectively security is implemented. It was developed to uncover and address significant weaknesses before they affected customers in production; most organisations using it have forked it and built their own experiments with its framework as a guide.
+
+\paragraph{Final comments.} The advanced principles are meant to guide and inspire, not to dictate. Chaos engineering is also applied in companies that are not digital natives (finance, manufacturing, healthcare); it serves as an instrument to discover real system behaviour and the real dependency graph. It does nothing that would not happen in real life.
+
+\begin{examtip}
+Chaos engineering questions ask for the five principles in order with a one-line justification each, the difference between experimentation and testing, and the meaning of blast radius. Anchor the answer on an example (Chaos Monkey: random instance, business hours; Chaos Kong: region). Chaos engineering studies the \emph{real} system by experiment, complementing the analytic models of the earlier sections; models need assumptions (independence, constant failure rate) that experiments can test. Key references: \cite{basiri2016chaos,rosenthal2017chaos}; the taxonomy of dependability: \cite{avizienis2004basic}.
+\end{examtip}
+
+\begin{remark}
+The summary table of thresholds and formulas of this chapter is collected in \cref{tab:ch30-formulas}.
+\end{remark}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y l@{}}
+\toprule
+\textbf{Quantity} & \textbf{Formula} & \textbf{Unit}\\\midrule
+Failure rate & $\lambda=\#\text{failures}/\text{total operating time}$ & per hour\\
+Reliability & $R(t)=1-Q(t)=\exp[-\int_0^t\lambda]$; constant $\lambda$: $e^{-\lambda t}$ & --\\
+MTTF & $\int_0^\infty R(t)\,\mathrm dt$; constant $\lambda$: $1/\lambda$ & hours\\
+Repair rate & $\mu=1/\mathrm{MTTR}$ & per hour\\
+Steady-state availability & $A=\mu/(\lambda+\mu)=\mathrm{MTTF}/(\mathrm{MTTF}+\mathrm{MTTR})=1/(1+\lambda\,\mathrm{MTTR})$ & --\\
+Downtime per year & $525\,600\,(1-A)$ & minutes\\
+Serial & $R=\prod R_i$, $A=\prod A_i$; exponential: $\lambda_s=\sum\lambda_i$ & --\\
+Parallel & $R=1-\prod(1-R_i)$, $A=1-\prod(1-A_i)$ & --\\
+$M$-out-of-$N$ ($K=N-M$) & $A=\sum_{i=0}^{K}\binom Ni A_c^{N-i}(1-A_c)^i$ & --\\
+Performability & $\sum_s\Pr[s]\,\mathrm{perf}(s)$ & unit of perf.\\\bottomrule
+\end{tabularx}
+\caption{Formula sheet of the chapter. All rates and times must use the same time unit.}\label{tab:ch30-formulas}
+\end{table}
+
+The previous chapters of this part built the performance and simulation models and this one the dependability models; the evaluation of real distributed protocols (\cref{ch:consensus}, \cref{ch:replication}) combines both: analytical availability figures for the replica groups, and simulation or experiments for latency and behaviour under failures.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Quantitative evaluation is \emph{fault forecasting}; at scale failures are certain, downtime is costly, and redundancy (hardware, software, information, time) is the means; redundancy needs \emph{diversity} against common faults and attacks.
+  \item $\lambda=$ failures/total operating time; $Q(t)$ failure function, $R(t)=1-Q(t)=\exp[-\int\lambda]$; for constant $\lambda$, $R(t)=e^{-\lambda t}$ and $\mathrm{MTTF}=1/\lambda$ ($R(\mathrm{MTTF})=0.368$). Hardware follows the bathtub curve; software has spikes at upgrades.
+  \item Repairable systems: $A=\mathrm{MTTF}/(\mathrm{MTTF}+\mathrm{MTTR})=\mu/(\lambda+\mu)$ from the two-state Markov model (eigenvalue-$1$ eigenvector); availability is not reliability; availability classes = nines ($525\,600\,(1-A)$ min/year).
+  \item Serial: multiply availabilities (rates add); parallel: multiply unavailabilities; $M$-out-of-$N$: binomial tail $\sum_{i\le N-M}\binom Ni A^{N-i}(1-A)^i$; replicate at component level; independence is assumed.
+  \item Hot standby is ready at once; cold standby needs start-up time, lengthening outages.
+  \item Performability = $\sum_s\Pr[s]\cdot\mathrm{perf}(s)$ over fault states; the $A,B,C$ example gives $96.22\,\%$ (target $98\,\%$ missed even with one extra instance; two are needed).
+  \item Chaos engineering: hypothesis on steady state, real-world events, production, automation, minimal blast radius; experimentation rather than testing; security chaos engineering injects security failures (ChaoSlingr).
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Distinguish reliability from availability, formally and with an example.
+  \item Define the failure rate and compute it for the replica example; why must survivors be counted in the operating time?
+  \item Describe the three phases of the bathtub curve and the software failure-rate profile.
+  \item Define $Q(t)$ and $R(t)$ and state their properties.
+  \item Derive $R(t)=e^{-\lambda t}$ from a constant failure rate. What is the MTTF and what is $R(\mathrm{MTTF})$?
+  \item Define MTTF, MTBF and MTTR. How are they related to $\lambda$ and $\mu$?
+  \item Derive the steady-state availability from the two-state model.
+  \item What is the availability of a system in class $4$ of the SLA table, and how many minutes of downtime per year does it allow?
+  \item State the availability formulas of a serial and a parallel system and justify them.
+  \item State the $M$-out-of-$N$ formula and its special cases $M=N$ and $M=1$.
+  \item Why is replicating each component better than replicating the whole chain?
+  \item Redundancy versus diversity: what does each improve?
+  \item Hot versus cold standby: advantages and drawbacks.
+  \item What is performability and how is it computed?
+  \item Which assumption underlies all combinatorial models, and when does it fail?
+  \item List the five principles of chaos engineering and explain ``experimentation, not testing''.
+  \item What is the blast radius and how is it minimised? What is security chaos engineering?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item A component with constant failure rate and $\mathrm{MTTF}=1000$ h is certain to work for $1000$ h. \hfill\emph{(T/F)}
+  \item A system with availability $0.999$ always has a high reliability over an interval of one day. \hfill\emph{(T/F)}
+  \item Shortening the MTTR while keeping the MTTF improves availability but not reliability. \hfill\emph{(T/F)}
+  \item The availability of a serial system is never greater than the availability of its least available component. \hfill\emph{(T/F)}
+  \item Two parallel replicas of availability $0.9$ have availability $0.81$. \hfill\emph{(T/F)}
+  \item Two replicas of the whole chain ($d_1$) are at least as available as replicating each component ($d_2$), for the same number of components. \hfill\emph{(T/F)}
+  \item A $2$-out-of-$3$ system of components of availability $0.9$ has availability $0.972$. \hfill\emph{(T/F)}
+  \item Exact clones improve availability against crashes but not security against a vulnerability exploited by an attacker. \hfill\emph{(T/F)}
+  \item The failure rate of hardware is decreasing in the useful-life phase. \hfill\emph{(T/F)}
+  \item In the $A,B,C$ example, adding a third instance of $B$ is the best way to improve the service. \hfill\emph{(T/F)}
+  \item Chaos engineering forbids running experiments in a staging environment. \hfill\emph{(T/F)}
+  \item Terminating an instance is a special case of infinite latency in an availability experiment. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Failure rate from failure data}{ch30-ex-rate}
+\exmeta{1}{Exercise seed: 20-replica example with new numbers}
+Twenty-five independent replicas of a component operate for $2000$ hours. Five of them fail, at hours $300,\,750,\,1100,\,1500,\,1800$. Compute the failure rate, the MTTF assuming constant failure rate, the reliability at $1000$ h and at $2000$ h, and compare the latter with the observed fraction of survivors.
+\end{exercise}
+
+\begin{exercise}{Series of parallel pairs or parallel of series?}{ch30-ex-design}
+\exmeta{2}{Exercise seed: series of parallel pairs vs parallel of series}
+A service consists of three stages in series, each stage with availability $0.95$. With six components in total, compare (a) a series of three parallel pairs and (b) two parallel chains of three components. Which is more available? Explain without numbers why.
+\end{exercise}
+
+\begin{exercise}{$k$-out-of-$n$}{ch30-ex-kofn}
+\exmeta{2}{Exercise seed: $k$-out-of-$n$ numeric}
+A replicated store of $5$ nodes, each with availability $0.9$ independently, needs at least $3$ available nodes. (a) Compute its availability. (b) Compare with $3$ nodes needing $2$, with $5$ nodes needing one, and with $5$ nodes needing all. (c) With which node availability would the $3$-out-of-$5$ system reach $99.99\,\%$?\ (give the answer by testing $0.95$ and $0.98$).
+\end{exercise}
+
+\begin{exercise}{Performability with three component types}{ch30-ex-perf}
+\exmeta{3}{Exercise seed: performability with 3 component types}
+A service needs one instance of each of $W$, $X$, $Y$. $W$: one instance, failure rate $0.1$/day, repair $4$ h. $X$: two instances, $0.4$/day, repair $6$ h. $Y$: one instance, $0.05$/day, repair $12$ h. Independence of failures and repairs. (a) Compute the service availability. (b) Is the $97\,\%$ target met? If not, which single added instance meets it? (c) Each instance of $X$ gives $40$ req/s when the service is up (and $W,Y$ up); compute the expected capacity of the original design.
+\end{exercise}
+
+\begin{exercise}{Nines from MTTF and MTTR}{ch30-ex-nines}
+\exmeta{1}{Exercise seed: nines from MTTF/MTTR}
+A service has $\mathrm{MTTF}=2000$ h and $\mathrm{MTTR}=3$ h. Compute availability, yearly downtime and availability class. What MTTR is needed for class $4$ and for class $5$ with the same MTTF?
+\end{exercise}
+
+\begin{exercise}{Failure rate varying in time}{ch30-ex-weibull}
+\exmeta{3}{Proof / numeric}
+A component has a linearly increasing failure rate $\lambda(t)=c\,t$ with $c=10^{-6}\ \mathrm{h}^{-2}$. (a) Derive $R(t)$. (b) Compute $R(1000\,\mathrm h)$. (c) Compute the MTTF (use $\int_0^\infty e^{-ct^2/2}\mathrm dt=\sqrt{\pi/(2c)}$). Which phase of the bathtub does this model?
+\end{exercise}
+
+\begin{exercise}{Serial exponential components and triple modular redundancy}{ch30-ex-tmr}
+\exmeta{3}{Proof}
+(a) Prove that a serial system of $K$ components with constant failure rates $\lambda_i$ has constant failure rate $\sum\lambda_i$. Compute the MTTF of three components with MTTF $1000$, $2000$, $4000$ h. (b) For a 2-out-of-3 system of identical exponential components, prove that its reliability exceeds that of one component exactly when $t<\ln2/\lambda$.
+\end{exercise}
+
+\begin{exercise}{Designing a chaos experiment}{ch30-ex-chaos}
+\exmeta{2}{Design}
+A web shop uses a replicated order database. Design a chaos-engineering experiment, naming the five principles, and say what \emph{blast radius} controls you would use. Why is it not a test?
+\end{exercise}
+
+\begin{exercise}{Diagnosing a design}{ch30-ex-diag}
+\exmeta{2}{Design/justify}
+A team claims: ``three identical clones of our service on the same rack, each $99\,\%$ available, give $1-0.01^3=99.9999\,\%$''. List the assumptions that make this number wrong and propose corrections.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Reliability $R(t)$: probability of no failure throughout $[t_0,t]$ (continuity); availability $A(t)$: probability of being up at the instant $t$ (readiness). A server with frequent very short outages is available but not reliable.
+  \item $\lambda=$ number of failures / total operating time $=6/17\,980=3.34\times10^{-4}$/h. Survivors have also been operating (a failure-free replica still contributes its time); omitting them overestimates $\lambda$.
+  \item Early-life (decreasing), useful life (constant), wear-out (increasing). Software: decreasing during test/debug, jumps at each upgrade then decreases, flat at obsolescence.
+  \item $Q(t)$ is the cdf of the time to first failure: $Q(0)=0$, non-decreasing, $\to1$; $R=1-Q$: $R(0)=1$, non-increasing, $\to0$.
+  \item From $\lambda=-R'/R$ with constant $\lambda$: $R=e^{-\lambda t}$; $\mathrm{MTTF}=\int R=1/\lambda$; $R(\mathrm{MTTF})=e^{-1}=0.368$.
+  \item MTTF: mean time before a failure (up time), $1/\lambda$; MTBF (in the availability formula): mean time between faults, i.e.\ the up time (strictly MTTF$+$MTTR); MTTR: mean repair time, $1/\mu$.
+  \item Balance $\lambda\pi_U=\mu\pi_D$ and $\pi_U+\pi_D=1$ give $\pi_U=\mu/(\lambda+\mu)=\mathrm{MTTF}/(\mathrm{MTTF}+\mathrm{MTTR})$ (\cref{thm:ch30-A}).
+  \item $99.99\,\%$; $52.56$ min/year (about $52.6$).
+  \item Serial: $\prod A_i$ (all must work, independent); parallel: $1-\prod(1-A_i)$ (fails only if all fail).
+  \item $A=\sum_{i=0}^{N-M}\binom Ni A_c^{N-i}(1-A_c)^i$; $M=N$ gives $A_c^N$ (serial), $M=1$ gives $1-(1-A_c)^N$ (parallel).
+  \item A failure in one chain and a different failure in the other chain kill the whole-chain replication but are tolerated stage by stage (\cref{fig:ch30-designs}); per stage unavailability is squared.
+  \item Redundancy improves dependability against random independent faults (availability, reliability); diversity (hardware, software, network) is needed against common faults and attackers: clones share the same vulnerabilities.
+  \item Hot: running, takes over immediately, costs resources; cold: started on demand, saves resources, but start-up time lengthens each outage.
+  \item An aggregate of availability and performance: enumerate fault states, probability of each, performance in each, weighted sum.
+  \item Independence of failures and repairs; it fails with common-cause failures (shared power, same bug, same rack).
+  \item Hypothesise a steady state; vary real-world events; run in production; automate continuously; minimise blast radius. Tests assert known properties and give no new knowledge, experiments test hypotheses and expand knowledge.
+  \item The set of users/traffic/units affected by an experiment; minimise by targeting the smallest unit, small traffic fractions, monitoring and fast abort. SCE injects security failure conditions continuously (observability plus experiments), e.g.\ ChaoSlingr.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} With constant $\lambda$ the MTTF is a mean: $R(\mathrm{MTTF})=e^{-1}=0.368$, so $63\,\%$ of components fail earlier.
+  \item \textbf{False.} Availability concerns readiness at an instant; frequent short outages give high $A$ but low $R$ over a day (e.g.\ $A=0.999$ with MTTF $=1$ s).
+  \item \textbf{True.} $A=\mathrm{MTTF}/(\mathrm{MTTF}+\mathrm{MTTR})$ increases as MTTR decreases, while $R(t)$ depends only on the failure rate.
+  \item \textbf{True.} $\prod A_i\le A_{\min}$ since every other factor is $\le1$.
+  \item \textbf{False.} Parallel is $1-(1-0.9)^2=0.99$; $0.81=0.9^2$ is the serial figure.
+  \item \textbf{False.} Stage-wise replication $d_2$ is at least as good (for four stages of $0.9$: $0.9606$ versus $0.8817$): $\prod_i(1-(1-a_i)^2)\ge1-(1-\prod a_i)^2$.
+  \item \textbf{True.} $0.9^3+3\times0.9^2\times0.1=0.729+0.243=0.972$.
+  \item \textbf{True.} Clones fail together under a shared vulnerability; diversity is required.
+  \item \textbf{False.} In the useful life it is (approximately) constant; it is decreasing in the early-life phase.
+  \item \textbf{False.} $B$ is already at $0.9965$; $A$ and $C$ are the bottlenecks ($0.96531$ with a third $B$ versus $0.97987$ with a second $C$).
+  \item \textbf{False.} Production is the target (staging only builds confidence in staging), but in most situations one starts experimenting in staging and moves to production gradually once the tooling is mature.
+  \item \textbf{True.} Terminating an instance is a special case of infinite latency, so availability experiments can be built by varying latency and response types.
+\end{enumerate}
+
+\begin{solution}{exe:ch30-ex-rate}
+Operating time: $300+750+1100+1500+1800=5450$ h for the failed, plus $20\times2000=40\,000$ h for the survivors: $45\,450$ h. $\lambda=5/45\,450=1.100\times10^{-4}$/h, $\mathrm{MTTF}=9090$ h. $R(1000)=e^{-0.11001}=0.896$; $R(2000)=e^{-0.22002}=0.8025$. Observed survivors at $2000$ h: $20/25=0.80$, in good agreement with $0.8025$ (the exponential model fits). The median lifetime is $\ln2\times9090=6301$ h.
+\end{solution}
+
+\begin{solution}{exe:ch30-ex-design}
+(a) Each stage: $1-(0.05)^2=0.9975$; three stages in series: $0.9975^3=0.99252$. (b) One chain: $0.95^3=0.857375$; two in parallel: $1-(1-0.857375)^2=1-0.142625^2=0.97966$. So (a) is more available. Reason: with six components, (a) survives any single failure and some pairs of failures (two failures in \emph{different} stages), while (b) fails as soon as each chain has lost at least one component, which can happen with just two failures in different chains. Redundancy at the component level has the finer granularity.
+\end{solution}
+
+\begin{solution}{exe:ch30-ex-kofn}
+(a) $A=\sum_{i=0}^{2}\binom5i0.9^{5-i}0.1^i=0.59049+5\times0.6561\times0.1+10\times0.729\times0.01=0.59049+0.32805+0.0729=0.99144$. (b) $2$-out-of-$3$: $0.972$; $1$-out-of-$5$: $1-0.1^5=0.99999$; $5$-out-of-$5$: $0.59049$. (c) For $a=0.95$: $0.95^5+5\times0.95^4\times0.05+10\times0.95^3\times0.0025=0.77378+0.20362+0.02143=0.99884$ (just class 3); for $a=0.98$: $0.98^5+5\times0.98^4\times0.02+10\times0.98^3\times0.0004=0.90392+0.09224+0.00376=0.99992$, i.e.\ above $99.99\,\%$. So a node availability of about $0.98$ is enough (the exact threshold lies between $0.95$ and $0.98$).
+\end{solution}
+
+\begin{solution}{exe:ch30-ex-perf}
+(a) $a=1/(1+\lambda\,\mathrm{MTTR})$ with MTTR in days: $a_W=1/(1+0.1\times\tfrac4{24})=0.983607$; $a_X=1/(1+0.4\times\tfrac6{24})=1/1.1=0.909091$; $a_Y=1/(1+0.05\times0.5)=0.975610$. The $X$ group: $1-(0.090909)^2=0.991736$. Service: $0.983607\times0.991736\times0.975610=0.95169$. (b) $95.17\,\%<97\,\%$: no. Options: a second $W$: $a_W^{sys}=1-0.016393^2=0.999731\Rightarrow0.96729$; a second $Y$: $1-0.02439^2=0.999405\Rightarrow0.97490$; a third $X$: $1-0.090909^3=0.999249\Rightarrow0.95890$. Only a second $Y$ reaches $97\,\%$ ($0.9749$). (c) $\Pr[W\wedge Y]=0.983607\times0.975610=0.959616$; the expected number of $X$ instances up is $2\times0.909091=1.81818$; expected capacity $=0.959616\times40\times1.81818=69.79$ req/s, out of a nominal $80$ ($87.2\,\%$). Check via the distribution: both $X$ up with probability $0.826446$ ($80$ req/s), exactly one $0.165289$ ($40$ req/s): $0.959616\times(66.116+6.612)=69.79$.
+\end{solution}
+
+\begin{solution}{exe:ch30-ex-nines}
+$A=2000/2003=0.998502$; downtime $525\,600\times0.001498=787$ min $\approx13.1$ h/year; it is below $99.9\,\%$ so it belongs to class $2$ ($2.82$ nines). Class $4$ ($0.9999$): $\mathrm{MTTR}\le2000\times10^{-4}/0.9999=0.2$ h $=12$ min. Class $5$ ($0.99999$): $\mathrm{MTTR}\le2000\times10^{-5}/0.99999=0.02$ h $=1.2$ min $=72$ s.
+\end{solution}
+
+\begin{solution}{exe:ch30-ex-weibull}
+(a) $R(t)=\exp[-\int_0^t cs\,\mathrm ds]=\exp(-ct^2/2)$. (b) $R(1000)=\exp(-10^{-6}\times10^6/2)=e^{-0.5}=0.6065$. (c) $\mathrm{MTTF}=\int_0^\infty e^{-ct^2/2}\mathrm dt=\sqrt{\pi/(2c)}=\sqrt{1.5708\times10^6}=1253$ h. An increasing failure rate models the wear-out phase (it is the Weibull case with shape $\beta=2$).
+\end{solution}
+
+\begin{solution}{exe:ch30-ex-tmr}
+(a) $R_s(t)=\prod_ie^{-\lambda_it}=e^{-(\sum\lambda_i)t}$, which is the exponential reliability with rate $\sum\lambda_i$ (constant, since $\lambda_s=-R_s'/R_s=\sum\lambda_i$). Rates: $10^{-3}$, $5\times10^{-4}$, $2.5\times10^{-4}$ per hour; sum $1.75\times10^{-3}$; $\mathrm{MTTF}=571.4$ h (less than the weakest component). (b) With $r=e^{-\lambda t}$: $R_{2/3}=3r^2-2r^3$. $R_{2/3}>r\iff3r-2r^2>1$ (as $r>0$) $\iff2r^2-3r+1<0\iff(2r-1)(r-1)<0\iff\tfrac12<r<1$. Since $r<1$ for $t>0$, this is $r>\tfrac12\iff t<\ln2/\lambda$.
+\end{solution}
+
+\begin{solution}{exe:ch30-ex-chaos}
+\emph{Steady state}: orders completed per minute and checkout latency, which relate directly to customers and are measurable in near real time. \emph{Hypothesis}: with one of the three database replicas stopped, orders per minute and latency stay within $5\,\%$ in both control and experimental groups. \emph{Real-world event}: kill (or add latency to) one replica, a plausible crash or network partition. \emph{Production}: after rehearsing in staging, run in production, since staging only builds confidence in staging. \emph{Automation}: schedule it daily/with each release and rotate the replica. \emph{Blast radius}: start with $1\,\%$ of traffic or a single shard, during business hours with the team present, with automatic abort if the metric leaves the bounds, and never degrade the service below the SLO. It is not a test because no assertion about a known property is checked: a hypothesis about system-wide behaviour is exposed to disproof, and a disproof (e.g.\ failover takes too long) produces new knowledge.
+\end{solution}
+
+\begin{solution}{exe:ch30-ex-diag}
+Wrong assumptions: (i) \emph{independence}: the clones share a rack (power, cooling, top-of-rack switch), the same software and configuration, so a common-cause failure takes all three down at once; the real availability is bounded by the availability of the shared elements (e.g.\ a rack with $99.9\,\%$ caps the service at about $99.9\,\%$). (ii) \emph{perfect failover}: the formula assumes that one working replica suffices and that detection and switch-over are instantaneous and never fail (a load balancer or failure detector is itself a serial component). (iii) capacity: one replica may not be able to carry the full load, so a $1$-out-of-$3$ model is optimistic; use $M$-out-of-$N$ with the needed $M$. (iv) repair independence: if the team can repair only one machine at a time, repairs are not independent. Corrections: diversify (hardware/software), place replicas in different racks/zones, include the shared components as serial blocks in the RBD, model $M$ from the load, and validate by experiments (chaos engineering).
+\end{solution}

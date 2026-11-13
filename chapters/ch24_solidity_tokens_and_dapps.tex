@@ -1,8 +1,1107 @@
 % ============================================================
 % ch24_solidity_tokens_and_dapps.tex  --  Chapter 24: Solidity, Tokens and Decentralised Applications
-% Brief : plan/chapters/24-solidity_tokens_and_dapps.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:solidity_tokens_and_dapps  sec:ch24-*  def:/prop:/thm:/ex:/exe:  fig:ch24-*
+% Brief : plan/chapters/24-solidity_tokens_and_dapps.md
 % ============================================================
 \chapter{Solidity, Tokens and Decentralised Applications}\label{ch:solidity_tokens_and_dapps}
 
-\stubchapter{plan/chapters/24-solidity_tokens_and_dapps.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Read, complete and write basic Solidity contracts: storage, functions and visibility, \code{payable}, \code{require}/\code{revert}, events, structs, mappings, \code{receive} and \code{fallback}.
+  \item Reason about gas: why \code{external} can be cheaper than \code{public}, why storage dominates the cost, why creating a contract per record is wasteful.
+  \item Explain fungible (ERC20) and non-fungible (ERC721) tokens, compare their interfaces, and implement a subcurrency compliant with ERC20.
+  \item Explain the NFT ownership model, why content is stored off-chain, address versus content addressing, and what ``cloning'' an NFT does and does not mean.
+  \item Walk through the voting and blind-auction contracts and spot the classic security pitfall (re-entrancy) together with its remedy.
+  \item Describe the Web2 $\to$ Web3 shift and the DApp stack: front-end, wallet (signer), node provider, testnet, faucet, block explorer, Remix.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:smart_contracts_and_ethereum} (accounts, transactions, the EVM, gas, smart contracts); \cref{ch:blockchain_building_blocks} (hash functions, signatures).}
+\chaptersources{Lecture on smart contracts in Solidity (Remix, storage and wallet examples, gas, subcurrency, tokens ERC20/ERC721, NFTs, voting, auction, teaser on zero-knowledge proofs in Solidity) and the lecture on Web3 (Web2 versus Web3 architecture, wallet connection, faucets, testnet explorer, serving a DApp front-end).}
+
+\Cref{ch:smart_contracts_and_ethereum} described \emph{what} a smart contract is: code stored at an address of the ledger, executed by every node of the Ethereum Virtual Machine (EVM), and paid for with gas. This chapter shows \emph{how} such code is written, tested and used. \Cref{sec:ch24-tools} introduces the tools (Solidity compiler, Remix IDE). \Cref{sec:ch24-examples} builds the language up through small examples (storage, a wallet, sending Ether) and discusses gas. \Cref{sec:ch24-tokens} defines tokens, the ERC20 standard and the testnet workflow, and \cref{sec:ch24-nft} does the same for non-fungible tokens. \Cref{sec:ch24-voting} analyses two classic contracts, a voting system and a blind auction, together with the most famous Solidity vulnerability. Finally, \cref{sec:ch24-web3} lifts the view to the whole decentralised application (DApp) and compares it with the Web2 architecture.
+
+%------------------------------------------------------------
+\section{Tools of the trade}\label{sec:ch24-tools}
+
+\emph{What is needed to write, deploy and try a contract?}
+
+\term{Solidity} is the statically typed, contract-oriented language designed for the EVM. A source file is compiled by the Solidity compiler (\code{solc}) into EVM bytecode plus an \term{ABI} (application binary interface, the machine-readable list of functions and events that wallets and front-ends use to build calls). Contracts are normally written, compiled, deployed and exercised from the browser-based \term{Remix IDE}, which offers an editor, the compiler, a \emph{Deploy \& run} panel (one button per public function, a field for the Ether value attached to the call) and several execution environments: an in-browser simulated chain (a Remix VM), an injected wallet (browser extension), or a remote provider.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Tool} & \textbf{Role in the workflow}\\\midrule
+Solidity (\code{solc}) & language and compiler; produces bytecode and ABI\\
+Remix IDE & web IDE to edit, compile, deploy and call contracts; runs a local simulated chain or talks to a wallet\\
+\code{remixd} & small daemon that lets the \emph{web} IDE read and write a folder of the local disk, so that sources can live in a Git repository and be edited with any editor\\
+OpenZeppelin Contracts & library of audited, reusable contracts (tokens, access control, security helpers)\\
+Wallet (e.g.\ browser extension) & holds the private keys and signs transactions (\cref{sec:ch24-web3})\\
+Testnet and faucet & public network with worthless coins for experiments (\cref{sec:ch24-testnet})\\\bottomrule
+\end{tabularx}
+\caption{Development tools used in the chapter.}\label{tab:ch24-tools}
+\end{table}
+
+The shared-folder mechanism is started with a single command, in which the absolute path of the folder to expose is given:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Pseudo,numbers=none]
+remixd -s <absolute-path-to-the-shared-folder> --remix-ide https://remix.ethereum.org
+\end{lstlisting}
+In Remix the workspace menu then offers \emph{Connect to Local Filesystem using Remixd}. A convenient workflow is thus: keep the contracts in a Git repository, edit and version them locally (every exercise step becomes a commit, so that a wrong step is undone with \code{git revert} or \code{git reset}), and use Remix only to compile and run.
+
+\begin{keyidea}
+Edit $\to$ compile $\to$ deploy on a simulated chain $\to$ call functions $\to$ deploy on a public testnet $\to$ (much later, after audits) mainnet. Every arrow is cheap except the last one.
+\end{keyidea}
+
+%------------------------------------------------------------
+\section{Solidity by examples}\label{sec:ch24-examples}
+
+\subsection{The storage example}
+
+\emph{What is the smallest useful contract?} A contract keeps persistent state variables in its \emph{storage} and exposes functions that read or change them.
+
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity,caption={The storage example: one state variable, one setter, one getter.},label={lst:ch24-storage}]
+// SPDX-License-Identifier: GPL-3.0
+pragma solidity >=0.4.16 <0.9.0;
+
+contract SimpleStorage {
+    uint storedData;                      // persistent state variable
+
+    function set(uint x) public {         // state-changing: needs a transaction
+        storedData = x;
+    }
+    function get() public view returns (uint) {   // read-only: free when called off-chain
+        return storedData;
+    }
+}
+\end{lstlisting}
+
+The first line is a licence identifier, the \code{pragma} restricts the compiler versions. Functions that modify the state need a transaction (they cost gas and are mined); a \code{view} function only reads and, when called from outside, does not need a transaction.
+
+The storage example is the base of a sequence of exercises, each of which introduces one language feature. The intermediate steps are (in the order of a Git history):
+\begin{enumerate}
+  \item \emph{Payment condition}: modification allowed if and only if at least $5$ wei are attached to the call. This needs the \code{payable} modifier (a function not marked \code{payable} reverts if it receives Ether), the global \code{msg.value} (the wei sent with the call) and \code{require}.
+  \item \emph{Feedback to the user}: with a plain \code{require(cond)} the caller only sees that the transaction reverted; \code{require(cond, "message")} or \code{revert("message")} (or a custom \code{error}) returns an explanation.
+  \item \emph{Structured data}: a \code{struct} groups fields, e.g.\ an address and an amount.
+  \item \emph{Collections}: a dynamic array of structs and a \code{mapping} from an address to a struct.
+\end{enumerate}
+The final result is solved in \cref{exe:storage-ex}. The following points deserve attention.
+
+\begin{itemize}
+  \item \code{msg.sender}, \code{msg.value} and \code{block.timestamp} are \emph{global variables}: caller, wei sent, and block time.
+  \item A \code{mapping(address => T)} behaves like a hash table in which \emph{every} key exists and maps to the default value (zero, \code{false}, \dots) until written; it cannot be enumerated and has no length. If the keys must be listed, an array is kept alongside.
+  \item \code{memory} data lives only for the duration of the call, \code{storage} data persists on the chain, \code{calldata} is the read-only region holding the arguments of an external call.
+\end{itemize}
+
+\subsection{The wallet example: receiving and sending Ether}
+
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity,caption={A simple wallet: anybody can pay in, only the owner can pay out or hand over ownership.},label={lst:ch24-wallet}]
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.0;
+
+contract SimpleWallet {
+    address public owner;
+
+    constructor() {
+        owner = msg.sender;                 // the deployer becomes the owner
+    }
+
+    receive() external payable {}           // plain transfers (empty calldata)
+    fallback() external payable {}          // calls with unknown function / non-empty data
+
+    function getBalance() public view returns (uint256) {
+        return address(this).balance;       // Ether held by the contract
+    }
+
+    function sendEther(address payable _to, uint256 _amount) public {
+        require(msg.sender == owner, "Not the owner");
+        require(address(this).balance >= _amount, "Insufficient balance");
+        (bool sent, ) = _to.call{value: _amount}("");
+        require(sent, "Failed to send Ether");
+    }
+
+    function changeOwner(address _newOwner) public {
+        require(msg.sender == owner, "Not the owner");
+        owner = _newOwner;
+    }
+}
+\end{lstlisting}
+
+\paragraph{Line-by-line reading.} The constructor runs once, at deployment; \code{msg.sender} is then the deploying account. \code{address public owner} automatically creates a getter \code{owner()}. \code{receive} and \code{fallback} are the two special functions that let a contract receive Ether (explained below). \code{getBalance} reads the contract's own balance through \code{address(this).balance}. \code{sendEther} first \emph{checks} authorisation and sufficient funds (two \code{require}), then performs the payment with a low-level \code{call} that forwards the value and returns a success flag; the flag \emph{must} be checked, otherwise a failed payment would be silently ignored. \code{changeOwner} is an access-controlled setter. The invariants are: anybody can deposit; only the owner can withdraw; the owner can transfer ownership.
+
+\subsection{Sending Ether to a contract: \code{receive} versus \code{fallback}}
+
+An account can send Ether to a contract with a \emph{plain transaction} that has a value but may have no data. The contract does not have a function for that, so Solidity defines two special functions with no name and no \code{function} keyword.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Feature} & \code{receive()} & \code{fallback()}\\\midrule
+Triggered on & Ether sent \emph{with no data} (empty calldata) & Ether sent \emph{with data}, or a call to a function that does not exist\\
+Must accept Ether? & yes (must be \code{payable}) & optional (\code{payable} only if needed)\\
+Handles calls to unknown functions? & no & yes\\\bottomrule
+\end{tabularx}
+\caption{The two special functions. With empty calldata \code{receive} has priority; if no \code{receive} exists, \code{fallback} (if \code{payable}) takes the call.}\label{tab:ch24-recv-fallback}
+\end{table}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \node[ds box] (in) at (0,0) {incoming call\\to the contract};
+  \node[ds box] (d1) at (4.2,0) {matches a\\function selector?};
+  \node[ds box,ds ok] (f) at (8.6,0) {run that function};
+  \node[ds box] (d2) at (4.2,-2.2) {calldata\\empty?};
+  \node[ds box,ds ok] (r) at (8.6,-2.2) {\code{receive()}};
+  \node[ds box,ds ok] (fb) at (4.2,-4.4) {\code{fallback()}};
+  \node[ds box,ds byz] (rev) at (8.6,-4.4) {revert};
+  \draw[ds darrow] (in) -- (d1);
+  \draw[ds darrow] (d1) -- node[above]{yes} (f);
+  \draw[ds darrow] (d1) -- node[left]{no} (d2);
+  \draw[ds darrow] (d2) -- node[above]{yes, \code{receive} exists} (r);
+  \draw[ds darrow] (d2) -- node[left]{no / no \code{receive}} (fb);
+  \draw[ds darrow] (fb) -- node[above]{not defined} (rev);
+\end{tikzpicture}
+\caption{How the EVM dispatches an incoming call. A \code{payable} \code{fallback} also receives Ether when \code{receive} is missing; a non-\code{payable} target reverts if value is attached.}\label{fig:ch24-dispatch}
+\end{figure}
+
+\begin{pitfall}
+Writing only \code{fallback() external payable \{\}} is not equivalent to writing both: with both, a plain transfer is served by \code{receive} and a mistyped function name by \code{fallback}. A wallet with a payable \code{fallback} silently accepts mistyped calls \emph{and keeps the Ether}.
+\end{pitfall}
+
+\subsection{Object orientation has a price: contracts versus structs}
+
+Solidity looks object-oriented, but every resource has a gas price. Consider two ways of recording the last payment received.
+
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity,caption={Two designs for the same record. \code{Wallet} creates a whole new contract at each payment; \code{Wallet2} only writes two storage slots.},label={lst:ch24-oo}]
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.15;
+
+contract PaymentReceived {
+    address public from;
+    uint public amount;
+    constructor(address _from, uint _amount) { from = _from; amount = _amount; }
+}
+contract Wallet {
+    PaymentReceived public payment;
+    function payContract() public payable {
+        payment = new PaymentReceived(msg.sender, msg.value);   // deploys a contract
+    }
+}
+
+contract Wallet2 {
+    struct PaymentReceivedStruct { address from; uint amount; }
+    PaymentReceivedStruct public payment;
+    function payContract() public payable {
+        payment = PaymentReceivedStruct(msg.sender, msg.value); // two storage writes
+    }
+}
+\end{lstlisting}
+
+\code{Wallet} deploys a new contract (a contract-creation transaction, with a fixed creation fee plus a per-byte charge for the stored code), stores its address, and the reader must interact with \emph{two} contracts. \code{Wallet2} writes two storage slots of its own and its public getter returns the record directly. Both give the same information, but \code{Wallet2} is considerably cheaper to execute and to read; the lesson is to use a \code{struct} for data and a contract only for behaviour with its own identity and funds. (The exact EVM costs are those of \cref{ch:smart_contracts_and_ethereum}.)
+
+\subsection{Visibility and the cost of \code{public} versus \code{external}}
+
+Functions (and state variables) have a \term{visibility}:
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Visibility} & \textbf{Who may call it}\\\midrule
+\code{public} & anybody: other accounts, other contracts \emph{and} the contract itself\\
+\code{external} & only from outside (cannot be called internally by plain name)\\
+\code{internal} & this contract and contracts deriving from it\\
+\code{private} & this contract only\\\bottomrule
+\end{tabularx}
+\caption{Visibility specifiers of Solidity. State variables cannot be \code{external}.}\label{tab:ch24-visibility}
+\end{table}
+
+The choice has a cost consequence. In the classical example below, summing the tenth element of an array passed as argument costs $496$ gas with \code{public} and only $261$ with \code{external} (measured with an old compiler, 0.4.12):
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity,caption={\code{test} is public, \code{test2} is external.}]
+contract Test {
+    function test(uint[20] a) public returns (uint)   { return a[10]*2; }
+    function test2(uint[20] a) external returns (uint) { return a[10]*2; }
+}
+\end{lstlisting}
+The reason: a \code{public} function may also be called \emph{internally}, and an internal call passes array arguments as pointers to \emph{memory}; hence the compiler copies all the arguments from calldata to memory at entry, and memory allocation is expensive. An \code{external} function cannot be called internally, so the compiler can read the arguments directly from calldata, which is cheap. Rule of thumb: use \code{external} when the function is only called from outside, \code{public} only when it is also called internally.
+
+\begin{remark}[Beyond the course]
+Newer compilers (0.6.9 and later) allow \code{calldata} for the parameters of \code{public} functions as well, and optimise away much of the difference; the measured numbers above depend on the compiler version, the principle (avoid copying calldata to memory, avoid storage writes) does not. The usual EVM figures are: a write of a fresh storage slot costs about $20\,000$ gas, a creation transaction has a fixed $32\,000$ gas surcharge and about $200$ gas per byte of deployed code, and a simple Ether transfer costs $21\,000$ gas.
+\end{remark}
+
+\subsection{Gas optimisation}\label{sec:ch24-gas}
+
+Gas is the unit that pays the nodes for executing a transaction; the fee is $\text{gas used}\times\text{gas price}$. A plain Ether transfer uses $21\,000$ gas, so at a price of $2$ gwei it costs $21\,000\times 2\,\mathrm{gwei}=42\,000\,\mathrm{gwei}=4.2\times10^{-5}$ ETH. (This is exactly the fee of the faucet transaction of \cref{sec:ch24-testnet}.)
+
+Most of the cost of a typical contract is \emph{storage}, then \emph{creation} of contracts, then computation. A checklist of practices follows; the first three are supported directly by the examples above, the others are standard recommendations.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Practice} & \textbf{Why it saves gas}\\\midrule
+Use \code{external} and \code{calldata} for function arguments that are only read & avoids the copy from calldata to memory\\
+Use a \code{struct}, not a contract, for records & no creation fee, no extra address to store and to call\\
+Write storage as little as possible; compute in memory and write once & each storage write is by far the most expensive operation\\
+Pack small variables (e.g.\ two \code{uint128}) in one 32-byte slot & one slot written instead of two\\
+Use \code{constant} and \code{immutable} for values fixed at compile or deploy time & value is in the code, no storage read\\
+Do not store what can be logged: emit an \code{event} & events are cheaper than storage and enough for off-chain consumers\\
+Avoid unbounded loops over storage arrays & cost grows with the data and may exceed the block gas limit (denial of service)\\
+Store large data off-chain, keep only a hash or a URI & about $640\,000$ gas per kilobyte (\cref{sec:ch24-nft})\\\bottomrule
+\end{tabularx}
+\caption{Gas optimisation checklist. Measure with Remix before and after: the compiler version changes the numbers.}\label{tab:ch24-gas}
+\end{table}
+
+\begin{examtip}
+Gas questions ask \emph{which version is cheaper and why}: always argue in terms of storage writes, contract creations and copies calldata $\to$ memory, never in terms of lines of code.
+\end{examtip}
+
+\subsection{Re-entrancy and checks-effects-interactions}\label{sec:ch24-reentrancy}
+
+\begin{remark}[Beyond the course]
+Whenever a contract sends Ether with a low-level \code{call}, it hands control to the receiver, which may be a contract whose \code{receive} calls back into the sender \emph{before the first call has finished}. This is \term{re-entrancy}. The defence is the \term{checks-effects-interactions} pattern: (1) \emph{check} all preconditions, (2) apply all \emph{effects} to the state of the contract, (3) only then perform the \emph{interaction} (external call). A reentrancy guard (e.g.\ the one in OpenZeppelin) is a second line of defence. \Cref{exe:reentrancy} contains a full vulnerable contract, the attack and the repair.
+\end{remark}
+
+The wallet of Listing~\ref{lst:ch24-wallet} follows the pattern in spirit (checks, then the interaction, and it has no state to update) and moreover only the owner can trigger the payment. In the \code{withdraw} of the blind auction (Listing~\ref{lst:ch24-auction}) the balance is zeroed \emph{before} the \code{call}.
+
+%------------------------------------------------------------
+\section{Tokens}\label{sec:ch24-tokens}
+
+\subsection{The subcurrency example}
+
+\emph{How does a contract implement a currency?} A \term{subcurrency} is the simplest token: a mapping from addresses to balances, a privileged \emph{minter} that creates coins, and a function to transfer them.
+
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity,caption={The subcurrency example: the contract creator can mint, anybody can send.},label={lst:ch24-coin}]
+// SPDX-License-Identifier: GPL-3.0
+pragma solidity ^0.8.4;
+
+contract Coin {
+    address public minter;
+    mapping(address => uint) public balances;
+
+    event Sent(address from, address to, uint amount);
+    error InsufficientBalance(uint requested, uint available);
+
+    constructor() { minter = msg.sender; }
+
+    function mint(address receiver, uint amount) public {
+        require(msg.sender == minter);               // only the minter creates coins
+        balances[receiver] += amount;
+    }
+
+    function send(address receiver, uint amount) public {
+        if (amount > balances[msg.sender])
+            revert InsufficientBalance(amount, balances[msg.sender]);
+        balances[msg.sender] -= amount;
+        balances[receiver]   += amount;
+        emit Sent(msg.sender, receiver, amount);
+    }
+}
+\end{lstlisting}
+
+\paragraph{Reading.} \code{minter} is public and fixed at deployment. \code{balances} is a public mapping: the compiler generates a getter \code{balances(address)}. \code{mint} is access-controlled with \code{require}. \code{send} \emph{checks} the balance, \emph{updates} the two entries (effects) and \emph{emits} an event. An \term{event} is written in the transaction log: it is not readable by contracts, but cheap, and wallets and block explorers (and any off-chain application) can subscribe to it, e.g.\ to update a user interface when coins are sent. Since Solidity $0.8$, arithmetic is checked: an overflow or underflow reverts the transaction, so \code{balances[msg.sender] -= amount} cannot underflow silently (the explicit check is for the nice error). A custom \code{error} costs less gas than a long revert string.
+
+\begin{pitfall}
+A coin does \emph{not} ``hold'' coins in the wallet of the user: the balance exists only as an entry of the mapping of the token contract. The Ether balance of an address and its token balance are unrelated; sending the token needs a transaction to the token contract, and the sender pays the gas in Ether.
+\end{pitfall}
+
+\subsection{Tokens, fungibility and the ERC standards}
+
+\begin{definition}{Token and fungibility}{token}
+A \term{token} is any digitally transferable asset between two parties, represented on a blockchain by an entry of a smart contract. An asset is \term{fungible} if one unit can be exchanged for any other unit of the same type without loss of value (money, kilograms of gold, air miles); it is \term{non-fungible} if each unit is unique and not interchangeable (a painting, a title deed, a unique collectible).
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  \draw[thick] (-4.3,0) -- (4.3,0);
+  \draw[thick] (0,-2.9) -- (0,2.9);
+  \node[rotate=90,font=\bfseries] at (-4.7,1.45) {fungible};
+  \node[rotate=90,font=\bfseries] at (-4.7,-1.45) {non-fungible};
+  \node[font=\bfseries] at (-2.15,3.2) {intangible};
+  \node[font=\bfseries] at (2.15,3.2) {tangible};
+  \node[align=center] at (-2.15,1.45) {Ether, Bitcoin,\\air miles};
+  \node[align=center] at (2.15,1.45) {US dollar,\\gold bars};
+  \node[align=center] at (-2.15,-1.45) {digital collectible\\(e.g.\ a CryptoKitty),\\copyright};
+  \node[align=center] at (2.15,-1.45) {painting,\\title deed, car};
+\end{tikzpicture}
+\caption{Types of assets along two axes. ERC20 tokens live in the upper half (fungible), ERC721 tokens in the lower half; a token can also \emph{represent} a tangible asset (a deed) in the chain.}\label{fig:ch24-assets}
+\end{figure}
+
+A \term{token standard} fixes the functions and events that every token contract of a family exposes, so that wallets, exchanges and other contracts can handle any such token without knowing its code. Standards are specified as \term{ERC} (Ethereum Request for Comments), numbered; the two key ones are ERC20 (fungible) and ERC721 (non-fungible). Their reference implementations are provided by \term{OpenZeppelin Contracts}, a library of audited contracts: instead of re-writing (and re-introducing the bugs of) a token, a developer imports and extends it.
+
+\subsection{ERC20}
+
+\begin{definition}{ERC20 interface}{erc20}
+An \term{ERC20} token contract implements:
+\begin{itemize}
+  \item \code{totalSupply() $\to$ uint256}: total number of units in existence;
+  \item \code{balanceOf(owner) $\to$ uint256}: units held by an address;
+  \item \code{transfer(to, value) $\to$ bool}: move \code{value} units from the caller to \code{to}; emits \code{Transfer(from, to, value)};
+  \item \code{approve(spender, value) $\to$ bool}: let \code{spender} spend up to \code{value} units on behalf of the caller; emits \code{Approval(owner, spender, value)};
+  \item \code{allowance(owner, spender) $\to$ uint256}: the remaining amount \code{spender} may still spend for \code{owner};
+  \item \code{transferFrom(from, to, value) $\to$ bool}: move \code{value} units from \code{from} to \code{to} using (and decreasing) the allowance of the caller; emits \code{Transfer}.
+\end{itemize}
+Optional metadata: \code{name()}, \code{symbol()}, \code{decimals()}.
+\end{definition}
+
+\begin{intuition}
+\code{transfer} is ``I pay''. \code{approve} followed by \code{transferFrom} is ``I authorise someone else (typically another contract: an exchange, a shop) to pull up to $X$ from my balance''. This two-step pull payment is the only way a \emph{contract} can charge a token payment, because a contract cannot sign a transaction in the name of the user.
+\end{intuition}
+
+\paragraph{Decimals.} The EVM works only on integers. A token with $d$ decimals stores amounts in the smallest unit: the user-visible amount $a$ is stored as $a\cdot 10^{d}$. With the default $d=18$ of OpenZeppelin, ``$1000$ tokens'' is the integer $1000\cdot10^{18}=10^{21}$, and $0.5$ token is $5\cdot10^{17}$. The contract never sees fractions.
+
+With OpenZeppelin, a complete fixed-supply ERC20 token is a few lines:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity,caption={A token built on the OpenZeppelin ERC20 base contract.},label={lst:ch24-oz20}]
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+
+contract MyToken is ERC20 {
+    constructor() ERC20("MyToken", "MTK") {
+        _mint(msg.sender, 1000 * 10 ** decimals());   // 1000 tokens to the deployer
+    }
+}
+\end{lstlisting}
+The base contract provides the whole interface of \cref{def:erc20}; \code{\_mint} is an \code{internal} function, hence only code inside the constructor (or an explicit \code{mint} function added by the developer) can create units. The subcurrency of Listing~\ref{lst:ch24-coin} is \emph{not} ERC20: it lacks \code{totalSupply}, allowances and the standard \code{Transfer} event. Making it compliant is \cref{exe:erc20}.
+
+\begin{example}{Allowance in practice}{allowance}
+Alice holds $100$ tokens and wants a shop contract to charge her $30$. (1) Alice calls \code{approve(shop, 30)}: \code{allowance(alice, shop)}$=30$. (2) The shop calls \code{transferFrom(alice, shop, 30)}: it checks $30\le$ allowance and $30\le$ balance, then allowance $\to0$, Alice's balance $\to70$, the shop's $\to30$; a \code{Transfer} event is emitted. (3) A second \code{transferFrom(alice, shop, 1)} fails: allowance exhausted.
+\end{example}
+
+\begin{remark}[Beyond the course]
+Changing an allowance from a non-zero value $a$ to a different non-zero value $b$ with \code{approve} exposes the owner to a known race: the spender can front-run the change, spend $a$ and then also spend $b$. The usual remedies are to set the allowance to zero first, or to use \code{increaseAllowance}/\code{decreaseAllowance}-style functions.
+\end{remark}
+
+\subsection{Testnet versus mainnet, faucets and block explorers}\label{sec:ch24-testnet}
+
+Coins on the main network have real value and a mistake costs real money. Developers therefore deploy on \term{testnets}, public networks that run the same software with worthless coins.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Testnet} & \textbf{Mainnet}\\\midrule
+How risky? & a ``no risk'' environment for testing and building DApps & live production environment with real-world transactions\\
+Monetary value? & testnet tokens have no monetary value & tokens are actual cryptocurrencies with real-world value\\
+Potential issues? & can be subject to changes, bugs and resets & generally more stable and secure\\
+For whom? & anyone who wants to experiment & those with domain experience in live deployment\\\bottomrule
+\end{tabularx}
+\caption{Testnet versus mainnet.}\label{tab:ch24-testnet}
+\end{table}
+
+To deploy or call anything on a testnet, an account needs testnet coins for gas, obtained for free from a \term{faucet}: a web service that sends a small amount to an address you give it. Some faucets (the \emph{proof-of-work faucet} of the Sepolia testnet) make the visitor run a mining-like computation in the browser and credit a reward that is claimed afterwards; others (a provider-run faucet) simply require an address. The workflow used in the course on the \term{Sepolia} Ethereum testnet is:
+
+\begin{enumerate}
+  \item In the wallet enable \emph{Show test networks} and select Sepolia (network id $11155111$); Remix shows the same network and the account balance when its environment is set to the injected wallet.
+  \item Claim coins from a faucet by pasting the wallet address (a typical claim credits $0.056$ SepETH, i.e.\ Sepolia ETH, after a mining session).
+  \item Look up the faucet's transaction in the \term{block explorer} of the testnet (Etherscan for Sepolia). The page shows the transaction hash, status, block number and confirmations, timestamp, sender, recipient, value, the transaction fee and the gas price. In a typical faucet transaction the fee is $0.000042000000714$ ETH at a gas price of about $2.000000034$ gwei: indeed $21\,000\times2.000000034\,\mathrm{gwei}=42\,000.000714\,\mathrm{gwei}=0.000042000000714$ ETH.
+  \item Deploy the contract from Remix with the injected wallet: the wallet pops up a confirmation with the estimated gas fee; the contract appears in the explorer under its address.
+\end{enumerate}
+
+\begin{pitfall}
+A faucet gives coins with \emph{no} value: a testnet balance must never be taken as an indication of a real balance, and real private keys should never be pasted into a faucet or a development site. Testnets may also be reset, losing all deployed contracts.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Non-fungible tokens and ERC721}\label{sec:ch24-nft}
+
+\emph{How is a unique asset represented?} A \term{non-fungible token} (NFT) is a token that is unique, indivisible, digitally scarce, has a recorded owner and, because the ledger is tamper-proof, is hard to forge. The standard that captures it is ERC721.
+
+\subsection{The ERC721 ownership model}
+
+In ERC20 the state is a map \emph{address $\to$ amount}. In ERC721 the state is a map \emph{token identifier $\to$ owner}: every token has a distinct \code{tokenId} (a \code{uint256}) and exactly one owner at any time.
+
+\begin{definition}{ERC721 interface}{erc721}
+An \term{ERC721} contract implements, besides \code{balanceOf(owner)} (number of tokens of an owner):
+\begin{itemize}
+  \item \code{ownerOf(tokenId) $\to$ address}: the owner of a token;
+  \item \code{transferFrom(from, to, tokenId)} and \code{safeTransferFrom(from, to, tokenId)}: transfer ownership (the \emph{safe} variant checks that a contract receiver can handle NFTs);
+  \item \code{approve(to, tokenId)} and \code{getApproved(tokenId)}: authorise one address to transfer one token;
+  \item \code{setApprovalForAll(operator, approved)} and \code{isApprovedForAll(owner, operator)}: authorise an operator for all tokens of the owner;
+  \item events \code{Transfer(from, to, tokenId)}, \code{Approval}, \code{ApprovalForAll};
+  \item (metadata extension) \code{name()}, \code{symbol()}, \code{tokenURI(tokenId)}.
+\end{itemize}
+\end{definition}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{ERC20} & \textbf{ERC721}\\\midrule
+Asset & fungible units, all equal & unique tokens, one per \code{tokenId}\\
+State & \code{address $\to$ uint256} balance & \code{tokenId $\to$ address} owner (plus per-owner count)\\
+Divisible? & yes (via \code{decimals}) & no\\
+Balance query & \code{balanceOf(owner)} = amount & \code{balanceOf(owner)} = number of tokens\\
+Transfer & \code{transfer(to, value)} & \code{transferFrom(from, to, tokenId)}\\
+Authorisation & \code{approve(spender, value)}, \code{allowance} & \code{approve(to, tokenId)}, \code{setApprovalForAll}\\
+Extra data & none & \code{tokenURI(tokenId)} points to metadata\\
+Typical use & currencies, utility, governance & art, collectibles, game items, deeds\\\bottomrule
+\end{tabularx}
+\caption{ERC20 versus ERC721.}\label{tab:ch24-erc20-721}
+\end{table}
+
+A minimal version of the ownership model makes it concrete.
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity,caption={The core of ERC721 ownership: a map from token to owner (no approvals, no safety checks).},label={lst:ch24-own}]
+contract TinyNFT {
+    mapping(uint256 => address) private _owner;
+    mapping(address => uint256) private _count;
+    uint256 private _next;
+    event Transfer(address indexed from, address indexed to, uint256 indexed tokenId);
+
+    function mint(address to) external returns (uint256 id) {
+        id = _next++;
+        _owner[id] = to; _count[to] += 1;
+        emit Transfer(address(0), to, id);
+    }
+    function ownerOf(uint256 id) public view returns (address o) {
+        o = _owner[id];
+        require(o != address(0), "Unknown token");
+    }
+    function transferFrom(address from, address to, uint256 id) external {
+        require(ownerOf(id) == from && msg.sender == from, "Not the owner");
+        _owner[id] = to; _count[from] -= 1; _count[to] += 1;
+        emit Transfer(from, to, id);
+    }
+}
+\end{lstlisting}
+
+With OpenZeppelin the same is obtained by extending \code{ERC721URIStorage} and calling \code{\_safeMint} and \code{\_setTokenURI}.
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity,caption={A minting contract on top of OpenZeppelin ERC721 (version 5).},label={lst:ch24-oz721}]
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+import "@openzeppelin/contracts/token/ERC721/extensions/ERC721URIStorage.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
+
+contract MyNFT is ERC721URIStorage, Ownable {
+    uint256 private _nextId;
+    constructor() ERC721("MyNFT", "MNFT") Ownable(msg.sender) {}
+
+    function mint(address to, string memory uri) external onlyOwner returns (uint256) {
+        uint256 id = _nextId++;
+        _safeMint(to, id);
+        _setTokenURI(id, uri);        // e.g. "ipfs://<hash of the metadata file>"
+        return id;
+    }
+}
+\end{lstlisting}
+
+\begin{pitfall}
+Owning an NFT means being the entry \code{\_owner[id]} of a contract. It does \emph{not} mean owning the picture, the copyright, or even having the picture available: what the token points to is a separate matter, discussed next.
+\end{pitfall}
+
+\subsection{On-chain rules, off-chain content}
+
+An NFT system has three layers (\cref{fig:ch24-nft-layers}):
+\begin{enumerate}
+  \item the \textbf{smart contract} on the blockchain defines ownership and rules (on-chain): \code{tokenId}, \code{ownerOf}, \code{tokenURI};
+  \item the \textbf{metadata} describes the NFT (name, description, attributes, and the URI of the image), usually a small JSON file stored off-chain and normally immutable;
+  \item the \textbf{asset} (image, audio, \dots) is the actual digital content referenced by the metadata.
+\end{enumerate}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,node distance=0pt]
+  \node[ds box,minimum width=4.6cm,ds ok] (b) at (0,0) {Blockchain (Ethereum, Polygon, \dots)};
+  \node[ds box,minimum width=4.6cm,ds ok] (c) at (0,-1.7) {NFT smart contract:\\\code{tokenId}, \code{ownerOf}, \code{tokenURI}};
+  \node[ds box,minimum width=4.6cm,fill=dslight] (m) at (0,-3.6) {Metadata (JSON): name, description,\\attributes, image URI};
+  \node[ds box,minimum width=4.6cm,fill=dslight] (a) at (0,-5.3) {Digital asset: image};
+  \draw[ds darrow] (b) -- (c);
+  \draw[ds darrow] (c) -- node[right]{\code{tokenURI}} (m);
+  \draw[ds darrow] (m) -- node[right]{image URI} (a);
+  \draw[decorate,decoration={brace,amplitude=5pt}] (3.0,0.4) -- node[right=6pt,align=left]{on-chain,\\expensive,\\trusted} (3.0,-2.3);
+  \draw[decorate,decoration={brace,amplitude=5pt}] (3.0,-2.9) -- node[right=6pt,align=left]{off-chain,\\cheap,\\IPFS/HTTP} (3.0,-5.9);
+\end{tikzpicture}
+\caption{The three layers of an NFT: only ownership and rules are stored in the chain, metadata and asset are referenced by URI.}\label{fig:ch24-nft-layers}
+\end{figure}
+
+\paragraph{Why not store the content in the chain?} A kilobyte of data costs about $640\,000$ gas. Indeed, storage is paid per 32-byte slot at about $20\,000$ gas per fresh slot, and $1024/32=32$ slots, so $32\times20\,000=640\,000$ gas, for each kilobyte, for ever and replicated on every node. A modest image of $100$ KB would need $64\times10^{6}$ gas, more than a whole block can contain. Hence only a short reference (a URI of tens of bytes, one or two slots) is stored.
+
+\paragraph{Creating an NFT} (the flow of a typical marketplace): the creator connects the wallet, uploads the image to a distributed file system (IPFS), receives its hash, creates the metadata JSON containing it, uploads it too, and finally \emph{mints} by calling \code{mint(``ipfs://<metadata\_hash>'')}; the transaction is signed in the wallet, an event is emitted and the marketplace database updates its catalogue from the event. Selling and buying work the same way: the user selects an NFT, signs a transaction calling the contract (e.g.\ a \code{toggleSale} or a bid), and an event notifies the marketplace.
+
+\subsection{Address versus content}
+
+\begin{definition}{Location and content addressing}{addressing}
+In \term{location addressing} (HTTP, client--server model) a resource is named by \emph{where} it is stored (a URL: server and path); whoever controls the server controls what is served under that name. In \term{content addressing} (IPFS, peer-to-peer model) a resource is named by \emph{what it is}: its name is a cryptographic hash of its content, and any peer holding the content can serve it.
+\end{definition}
+
+With a content hash the reference is self-certifying: the client re-hashes whatever it receives and accepts it only if the hash equals the name, so neither the server nor the network can alter the NFT's content without changing its identifier. A URL gives no such guarantee: the owner of the server can replace the image (and may delete it, so that the token points to nothing).
+
+\begin{example}{Content placement with a hash}{hash-place}
+In a toy peer-to-peer network of $6$ peers, a file is stored at the peer with number $h(\text{content})\bmod 6$. Using the first bytes of SHA-256 as $h$: $\texttt{sha256("cat.png")}$ begins with \texttt{b94f5ce0\dots} and gives $1$; $\texttt{sha256("dog.png")}$ begins with \texttt{7894056b\dots} and gives $0$. Everybody can compute where to look from the content (or from its name) alone: no central index is needed. (Real IPFS uses a distributed hash table with a different routing rule; the point here is only that location is derived from the hash.)
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  % client-server
+  \node[ds box,fill=dslight] (s) at (0,0) {server\\(holds file)};
+  \foreach \a/\x/\y in {1/-2.1/1.3,2/2.1/1.3,3/-2.1/-1.3,4/2.1/-1.3}{
+    \node[ds box] (c\a) at (\x,\y) {client};
+    \draw[ds link] (c\a) -- (s);}
+  \node[font=\bfseries] at (0,-2.4) {location addressing (HTTP)};
+  % p2p
+  \foreach \a in {0,...,5}{
+    \node[ds node] (p\a) at ({7.6+1.8*cos(60*\a)},{1.8*sin(60*\a)}) {};}
+  \foreach \a/\b in {0/1,1/2,2/3,3/4,4/5,5/0,0/3,1/4,2/5}{\draw[ds link] (p\a) -- (p\b);}
+  \node[ds node,fill=dslight] at (p1) {f};
+  \node[ds node,fill=dslight] at (p3) {f};
+  \node[ds node,fill=dslight] at (p5) {f};
+  \node[font=\bfseries] at (7.6,-2.4) {content addressing (IPFS)};
+\end{tikzpicture}
+\caption{Location versus content addressing. In the client--server model one server holds the file; in the peer-to-peer model, several peers (marked $f$) hold copies of the same file, named by its hash.}\label{fig:ch24-addressing}
+\end{figure}
+
+\paragraph{Can you clone an NFT?} Copying the \emph{image} or the \emph{metadata} is trivial (everything off-chain is public), but a clone replicates \emph{references}, not \emph{ownership}. To create a clone one copies the metadata JSON (or reuses the same URI), reuses the same asset (the same IPFS hash) or uploads a copy, deploys a new smart contract (a different contract address means a different NFT collection) and mints a new token: the new \code{tokenId} in a new contract is a different NFT. Value is attached to the original contract's address and history, which a clone cannot copy.
+
+\begin{remark}
+Applications of NFTs mentioned in the course are art, collectibles, gaming, music, finance, logistics and real-world assets (deeds). Milestones: the first NFT is dated 2014, CryptoPunks (2017) inspired the ERC721 standard, CryptoKitties (2017--2018) was one of the first NFT games on Ethereum and the first to receive widespread media attention, and the Bored Ape Yacht Club (2021) started the avatar craze.
+\end{remark}
+
+\begin{examtip}
+``Why is NFT metadata stored off-chain?'' Answer in three points: cost ($\approx 640\,000$ gas per KB, in every node, for ever), block gas limit, and the fact that the contract only needs a short, verifiable reference (a content hash). Then add the trade-off: off-chain availability must be ensured separately (pinning), and a location URL is mutable while a content hash is not.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Voting and auction}\label{sec:ch24-voting}
+
+\subsection{Voting with delegation}
+
+The ballot contract is the canonical example of a structured contract: a chairperson creates a ballot with a list of proposals and gives the right to vote to addresses; each voter can vote once or \emph{delegate} the vote to someone else; the proposal with most votes wins.
+
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity,caption={Ballot with delegation (after the Solidity documentation, slightly shortened).},label={lst:ch24-ballot}]
+// SPDX-License-Identifier: GPL-3.0
+pragma solidity >=0.7.0 <0.9.0;
+
+contract Ballot {
+    struct Voter {
+        uint weight;        // accumulated by delegation
+        bool voted;
+        address delegate;   // person delegated to
+        uint vote;          // index of the voted proposal
+    }
+    struct Proposal {
+        bytes32 name;       // short name (up to 32 bytes)
+        uint voteCount;
+    }
+
+    address public chairperson;
+    mapping(address => Voter) public voters;
+    Proposal[] public proposals;
+
+    constructor(bytes32[] memory proposalNames) {
+        chairperson = msg.sender;
+        voters[chairperson].weight = 1;
+        for (uint i = 0; i < proposalNames.length; i++) {
+            proposals.push(Proposal({name: proposalNames[i], voteCount: 0}));
+        }
+    }
+
+    function giveRightToVote(address voter) external {
+        require(msg.sender == chairperson, "Only chairperson can give right to vote.");
+        require(!voters[voter].voted, "The voter already voted.");
+        require(voters[voter].weight == 0);
+        voters[voter].weight = 1;
+    }
+
+    function delegate(address to) external {
+        Voter storage sender = voters[msg.sender];
+        require(sender.weight != 0, "You have no right to vote");
+        require(!sender.voted, "You already voted.");
+        require(to != msg.sender, "Self-delegation is disallowed.");
+
+        while (voters[to].delegate != address(0)) {      // follow the delegation chain
+            to = voters[to].delegate;
+            require(to != msg.sender, "Found loop in delegation.");
+        }
+        Voter storage delegate_ = voters[to];
+        require(delegate_.weight >= 1);
+        sender.voted = true;
+        sender.delegate = to;
+        if (delegate_.voted) {
+            proposals[delegate_.vote].voteCount += sender.weight;   // already voted: add directly
+        } else {
+            delegate_.weight += sender.weight;                      // not yet voted: weight grows
+        }
+    }
+
+    function vote(uint proposal) external {
+        Voter storage sender = voters[msg.sender];
+        require(sender.weight != 0, "Has no right to vote");
+        require(!sender.voted, "Already voted.");
+        sender.voted = true;
+        sender.vote = proposal;
+        proposals[proposal].voteCount += sender.weight;
+    }
+
+    function winningProposal() public view returns (uint winningProposal_) {
+        uint winningVoteCount = 0;
+        for (uint p = 0; p < proposals.length; p++) {
+            if (proposals[p].voteCount > winningVoteCount) {
+                winningVoteCount = proposals[p].voteCount;
+                winningProposal_ = p;
+            }
+        }
+    }
+
+    function winnerName() external view returns (bytes32 winnerName_) {
+        winnerName_ = proposals[winningProposal()].name;
+    }
+}
+\end{lstlisting}
+
+\paragraph{Reading.} The constructor receives the proposal names as \code{bytes32} (a fixed-size, cheap alternative to \code{string}; a string is converted with an off-chain tool) and gives the chairperson weight $1$. Proposals and voters are public: a proposal is read by its index, a voter by its address. A voter's \code{weight} is the number of votes it controls: initially $1$, plus the weight of everybody who delegated to it. \code{delegate} follows the chain of delegations to the final delegate (the loop check prevents cycles), then either adds the weight to the delegate's weight (the delegate has not voted yet: the weight is cast when the delegate votes) or, if the delegate has already voted, adds it directly to the voted proposal. \code{vote} adds the voter's weight to a proposal. \code{winningProposal} scans the array (an unbounded loop in a read-only function: free off-chain, but it would be a gas problem if called by a transaction).
+
+\begin{example}{A ballot with delegation}{ballot}
+Proposals \texttt{A}, \texttt{B}. Chairperson $c$ gives rights to $p_1,p_2,p_3$ (weights $1$ each). (1) $p_1$ calls \code{delegate(}$p_2$\code{)}: $p_2$ has not voted, so $p_2$'s weight becomes $2$; $p_1$ is marked as voted. (2) $p_3$ calls \code{vote(A)}: \texttt{A} has $1$. (3) $p_2$ calls \code{vote(B)}: \texttt{B} receives weight $2$. (4) $c$ calls \code{vote(A)}: \texttt{A} has $2$. Tie: \code{winningProposal} uses a strict $>$, so the \emph{first} proposal with the maximum, \texttt{A}, wins. If instead $p_1$ had delegated \emph{after} $p_2$ voted \texttt{B}, then step (1) would add $1$ directly to \texttt{B}'s count.
+\end{example}
+
+\begin{pitfall}
+The ballot is transparent and not private: votes are on-chain and attributable to addresses. Also, the delegation loop is bounded only by the number of voters: a very long chain can exceed the gas limit (a denial-of-service on that voter's delegation). Both limitations motivate the zero-knowledge techniques of \cref{ch:zero_knowledge_proofs}.
+\end{pitfall}
+
+\subsection{A blind auction}\label{sec:ch24-auction}
+
+In an open auction all bids are visible; the last bidder can then bid just above the leader. In a \term{blind auction} each bidder first publishes only a \emph{commitment} to its offer, $\text{blinded}=H(\text{offer},\text{secret})$, and later \emph{reveals} the offer and the secret. The sealed envelope is the published hash (``my offer is $H(\text{offer},\text{secret})$''), and opening the envelope is showing an offer whose hash equals the published value. The hash is \emph{hiding} (nobody can learn the offer from it) and \emph{binding} (nobody can open it to a different offer) because of preimage and collision resistance (\cref{ch:blockchain_building_blocks}); the secret prevents guessing a low-entropy offer by hashing all possible values.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \draw[ds link] (0,0) -- (12.5,0);
+  \foreach \x/\t in {0/{deploy},4.6/{biddingEnd},9/{revealEnd}}{
+    \draw[thick] (\x,-0.15) -- (\x,0.15);}
+  \node[below] at (0,-0.2) {deploy};
+  \node[below] at (4.6,-0.2) {\code{biddingEnd}};
+  \node[below] at (9,-0.2) {\code{revealEnd}};
+  \node[ds box,fill=dslight,minimum width=4.2cm] at (2.3,1.1) {\textbf{bidding}\\\code{bid(blinded)} + deposit};
+  \node[ds box,fill=dslight,minimum width=4.0cm] at (6.8,1.1) {\textbf{reveal}\\\code{reveal(value, secret)}};
+  \node[ds box,fill=dslight,minimum width=3.2cm] at (10.9,1.1) {\textbf{end}\\\code{auctionEnd()}, \code{withdraw()}};
+\end{tikzpicture}
+\caption{Phases of the blind auction: commit with a deposit, reveal, settle.}\label{fig:ch24-auction}
+\end{figure}
+
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity,caption={A simplified blind auction (one bid per address; deposits cover the offers).},label={lst:ch24-auction}]
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.4;
+
+contract BlindAuction {
+    struct Bid { bytes32 blinded; uint deposit; }
+
+    address payable public beneficiary;
+    uint public biddingEnd;
+    uint public revealEnd;
+    bool public ended;
+    mapping(address => Bid) public bids;
+    address public highestBidder;
+    uint public highestBid;
+    mapping(address => uint) public pendingReturns;
+
+    constructor(uint biddingTime, uint revealTime, address payable _beneficiary) {
+        beneficiary = _beneficiary;
+        biddingEnd = block.timestamp + biddingTime;
+        revealEnd  = biddingEnd + revealTime;
+    }
+
+    // Commit: the blinded value is keccak256(abi.encodePacked(value, secret)).
+    function bid(bytes32 blinded) external payable {
+        require(block.timestamp < biddingEnd, "Bidding over");
+        require(bids[msg.sender].deposit == 0, "Already bid");
+        require(msg.value > 0, "Deposit required");
+        bids[msg.sender] = Bid(blinded, msg.value);
+    }
+
+    // Reveal: open the commitment; only valid openings can win.
+    function reveal(uint value, bytes32 secret) external {
+        require(block.timestamp >= biddingEnd && block.timestamp < revealEnd, "Not reveal phase");
+        Bid storage b = bids[msg.sender];
+        require(b.deposit > 0, "No bid");
+        require(b.blinded == keccak256(abi.encodePacked(value, secret)), "Bad opening");
+        uint deposit = b.deposit;
+        b.deposit = 0;                                   // an opening counts only once
+        if (value <= deposit && value > highestBid) {
+            if (highestBidder != address(0))
+                pendingReturns[highestBidder] += highestBid;   // outbid: refund
+            highestBid = value;
+            highestBidder = msg.sender;
+            pendingReturns[msg.sender] += deposit - value;     // excess deposit back
+        } else {
+            pendingReturns[msg.sender] += deposit;             // losing bid: all back
+        }
+    }
+
+    // Pull payment: the bidder withdraws; state is updated BEFORE the call.
+    function withdraw() external {
+        uint amount = pendingReturns[msg.sender];
+        pendingReturns[msg.sender] = 0;
+        (bool ok, ) = payable(msg.sender).call{value: amount}("");
+        require(ok, "Transfer failed");
+    }
+
+    function auctionEnd() external {
+        require(block.timestamp >= revealEnd, "Reveal not over");
+        require(!ended, "Already ended");
+        ended = true;
+        beneficiary.transfer(highestBid);
+    }
+}
+\end{lstlisting}
+
+\paragraph{Reading and correctness.} The deposit, which must be at least the offer, hides the offer from the observers (a fake bid can hide the real range). A bid is valid only if its opening matches the commitment, \code{value} $\le$ deposit and it is the strictly largest so far. \emph{Accounting invariant}: the contract's balance equals the sum of the pending returns plus (until \code{auctionEnd}) the highest bid plus the deposits of bids not yet revealed. When a bid becomes highest, the previous leader's whole offer is moved to its pending returns, and the new leader receives only its excess deposit; hence at the end the money owed is exactly the sum of the pending returns and \code{highestBid}. Bidders who never reveal lose their deposit (it stays locked): that is the incentive to reveal. Payments use the \emph{pull} pattern: the contract never pushes money to a bidder inside \code{reveal}, so a malicious bidder contract that rejects Ether cannot block the auction; and \code{withdraw} follows checks-effects-interactions (\cref{sec:ch24-reentrancy}).
+
+\begin{remark}[Beyond the course]
+Timestamps (\code{block.timestamp}) can be slightly manipulated by the block producer, so phases should be long compared with the possible drift. The scheme also leaks the bid when revealed; a zero-knowledge proof of the kind of \cref{ch:zero_knowledge_proofs} can prove statements about a bid (e.g.\ that it is above a reserve price) without revealing it.
+\end{remark}
+
+\subsection{Teaser: zero-knowledge proofs in Solidity}
+
+The cave of \cref{ch:zero_knowledge_proofs} is the standard picture of a zero-knowledge proof. In Solidity the proof is checked by a \term{verifier contract}, usually generated automatically by the proof toolchain (Circom and its companions, which Remix can run in the browser); it exposes a function that takes the proof and the public inputs and returns a boolean. A DApp calls it to accept or reject a claim without learning the secret. The mechanism and its limits (e.g.\ the contract-size limit of $24$ KB) are the subject of \cref{ch:zero_knowledge_proofs}.
+
+%------------------------------------------------------------
+\section{From Web2 to Web3: decentralised applications}\label{sec:ch24-web3}
+
+\emph{What does a complete application on a blockchain look like, and how does it differ from a normal web application?}
+
+\subsection{The Web2 architecture}
+
+In \term{Web2} the user's browser talks over the Internet to a web server that hosts a \emph{front-end} (HTML, CSS, JavaScript) and a \emph{back-end} (Node.js, Python, Java, Go, \dots), which in turn talks to a \emph{database}. All logic, data and identities (accounts, passwords) are owned by the organisation that runs the server: the user must trust it (the problem of \cref{ch:distributed_systems_and_dependability}).
+
+\subsection{The Web3 architecture}
+
+In \term{Web3} the back-end and the database are replaced by smart contracts and the ledger. The front-end remains a web page, but it does not talk to a server that owns the logic: it talks to a blockchain node.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \node[ds box] (u) at (0,0) {user\\browser};
+  \node[ds box] (fe) at (0,-2.0) {front-end\\JS, HTML, CSS\\(web server or IPFS)};
+  \node[ds box,fill=dslight] (w) at (7.2,-2.0) {wallet / signer\\(holds the keys)};
+  \node[ds box,fill=dslight] (p) at (0,-4.4) {node provider\\(JSON-RPC)};
+  \node[ds box,ds ok] (e) at (0,-6.4) {EVM: smart contracts + ledger};
+  \node[ds box,fill=dslight] (ip) at (7.2,-6.4) {IPFS / Swarm\\(files)};
+  \node[ds box,fill=dslight] (g) at (7.2,-4.4) {indexer\\(The Graph, GraphQL)};
+  \draw[ds darrow] (u) -- (fe);
+  \draw[ds darrow] (fe) -- node[right]{web3 library, JSON-RPC} (p);
+  \draw[ds darrow] (p) -- (e);
+  \draw[ds darrow,dashed] (fe.east) -- node[above]{sign request} (w.west);
+  \draw[ds darrow,dashed] (w.south) |- node[above,pos=.8]{signed tx} (p.east);
+  \draw[ds darrow] (e) -- (ip);
+  \draw[ds darrow] (e.north east) -- (g.south west);
+\end{tikzpicture}
+\caption{Architecture of a DApp. Solid arrows: data and calls. Dashed arrows: the signing path (the user authorises in the wallet, which holds the keys). The indexer reads events from the chain and serves queries to the front-end. Reads need no signature; every state change does.}\label{fig:ch24-dapp}
+\end{figure}
+
+The components are the following.
+\begin{itemize}
+  \item \textbf{Front-end}: static HTML/JS served by a normal web server \emph{or} stored on IPFS/Swarm, so that it too is decentralised.
+  \item \textbf{Web3 library} (e.g.\ web3.js, a collection of JavaScript/TypeScript libraries to interact with a local or remote Ethereum node over HTTP, IPC or WebSocket): encodes calls according to the contract ABI and sends them as JSON-RPC.
+  \item \textbf{Node provider} (Alchemy, Infura, the node bundled with the wallet, \dots): a service that runs full nodes and exposes the \term{JSON-RPC} API, so that the application need not run its own node.
+  \item \textbf{Wallet} (a browser extension): stores the private key; whenever the application wants to change the state, it asks the wallet to \emph{sign} the transaction, and the user approves in the wallet UI. The application never sees the key. The wallet plays the role of \emph{signer}; the user's account is the identity, replacing the login.
+  \item \textbf{Smart contracts and ledger}: the back-end logic and the database, replicated and verifiable by anyone.
+  \item \textbf{Decentralised storage}: IPFS/Swarm for large files (\cref{sec:ch24-nft}).
+  \item \textbf{Indexer} (The Graph): an indexing protocol that organises blockchain data (events) and makes it easy to query with GraphQL; reading data by scanning blocks is too slow for a user interface.
+\end{itemize}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Web2} & \textbf{Web3}\\\midrule
+Logic (back-end) & server code owned by the provider & smart contracts replicated on all nodes\\
+Data & private database & public ledger (plus IPFS for files)\\
+Identity and login & username and password at the provider & account key pair, signing with a wallet\\
+Trust & in the organisation running the server & in the protocol and the majority of the network\\
+Front-end hosting & web server & web server or IPFS/Swarm\\
+Communication & HTTP to the back-end & JSON-RPC to a node provider\\
+Cost of a write & the provider's cost & gas, paid by the user\\
+Failure / censorship & single point of failure; can remove users & hard to censor; code is immutable (bugs too)\\
+Privacy & provider sees everything & everything is public by default\\\bottomrule
+\end{tabularx}
+\caption{Web2 versus Web3.}\label{tab:ch24-web2-web3}
+\end{table}
+
+\subsection{A worked session on the Rootstock testnet}\label{sec:ch24-rootstock}
+
+The worked session uses \term{Rootstock}, an EVM-compatible blockchain, with its testnet and test coin (tRBTC); any EVM chain is handled in the same way.
+\begin{enumerate}
+  \item \textbf{Connect the wallet} to the testnet by adding a custom network: a network name, the default RPC URL of a public node, the chain identifier ($31$ for the Rootstock testnet), the currency symbol (\texttt{tRBTC}) and, optionally, the block-explorer URL.
+  \item \textbf{Get coins from the faucet} of the network: the wallet balance then shows e.g.\ $0.0005$ tRBTC.
+  \item \textbf{Deploy from Remix} with environment \emph{Injected Provider}: Remix asks the wallet to sign the deployment transaction (\emph{Deploy a contract}, with the network fee shown).
+  \item \textbf{Inspect on the block explorer} of the testnet, by contract address or by transaction hash.
+  \item \textbf{Serve the front-end locally}: keep the HTML in the folder shared through \code{remixd}, and serve it with \code{python3 -m http.server}, which starts a static web server on port $8000$ (page \texttt{http://localhost:8000/test.html}). The example page shows two buttons, \emph{Connect Wallet} and \emph{Get Balance}, and displays the balance ($0.000499\ldots$ ETH). The second page, \texttt{SC.html}, calls a function of the deployed storage contract (\code{set}/\code{get}) and displays the value.
+\end{enumerate}
+
+A page with these two buttons needs no library: browser wallets inject an object \code{window.ethereum} which speaks JSON-RPC.
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Pseudo,numbers=none,caption={Core of a minimal Web3 front-end (JavaScript).},label={lst:ch24-js}]
+// Connect Wallet: asks the user for permission to see the account
+const [account] = await window.ethereum.request({ method: "eth_requestAccounts" });
+
+// Get Balance: read-only JSON-RPC call, result is a hex string in wei
+const hex = await window.ethereum.request({
+    method: "eth_getBalance", params: [account, "latest"] });
+const eth = Number(BigInt(hex)) / 1e18;
+\end{lstlisting}
+Reading (\code{eth\_getBalance}, a \code{view} call) needs no signature; sending a transaction (\code{eth\_sendTransaction}) makes the wallet pop up a confirmation.
+
+\begin{examtip}
+A Web3 architecture question asks you to draw the stack and to say \emph{who signs} and \emph{who pays}: the front-end builds the call, the wallet signs it (the key never leaves the wallet), the provider relays it to the network, the user pays the gas. Name every box: front-end, library, wallet, provider, EVM with contracts, decentralised storage, indexer.
+\end{examtip}
+
+\begin{intuition}
+A Web3 application is a normal web page whose back-end has been replaced by a public computer that nobody owns. The price of ``nobody owns it'' is that every write costs gas, everything is public, and a bug cannot be patched by an administrator.
+\end{intuition}
+
+The next chapter introduces zero-knowledge proofs, which remove two of these limits at once: they let a contract verify a heavy computation that was done off-chain, and they let a user prove a claim without making the underlying data public.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Contracts are written in Solidity, compiled to bytecode and ABI, and tried in Remix (optionally with \code{remixd}) on a simulated chain, then on a testnet (Sepolia, Rootstock testnet) with faucet coins and a block explorer.
+  \item Core language elements: state variables, \code{msg.sender}/\code{msg.value}, \code{payable}, \code{require}/\code{revert}, events, \code{struct}, \code{mapping}, visibility, \code{receive} (empty calldata) and \code{fallback} (unknown calls).
+  \item Gas is dominated by storage writes and contract creation: prefer structs to contracts, \code{external}/\code{calldata} to \code{public}/\code{memory} copies, write storage once, keep big data off-chain.
+  \item The subcurrency is a balance mapping with a minter; ERC20 standardises \code{totalSupply}, \code{balanceOf}, \code{transfer}, \code{approve}, \code{allowance}, \code{transferFrom} and \code{Transfer}/\code{Approval}; amounts are integers scaled by \code{decimals}.
+  \item ERC721 maps each \code{tokenId} to one owner; contract (ownership and rules) is on-chain, metadata and asset are off-chain and referenced by URI; content addressing (IPFS) makes the reference verifiable; cloning copies references, not ownership.
+  \item The ballot (weights and delegation) and the blind auction (commit-reveal, pull payments, checks-effects-interactions) show structured contracts and their security issues, notably re-entrancy.
+  \item A DApp = web front-end + web3 library + wallet (signer) + node provider (JSON-RPC) + contracts and ledger + decentralised storage + indexer; compared with Web2, trust moves from an organisation to the protocol, at the price of gas, public data and immutable bugs.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item What are the outputs of the Solidity compiler and what is the ABI used for?
+  \item What is the difference between \code{memory}, \code{storage} and \code{calldata}?
+  \item When is \code{receive} called and when \code{fallback}? Which has priority?
+  \item List the four visibility specifiers and what each allows.
+  \item Why can an \code{external} function be cheaper than a \code{public} one?
+  \item Why is creating a contract per record more expensive than storing a struct?
+  \item State the ERC20 interface and explain the roles of \code{approve} and \code{transferFrom}.
+  \item Compare ERC20 and ERC721 state and interface.
+  \item Why are NFT metadata and assets stored off-chain, and what is stored on-chain?
+  \item What is the difference between location and content addressing, and why does it matter for NFTs?
+  \item Why is cloning an NFT not the same as owning it?
+  \item Explain the commit-reveal scheme of the blind auction and why a secret is added to the offer.
+  \item What is re-entrancy and what does checks-effects-interactions prescribe?
+  \item Describe each component of the Web3 stack and say who signs transactions.
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item A function without the \code{payable} modifier can receive Ether together with a call. \hfill\emph{(T/F)}
+  \item A call with empty calldata and non-zero value is served by \code{fallback} even if the contract defines \code{receive}. \hfill\emph{(T/F)}
+  \item A \code{mapping} can be enumerated by iterating over its keys. \hfill\emph{(T/F)}
+  \item In ERC721, \code{balanceOf(a)} returns the amount of fungible units held by $a$. \hfill\emph{(T/F)}
+  \item A contract can move tokens from a user's balance with \code{transferFrom} only if the user previously approved it. \hfill\emph{(T/F)}
+  \item Storing a one-kilobyte image in contract storage costs about $640\,000$ gas. \hfill\emph{(T/F)}
+  \item If an NFT's metadata is at an HTTP URL, the owner of that server can change what the NFT shows without any transaction on the chain. \hfill\emph{(T/F)}
+  \item Minting a new token in a newly deployed contract with the same metadata creates the same NFT as the original. \hfill\emph{(T/F)}
+  \item In the \code{vote} function of the ballot, a voter who has delegated can still vote. \hfill\emph{(T/F)}
+  \item In the blind auction, a bidder that never reveals its bid can recover its deposit. \hfill\emph{(T/F)}
+  \item A reentrancy attack is possible only if the victim sends Ether \emph{before} updating its state. \hfill\emph{(T/F)}
+  \item In a Web3 application the front-end can sign transactions without the user's consent because it holds the key. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Extend the storage contract}{storage-ex}
+\exmeta{1}{Exercise on the storage example}
+Starting from Listing~\ref{lst:ch24-storage}: (a) allow \code{set} only if at least $5$ wei are sent, with an error message; (b) store, instead of a number, a structure with an address and an amount; (c) keep a list of all addresses that called \code{set}, and for each the last amount.
+\end{exercise}
+
+\begin{exercise}{ERC20-compliant subcurrency}{erc20}
+\exmeta{2}{Exercise on the subcurrency (ERC20), with the minter change}
+Starting from Listing~\ref{lst:ch24-coin}, implement the functionality of the ERC20 standard: \code{totalSupply}, \code{balanceOf}, \code{transfer}, \code{approve}, \code{allowance}, \code{transferFrom}, the two events, and a function that lets the minter hand over its role.
+\end{exercise}
+
+\begin{exercise}{The ERC721 ownership model}{erc721-own}
+\exmeta{1}{Explanation}
+Explain how ERC721 represents ownership, what \code{approve} and \code{setApprovalForAll} add, and why ERC20's \code{balanceOf} and ERC721's \code{balanceOf} mean different things.
+\end{exercise}
+
+\begin{exercise}{Find the bug}{reentrancy}
+\exmeta{2}{Security (re-entrancy)}
+The contract below lets users deposit Ether and withdraw their balance.
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity]
+contract VulnerableBank {
+    mapping(address => uint256) public balances;
+    function deposit() external payable { balances[msg.sender] += msg.value; }
+    function withdraw() external {
+        uint256 amount = balances[msg.sender];
+        require(amount > 0, "Nothing to withdraw");
+        (bool ok, ) = msg.sender.call{value: amount}("");
+        require(ok, "Transfer failed");
+        balances[msg.sender] = 0;
+    }
+}
+\end{lstlisting}
+(a) Find the bug and write an attacker contract. (b) The bank holds $10$ ETH of honest users and the attacker deposits $1$ ETH: trace the attack and say how much the attacker obtains. (c) Fix the contract.
+\end{exercise}
+
+\begin{exercise}{Why off-chain metadata?}{offchain}
+\exmeta{1}{Explanation}
+Why is NFT metadata stored off-chain, and what should be stored on-chain? Compute the gas of storing a $50$ KB image in contract storage and compare it with storing a $46$-byte IPFS URI, using about $20\,000$ gas per fresh $32$-byte slot. What is the weakness of an HTTP URI and how does an IPFS URI address it?
+\end{exercise}
+
+\begin{exercise}{Gas and fee}{gasnum}
+\exmeta{2}{Numeric}
+(a) A plain transfer uses $21\,000$ gas. Compute the fee in ETH at $30$ gwei. (b) A contract call uses $65\,000$ gas at the same price: fee? (c) A token with $18$ decimals has a stored balance of $2.5\times10^{20}$: how many tokens is it? (d) How many stored units are $0.001$ token? (e) Which of two designs, Listing~\ref{lst:ch24-oo}'s \code{Wallet} or \code{Wallet2}, is cheaper and why?
+\end{exercise}
+
+\begin{exercise}{Trace the ballot}{ballot-trace}
+\exmeta{2}{Trace}
+Proposals \texttt{X}, \texttt{Y}, \texttt{Z}; the chairperson $c$ gives the right to vote to $a,b,d,e$. Execute in order: $a$.\code{delegate}$(b)$; $b$.\code{delegate}$(d)$; $e$.\code{vote}$(Y)$; $d$.\code{vote}$(Z)$; $c$.\code{vote}$(Y)$; then $b$.\code{vote}$(X)$ (revert?). Give the \code{voteCount}s, the weights, and the winner.
+\end{exercise}
+
+\begin{exercise}{Web3 architecture}{web3-arch}
+\exmeta{2}{Design/explain}
+A student builds a page with a button \emph{Store value} calling \code{set(uint)} of the storage contract and a label showing \code{get()}. Draw the architecture, and describe the sequence of calls when the button is pressed and when the page loads. What changes if the front-end is moved from a web server to IPFS?
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Bytecode to deploy and the ABI, the machine-readable list of functions and events that wallets and front-ends use to encode calls and decode results.
+  \item \code{storage}: persistent on chain; \code{memory}: temporary, per call; \code{calldata}: read-only arguments of an external call.
+  \item \code{receive}: Ether sent with empty calldata; \code{fallback}: calls with unknown selectors (or Ether with data). With empty calldata \code{receive} has priority.
+  \item \code{public} (everyone and the contract itself), \code{external} (only from outside), \code{internal} (this contract and derived ones), \code{private} (this contract only).
+  \item An \code{external} function reads its arguments directly from calldata; a \code{public} one may be called internally and the compiler copies them to memory.
+  \item Creation has a fixed fee plus a per-byte code deposit, requires storing and passing the new address and a call to a second contract; a struct is just storage slots of the existing contract.
+  \item See \cref{def:erc20}; \code{approve} authorises a spender up to an amount, \code{transferFrom} lets the spender (a contract) pull tokens, decreasing the allowance.
+  \item \cref{tab:ch24-erc20-721}.
+  \item On-chain storage costs about $640\,000$ gas per KB, in every node; the chain stores ownership, \code{tokenId} and the URI, metadata and asset are off-chain.
+  \item A URL names a location and is controlled by the server owner; a content address is a hash, self-certifying; NFTs need a reference that cannot be silently changed.
+  \item Cloning copies references (metadata, asset) and creates a different token in a different contract; ownership and the history of the original are not copied.
+  \item Commit to $H(\text{offer},\text{secret})$ during bidding and open later; the secret blocks brute-force guessing of the offer from the hash.
+  \item Re-entrancy: a callee calls back before the caller finished. Checks, then effects (update state), then interactions.
+  \item Front-end, web3 library, wallet (signs), provider (relays), EVM with contracts, storage, indexer; the wallet signs.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} A non-\code{payable} function reverts if value is attached.
+  \item \textbf{False.} With empty calldata \code{receive} has priority; \code{fallback} would only be used if \code{receive} did not exist.
+  \item \textbf{False.} A mapping does not store its keys; a separate array is needed.
+  \item \textbf{False.} In ERC721 it returns the \emph{number of tokens} owned.
+  \item \textbf{True.} \code{transferFrom} checks and decreases the caller's allowance, which exists only after \code{approve}.
+  \item \textbf{True.} $32$ slots of $32$ bytes at about $20\,000$ gas each.
+  \item \textbf{True.} The content is outside the chain and under the server owner's control.
+  \item \textbf{False.} Same metadata, but a different contract and \code{tokenId}: a different NFT.
+  \item \textbf{False.} \code{delegate} sets \code{voted = true}, and \code{vote} requires \code{!sender.voted}.
+  \item \textbf{False.} The deposit of an unrevealed bid is never added to \code{pendingReturns}: it remains locked.
+  \item \textbf{True} (for this kind of attack): if the state is updated before the external call, the re-entering call sees the updated state and fails its check.
+  \item \textbf{False.} The key stays in the wallet, which asks the user to approve each signature.
+\end{enumerate}
+
+\begin{solution}{exe:storage-ex}
+(a) and (b), (c) together:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity]
+contract Storage {
+    struct Entry { address who; uint256 amount; }
+    Entry public last;                         // (b) a structure
+    mapping(address => uint256) public amountOf;   // (c) last amount per address
+    address[] public callers;                  // (c) the list of addresses
+
+    function set(uint256 amount) public payable {
+        require(msg.value >= 5 wei, "Send at least 5 wei");   // (a)
+        last = Entry(msg.sender, amount);
+        if (amountOf[msg.sender] == 0) callers.push(msg.sender);
+        amountOf[msg.sender] = amount;
+    }
+}
+\end{lstlisting}
+Remarks: \code{payable} is needed for \code{msg.value} to be non-zero; \code{require} with a message gives feedback; a mapping is not enumerable, hence the array \code{callers}; a caller whose amount is $0$ would be pushed again each time, so a robust version uses a separate \code{mapping(address => bool) seen}.
+\end{solution}
+
+\begin{solution}{exe:erc20}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity]
+contract Coin20 {
+    string  public name = "SubCoin";
+    string  public symbol = "SUB";
+    uint8   public constant decimals = 18;
+    uint256 public totalSupply;
+    address public minter;
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    event Approval(address indexed owner, address indexed spender, uint256 value);
+
+    constructor() { minter = msg.sender; }
+
+    function mint(address to, uint256 amount) external {
+        require(msg.sender == minter, "Not minter");
+        totalSupply += amount;
+        balanceOf[to] += amount;
+        emit Transfer(address(0), to, amount);
+    }
+    function setMinter(address newMinter) external {      // the minter exercise
+        require(msg.sender == minter, "Not minter");
+        minter = newMinter;
+    }
+    function transfer(address to, uint256 amount) external returns (bool) {
+        _transfer(msg.sender, to, amount);
+        return true;
+    }
+    function approve(address spender, uint256 amount) external returns (bool) {
+        allowance[msg.sender][spender] = amount;
+        emit Approval(msg.sender, spender, amount);
+        return true;
+    }
+    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
+        uint256 allowed = allowance[from][msg.sender];
+        require(allowed >= amount, "Allowance exceeded");
+        allowance[from][msg.sender] = allowed - amount;
+        _transfer(from, to, amount);
+        return true;
+    }
+    function _transfer(address from, address to, uint256 amount) internal {
+        require(to != address(0), "Zero address");
+        require(balanceOf[from] >= amount, "Insufficient balance");
+        balanceOf[from] -= amount;
+        balanceOf[to]   += amount;
+        emit Transfer(from, to, amount);
+    }
+}
+\end{lstlisting}
+\emph{Why it is compliant.} The public mappings generate getters \code{balanceOf(address)} and \code{allowance(address,address)} with exactly the standard signatures, so the whole interface of \cref{def:erc20} is present. \emph{Invariant}: $\sum_a \code{balanceOf}[a]=\code{totalSupply}$: \code{mint} adds the same amount to both, \code{\_transfer} moves value between two entries. \emph{Safety}: checked arithmetic reverts on underflow; the allowance is decreased \emph{before} the transfer. Only the minter can create units and hand over the role.
+\end{solution}
+
+\begin{solution}{exe:erc721-own}
+ERC721 keeps a map \emph{tokenId $\to$ owner}: every token has a unique identifier and exactly one owner at any time, and \code{ownerOf(tokenId)} returns it; \code{transferFrom} changes one entry of the map and emits \code{Transfer}. \code{approve(to, tokenId)} authorises one address to transfer \emph{that} token (e.g.\ a marketplace for a sale); \code{setApprovalForAll(operator, true)} authorises an operator on \emph{all} the tokens of the caller. \code{balanceOf(a)} in ERC20 is an amount of fungible units (scaled by decimals); in ERC721 it is a \emph{count} of the distinct tokens owned by $a$, which says nothing about their value; the individual tokens are found through \code{ownerOf}.
+\end{solution}
+
+\begin{solution}{exe:reentrancy}
+(a) \code{withdraw} sends the Ether (the \emph{interaction}) \emph{before} setting the balance to zero (the \emph{effect}). The \code{call} gives control to the receiver; if it is a contract, its \code{receive} can call \code{withdraw} again while \code{balances[msg.sender]} is still non-zero.
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity]
+contract Attacker {
+    VulnerableBank public bank;
+    constructor(address _bank) { bank = VulnerableBank(_bank); }
+    function attack() external payable {
+        bank.deposit{value: msg.value}();
+        bank.withdraw();
+    }
+    receive() external payable {
+        if (address(bank).balance >= msg.value) bank.withdraw();   // re-enter
+    }
+}
+\end{lstlisting}
+(b) The bank holds $10$ ETH, the attacker deposits $1$: bank $=11$. \code{withdraw} \#1 pays $1$ (bank $10$) and triggers \code{receive}, which sees $10\ge1$ and calls \code{withdraw} \#2: the balance entry is still $1$, pays $1$ (bank $9$), and so on. After \code{withdraw} \#11 the bank has $0$; the next \code{receive} sees $0<1$ and stops. The calls unwind and each sets the balance to $0$ (harmlessly). The attacker received $11$ ETH having deposited $1$: it stole all $10$ ETH of honest users. (c) Apply checks-effects-interactions:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,language=Solidity]
+function withdraw() external {
+    uint256 amount = balances[msg.sender];
+    require(amount > 0, "Nothing to withdraw");
+    balances[msg.sender] = 0;                         // effect BEFORE the interaction
+    (bool ok, ) = msg.sender.call{value: amount}("");
+    require(ok, "Transfer failed");
+}
+\end{lstlisting}
+Now a re-entering call finds balance $0$ and reverts at the \code{require}. A \code{nonReentrant} guard is an additional defence.
+\end{solution}
+
+\begin{solution}{exe:offchain}
+Reasons: cost, since every node stores the data for ever; the block gas limit; the contract needs only a short verifiable reference. \emph{On-chain}: \code{tokenId}, owner, rules and the URI (or content hash). \emph{Numbers}: $50$ KB $=51\,200$ bytes $=1600$ slots; $1600\times20\,000=32\,000\,000$ gas. A $46$-byte URI needs $\lceil46/32\rceil=2$ slots: $2\times20\,000=40\,000$ gas (strings have extra length bookkeeping, so slightly more in practice). The ratio is $800$. \emph{Weakness of HTTP}: the URL names a location, the server owner can change or delete the file at any time without any transaction, so the NFT's content is mutable and may disappear; an IPFS URI contains the hash of the content, so any change would produce a different address and a client can verify what it receives; availability still needs peers to keep (pin) the file.
+\end{solution}
+
+\begin{solution}{exe:gasnum}
+(a) $21\,000\times30\,\mathrm{gwei}=630\,000\,\mathrm{gwei}=6.3\times10^{-4}$ ETH. (b) $65\,000\times30=1\,950\,000$ gwei $=1.95\times10^{-3}$ ETH. (c) $2.5\times10^{20}/10^{18}=250$ tokens. (d) $0.001\times10^{18}=10^{15}$ units. (e) \code{Wallet2}: it only writes two storage slots of an existing contract, whereas \code{Wallet} pays the creation fee and the code deposit of a new contract, stores its address, and every read needs a second contract.
+\end{solution}
+
+\begin{solution}{exe:ballot-trace}
+Initially all weights are $1$ (also the chairperson's), counts $0$. (1) $a$.\code{delegate}$(b)$: $b$ has not voted, so weight$(b)=2$; $a$ voted. (2) $b$.\code{delegate}$(d)$: $b$ (weight $2$) delegates to $d$, weight$(d)=1+2=3$; $b$ marked voted. (3) $e$.\code{vote}$(Y)$: $Y=1$. (4) $d$.\code{vote}$(Z)$: $Z=3$. (5) $c$.\code{vote}$(Y)$: $Y=2$. (6) $b$.\code{vote}$(X)$ reverts (``Already voted'': delegation set \code{voted}). Final: $X=0$, $Y=2$, $Z=3$; \code{winningProposal} returns $Z$. Delegations are transitive in weight because the weight moves along the chain at the time of delegation; the order matters: if $b$ had delegated to $d$ \emph{after} $d$ voted $Z$, the weight $2$ would be added directly to $Z$'s count, with the same final count.
+\end{solution}
+
+\begin{solution}{exe:web3-arch}
+Architecture: \cref{fig:ch24-dapp}: browser $\to$ front-end (HTML/JS) $\to$ web3 library $\to$ wallet (signer) $\to$ provider $\to$ EVM containing the storage contract. \emph{Page load}: the front-end calls \code{get()} as a read-only \code{eth\_call} over JSON-RPC to the provider; no signature, no gas; the label shows the result. \emph{Button press}: the front-end encodes \code{set(value)} with the ABI and asks the wallet to send a transaction; the wallet displays the fee and asks for approval; the user signs; the signed transaction goes through the provider to the network; when it is included in a block (after some confirmations) an event or a new \code{get()} shows the new value. The user pays the gas. If the front-end is on IPFS, only the hosting changes: the page is fetched by content hash from the peer-to-peer storage instead of from a web server; the interactions with wallet, provider and chain are the same, and no single server can alter or take down the page.
+\end{solution}
+

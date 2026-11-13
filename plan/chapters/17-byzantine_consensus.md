@@ -1,6 +1,6 @@
 # Chapter 17 — Byzantine Consensus and the Generals Problem
 
-- **Status:** not-started   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch17_byzantine_consensus.tex`
 - **Part 5:** Byzantine Fault Tolerance
 - **Prerequisites (read their text first):** ch09, ch15
@@ -42,9 +42,9 @@ Use this as the skeleton; you may split or reorder when the pedagogy needs it, b
 
 Default: redraw in TikZ (`style/tikz-ds.sty`). Extract only screenshots/photos/charts via `tools/figure.py`.
 
-- [ ] TikZ: 3 generals impossibility scenarios
-- [ ] TikZ: OM(1) rounds N=4 (loyal commander; traitor commander)
-- [ ] TikZ: PBFT normal case
+- [x] TikZ: 3 generals impossibility scenarios
+- [x] TikZ: OM(1) rounds N=4 (loyal commander; traitor commander)
+- [x] TikZ: PBFT normal case
 
 ## Beyond the slides (the notes must be more complete than the lectures)
 
@@ -70,35 +70,46 @@ Forward/backward links to: ch09, ch15, ch21, ch22
 
 ## Coverage checklist (auto-generated from the slide titles; tick when the concept is fully covered in the chapter)
 
-- [ ] `L21` p1 — Dependable Distributed Systems
-- [ ] `L21` p2 — Byzantine Tolerant Consensus
-- [ ] `L21` p3 — Weak Byzantine Consensus
-- [ ] `L21` p4 — Strong Byzantine Consensus
-- [ ] `L21` p5 — The Byzantine Generals Problem
-- [ ] `L21` p6 — An Intuitive Algorithm
-- [ ] `L21` p7 — The Byzantine Generals Problem
-- [ ] `L21` p8 — An Intuitive Algorithm
-- [ ] `L21` p9-13 — The Byzantine Generals Problem
-- [ ] `L21` p14 — Byzantine reliable consensus
-- [ ] `L21` p15 — Implementing the ”Oral Message”
-- [ ] `L21` p16 — Byzantine reliable consensus
-- [ ] `L21` p17-20 — Implementing the ”Oral Message”
-- [ ] `L21` p21-22 — Byzantine reliable consensus
-- [ ] `L21` p23 — References
-- [ ] `B03` s24 — Byzantine Consensus: modelling arbitrary failures and attacks
-- [ ] `B03` s25 — hp:point-to-point
-- [ ] `B03` s26 — How many traitors are tolerable?
-- [ ] `B03` s27 — SIMULATION
-- [ ] `B03` s28 — “the problem is solvable if and only if more than two thirds of the generals are
-- [ ] `B03` s29-31 — Solution (by induction)
-- [ ] `B03` s32 — attack
-- [ ] `B03` s33 — UNPRACTICAL
-- [ ] `B03` s34-35 — Oral messages + signature
-- [ ] `B03` s36 — PBFT Practical (i.e. asynchronous) BFT … still scalability issues!
-- [ ] `B03` s37 — A long story
-- [ ] `B03` s38 — Intuition …. if we can limit consensus to a set of nodes with a bound of the num
-- [ ] `B03` s39 — So far …
+- [x] `L21` p1 — Dependable Distributed Systems
+- [x] `L21` p2 — Byzantine Tolerant Consensus
+- [x] `L21` p3 — Weak Byzantine Consensus
+- [x] `L21` p4 — Strong Byzantine Consensus
+- [x] `L21` p5 — The Byzantine Generals Problem
+- [x] `L21` p6 — An Intuitive Algorithm
+- [x] `L21` p7 — The Byzantine Generals Problem
+- [x] `L21` p8 — An Intuitive Algorithm
+- [x] `L21` p9-13 — The Byzantine Generals Problem
+- [x] `L21` p14 — Byzantine reliable consensus
+- [x] `L21` p15 — Implementing the ”Oral Message”
+- [x] `L21` p16 — Byzantine reliable consensus
+- [x] `L21` p17-20 — Implementing the ”Oral Message”
+- [x] `L21` p21-22 — Byzantine reliable consensus
+- [x] `L21` p23 — References
+- [x] `B03` s24 — Byzantine Consensus: modelling arbitrary failures and attacks
+- [x] `B03` s25 — hp:point-to-point
+- [x] `B03` s26 — How many traitors are tolerable?
+- [x] `B03` s27 — SIMULATION
+- [x] `B03` s28 — “the problem is solvable if and only if more than two thirds of the generals are
+- [x] `B03` s29-31 — Solution (by induction)
+- [x] `B03` s32 — attack
+- [x] `B03` s33 — UNPRACTICAL
+- [x] `B03` s34-35 — Oral messages + signature
+- [x] `B03` s36 — PBFT Practical (i.e. asynchronous) BFT … still scalability issues!
+- [x] `B03` s37 — A long story
+- [x] `B03` s38 — Intuition …. if we can limit consensus to a set of nodes with a bound of the num
+- [x] `B03` s39 — So far …
 
 ## Writer's log (decisions, slide ambiguities/errors found, things to ask the professor)
 
-- (empty)
+- Plan: spec (wbc, bc, table) / generals (bgp module, IC1-IC2, IC->strong consensus derivation, 3-generals proof + simulation) / OM(m) (alg, OM(1) both cases, lemma+theorem by induction, OM(2) N=7 argument, cost table verified by script: 9, 156, 3609) / SM(m) (alg, 3-general example, proof) / PBFT (slide-level + outline flagged Beyond; Castro-Liskov appended to references.bib) / blockchain pointer.
+- Slide issues: B03 s33 states O(n^m) messages but its own table shows n^(m+1); book gives Theta(N^(m+1)). L21 uses f for the traitor bound (OM(f)), L21 slide 14 N>=3f+1; B03 uses m. L21 slide 21 says 'message authentication codes' but slide 22 (SM) needs unforgeable, transferable signatures; book says signatures. B03 slides 29-32 (OM(m) animation), 37 (PBFT-family table) are mostly images: only summarised. B03 s40-58 belong to the blockchain chapters (not covered here).
+- Extras: IC -> strong-consensus derivation (own, N-f>f counting rule), SM correctness proof, PBFT outline (Beyond the course), counts by script.
+- Not verified against paper: exact statement N>=m+2 for SM(m); PBFT outline details from general knowledge.
+
+### Review 2026-11-13
+(Entry recorded by the coordinator from the reviewer's hand-back report; the reviewer's own log write did not persist. The chapter edits below were verified present in `ch17_byzantine_consensus.tex`.)
+- Sources re-read independently: L21 and B03 slides 24-39. Specifications WBC, BC, IC1/IC2, A1-A4 match.
+- Recomputed and correct: OM(m) message counts 9, 156, 3609 (and 144 for N=13, m=1); PBFT counts 24, 84, 180; lemma and theorem proofs, OM(1) and OM(2) traces, all T/F and exercise answers.
+- ERROR fixed: the SM(m) theorem, comparison table, Beyond-the-course remark, summary and review answer stated `N>=m+2` as a condition and called it the textbook statement. Unsupported: the proof uses no bound on N relative to m; `N>=m+2` only makes IC1 non-vacuous. All five places rewritten.
+- PBFT outline correctly flagged Beyond the course. Bib entries bracha1987asynchronous (Inf. Comput. 75(2):130-143, 1987) and castro1999practical (OSDI 1999) are correct.
+- Open NITs: the "1--2" cell of the OM cost table (generals at m=0) is odd; the symmetric third scenario of the three-generals proof is named but not spelled out.

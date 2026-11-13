@@ -2,4 +2,366 @@
 % Brief: plan/chapters/A2-solved_past_exams.md
 \chapter{Past Exams and Exercise Sheets: Complete Solutions}\label{app:solved_past_exams}
 
-\stubchapter{plan/chapters/A2-solved_past_exams.md}
+This appendix is the \emph{answer book} of the two past written exams (Exam~A, 19 February 2025, and Exam~B, 29 January 2025) and of the four exercise sheets.
+Every item is answered here in a form that fits the time of a written test: the verdict or the outline of the answer, and the decisive reason, with the \emph{full} derivation (histories, traces, pseudocode, proofs) in the chapter indicated in the last column.
+The chapters carry the long solutions; this appendix gives the answer a student would write on the exam sheet, so that the two can be used together: first attempt the item alone, then compare the short answer, then read the chapter for the complete argument.
+
+Each exam has the same shape (see \cref{tab:appB-shape}): one theory essay, two ``true or false with motivation'' items on histories (broadcast and register), the analysis of an algorithm, and one piece of pseudocode to write from a specification.
+The exercise sheets contain items of the same kinds, plus the numeric and timestamping exercises on physical and logical time.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}c Y Y Y@{}}
+\toprule
+\textbf{Ex.} & \textbf{Exam A (19/02/2025)} & \textbf{Exam B (29/01/2025)} & \textbf{Where trained}\\\midrule
+1 & Dependability: definition, attributes, techniques & Eventual leader election: specification, implementation, system model & \cref{ch:distributed_systems_and_dependability}, \cref{ch:failure_detectors_and_leader_election}\\
+2 & Broadcast history: BEB, RB, URB, TO$(\cdot,\cdot)$ & Broadcast history: BEB, RB, URB, FIFO, TO$(\cdot,\cdot)$ & \cref{ch:broadcast_abstractions}, \cref{ch:ordered_broadcast}\\
+3 & Register history: regular and atomic & Register history: regular and atomic & \cref{ch:shared_registers}\\
+4 & Flooding broadcast on a 9-node topology, crash and Byzantine faults & Topic-based publish/subscribe under synchrony: five statements & \cref{ch:byzantine_broadcast}, \cref{ch:publish_subscribe}\\
+5 & Pseudocode: topic-based publish/subscribe with brokers & Pseudocode: linearizable replicated set (URB, perfect detector) & \cref{ch:publish_subscribe}, \cref{ch:replication}\\\bottomrule
+\end{tabularx}
+\caption{The shape of the written exam, with the chapters that train each item.}\label{tab:appB-shape}
+\end{table}
+
+\begin{examtip}[How to use the verdict tables]
+For a true/false item, write (i) the verdict, (ii) the \emph{property label} that decides it (BEB1, RB4, URB4, AR3\dots) or the failed precondition, and (iii) one sentence pointing at the processes and messages involved.
+A bare ``False'' earns nothing: the motivation is the answer.
+Hypotheticals (``if $p_3$ does not deliver $m_5$\dots'') change the run: redraw the delivery sequences first, then check the properties again, from scratch.
+\end{examtip}
+
+%==========================================================
+\section{Exam A, 19 February 2025}\label{sec:appB-examA}
+
+\subsection{Ex.\,1 -- Dependability}\label{sec:appB-xa1}
+
+\emph{Statement.} Define dependability, describe the main attributes and the principal techniques to design and develop dependable distributed systems.
+
+\emph{Model answer} (full text in \cref{exe:dep-essay}, p.~\pageref{exe:dep-essay}).
+\begin{itemize}
+  \item \textbf{Definition.} Dependability is the ability of a system to deliver a service that can justifiably be trusted, i.e.\ to avoid service failures that are more frequent or more severe than acceptable. A service is correct if it implements the specification; a \emph{failure} is a deviation of the delivered service from it.
+  \item \textbf{Threats.} fault (cause) $\to$ error (wrong internal state) $\to$ failure (wrong service).
+  \item \textbf{Attributes.} availability, reliability, safety, integrity, maintainability; confidentiality for secure systems; robustness as dependability with respect to external faults.
+  \item \textbf{Means (techniques).} fault prevention, fault tolerance, fault removal, fault forecasting. For distributed systems the characteristic technique is fault tolerance through \emph{replication and redundancy}, which in turn needs coordination abstractions: failure detection, reliable broadcast, consensus, replicated registers (Byzantine variants against malicious faults); forecasting is done with quantitative models (performance and availability).
+\end{itemize}
+Scoring hint: the examiner looks for the three-level chain (threats, attributes, means) and for the \emph{link to distribution} (replication, coordination); a list of attributes alone is not enough.
+
+\subsection{Ex.\,2 -- Broadcast history}\label{sec:appB-xa2}
+
+Reading of the history (processes $p_1,\dots,p_4$; $p_3$ crashes at the end): $p_1$ broadcasts $m_4$; $p_3$ broadcasts $m_1,m_5$; $p_4$ broadcasts $m_2,m_3$.
+\Cref{tab:appB-xa2-seq} lists what each process delivers; the correct processes are $p_1,p_2,p_4$, the faulty one is $p_3$.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y l@{}}
+\toprule
+\textbf{Process} & \textbf{Delivery sequence} & \textbf{Status}\\\midrule
+$p_1$ & $m_2\;m_3\;m_4$ & correct\\
+$p_2$ & $m_2\;m_3\;m_4$ & correct\\
+$p_3$ & $m_5\;m_3\;m_4$ & faulty (crashes after $m_4$)\\
+$p_4$ & $m_2\;m_3\;m_4$ & correct\\\bottomrule
+\end{tabularx}
+\caption{Exam~A, Ex.\,2: delivered sequences. The message $m_1$ (broadcast by the faulty $p_3$) is delivered by nobody; $m_5$ is delivered by the faulty $p_3$ only.}\label{tab:appB-xa2-seq}
+\end{table}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}c Y c Y@{}}
+\toprule
+\# & Statement & Verdict & Decisive reason\\\midrule
+1 & The run satisfies BEB & T & BEB1: the messages of the correct broadcasters ($m_4$ by $p_1$; $m_2,m_3$ by $p_4$) reach all correct processes; $m_1,m_5$ come from the faulty $p_3$, no obligation\\
+2 & The strongest specification is URB & F & $m_5$ is delivered by the faulty $p_3$ only: URB4 (uniform agreement) fails. RB holds, so the strongest is \emph{regular} RB\\
+3 & If $p_3$ does not deliver $m_5$: URB & T & $p_3$ then delivers $m_3,m_4$, which every correct process delivers; no message is delivered only by faulty processes\\
+4 & If $p_3$ does not deliver $m_5$ and stays correct: URB & F & $p_3$ becomes correct, so RB1/BEB1 requires its own $m_1$ (and $m_5$) to be delivered; nobody delivers $m_1$\\
+5 & If $p_3$ does not crash: BEB & F & $p_3$ is correct and broadcast $m_1$, which no correct process delivers: BEB1 fails\\
+6 & TO(NUA, SUTO) & F & $p_3$ delivers $m_5$ before $m_3$, yet $p_1$ delivers $m_3$ without $m_5$: SUTO fails (the tails $m_5m_3m_4$ and $m_2m_3m_4$ share $m_3,m_4$, \cref{lem:ch11-suto-prefix})\\
+7 & TO(NUA, WNUTO) but not TO(NUA, WUTO) & F & every pair delivered by two processes is in the same order, so WUTO \emph{does} hold; the ``but not'' is false\\
+8 & $p_3$ does not deliver $m_5$: TO(UA, WNUTO) & T & UA as in item 3 (and $p_3$ delivers the shared pair $m_3m_4$ in order); the correct processes deliver the same sequence\\
+9 & $p_2$ crashes: TO(NUA, WUTO) & T & NUA: the correct $p_1,p_4$ deliver the same set; no pair is inverted anywhere, so WUTO\\
+10 & $p_3$ does not deliver $m_3,m_4$: TO(NUA, SUTO) & T & $p_3=[m_5]$: NUA (extra message at a faulty process only); against $m_2m_3m_4$ the remainders after the empty common prefix are disjoint: SUTO\\\bottomrule
+\end{tabularx}
+\caption{Exam~A, Ex.\,2: answers. Full discussion in \cref{exe:ch11-xa} and \cref{exe:ch08-xa} (p.~\pageref{exe:ch11-xa}, p.~\pageref{exe:ch08-xa}); definitions in \cref{def:ch11-ordering}.}\label{tab:appB-xa2}
+\end{table}
+
+\begin{pitfall}
+Items 3 and 4 differ by one word: making $p_3$ \emph{correct} adds obligations (validity and agreement apply to it), so removing the delivery of $m_5$ helps only as long as $p_3$ is allowed to crash.
+Items 5 and 4 fail for the same reason.
+\end{pitfall}
+
+\subsection{Ex.\,3 -- Register history}\label{sec:appB-xa3}
+
+Allowed values of each read under the \emph{regular} semantics (initial value $0$; $p_1$ crashes after $\mathit{write}(b)$): $r_1\in\{0,x\}$, $r_2\in\{x,a\}$, $r_3,r_4\in\{x,a,b\}$, $r_5\in\{a,b\}$, $r_6\in\{b\}$.
+Precedences used for the \emph{atomic} items: $r_1\prec r_2,r_3,r_4$; $r_2\prec r_3,r_4$; $r_3,r_4\prec r_5\prec r_6$; $r_3$ and $r_4$ overlap.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}c Y c Y@{}}
+\toprule
+\# & Statement & Verdict & Decisive reason\\\midrule
+1 & (regular) $0$ valid for $r_1$ & T & $r_1$ overlaps $\mathit{write}(x)$ and no write precedes it: last value $0$ or concurrent $x$\\
+2 & (regular) $0$ not valid for $r_2$ & T & $\mathit{write}(x)$ completed before $r_2$: $0$ is stale; $r_2\in\{x,a\}$\\
+3 & (regular) $a$ valid for $r_4$ & T & $r_4$ overlaps $\mathit{write}(a)$\\
+4 & (regular) $x$ returned only by $r_2$ & F & $x$ is also allowed for $r_1$ (concurrent), and for $r_3,r_4$ (last value)\\
+5 & (regular) $r_6$ may return only $b$ & T & $\mathit{write}(b)$ completed before $r_6$ and nothing is concurrent\\
+6 & (atomic) $r_1,r_2$ return the same value & F & $r_1=0$, $r_2=a$ respects $r_1\prec r_2$\\
+7 & (atomic) $r_5=b$ iff $r_3=b$ & F & ($\Rightarrow$) holds since $r_3\prec r_5$; ($\Leftarrow$) fails: $r_3=a$, $r_5=b$ is admissible\\
+8 & (atomic) $r_3,r_4$ always equal & F & they overlap: $r_4=x$, $r_3=a$ is linearisable\\
+9 & (atomic) $r_3=b\Rightarrow r_5=b$ & T & $r_3\prec r_5$, AR3: no new/old inversion; after $b$ only $b$ is possible\\
+10 & (atomic) $r_2=a\Rightarrow r_4=a$ only & F & $r_2\prec r_4$ excludes $x$, but $r_4$ overlaps $\mathit{write}(b)$: $r_4\in\{a,b\}$\\\bottomrule
+\end{tabularx}
+\caption{Exam~A, Ex.\,3: answers (details and figure in \cref{exe:ch13-examA}, p.~\pageref{exe:ch13-examA}).}\label{tab:appB-xa3}
+\end{table}
+
+\subsection{Ex.\,4 -- Flooding broadcast with $f$ faulty processes}\label{sec:appB-xa4}
+
+The algorithm floods a message over the topology; a process delivers and relays $m$ when (a) the claimed origin is one of its neighbours, or (b) it has at least $f+1$ copies of $m$ in \textit{pending}.
+\Cref{tab:appB-xa4} gives the answers; the reasoning (the topology, the dependency cycle of \cref{ex:ch15-flood}, the Byzantine counter-examples) is in \cref{exe:ch15-xa4}, p.~\pageref{exe:ch15-xa4}.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}c Y c Y@{}}
+\toprule
+\# & Statement & Verdict & Decisive reason\\\midrule
+1 & A broadcasts, $f=2$ crashes: all correct deliver & F & threshold $f+1=3$: E, G$_1$, G$_2$, F, H wait for each other (E needs all of B, G$_1$, H, \dots): deadlock already without failures\\
+2 & A broadcasts, $f=1$ Byzantine: all correct deliver & F & if C is Byzantine and silent, E and G$_1$ get one copy (from B), F and G$_2$ one (from D), H none: nobody reaches $2$\\
+3 & G broadcasts, $f=0$: all correct deliver & T & threshold $1$: plain flooding on a connected graph (for G$_1$ and G$_2$)\\
+4 & D broadcasts, $f=0$: H delivers & T & flooding along D--F--H or D--G$_2$--H\\
+5 & D broadcasts, $f=1$ Byzantine: H delivers & F & with F silent, H hears only G$_2$ (one copy $<2$); E, the only other neighbour, never delivers; symmetric if G$_2$ is the faulty one\\\bottomrule
+\end{tabularx}
+\caption{Exam~A, Ex.\,4: answers (\cref{tab:ch15-xa4}).}\label{tab:appB-xa4}
+\end{table}
+
+\begin{examtip}
+Under \emph{crash} faults the rule ``$f+1$ copies'' is not needed for safety, but it is part of the algorithm: the verdicts of items 1, 3, 4 depend on the \emph{topology} and on the \emph{value of $f$ in the threshold}, not on the fault model.
+Always compute the threshold first, then run the delivery rule node by node from the origin.
+\end{examtip}
+
+\subsection{Ex.\,5 -- Topic-based publish/subscribe (pseudocode)}\label{sec:appB-xa5}
+
+\emph{Statement.} Publishers (send only to brokers), brokers (talk to brokers and subscribers), subscribers (talk only to brokers); perfect links; any process may crash; implement \cref{mod:tps} with No Creation, No Duplication, Subscription Validity, Unsubscription Validity and FIFO Ordering.
+
+\emph{Answer} (complete algorithms: \cref{alg:ch18-pub,alg:ch18-broker,alg:ch18-sub}; solution \cref{exe:ch18-xa5}, p.~\pageref{exe:ch18-xa5}).
+\begin{itemize}
+  \item \textbf{Publisher.} Numbers its events per topic ($\mathit{sn}$) and sends \textsc{Publish}$(e,t,\mathit{sn})$ to \emph{all} brokers.
+  \item \textbf{Broker.} On first reception of an event it relays it to all other brokers (so that the crash of the publisher, or of a broker in the middle of a loop, is masked as long as one broker survives), delivers per (publisher, topic) in sequence order, stores the history, and sends \textsc{Notify} to the current subscribers of the topic; on \textsc{Subscribe} it adds the subscriber and replays the history; on \textsc{Unsubscribe} it removes the subscriber.
+  \item \textbf{Subscriber.} Keeps the set of subscribed topics; discards notifications for topics not (or no longer) subscribed (unsubscription validity, no creation); discards duplicates and buffers out-of-order notifications with a counter per (publisher, topic) (no duplication, FIFO).
+  \item \textbf{Properties.} TPS1: events originate only from publishers, and topics are checked at the subscriber; TPS2: duplicate detection; TPS3: one correct broker suffices, because the subscription is sent to all brokers; TPS4: local filter; TPS5: sequence numbers.
+\end{itemize}
+
+%==========================================================
+\section{Exam B, 29 January 2025}\label{sec:appB-examB}
+
+\subsection{Ex.\,1 -- Eventual leader election}\label{sec:appB-xb1}
+
+\emph{Statement.} Specification of the eventual leader election primitive; implementation; detailed discussion of the system model (full text in \cref{exe:ch07-xb1}, p.~\pageref{exe:ch07-xb1}).
+
+\begin{itemize}
+  \item \textbf{Specification} \cref{mod:omega} ($\Omega$): indication $\langle\Omega,\mathit{Trust}\mid p\rangle$. ELD1 \emph{eventual accuracy}: there is a time after which every correct process trusts some correct process. ELD2 \emph{eventual agreement}: there is a time after which no two correct processes trust different correct processes. Both are liveness properties; there is no safety property, so leaders may change often and differ in the meantime.
+  \item \textbf{Implementation} (\cref{alg:ch07-omega}). Monarchical eventual leader detection: every process keeps the set \textit{suspected} given by $\mdlgwhtdiamond\mathcal{P}$; the leader is the highest-ranked process not suspected; whenever it changes, trigger \textit{Trust}. $\mdlgwhtdiamond\mathcal{P}$ is implemented by \cref{alg:ch07-epfd}: heartbeat request/reply over perfect links, suspect on timeout, restore on a late reply and \emph{increase the timeout}.
+  \item \textbf{System model.} Crash-stop processes with unique, totally ordered identifiers; \emph{partial synchrony} (there is an unknown time after which delays and processing times are bounded by unknown bounds): this is what makes eventual accuracy of $\mdlgwhtdiamond\mathcal{P}$ achievable (the timeout eventually exceeds the real bound); perfect links (retransmission over fair-loss links); at least one correct process. In a purely asynchronous system $\Omega$ cannot be implemented: it would solve consensus with a correct majority, contradicting FLP (\cref{thm:ch09-flp}).
+  \item \textbf{Correctness.} Let $c$ be the highest-ranked correct process. By EPFD1 every crashed process is eventually permanently suspected, by EPFD2 $c$ is eventually never suspected; hence eventually all correct processes have the same set $\Pi\setminus\mathit{suspected}$ with maximum $c$, and trust $c$ for ever.
+\end{itemize}
+
+\subsection{Ex.\,2 -- Broadcast history}\label{sec:appB-xb2}
+
+Reading: $p_1$ broadcasts $m_4$; $p_3$ broadcasts $m_1,m_5$; $p_4$ broadcasts $m_2,m_3$; $p_3$ crashes after delivering $m_5$.
+The decisive features: $m_1$ is delivered by the \emph{correct} $p_2$ only, and $m_5$ by the \emph{faulty} $p_3$ only.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y l@{}}
+\toprule
+\textbf{Process} & \textbf{Delivery sequence} & \textbf{Status}\\\midrule
+$p_1$ & $m_2\;m_3\;m_4$ & correct\\
+$p_2$ & $m_1\;m_2\;m_3\;m_4$ & correct\\
+$p_3$ & $m_5$ & faulty\\
+$p_4$ & $m_2\;m_3\;m_4$ & correct\\\bottomrule
+\end{tabularx}
+\caption{Exam~B, Ex.\,2: delivered sequences.}\label{tab:appB-xb2-seq}
+\end{table}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}c Y c Y@{}}
+\toprule
+\# & Statement & Verdict & Decisive reason\\\midrule
+1 & The run satisfies BEB & T & BEB1: $m_4$ ($p_1$), $m_2,m_3$ ($p_4$) are delivered by all correct processes; $p_3$ is faulty\\
+2 & The strongest specification is URB & F & $m_1$ is delivered by the correct $p_2$ but not by $p_1,p_4$: RB4 fails, so not even RB; the strongest is BEB\\
+3 & $p_3$ does not deliver $m_5$: URB & F & $m_1$ still violates agreement\\
+4 & $p_2$ does not deliver $m_1$: URB & F & $m_1$ is repaired, but $m_5$ is still delivered by the faulty $p_3$ only: URB4 fails (the run is then RB)\\
+5 & $p_3$ does not crash: BEB & F & $p_3$ becomes correct, and its $m_1$ is not delivered by $p_1,p_4$: BEB1 fails\\
+6 & TO(NUA, WNUTO) & F & NUA fails: $p_2$ (correct) delivers $m_1$, $p_1,p_4$ do not\\
+7 & FIFO broadcast & F & FIFO broadcast contains RB1--RB4; RB4 fails (item 2), although the FIFO order alone holds\\
+8 & $p_3$ does not deliver $m_5$: TO(UA, WUTO) & F & UA fails because of $m_1$\\
+9 & $p_3$ does not crash: TO(NUA, WNUTO) & F & $p_3$ correct would deliver $m_5$ which $p_1$ does not (and $m_1$ still breaks NUA)\\
+10 & $p_2$ does not deliver $m_2,m_3$: TO(NUA, WUTO) & F & $p_2=[m_1,m_4]$ still delivers $m_1$ which the other correct processes miss: NUA fails\\\bottomrule
+\end{tabularx}
+\caption{Exam~B, Ex.\,2: answers (details in \cref{exe:ch11-xb} and \cref{exe:ch08-xb}, p.~\pageref{exe:ch11-xb}, p.~\pageref{exe:ch08-xb}).}\label{tab:appB-xb2}
+\end{table}
+
+\begin{remark}
+Items 3, 4, 8, 9, 10 each remove \emph{one} defect of the run, and each leaves another; removing both $m_1$ at $p_2$ and $m_5$ at $p_3$ would give TO(UA, SUTO).
+The exam is designed so that a student who repairs the visible defect and stops looking answers ``True'' wrongly.
+\end{remark}
+
+\subsection{Ex.\,3 -- Register history}\label{sec:appB-xb3}
+
+Regular sets (initial value $0$; $p_1$ crashes during or after $\mathit{write}(b)$): $r_1\in\{x,a,b\}$, $r_2\in\{0,x,a\}$, $r_3\in\{x,a\}$, $r_4\in\{x,a\}$, $r_5\in\{a,b\}$, $r_6\in\{x,a,b\}$.
+Precedences: $r_2\prec r_1,r_3,r_4$; $r_4\prec r_6$; $r_1\prec r_5$; $r_5,r_6$ overlap; $r_1,r_6$ overlap.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}c Y c Y@{}}
+\toprule
+\# & Statement & Verdict & Decisive reason\\\midrule
+1 & (regular) $0$ valid for $r_1$ & F & $\mathit{write}(x)$ completed before $r_1$: $0$ is stale\\
+2 & (regular) $0$ not valid for $r_2$ & F & $r_2$ overlaps $\mathit{write}(x)$, nothing precedes it: $0$ is valid\\
+3 & (regular) $a$ valid for $r_4$ & T & $r_4$ overlaps $\mathit{write}(a)$\\
+4 & (regular) $x$ only by $r_2$ & F & $x$ is admissible for $r_1,r_2,r_3,r_4,r_6$\\
+5 & (regular) $r_5$ only $b$ & F & $\mathit{write}(a)$ completed before $r_5$; $\mathit{write}(b)$ is concurrent: $\{a,b\}$\\
+6 & (atomic) $r_5,r_6$ same value & F & they overlap: $r_6=x$, $r_5=a$ is linearisable\\
+7 & (atomic) $r_5=b$ iff $r_1=b$ & F & $r_1\prec r_5$, so $r_1=b\Rightarrow r_5=b$ holds; the converse fails: $r_5=b$ with $r_1=a$ is admissible\\
+8 & (atomic) $r_1,r_2$ always different & F & $r_2=x$, $r_1=x$ is admissible\\
+9 & (atomic) $r_1=b\Rightarrow r_6=b$ & F & $r_1$ and $r_6$ overlap: $r_6$ may be linearised first and return $a$\\
+10 & (atomic) $r_2=a\Rightarrow r_4=a$ only & T & $r_2\prec r_4$ and $r_4\in\{x,a\}$: with $r_2=a$, $x$ would be a new/old inversion\\\bottomrule
+\end{tabularx}
+\caption{Exam~B, Ex.\,3: answers (details in \cref{exe:ch13-examB}, p.~\pageref{exe:ch13-examB}).}\label{tab:appB-xb3}
+\end{table}
+
+\subsection{Ex.\,4 -- Publish/subscribe analysis under synchrony}\label{sec:appB-xb4}
+
+\emph{Given.} Publishers send \textsc{Publish} to all brokers of the topic; each subscriber sends \textsc{Subscribe} or \textsc{Unsubscribe} to the brokers of the topic and keeps a local filter $\mathit{mysub}$ and a set \textit{notified} of events; brokers forward every published event to the stored subscribers.
+Assumptions: synchronous system, perfect links with delay at most $d$, at least three brokers per topic (reconstruction of the algorithm: \cref{alg:ch18-xb}).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}c Y c Y@{}}
+\toprule
+\# & Statement & Verdict & Decisive reason\\\midrule
+1 & no subscription changes, no failures: every event eventually notified to all subscribers & T & the publisher sends to all brokers; each broker stores every subscriber; perfect links; the local filter accepts, duplicates are removed\\
+2 & no changes, at most one failure: any two subscribers notify the same events & T & at least two brokers remain; if the publisher crashes mid-loop, every broker that received the event notifies \emph{all} its subscribers (for correct subscribers; a crashed subscriber misses events trivially)\\
+3 & no failures: if $s_i$ notifies $e$ before $e'$, every subscriber does & F & no ordering mechanism: perfect links do not preserve order and different brokers have different delays; synchrony bounds delays, not order\\
+4 & any event published by a correct publisher is notified to every subscriber of $t_k$ at that time & F & no bound on the number of failures (all brokers may crash); the subscription may still be in transit; the subscriber may unsubscribe or crash\\
+5 & up to two brokers fail: after unsubscribing at $t$ no event of $t_k$ is notified & T & the filter $\mathit{mysub}$ is local: every later \textsc{Notify} of $t_k$ is discarded whatever the brokers do\\\bottomrule
+\end{tabularx}
+\caption{Exam~B, Ex.\,4: answers (\cref{tab:ch18-xb4}, \cref{exe:ch18-xb4}, p.~\pageref{exe:ch18-xb4}).}\label{tab:appB-xb4}
+\end{table}
+
+\begin{remark}[Reading of item 1]
+In the literal text of the algorithm the subscriber initialises $\mathit{mysub}$ from its initial subscription \emph{locally} and sends \textsc{Subscribe} only on a \textsf{Subscribe} request, while the brokers start with empty tables.
+Taken literally, with no subscription event nothing would ever be notified and item~1 would be false.
+The intended reading, adopted in \cref{tab:appB-xb4}, is that the initial subscriptions are known to the brokers (equivalently, issued as \textsf{Subscribe} requests at start-up).
+A solution should state this assumption in one line.
+\end{remark}
+
+\subsection{Ex.\,5 -- Linearizable replicated set (pseudocode)}\label{sec:appB-xb5}
+
+\emph{Statement.} Clients and replicas, crash faults, perfect links between all pairs, perfect failure detector, URB among the replicas; implement a linearizable set with $\mathit{Add}(v)$, $\mathit{Remove}(v)$, $\mathit{Get}()$.
+
+\emph{Answer} (\cref{exe:ch12-xb5}, p.~\pageref{exe:ch12-xb5}; general scheme \cref{alg:ch12-pb}, correctness \cref{thm:ch12-pb-lin}).
+Primary-backup with a perfect failure detector: the primary is the live replica of lowest identifier.
+\begin{itemize}
+  \item A client sends $(c,\mathit{id},\mathit{op})$ to the lowest-ranked replica it does not know to be crashed, and re-sends it to the new primary whenever the detector reports a crash while the request is pending; the request identifier $\mathit{id}$ makes retries idempotent.
+  \item The primary serialises the requests. For $\mathit{Get}$ it replies with its current set. For $\mathit{Add}(v)$/$\mathit{Remove}(v)$ it computes the new state $S'$ (and the reply table $R'$), URB-broadcasts $[\textsc{Upd},\mathit{ver},S',R']$ and replies to the client only after \emph{every non-crashed replica} has acknowledged (this is where the perfect detector is used: ``all correct replicas'' is a decidable condition).
+  \item A replica installs an update only if its version is newer, and acknowledges.
+  \item Linearization points: updates at the moment of the first installation; $\mathit{Get}$ at the primary's reply; uniformity of URB guarantees that an update acknowledged to a client is installed by all correct replicas, so the next primary starts from a state that contains it.
+\end{itemize}
+
+%==========================================================
+\section{Exercise sheets}\label{sec:appB-sheets}
+
+Each table lists the items of a sheet, the headline answer, and the chapter section that contains the complete solution.
+
+\subsection{Sheet 1 (physical and logical time, perfect links)}\label{sec:appB-ex1}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y l@{}}
+\toprule
+\textbf{Item} & \textbf{Topic} & \textbf{Headline answer} & \textbf{Solved in}\\\midrule
+Ex.\,1 & internal/external synchronisation, Cristian with maximum latencies $1$ and $2$ ms & $D_{\mathrm{ext}}=\max(1,2)=2$ ms; yes, internally synchronised, $D_{\mathrm{int}}=4$ ms ($\le3$ ms with the individual bounds) & \cref{exe:ch04-ex1}, p.~\pageref{exe:ch04-ex1}\\
+Ex.\,2 & happened-before and clocks (a)--(e) & a F, b T, c F, d F, e F & \cref{exe:ch05-ex2}, p.~\pageref{exe:ch05-ex2}\\
+Ex.\,3 & scalar and vector timestamps, concurrent pairs & scalar and vector tables, $12$ concurrent pairs & \cref{exe:ch05-ex3}, p.~\pageref{exe:ch05-ex3}\\
+Ex.\,4 & executions justifying the observed vector clocks & not unique; every process must have sent at least one message & \cref{exe:ch05-ex4}, p.~\pageref{exe:ch05-ex4}\\
+Ex.\,5 & perfect link between non-adjacent processes on a line & tag with destination, forward hop by hop; PL1--PL3 hop by hop & \cref{exe:ch03-line}, p.~\pageref{exe:ch03-line}\\\bottomrule
+\end{tabularx}
+\caption{Exercise sheet~1.}\label{tab:appB-s1}
+\end{table}
+
+\subsection{Sheet 2 (failure detectors, broadcast, mutual exclusion)}\label{sec:appB-ex2}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y l@{}}
+\toprule
+\textbf{Item} & \textbf{Topic} & \textbf{Headline answer} & \textbf{Solved in}\\\midrule
+Ex.\,1 & perfect failure detector over channels of type A (timely) and B (probabilistic) & (1) yes: the process with only A channels acts as monitor; (2) no; (3) no: indistinguishability with a lossy B channel & \cref{exe:ch07-ex1chan}, p.~\pageref{exe:ch07-ex1chan}\\
+Ex.\,2 & leader election on a line with a neighbour oracle & announce the id of the leftmost live process, adopt larger identifiers, re-announce after \textsf{NewRight}/\textsf{NewLeft} & \cref{exe:ch07-ex2line}, p.~\pageref{exe:ch07-ex2line}\\
+Ex.\,3 & complete a run to get URB; RB not URB; BEB not RB & (1) add all deliveries required by validity and uniform agreement; (2) add a message delivered only by a faulty process; (3) leave agreement among correct processes violated & \cref{exe:ch08-ex3complete}, p.~\pageref{exe:ch08-ex3complete}\\
+Ex.\,4 & crash-tolerant mutual exclusion with a perfect detector & coordinator: rebuild state after a coordinator crash with a \textsc{Check\_cs} census; Ricart--Agrawala: wait only for replies from non-crashed processes & \cref{exe:ch06-crash}, p.~\pageref{exe:ch06-crash}\\\bottomrule
+\end{tabularx}
+\caption{Exercise sheet~2.}\label{tab:appB-s2}
+\end{table}
+
+\subsection{Sheet 3 (ordered broadcast, detectors on a line, transient failures)}\label{sec:appB-ex3}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y l@{}}
+\toprule
+\textbf{Item} & \textbf{Topic} & \textbf{Headline answer} & \textbf{Solved in}\\\midrule
+Ex.\,1 & all causal-order sequences; FIFO but not causal completion & $m_1\to m_2\to m_4$, $m_3$ concurrent: four sequences; $p_3$ delivers $m_4$ before its causes & \cref{exe:ch11-ex3-1}, p.~\pageref{exe:ch11-ex3-1}\\
+Ex.\,2 & perfect failure detector on a line with an oracle & compute the crashed block from the new neighbour, announce by flooding & \cref{exe:ch07-ex3line}, p.~\pageref{exe:ch07-ex3line}\\
+Ex.\,3 & uniform reliable broadcast on a ring & ring BEB with re-sending on \textsf{NewNext}, crashes announced by broadcast, then all-ack URB & \cref{exe:ch08-ring}, p.~\pageref{exe:ch08-ring}\\
+Ex.\,4 & regular RB under transient failures & nothing guaranteed at affected processes before stabilisation; afterwards validity, no duplication and agreement for fresh messages, not no creation; synchronous fix with time-stamps and bounded retention & \cref{exe:ch08-transient}, p.~\pageref{exe:ch08-transient}\\
+Ex.\,5 & FIFO broadcast by sequence numbers over perfect and fair-loss links & perfect links: all but agreement; fair-loss: no duplication, no creation and FIFO only & \cref{exe:ch11-ex3-5}, p.~\pageref{exe:ch11-ex3-5}\\\bottomrule
+\end{tabularx}
+\caption{Exercise sheet~3.}\label{tab:appB-s3}
+\end{table}
+
+\subsection{Sheet 4 (order, atomic registers)}\label{sec:appB-ex4}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y l@{}}
+\toprule
+\textbf{Item} & \textbf{Topic} & \textbf{Headline answer} & \textbf{Solved in}\\\midrule
+Ex.\,1 & TO(UA,SUTO)+causal sequences; FIFO but not causal; RB not URB and not total & $m_1m_3m_2m_4$ and $m_3m_1m_2m_4$; completions in the solution & \cref{exe:ch11-ex4-1}, p.~\pageref{exe:ch11-ex4-1}\\
+Ex.\,2 & delivery sequences that are total and causal & $m_3m_1m_2m_4$, $m_1m_3m_2m_4$, $m_1m_2m_3m_4$ & \cref{exe:ch11-ex4-2}, p.~\pageref{exe:ch11-ex4-2}\\
+Ex.\,3 & (1,N) atomic register in a synchronous system: $\mdlgwhtdiamond\mathcal{P}$ instead of $\mathcal{P}$; write $\mathit{ts}+1$ in the read & termination survives; validity and ordering are lost (a falsely suspected process is never put back; two values share a timestamp) & \cref{exe:ch13-ex4-ex3}, p.~\pageref{exe:ch13-ex4-ex3}\\
+Ex.\,4 & (1,N) atomic register on a ring with a perfect detector & each operation is a lap around the ring; re-send the last message to the new successor after a crash & \cref{exe:ch13-ex4-ex4}, p.~\pageref{exe:ch13-ex4-ex4}\\
+Ex.\,5 & all values returned by the reads, regular and atomic & regular sets per read, atomic: same sets, combinations restricted by precedence & \cref{exe:ch13-ex4-ex5}, p.~\pageref{exe:ch13-ex4-ex5}\\
+Ex.\,6 & total and causal sequences; total but not causal; FIFO but neither & $m_1m_2m_3m_4$, $m_1m_3m_2m_4$, $m_3m_1m_2m_4$; completions in the solution & \cref{exe:ch11-ex4-6}, p.~\pageref{exe:ch11-ex4-6}\\\bottomrule
+\end{tabularx}
+\caption{Exercise sheet~4.}\label{tab:appB-s4}
+\end{table}
+
+\subsection{Further exercises from the course material}\label{sec:appB-further}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}Y Y l@{}}
+\toprule
+\textbf{Topic} & \textbf{Headline answer} & \textbf{Solved in}\\\midrule
+Classify a total-order run; modify it to TO(UA,WUTO) not SUTO, TO(NUA,WNUTO) not WUTO & original run is TO(NUA,SUTO) & \cref{exe:ch11-l14-33}, p.~\pageref{exe:ch11-l14-33}\\
+Is the double-write Byzantine regular register also atomic? & no: a new/old inversion between two reads concurrent with a stalled write & \cref{exe:ch16-atomic}, p.~\pageref{exe:ch16-atomic}\\
+Spanning tree and forwarding tables for content-based routing & $x=95$ reaches $A,B,I$; $x=7$ reaches $C,E,F,H$ & \cref{exe:ch18-cbcb}, p.~\pageref{exe:ch18-cbcb}\\\bottomrule
+\end{tabularx}
+\caption{Further exercises of the course, not from the exercise sheets.}\label{tab:appB-further}
+\end{table}
+
+%==========================================================
+\section{Answer keys at a glance}\label{sec:appB-keys}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Block} & \textbf{Exam A} & \textbf{Exam B}\\\midrule
+Ex.\,2 (items 1--10) & T F T F F F F T T T & T F F F F F F F F F\\
+Ex.\,3 (items 1--10) & T T T F T F F F T F & F F T F F F F F F T\\
+Ex.\,4 & F F T T F (items 1--5) & T T F F T (items 1--5)\\\bottomrule
+\end{tabularx}
+\caption{Verdicts in order of the items (T = true, F = false). Use for self-checking only; the motivation is the answer.}\label{tab:appB-keys}
+\end{table}
+
+%==========================================================
+\section{Discrepancies and conventions that matter}\label{sec:appB-notes}
+
+\begin{itemize}
+  \item \textbf{Exam B, Ex.\,4, item 1.} See the remark in \cref{sec:appB-xb4}: the initial subscription is never sent to the brokers in the literal code.
+  \item \textbf{Strong order and faulty processes.} The verdicts of Exam~A items 6, 7, 10 depend on SUTO constraining \emph{faulty} processes (prefix form, \cref{lem:ch11-suto-prefix}) and on WUTO not being violated by a process that merely has an extra message.
+  \item \textbf{Sheet 1, Ex.\,4.} The answer ``every process sent at least one message'' relies on the sheet's convention that clocks are incremented \emph{only before a send}; with increment at every event the answer to the second question could change (\cref{exe:ch05-ex4}).
+  \item \textbf{Sheet 1, Ex.\,1.} The bound $D_{\mathrm{ext}}=2$ ms treats the given latencies as maxima with unknown minimum; if the minimum is taken as zero on each one-way delay the tighter values $1$ and $1.5$ ms apply. State the assumption (\cref{exe:ch04-ex1}).
+  \item \textbf{Sheet 3, Ex.\,5.} The code increments \textit{lsn} after sending; read literally, the first message of each sender (number $0$) would never be delivered. The intended algorithm increments before use (\cref{exe:ch11-ex3-5}).
+  \item \textbf{Exam A, Ex.\,4.} The topology contains two nodes named G; the book names them G$_1$ and G$_2$ (\cref{fig:ch15-topology}).
+\end{itemize}
+
+\begin{keyidea}
+Across the two exams, every history item is decided by the same short list of questions: who is correct, who delivers what, which property label is violated.
+If the answer sheet starts with the delivery table (\cref{tab:appB-xa2-seq}, \cref{tab:appB-xb2-seq}) and the allowed-value table of the registers, the ten verdicts follow almost mechanically.
+\end{keyidea}

@@ -1,8 +1,568 @@
 % ============================================================
 % ch04_physical_time_and_clock_synchronisation.tex  --  Chapter 4: Physical Time and Clock Synchronisation
-% Brief : plan/chapters/04-physical_time_and_clock_synchronisation.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:physical_time_and_clock_synchronisation  sec:ch04-*  def:/prop:/thm:/ex:/exe:  fig:ch04-*
 % ============================================================
 \chapter{Physical Time and Clock Synchronisation}\label{ch:physical_time_and_clock_synchronisation}
 
-\stubchapter{plan/chapters/04-physical_time_and_clock_synchronisation.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Explain why time is needed in a distributed system and why a common clock cannot be implemented exactly.
+  \item Model physical clocks (hardware clock, software clock, resolution, skew, drift rate) and define a \emph{correct} clock.
+  \item Define internal and external synchronisation, relate their bounds, and compute the resynchronisation interval for a given drift rate.
+  \item Run and analyse Cristian's algorithm (with the accuracy bound $\pm(\mathit{RTT}/2-\mathit{min})$), Berkeley's algorithm and the Network Time Protocol.
+  \item State what is and is not possible in an asynchronous system, motivating logical clocks.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:modelling_distributed_systems}: processes, asynchronous and synchronous system models, crash failures.}
+\chaptersources{Lecture 4 (time in distributed systems, physical clocks and clock synchronisation) and exercise sheet~1 (Ex.\,1).}
+
+Many distributed applications need to know \emph{when} something happened, or at least \emph{in which order}. A data store must decide which of two concurrent updates is the last one; an authentication protocol rejects tickets that are too old; a stock exchange must order buy and sell orders; an air-traffic control system correlates observations taken on different machines. Each machine owns a clock, but no two clocks agree exactly, and the processes can only exchange messages that take an unpredictable time to travel.
+
+This chapter studies the \emph{physical} approach: make the local clocks agree, within a known error, with each other or with an authoritative source of real time. \Cref{sec:ch04-why} explains why time matters and what a distributed computation looks like. \Cref{sec:ch04-clocks} models physical clocks and defines synchronisation goals and correctness. \Cref{sec:ch04-cristian,sec:ch04-berkeley,sec:ch04-ntp} present Cristian's algorithm, Berkeley's algorithm and NTP; \cref{sec:ch04-async} shows what cannot be achieved without bounds on message delay, which is the motivation for the \emph{logical} time of \cref{ch:logical_time}.
+
+%------------------------------------------------------------
+\section{Why time is important (and hard)}\label{sec:ch04-why}
+
+\emph{What do we need time for, and what makes it difficult to use in a distributed system?}
+
+Time is first of all a quantity we want to \emph{measure}: how long did a request take, when did a sensor sample the temperature. Second, a large family of algorithms depends on it.
+
+\begin{itemize}
+  \item \textbf{Data consistency.} If a client performs \textsf{update}$(a,x)$ on a replicated store and another client reads $a$ afterwards, which value must it see? Answering requires an order between the update and the reads, and between the replicas' copies.
+  \item \textbf{Authentication.} Credentials (tickets, certificates, tokens) carry validity intervals; checking them requires a reasonably accurate clock.
+  \item \textbf{Avoiding double processing.} To discard a duplicate request, a server can compare timestamps.
+\end{itemize}
+
+In all three cases the real need is \emph{ordering events}. If every process could timestamp its events with one shared perfect clock, ordering would be trivial: sort by timestamp. This is exactly what is impossible, and why using time in a distributed system is difficult: we need a common reference, but the processes only communicate by messages with unpredictable delay.
+
+\subsection{System and computation model}
+
+We consider a set $\Pset=\{p_1,\dots,p_n\}$ of $n$ processes. Each process runs on its own single-processor machine, has \emph{no shared memory}, and has a local state $s_i$ (the values of all its variables) that changes through the actions it takes. Processes communicate \emph{only} by exchanging messages.
+
+Each process generates a sequence of \term{events}: \emph{internal} events (they change the local state) and \emph{external} events (\emph{send} and \emph{receive} of a message). The $k$-th event of $p_i$ is written $e_i^k$. The relation $e\to_i e'$ means that $e$ occurs before $e'$ \emph{at the same process} $p_i$.
+
+\begin{definition}{Local, partial and global history}{ch04-history}
+The \term{local history} of $p_i$ is the sequence of events it produces, $h_i = e_i^1, e_i^2, e_i^3,\dots$, ordered by $\to_i$. A \term{partial local history} is a prefix $h_i^m = e_i^1,\dots,e_i^m$. The \term{global history} is the union of the local histories, $H=\bigcup_{i=1}^n h_i$.
+\end{definition}
+
+A computation is drawn in a \emph{space-time diagram} (\cref{fig:ch04-spacetime}): one horizontal line per process (time flows to the right), a dot per event, and an arrow from the send event of a message to its receive event.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9,axis=1]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{1}{$e_1^1$}
+  \dsmsg{1}{1}{2}{3}
+  \dsdeliver{2}{3}{$e_2^1$}
+  \dsbcast{2}{4.5}{$e_2^2$}
+  \dsmsg{2}{4.5}{3}{6.5}
+  \dsdeliver{3}{6.5}{$e_3^2$}
+  \dsbcast{3}{2}{$e_3^1$}
+  \dsbcast{1}{6}{$e_1^2$}
+\end{dsdiagram}
+\caption{A space-time diagram. Events of one process are totally ordered by the process's own line ($e_2^1\to_2 e_2^2$); events of different processes are related only through messages. Here $e_1^1$, $e_2^1$ (a receive), $e_2^2$ and $e_3^2$ (a receive) form a chain of local order and messages, whereas $e_3^1$ and $e_1^2$ are linked to $e_2^1$ and $e_2^2$ by no such chain.}\label{fig:ch04-spacetime}
+\end{figure}
+
+\subsection{Timestamping and why the naive solution fails}
+
+The natural idea is \term{timestamping}: every process attaches to each event the value of its physical clock; sorting by timestamp then yields a global history. Within one process this works: the order of its own events is always well defined. Across processes it fails, because \emph{in the presence of network delay, processing delay and so on it is impossible to realise a common clock shared among all processes}. Physical clocks can be \emph{synchronised} with a certain degree of approximation by appropriate algorithms, and a process can then label events with its local clock, accepting a synchronisation error. The rest of the chapter quantifies that error.
+
+\begin{intuition}
+Two clocks are like two watches bought in different shops: even if set together, they differ a little at once and more and more as time passes. To keep them close one has to look at a reference from time to time, and looking at a reference costs a message whose delay one can only estimate.
+\end{intuition}
+
+%------------------------------------------------------------
+\section{Physical clocks}\label{sec:ch04-clocks}
+
+\emph{How does a computer measure time, and how wrong can it be?}
+
+A computer clock is built from an \emph{oscillator} (typically a quartz crystal) and a \emph{counting register} incremented at every tick of the oscillator. The operating system reads the hardware clock $H_i(t)$ at real time $t$ and produces the \term{software clock}
+\begin{equation}
+ C_i(t)=\alpha H_i(t)+\beta,\label{eq:ch04-softclock}
+\end{equation}
+which approximates the real time $t$ at process $p_i$. For example $C_i(t)$ may be a 64-bit word counting the nanoseconds elapsed at time $t$. The coefficients $\alpha,\beta$ can themselves change over time (they are the knobs used by synchronisation algorithms). $C_i$ is used to timestamp the events of $p_i$.
+
+\paragraph{Resolution.} The \term{resolution} (granularity) of a software clock is the interval between two consecutive increments. To tell apart two events by their timestamps the resolution must be finer than the time between them: $T_{\mathit{resolution}} < T_{\text{between two notable events}}$.
+
+\subsection{Parameters affecting synchronisation}
+
+Different local clocks hold different values, and the differences are captured by two quantities.
+
+\begin{definition}{Skew and drift rate}{ch04-skew-drift}
+The \term{skew} between two clocks at time $t$ is the difference of their values, $|C_i(t)-C_j(t)|$. The \term{drift rate} of a clock is the difference per time unit between the clock and an ideal clock, that is $\mathrm{d}C/\mathrm{d}t-1$; it measures the gradual misalignment of once-synchronised clocks caused by the imperfections of the oscillator.
+\end{definition}
+
+A drift rate of $2\,\mu\text{s/s}$ means that the clock advances $1\,\mathrm{s}+2\,\mu\mathrm{s}$ for every real second. Orders of magnitude:
+\begin{itemize}
+  \item ordinary quartz clocks: about $10^{-6}$ s/s, i.e.\ roughly one second of error in 11--12 days (indeed $10^{-6}\cdot 86\,400=0.0864$ s per day, so $12$ days give $\approx 1.04$ s);
+  \item high-precision quartz clocks: $10^{-7}$ to $10^{-8}$ s/s;
+  \item atomic clocks: about $10^{-13}$ s/s.
+\end{itemize}
+
+\subsection{Universal Time Coordinated}
+
+\term{UTC} is the international standard on which every international time measure is based. It rests on International Atomic Time, where one second is the duration of $9\,192\,631\,770$ transitions between two states of the caesium atom; atomic oscillators are the most accurate clocks. A \emph{UTC source} (e.g.\ a radio or satellite receiver) is what an authoritative time server uses as reference.
+
+\subsection{Internal and external synchronisation}
+
+\begin{definition}{External synchronisation}{ch04-ext}
+Let $S$ be an authoritative source of real time (UTC) and $D>0$ a bound. The clocks $C_i$, $i=1,\dots,N$, are \term{externally synchronised} with $S$ within $D$ in an interval $I$ if
+\[ |S(t)-C_i(t)|<D \quad\text{for } i=1,\dots,N \text{ and all real times } t\in I.\]
+The clocks are then said to be \emph{accurate} within the bound $D$.
+\end{definition}
+
+\begin{definition}{Internal synchronisation}{ch04-int}
+Let $D>0$ be a bound. The clocks $C_i$ are \term{internally synchronised} within $D$ in an interval $I$ if
+\[ |C_i(t)-C_j(t)|<D \quad\text{for } i,j=1,\dots,N \text{ and all } t\in I.\]
+The clocks are said to \emph{agree} within $D$.
+\end{definition}
+
+External synchronisation compares each clock with a \emph{reference}; internal synchronisation compares the clocks \emph{with each other}, whatever the reference is.
+
+\begin{theorem}{Relation between the two bounds}{ch04-int-ext}
+(a) If a set of processes is externally synchronised within $D$, it is internally synchronised within $2D$. (b) The converse does not hold: internally synchronised clocks need not be externally synchronised.
+\end{theorem}
+\begin{proof}
+(a) For any $i,j$ and $t$: $|C_i(t)-C_j(t)|=|(C_i(t)-S(t))+(S(t)-C_j(t))|\le |C_i(t)-S(t)|+|S(t)-C_j(t)|<2D$ by the triangle inequality. (b) Take two clocks that always show the same value but both run $1\,\mathrm{s}$ ahead of UTC: skew $0$, but $|S(t)-C_i(t)|=1\,\mathrm{s}$. They drift \emph{collectively} away from the external source.
+\end{proof}
+
+\begin{remark}
+If the individual bounds are known, the triangle inequality gives the sharper $D_i+D_j$ for the pair $(p_i,p_j)$; $2D$ is the bound obtained from the \emph{worst} individual bound (\cref{exe:ch04-ex1} uses both).
+\end{remark}
+
+\begin{pitfall}
+``External'' does not mean ``across the Internet'' and ``internal'' does not mean ``in the same LAN'': the distinction is only whether a clock is compared with an authoritative reference or with its peers. Do not claim that internal synchronisation implies external; only the opposite implication (with a doubled bound) holds.
+\end{pitfall}
+
+\subsection{Correct clocks, monotonicity and failures}
+
+\begin{definition}{Correct hardware clock}{ch04-correct}
+A hardware clock $H$ is \term{correct} if its drift rate is bounded by a known constant $\rho>0$ (e.g.\ $\rho=10^{-6}$ s/s):
+\[ 1-\rho\le \frac{\mathrm{d}H}{\mathrm{d}t}\le 1+\rho .\]
+Equivalently, for every $t'>t$,
+\[ (1-\rho)(t'-t)\le H(t')-H(t)\le(1+\rho)(t'-t).\]
+\end{definition}
+
+A correct clock therefore measures any interval $[t,t']$ with a \emph{limited} error. \Cref{fig:ch04-drift} shows the cone in which a correct clock lives: a perfect clock has slope 1, a fast clock a slope up to $1+\rho$, a slow clock down to $1-\rho$.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \draw[-{Stealth}] (0,0) -- (7,0) node[right]{real time $t$};
+  \draw[-{Stealth}] (0,0) -- (0,6) node[above]{clock value $H(t)$};
+  \draw[thick] (0,0) -- (6,6) node[right,font=\scriptsize]{perfect, slope $1$};
+  \draw[thick,dashed] (0,0) -- (5.3,6.4) node[above,font=\scriptsize]{fast, slope $1+\rho$};
+  \draw[thick,dotted] (0,0) -- (6.8,5.4) node[right,font=\scriptsize]{slow, slope $1-\rho$};
+  \fill[black!8,opacity=0.6] (0,0) -- (5.3,6.4) -- (6.8,5.4) -- cycle;
+  \node[font=\scriptsize] at (3.7,4.7) {admissible region};
+\end{tikzpicture}
+\caption{A hardware clock is correct if its graph stays inside the cone delimited by the slopes $1-\rho$ and $1+\rho$ around the perfect clock (slope $1$). The dashed line is the fastest, the dotted line the slowest admissible clock.}\label{fig:ch04-drift}
+\end{figure}
+
+\paragraph{Resynchronisation interval.} Suppose all clocks are synchronised at time $t_0$ (skew $0$). Two correct clocks can drift in opposite directions, one at rate $1+\rho$ and one at rate $1-\rho$, so after a real time $\tau$ their difference can be as large as $2\rho\tau$. To keep the skew below $D$ we must therefore resynchronise at least every
+\begin{equation}
+ \tau_{\max}=\frac{D}{2\rho}\quad\text{seconds.}\label{eq:ch04-resync}
+\end{equation}
+
+\begin{example}{Resynchronisation interval}{ch04-resync}
+With $\rho=10^{-6}$ s/s and a required maximum skew $D=1\,\mathrm{ms}$: $\tau_{\max}=10^{-3}/(2\cdot10^{-6})=500\,\mathrm{s}$, about every eight minutes. With a high-precision clock ($\rho=10^{-8}$) the same $D$ is kept for $50\,000\,\mathrm{s}\approx 13.9$ hours. Conversely, for $\rho=10^{-6}$ the worst-case skew accumulated in one hour is $2\cdot10^{-6}\cdot3600=7.2\,\mathrm{ms}$.
+\end{example}
+
+\paragraph{Monotonicity and clock failures.} A software clock must be \emph{monotone}: $t'>t\Rightarrow C(t')>C(t)$. A clock that jumps backwards could timestamp an effect before its cause. Monotonicity is guaranteed by choosing $\alpha$ and $\beta$ appropriately (possibly varying over time): a clock that is ahead is \emph{slowed down}, never set back (see \cref{sec:ch04-berkeley}). A clock may also fail: with a \emph{crash} failure it simply stops; with an \emph{arbitrary} failure it behaves arbitrarily (the Y2K bug, where the day after 31/12/1999 became 1/1/1900, is an example).
+
+\begin{pitfall}[Correct does not mean accurate]
+A hardware clock is \emph{correct} if its drift is bounded; this says nothing about how close it is to UTC at this moment. A clock that is two hours off but runs at the right speed is correct and inaccurate. Correctness bounds the \emph{rate}, accuracy bounds the \emph{value}.
+\end{pitfall}
+
+\begin{examtip}
+Typical numeric items: (i) how often must clocks be resynchronised to keep skew below $D$ given $\rho$ (use $D/2\rho$, the factor 2 comes from two clocks drifting in opposite directions); (ii) is a set of clocks internally/externally synchronised, and with which bound (use \cref{thm:ch04-int-ext}); (iii) is a given clock correct (check the slope interval).
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Cristian's algorithm}\label{sec:ch04-cristian}
+
+\emph{How can a process learn the time of a server across a network with unknown delay?}
+
+Synchronisation algorithms follow two architectures: a \emph{centralised} time service (request-driven, as in Cristian's algorithm; or master-driven, as in Berkeley's) or a \emph{distributed} one (NTP). \term{Cristian's algorithm} is an \emph{external} synchronisation algorithm: a time server $S$ receives the UTC signal from a source, and clients ask it for the time. It works (probabilistically) even in an asynchronous system, because it only relies on the measured round-trip time (RTT): synchronisation is reached only if the RTT is small compared with the required accuracy.
+
+\begin{algorithm}[H]
+\caption{Cristian's algorithm (client $p$, server $S$)}\label{alg:ch04-cristian}
+\Upon{\textsf{synchronise at $p$}}{
+  $t_0 \leftarrow C_p$\Comment*{local clock when the request is sent}
+  send $m_r$ to $S$\;
+}
+\Upon{$S$ receives $m_r$}{
+  send $m_t=\langle T\rangle$ to $p$\Comment*{$T$ = current time of $S$}
+}
+\Upon{$p$ receives $m_t=\langle T\rangle$}{
+  $t_1 \leftarrow C_p$\;
+  $\mathit{RTT} \leftarrow t_1-t_0$\;
+  $C_p \leftarrow T+\mathit{RTT}/2$\Comment*{set the clock}
+}
+\end{algorithm}
+
+Line by line: the client records its clock at sending time $t_0$ and at reception time $t_1$; their difference is the round-trip time $T_{\mathit{round}}$ measured with the \emph{local} clock (over a short interval, any correct clock measures it with negligible error). The server answers with its current time $T$. Since $T$ was read somewhere between the sending and the receiving, the best guess is that it was read at the \emph{middle} of the round trip, so when the reply arrives the server time is $T+\mathit{RTT}/2$.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10,yu=1.5cm]{$p$,$S$}
+  \dsmsg[$m_r$]{1}{1}{2}{3.2}
+  \dsmsg[$m_t(T)$]{2}{3.2}{1}{8.8}
+  \draw[|-|] (1,0.55) -- (8.8,0.55); \node[above,font=\scriptsize] at (4.9,0.55) {$\mathit{RTT}=t_1-t_0$};
+  \dsnote{1}{1}{$t_0$}\dsnote{1}{8.8}{$t_1$}
+  \node[below,font=\scriptsize] at (3.2,2) {$S$ reads $T$};
+  \draw[decorate,decoration={brace,mirror,amplitude=3pt}] (1,1.9) -- (3.2,1.9);
+  \node[font=\scriptsize] at (2.1,2.45) {$\ge\mathit{min}$};
+  \draw[decorate,decoration={brace,mirror,amplitude=3pt}] (3.2,2.6) -- (8.8,2.6);
+  \node[font=\scriptsize] at (6,3.1) {$\le\mathit{RTT}-\mathit{min}$};
+\end{dsdiagram}
+\caption{Cristian's algorithm. $p$ sends $m_r$ at local time $t_0$; $S$ replies with the time $T$ it read; $p$ receives $m_t$ at $t_1$. The request needs at least $\mathit{min}$ to arrive, so the reply takes at most $\mathit{RTT}-\mathit{min}$; this is what bounds the error.}\label{fig:ch04-cristian}
+\end{figure}
+
+\subsection{Accuracy}
+
+Let $\mathit{min}$ be the minimum one-way transmission delay. Let $d_{\mathrm{req}}$ and $d_{\mathrm{rep}}$ be the actual delays of the request and of the reply, with $d_{\mathrm{req}}+d_{\mathrm{rep}}=\mathit{RTT}$ (ignoring the server's processing time, or counting it in the delays). Both are at least $\mathit{min}$, hence $d_{\mathrm{rep}}\in[\mathit{min},\;\mathit{RTT}-\mathit{min}]$.
+
+When $p$ receives the reply, the \emph{true} time at $S$ is $T+d_{\mathrm{rep}}$, while $p$ sets its clock to $T+\mathit{RTT}/2$. The error is
+\[
+ \varepsilon=\bigl(T+\mathit{RTT}/2\bigr)-\bigl(T+d_{\mathrm{rep}}\bigr)=\frac{\mathit{RTT}}2-d_{\mathrm{rep}} \qquad(\text{estimate}-\text{true time}).
+\]
+It is extreme at the two ends of the interval of $d_{\mathrm{rep}}$:
+\begin{itemize}
+  \item reply as slow as possible, $d_{\mathrm{rep}}=\mathit{RTT}-\mathit{min}$ (request as fast as possible): $\varepsilon=\frac{\mathit{RTT}}2-\mathit{RTT}+\mathit{min}=-(\tfrac{\mathit{RTT}}2-\mathit{min})$: the client is \emph{behind};
+  \item reply as fast as possible, $d_{\mathrm{rep}}=\mathit{min}$: $\varepsilon=+(\tfrac{\mathit{RTT}}2-\mathit{min})$: the client is \emph{ahead}.
+\end{itemize}
+
+\begin{theorem}{Accuracy of Cristian's algorithm}{ch04-cristian-acc}
+Right after the synchronisation, the clock of $p$ differs from the time of $S$ by at most
+\[ \pm\left(\frac{\mathit{RTT}}{2}-\mathit{min}\right),\]
+where $\mathit{min}$ is the minimum one-way transmission delay.
+\end{theorem}
+
+\begin{intuition}
+The reply was read at the server somewhere inside the round trip, but not in the first and not in the last $\mathit{min}$ units of it, because the message needs at least $\mathit{min}$ to go and $\mathit{min}$ to come back. The uncertainty window therefore has width $\mathit{RTT}-2\,\mathit{min}$, and by placing the estimate at its centre the error is half of it: $\mathit{RTT}/2-\mathit{min}$. The smaller the measured RTT, the better the accuracy; if $\mathit{RTT}=2\,\mathit{min}$ the algorithm is exact.
+\end{intuition}
+
+\begin{example}{Two clients (a worked case)}{ch04-cristian}
+$p_1$ sends $m_r$ at $t=100$ and receives the reply at $t=170$; $S$ answered with $T=130$. $p_2$ sends at $t=115$, receives at $t=185$; $S$ answered $T=155$. Both $\mathit{RTT}=70$. Then $p_1$ sets its clock to $130+70/2=165$ and $p_2$ to $155+70/2=190$. If $\mathit{min}=30$ the accuracy is $\pm(70/2-30)=\pm5$; if $\mathit{min}=20$ it is $\pm(35-20)=\pm15$; if $\mathit{min}=0$ (nothing known) it is $\pm35$.
+\end{example}
+
+\begin{example}{A new numeric case, with milliseconds}{ch04-cristian2}
+$p$ reads $t_0=\texttt{10:00:00.000}$ and $t_1=\texttt{10:00:00.040}$; $S$ replies $T=\texttt{10:00:05.020}$; $\mathit{min}=8\,\mathrm{ms}$. $\mathit{RTT}=40\,\mathrm{ms}$. Estimate: $T+20\,\mathrm{ms}=\texttt{10:00:05.040}$. Accuracy $\pm(20-8)=\pm12\,\mathrm{ms}$: the true time is in $[\texttt{05.028},\texttt{05.052}]$. $p$ sets its clock \emph{forward} by about five seconds; had the clock been \emph{ahead} of the server, a backward jump would violate monotonicity, so the correction must be applied by slewing (\cref{sec:ch04-berkeley}).
+\end{example}
+
+\subsection{Discussion}
+
+\begin{itemize}
+  \item The time server is a \emph{single point of failure}: while it is down no synchronisation is possible. Cristian suggests a \emph{cluster of synchronised time servers}; the client asks several of them at once (a synchronisation group).
+  \item Servers may be arbitrarily faulty or malicious (a time server can be attacked): add redundancy (several servers, compare answers) and use authentication.
+  \item Accuracy can be improved by issuing several requests and keeping the one with the \emph{smallest} RTT, since the error bound shrinks with the RTT.
+\end{itemize}
+
+\begin{pitfall}
+Do not write the accuracy as $\pm\mathit{RTT}/2$; that is the bound only when nothing is known about $\mathit{min}$ ($\mathit{min}=0$). Another frequent error: forgetting that the accuracy is the \emph{half-width} of the uncertainty interval, not its whole width, and that it holds for the \emph{reply} of that exchange (it decays afterwards at rate up to $\rho$).
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Berkeley's algorithm}\label{sec:ch04-berkeley}
+
+\emph{What if no machine has access to UTC, but all must agree with each other?}
+
+\term{Berkeley's algorithm} (Gusella and Zatti, 1989) is an \emph{internal} synchronisation algorithm with a \emph{master--slave} structure. A master process $p_m$ gathers the clocks of the others, computes a fault-tolerant average and tells everybody by how much to correct. No UTC source is needed; the result is that the clocks agree, not that they are right.
+
+\paragraph{Step 1: measuring the differences.} The master sends to each process (itself included) a message with its local clock value $t_1$. When $p_i$ receives it, it replies with its own local clock value $t_2$. When the reply arrives, the master reads its clock $t_3$. Assuming the message delays are symmetric, the master's clock at the instant the slave read $t_2$ was $(t_1+t_3)/2$, so the \emph{offset of the slave with respect to the master} is
+\begin{equation}
+ \Delta_i = t_2-\frac{t_1+t_3}{2}.\label{eq:ch04-berk-delta}
+\end{equation}
+For the master itself $\Delta_m=0$.
+
+\paragraph{Step 2: averaging.} The master computes the average $\mathit{avg}$ of all the $\Delta_i$ (itself included) \emph{ignoring faulty processes}, i.e.\ those whose clock differs from the master's by more than a given threshold $\gamma$ (or whose round trip exceeded the maximum allowed).
+
+\paragraph{Step 3: corrections.} The master sends to \emph{every} process, faulty ones included, the correction
+\begin{equation}
+ \mathit{Adj}_i=\mathit{avg}-\Delta_i,\label{eq:ch04-berk-adj}
+\end{equation}
+and each slave applies it to its local clock. If the correction is \emph{negative} the process does not set the clock back: it \emph{slows it down}.
+
+\begin{algorithm}[H]
+\caption{Berkeley's algorithm (master $p_m$; each slave $p_i$)}\label{alg:ch04-berkeley}
+\Upon{\textsf{master starts a round}}{
+  \ForEach{$p_i\in\Pset$}{ $t_1^i\leftarrow C_m$; send $\langle\textsc{Time},t_1^i\rangle$ to $p_i$\; }
+}
+\Upon{$p_i$ receives $\langle\textsc{Time},t_1\rangle$}{ send $\langle\textsc{Reply},C_i\rangle$ to master\Comment*{$t_2=C_i$} }
+\Upon{master receives $\langle\textsc{Reply},t_2\rangle$ from $p_i$}{
+  $t_3\leftarrow C_m$; $\Delta_i\leftarrow t_2-(t_1^i+t_3)/2$\;
+}
+\Upon{master has all replies (or timeout)}{
+  $\mathit{avg}\leftarrow$ average of $\Delta_i$ over the non-faulty $p_i$ (master included)\;
+  \ForEach{$p_i\in\Pset$}{ send $\langle\textsc{Adjust},\mathit{avg}-\Delta_i\rangle$ to $p_i$\; }
+}
+\Upon{$p_i$ receives $\langle\textsc{Adjust},a\rangle$}{
+  \eIf{$a\ge0$}{ $C_i\leftarrow C_i+a$ }{ slow $C_i$ down until $-a$ has been absorbed }
+}
+\end{algorithm}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9]{master $p_m$,slave $p_1$,slave $p_2$,slave $p_3$}
+  \dsmsg{1}{1}{2}{2}\dsmsg{1}{1.1}{3}{2.2}\dsmsg{1}{1.2}{4}{2.4}
+  \dsmsg{2}{2}{1}{3}\dsmsg{3}{2.2}{1}{3.2}\dsmsg{4}{2.4}{1}{3.4}
+  \dsnote{1}{1}{$t_1$}\dsnote{1}{3.4}{$t_3$}
+  \dsvline{4}{measure}
+  \dsmsg{1}{5}{2}{6}\dsmsg{1}{5.1}{3}{6.2}\dsmsg{1}{5.2}{4}{6.4}
+  \dsvline{7}{correct}
+  \dsnote{2}{6}{$+5$}\dsnote{3}{6.2}{$0$}\dsnote{4}{6.4}{$-25$ (slow down)}\dsnote{1}{5}{$-5$}
+\end{dsdiagram}
+\caption{One round of Berkeley's algorithm with the numbers of \cref{ex:ch04-berkeley}: the master polls everybody (and itself), then sends each process the correction $\mathit{avg}-\Delta_i$.}\label{fig:ch04-berkeley}
+\end{figure}
+
+\begin{example}{Berkeley with one faulty clock}{ch04-berkeley}
+Master $p_m$ reads $3{:}05$; slaves read $p_1=2{:}55$, $p_2=3{:}00$, $p_3=3{:}25$. The offsets with respect to the master (slave $-$ master, in minutes, as in \eqref{eq:ch04-berk-delta} neglecting the delays) are
+\[\Delta_m=0,\quad \Delta_1=2{:}55-3{:}05=-10,\quad\Delta_2=3{:}00-3{:}05=-5,\quad\Delta_3=3{:}25-3{:}05=+20 .\]
+$p_3$ differs from the master by $20$ minutes, more than the threshold, so it is faulty and is \emph{excluded from the average}: $\mathit{avg}=(0-10-5)/3=-5$. Corrections $\mathit{Adj}_i=\mathit{avg}-\Delta_i$:
+\[\mathit{Adj}_m=-5-0=-5,\quad\mathit{Adj}_1=-5+10=+5,\quad\mathit{Adj}_2=-5+5=0,\quad\mathit{Adj}_3=-5-20=-25.\]
+After applying them every clock shows $3{:}00$ ($3{:}05-5$, $2{:}55+5$, $3{:}00+0$, $3{:}25-25$). Note that the faulty $p_3$ is \emph{corrected too}, and that the final time $3{:}00$ is the average of the \emph{non-faulty} clocks $(3{:}05+2{:}55+3{:}00)/3$.
+\end{example}
+
+\begin{remark}[Sign convention]
+The usual presentation defines $\Delta=(t_1+t_3)/2-t_2$ (master minus slave) but then computes the example as slave minus master ($2{:}55-3{:}05=-10$, the figure shows $-10,-5,+20$ and the corrections $+5,0,-25$ only work in that convention). The book uses slave minus master, \eqref{eq:ch04-berk-delta}, which makes $\mathit{Adj}_i=\mathit{avg}-\Delta_i$ the correct formula: the new clock of $p_i$ is $C_m+\Delta_i+\mathit{Adj}_i=C_m+\mathit{avg}$ for every $i$, so all clocks agree.
+\end{remark}
+
+\subsection{Slowing a clock down; accuracy and fault tolerance}
+
+A clock whose correction is negative \emph{cannot be set into the past}: this could violate the cause--effect ordering of the events it produced and the monotonicity of time (an event timestamped after the correction would look older than one before it). Instead the clock is \emph{slowed}: the software clock hides interrupts, so that it is not incremented at some oscillator interrupts. The number of interrupts to hide equals the slowdown time divided by the interrupt period.
+
+\begin{example}{Hiding interrupts}{ch04-slew}
+A slave's clock is incremented by $10\,\mathrm{ms}$ at every interrupt (period $10\,\mathrm{ms}$) and must be corrected by $-30\,\mathrm{ms}$. It hides $30/10=3$ interrupts: for three ticks the clock does not advance, and then resumes. The clock stays monotone (it is merely stationary for $30$~ms of real time, or equivalently run at half speed for $60$~ms by hiding every second tick) and has lost exactly the $30$~ms it was ahead.
+\end{example}
+
+\paragraph{Accuracy.} It depends on the maximum round-trip time: the master discards clock values obtained with an RTT larger than a maximum, in the same way as Cristian's algorithm trusts only small RTTs (the offset error for one slave is bounded by $\mathit{RTT}/2$).
+
+\paragraph{Fault tolerance.} If the master crashes, another master is elected (after an unspecified time; leader election is the subject of \cref{ch:failure_detectors_and_leader_election}). The algorithm tolerates \emph{arbitrary} behaviour of slaves (e.g.\ wrong values) because the master considers only values that do not differ from each other by more than the threshold. A faulty \emph{master}, on the other hand, is not tolerated.
+
+%------------------------------------------------------------
+\section{Network Time Protocol}\label{sec:ch04-ntp}
+
+\emph{How do we synchronise millions of machines with UTC over the Internet?}
+
+The \term{Network Time Protocol} (NTP) is a time service for the Internet that synchronises clients with UTC; it is the de facto standard for external clock synchronisation on the Internet. Its design goals are:
+\begin{itemize}
+  \item \textbf{reliability}, through redundant servers and redundant paths;
+  \item \textbf{scalability}, through a hierarchy of servers;
+  \item \textbf{accuracy}, through a remote-reading procedure like Cristian's, enhanced with mechanisms for clustering, filtering and evaluating the quality of data;
+  \item \textbf{security}: authentication of time references (usually not needed in a LAN).
+\end{itemize}
+
+\subsection{The synchronisation subnet}
+
+Servers are arranged in a hierarchy of levels called \term{strata}. \term{Primary servers} (stratum~1) are directly connected to a UTC source. \term{Secondary servers} (stratum~2) are synchronised with primary servers, stratum-3 servers with stratum-2 ones, and so on down to the lowest-level servers running on users' computers (the synchronisation subnet).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \node[ds box,fill=dslight] (utc) at (3,2.5) {UTC source};
+  \node[ds node] (a1) at (3,1) {1};
+  \node[ds node] (b1) at (1,-0.5) {2}; \node[ds node] (b2) at (5,-0.5) {2};
+  \node[ds node] (c1) at (0,-2) {3}; \node[ds node] (c2) at (2,-2) {3}; \node[ds node] (c3) at (5,-2) {3};
+  \draw[ds link] (utc) -- (a1);
+  \foreach \a/\b in {a1/b1,a1/b2,b1/c1,b1/c2,b2/c3} \draw[ds link] (\a) -- (\b);
+  \draw[ds link,dashed] (b1) -- (b2);
+  \node[right=3pt,font=\scriptsize,align=left] at (6.2,1) {stratum 1: primary,\\connected to UTC};
+  \node[right=3pt,font=\scriptsize,align=left] at (6.2,-0.5) {stratum 2: secondary,\\synchronised to primaries};
+  \node[right=3pt,font=\scriptsize,align=left] at (6.2,-2) {stratum 3: synchronisation\\subnet (users' machines)};
+\end{tikzpicture}
+\caption{The NTP hierarchy. Arrows point from a server to the clients it synchronises; the dashed link between peers of the same stratum is a symmetric-mode association. The number in a node is the stratum.}\label{fig:ch04-ntp-tree}
+\end{figure}
+
+The hierarchy is \emph{reconfigurable} in the presence of faults: a primary server that loses its UTC signal can become a secondary server; a secondary server that loses its primary (e.g.\ because it crashed) can contact and connect to another primary.
+
+\subsection{Synchronisation modes}
+
+\begin{description}
+  \item[Multicast] a server periodically sends its current time to the leaves of a LAN; they set their time assuming a certain delay. Used in fast LANs; low accuracy.
+  \item[Procedure call] the server replies to requests with its current timestamp, exactly as in Cristian's algorithm. High accuracy; useful when hardware multicast is not available.
+  \item[Symmetric] used to synchronise \emph{pairs} of time servers by exchanging messages that carry timing information; used only at the higher levels of the hierarchy, where the highest accuracy is needed.
+\end{description}
+
+\begin{remark}[Beyond the course: the four timestamps]
+In the procedure-call and symmetric modes a message exchange yields four timestamps (\cref{fig:ch04-ntp-ts}): $t_1$ (request sent, client clock), $t_2$ (request received, server clock), $t_3$ (reply sent, server clock), $t_4$ (reply received, client clock). If $\theta$ is the (unknown) offset of the server clock with respect to the client and $d_1,d_2$ the one-way delays, then $t_2-t_1=d_1+\theta$ and $t_3-t_4=\theta-d_2$. Hence the estimates
+\[ \hat\theta=\frac{(t_2-t_1)+(t_3-t_4)}2=\theta+\frac{d_1-d_2}2,\qquad \delta=(t_4-t_1)-(t_3-t_2)=d_1+d_2,\]
+and the error $|\hat\theta-\theta|\le\delta/2$ since $d_1,d_2\ge0$: the same reasoning as \cref{thm:ch04-cristian-acc} with $\mathit{min}=0$, while excluding the server's processing time $t_3-t_2$. NTP implementations keep the most recent pairs $(\hat\theta,\delta)$ (typically eight) and trust the one with the smallest delay. These formulas are standard but are not part of the course material, which only states that NTP is based on a Cristian-like remote reading with filtering of data.
+\end{remark}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10]{client $A$,server $B$}
+  \dsmsg{1}{1}{2}{3}\dsmsg{2}{4}{1}{7}
+  \dsnote{1}{1}{$t_1$}\dsnote{2}{3}{$t_2$}\dsnote{2}{4}{$t_3$}\dsnote{1}{7}{$t_4$}
+  \node[font=\scriptsize] at (2,1.4) {$d_1$}; \node[font=\scriptsize] at (5.5,1.4) {$d_2$};
+\end{dsdiagram}
+\caption{The four NTP timestamps of one exchange: $t_1,t_4$ are read on the client's clock, $t_2,t_3$ on the server's clock.}\label{fig:ch04-ntp-ts}
+\end{figure}
+
+\begin{example}{NTP offset and delay (Beyond the course)}{ch04-ntp}
+Let the true offset be $\theta=+100\,\mathrm{ms}$ (server ahead), $d_1=10\,\mathrm{ms}$, $d_2=30\,\mathrm{ms}$, server processing $2\,\mathrm{ms}$, $t_1=0$. Then $t_2=0+10+100=110$, $t_3=112$, $t_4=t_3+d_2-\theta=42$. Estimates: $\hat\theta=((110-0)+(112-42))/2=90\,\mathrm{ms}$, $\delta=(42-0)-(112-110)=40\,\mathrm{ms}$. The error is $-10\,\mathrm{ms}=(d_1-d_2)/2$, inside the bound $\pm\delta/2=\pm20\,\mathrm{ms}$.
+\end{example}
+
+\subsection{Comparison}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Cristian} & \textbf{Berkeley} & \textbf{NTP}\\\midrule
+Kind & external & internal & external (UTC)\\
+Architecture & one time server, client-initiated & master polls slaves, master computes average & hierarchy of strata, redundant servers\\
+Needs UTC source & yes (at the server) & no & yes (at stratum~1)\\
+Accuracy & $\pm(\mathit{RTT}/2-\mathit{min})$ & depends on the maximum RTT accepted & Cristian-like plus filtering and clustering\\
+Faults & server is a single point of failure; use server cluster, authentication & slave arbitrary faults tolerated via threshold; master re-elected & reconfigurable hierarchy; authentication\\
+Typical use & LAN with a time server & LAN of machines without UTC & Internet-wide\\\bottomrule
+\end{tabularx}
+\caption{Cristian's algorithm, Berkeley's algorithm and NTP compared.}\label{tab:ch04-compare}
+\end{table}
+
+%------------------------------------------------------------
+\section{Time in asynchronous systems}\label{sec:ch04-async}
+
+\emph{Can processes ever observe real time exactly?}
+
+Physical time is a \emph{global} property, but it is \emph{not observable} in a distributed asynchronous system: different clocks can be synchronised only with a certain probability. The \emph{impossibility of perfect accuracy is due to the unpredictability of the communication delay}. A bound on the accuracy can be given only when upper \emph{and} lower bounds on the communication delay are known: Cristian's accuracy $\pm(\mathit{RTT}/2-\mathit{min})$ requires $\mathit{min}$, and an a priori guarantee requires a maximum on the RTT too.
+
+\begin{keyidea}
+Without bounds on message delay the error of any clock synchronisation is unbounded in the worst case; with bounds $[\mathit{min},\mathit{max}]$ the best achievable uncertainty is of the order of $\mathit{max}-\mathit{min}$ (half of it for a request--reply exchange, as in \cref{thm:ch04-cristian-acc}).
+\end{keyidea}
+
+\begin{remark}[Beyond the course]
+The textbook-level reason: two executions that differ only by moving delay from the request to the reply are indistinguishable to the client, yet shift the server's time seen by the client by up to half the delay spread. No algorithm can distinguish them.
+\end{remark}
+
+Even if clocks are well synchronised, one often needs only the \emph{order} of events, not their real time, and ordering by timestamps is wrong whenever the synchronisation error exceeds the gap between two events (two events $1$~ms apart cannot be ordered with clocks accurate to $\pm5$~ms). This motivates \term{logical time}: define the order of events from the messages themselves, with no clock at all. It is developed in \cref{ch:logical_time} and used for mutual exclusion in \cref{ch:distributed_mutual_exclusion}.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item A computation is a set of local histories; events of different processes are related only by messages. Timestamping with physical clocks needs synchronised clocks.
+  \item $C_i(t)=\alpha H_i(t)+\beta$; skew is $|C_i-C_j|$, drift rate is $\mathrm dC/\mathrm dt-1$; quartz $\approx10^{-6}$, atomic $\approx10^{-13}$.
+  \item External synchronisation: $|S(t)-C_i(t)|<D$; internal: $|C_i(t)-C_j(t)|<D$; external within $D$ implies internal within $2D$, not conversely.
+  \item A correct hardware clock has $1-\rho\le \mathrm dH/\mathrm dt\le1+\rho$; to keep skew $<D$ resynchronise every $D/2\rho$; software clocks must be monotone (slow down, never set back).
+  \item Cristian: set the clock to $T+\mathit{RTT}/2$, accuracy $\pm(\mathit{RTT}/2-\mathit{min})$; Berkeley: master averages the offsets of the non-faulty clocks and sends $\mathit{avg}-\Delta_i$; NTP: hierarchy of strata, multicast / procedure call / symmetric modes.
+  \item In asynchronous systems perfect accuracy is impossible; bounds need known upper and lower delay bounds. Logical clocks follow.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Give three examples of algorithms or applications that depend on time.
+  \item Define local history, partial local history and global history.
+  \item What are skew and drift rate? What are typical drift rates for quartz and atomic clocks?
+  \item Define external and internal synchronisation. Which implies which, and with what bound?
+  \item State the conditions for a hardware clock to be correct and for a software clock to be monotone.
+  \item Why must the resynchronisation interval be at most $D/2\rho$?
+  \item Derive the accuracy of Cristian's algorithm and say what happens if $\mathit{min}$ is unknown.
+  \item Describe the three steps of Berkeley's algorithm. How are faulty clocks handled?
+  \item Why does Berkeley's algorithm not set a clock backwards, and what does it do instead?
+  \item What are strata in NTP and what are the three synchronisation modes?
+  \item Why is perfect clock synchronisation impossible in an asynchronous system?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item If clocks are internally synchronised within $D$ they are externally synchronised within $D$. \hfill\emph{(T/F)}
+  \item Clocks externally synchronised within $D$ are internally synchronised within $2D$. \hfill\emph{(T/F)}
+  \item A correct hardware clock is always within $\rho$ seconds of UTC. \hfill\emph{(T/F)}
+  \item In Cristian's algorithm a smaller measured RTT never gives a worse accuracy bound (for fixed $\mathit{min}$). \hfill\emph{(T/F)}
+  \item Cristian's algorithm works only in synchronous systems. \hfill\emph{(T/F)}
+  \item In Berkeley's algorithm a faulty slave is excluded from the average and therefore does not receive a correction. \hfill\emph{(T/F)}
+  \item Berkeley's algorithm requires one process to have access to UTC. \hfill\emph{(T/F)}
+  \item An NTP primary server is one that is directly connected to a UTC source. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Internal and external synchronisation with Cristian}{ch04-ex1}
+\exmeta{2}{Exercise sheet 1, Ex.\,1}
+With reference to the synchronisation of physical clocks, define internal and external clock synchronisation. Consider a system of two processes $p_1,p_2$ and one UTC server $p_s$. $p_1$ and $p_2$ communicate with $p_s$ through perfect point-to-point links; the maximum latency of the channel between $p_s$ and $p_1$ is $1$~ms, and between $p_s$ and $p_2$ is $2$~ms. $p_1$ and $p_2$ start a synchronisation at some time $t$ by running Cristian's algorithm. (1) How large is the accuracy bound $D_{\mathrm{ext}}$ of the external synchronisation obtained at the end? (2) Is the system internally synchronised? If so, determine $D_{\mathrm{int}}$.
+\end{exercise}
+
+\begin{exercise}{Cristian, numbers}{ch04-cristian-num}
+\exmeta{1}{Numeric}
+A client sends a request at local time $\texttt{14:00:00.200}$ and receives the reply at $\texttt{14:00:00.260}$; the server's time in the reply is $\texttt{14:00:07.150}$. The minimum one-way delay is $12$~ms. (a) To what value does the client set its clock? (b) What is the accuracy? (c) A second exchange has $\mathit{RTT}=34$~ms and a reply time $\texttt{14:00:07.900}$: which of the two exchanges should the client trust, and what does it set?
+\end{exercise}
+
+\begin{exercise}{Berkeley with a faulty clock}{ch04-berkeley-num}
+\exmeta{2}{Numeric}
+Master $p_m$ reads $10{:}00$; slaves read $p_1=9{:}56$, $p_2=10{:}03$, $p_3=10{:}01$, $p_4=11{:}10$. The fault threshold is $\gamma=10$ minutes; message delays are negligible. Compute offsets, average, corrections and final clocks. How many interrupts must $p_3$ hide to absorb its correction if the interrupt period is $10$~ms?
+\end{exercise}
+
+\begin{exercise}{Resynchronisation period and skew}{ch04-skew}
+\exmeta{1}{Numeric}
+Hardware clocks have drift rate $\rho=2\cdot10^{-6}$. (a) After $\tau=10$ minutes from a perfect synchronisation, what is the maximum skew between two clocks? (b) How often must they be resynchronised so that skew stays below $D=5$~ms? (c) Same for $\rho=10^{-7}$.
+\end{exercise}
+
+\begin{exercise}{Internal vs external: scenario}{ch04-int-ext}
+\exmeta{2}{Design / discussion}
+Five machines in a data centre have clocks that all show the same time within $0.1$~ms of one another, but all are $3$~s behind UTC. (a) Which kind of synchronisation holds, with which bound? (b) Give a task for which this is enough and one for which it is not. (c) What single operation brings the system to external synchronisation?
+\end{exercise}
+
+\begin{exercise}{Proof: accuracy and monotonicity}{ch04-proof}
+\exmeta{3}{Proof}
+(a) Prove that if the request and reply delays of a Cristian exchange are both in $[\mathit{min},\mathit{max}]$, the error of the estimate is at most $(\mathit{max}-\mathit{min})/2$, and explain why the bound $\mathit{RTT}/2-\mathit{min}$ is not always the tighter of the two. (b) Show with a timestamp example why setting a clock backwards can order an effect before its cause.
+\end{exercise}
+
+\begin{exercise}{NTP offset}{ch04-ntp-num}
+\exmeta{2}{Numeric (Beyond the course)}
+An NTP exchange yields $t_1=100$, $t_2=190$, $t_3=192$, $t_4=118$ (ms; $t_1,t_4$ client clock). Compute $\hat\theta$, $\delta$ and the maximum error of $\hat\theta$.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Data consistency (ordering updates and reads), authentication (validity of tickets), avoiding double processing of requests; also measurement and stock-market order ordering.
+  \item Local history: the sequence $h_i=e_i^1,e_i^2,\dots$ of events of $p_i$; partial local history: a prefix; global history: union of all local histories.
+  \item Skew: $|C_i(t)-C_j(t)|$; drift rate: difference per time unit with respect to an ideal clock. Quartz $\approx10^{-6}$ (up to $10^{-7}$--$10^{-8}$ for high precision), atomic $\approx10^{-13}$.
+  \item External: $|S(t)-C_i(t)|<D$ for each clock; internal: $|C_i(t)-C_j(t)|<D$ for each pair. External within $D$ implies internal within $2D$; not conversely.
+  \item Correct: $1-\rho\le\mathrm dH/\mathrm dt\le1+\rho$. Monotone: $t'>t\Rightarrow C(t')>C(t)$.
+  \item Two clocks may drift in opposite directions at rates $1\pm\rho$, diverging at $2\rho$; to stay below $D$ one needs $2\rho\tau\le D$.
+  \item $\varepsilon=\mathit{RTT}/2-d_{\mathrm{rep}}$ with $d_{\mathrm{rep}}\in[\mathit{min},\mathit{RTT}-\mathit{min}]$, giving $\pm(\mathit{RTT}/2-\mathit{min})$; with $\mathit{min}$ unknown use $0$, i.e.\ $\pm\mathit{RTT}/2$.
+  \item (1) Measure offsets $\Delta_i=t_2-(t_1+t_3)/2$; (2) average the offsets of the non-faulty clocks (those within a threshold of the master); (3) send $\mathit{avg}-\Delta_i$ to every process. Faulty ones are excluded from the average but still corrected.
+  \item A backward set could break cause--effect order and monotonicity; the clock is slowed by hiding interrupts, as many as the slowdown time divided by the interrupt period.
+  \item Strata are levels of the hierarchy (1 = connected to UTC). Modes: multicast, procedure call, symmetric.
+  \item Because message delays are unpredictable: executions with different delay splits are indistinguishable, so accuracy can be bounded only with known lower and upper delay bounds.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} Internal synchronisation says nothing about UTC; all clocks may be shifted by the same large offset (\cref{thm:ch04-int-ext}).
+  \item \textbf{True.} By the triangle inequality, $|C_i-C_j|\le|C_i-S|+|S-C_j|<2D$.
+  \item \textbf{False.} Correctness bounds only the \emph{rate}; the value can be arbitrarily far from UTC (correct is not accurate).
+  \item \textbf{True.} The bound is $\mathit{RTT}/2-\mathit{min}$, increasing in the RTT.
+  \item \textbf{False.} It works (probabilistically) in asynchronous systems: it only uses the measured RTT; synchronisation is good when RTTs are small.
+  \item \textbf{False.} Faulty clocks are excluded from the average but the master still computes and sends them a correction.
+  \item \textbf{False.} Berkeley is an \emph{internal} algorithm; clocks agree with each other, no UTC is needed.
+  \item \textbf{True.} Stratum~1 servers are connected to UTC sources; secondary servers synchronise with them.
+\end{enumerate}
+
+\begin{solution}{exe:ch04-ex1}
+\emph{Definitions:} see \cref{def:ch04-ext,def:ch04-int}. \emph{(1)} For each client the error of Cristian's algorithm is at most $\mathit{RTT}/2-\mathit{min}$. The latencies given are \emph{maximum}; nothing is known about the minimum, so take $\mathit{min}\ge0$. The measured RTT is at most twice the maximum one-way latency, hence the error of $p_1$ is at most $2\cdot1/2=1$~ms and that of $p_2$ at most $2\cdot2/2=2$~ms ($\mathit{min}=0$ is the worst case). So $|S-C_1|\le1$~ms, $|S-C_2|\le2$~ms, and the system is externally synchronised within $D_{\mathrm{ext}}=\max(1,2)=2$~ms. \emph{(2)} Yes: external within $D_{\mathrm{ext}}$ implies internal within $2D_{\mathrm{ext}}$, so the expected answer is $D_{\mathrm{int}}=2\cdot2=4$~ms. Using the individual bounds one gets the sharper $|C_1-C_2|\le|C_1-S|+|S-C_2|\le1+2=3$~ms. Both hold at the end of the procedure and then degrade at up to $2\rho$ per second. \emph{Remark.} If the given latencies are read as upper bounds on \emph{each one-way delay} (with $\mathit{min}=0$), the argument of \cref{exe:ch04-proof}(a) gives the tighter errors $(1-0)/2=0.5$~ms and $(2-0)/2=1$~ms, hence $D_{\mathrm{ext}}=1$~ms and $D_{\mathrm{int}}\le1.5$~ms. The course formula $\mathit{RTT}/2-\mathit{min}$ with $\mathit{RTT}\le2\cdot\max$ and unknown $\mathit{min}$ gives the values $2$, $4$ above, which are the ones to quote if no further hint is given; state the assumption on $\mathit{min}$ explicitly.
+\end{solution}
+
+\begin{solution}{exe:ch04-cristian-num}
+(a) $\mathit{RTT}=260-200=60$~ms; the client sets $\texttt{07.150}+30\,\mathrm{ms}=\texttt{14:00:07.180}$. (b) Accuracy $\pm(30-12)=\pm18$~ms. (c) The second RTT is $34<60$, with accuracy $\pm(17-12)=\pm5$~ms, so it is more trustworthy: set the clock to $\texttt{07.900}+17\,\mathrm{ms}=\texttt{14:00:07.917}$.
+\end{solution}
+
+\begin{solution}{exe:ch04-berkeley-num}
+Offsets (slave $-$ master, minutes): $\Delta_m=0$, $\Delta_1=-4$, $\Delta_2=+3$, $\Delta_3=+1$, $\Delta_4=+70$. $p_4$ exceeds $\gamma=10$: faulty, excluded. $\mathit{avg}=(0-4+3+1)/4=0$. Corrections $\mathit{Adj}_i=0-\Delta_i$: $m:0$, $p_1:+4$, $p_2:-3$, $p_3:-1$, $p_4:-70$. Final: $10{:}00$, $9{:}56+4=10{:}00$, $10{:}03-3=10{:}00$, $10{:}01-1=10{:}00$, $11{:}10-70=10{:}00$. All agree on $10{:}00$. The negative corrections ($p_2$: $-3$ min, $p_3$: $-1$ min, $p_4$: $-70$ min, master: none) are applied by slowing the clock: for $p_3$, $-1$ min $=60\,000$~ms with period $10$~ms means hiding $6000$ interrupts.
+\end{solution}
+
+\begin{solution}{exe:ch04-skew}
+(a) $2\rho\tau=2\cdot2\cdot10^{-6}\cdot600=2.4$~ms. (b) $D/2\rho=5\cdot10^{-3}/(4\cdot10^{-6})=1250$~s $\approx20.8$ min. (c) $5\cdot10^{-3}/(2\cdot10^{-7})=25\,000$~s $\approx6.9$ h. Sanity check: ten times better oscillators allow ten times longer intervals.
+\end{solution}
+
+\begin{solution}{exe:ch04-int-ext}
+(a) Internal synchronisation within $0.1$~ms holds; external does not ($|S-C_i|=3$~s). (b) Enough for ordering events by timestamp among the five machines or measuring durations/ intervals across them; not enough for tasks that compare with the outside world, e.g.\ validating a certificate or matching a log with an external event. (c) Shift all clocks forward by $3$~s (they are behind, so setting forward is monotone-safe), or run Cristian's algorithm against a UTC server.
+\end{solution}
+
+\begin{solution}{exe:ch04-proof}
+(a) The estimate is $T+\mathit{RTT}/2$ and the true time at reception is $T+d_{\mathrm{rep}}$, so $\varepsilon=\mathit{RTT}/2-d_{\mathrm{rep}}=(d_{\mathrm{req}}+d_{\mathrm{rep}})/2-d_{\mathrm{rep}}=(d_{\mathrm{req}}-d_{\mathrm{rep}})/2$. Both delays lie in $[\mathit{min},\mathit{max}]$, so their difference lies in $[-(\mathit{max}-\mathit{min}),\mathit{max}-\mathit{min}]$ and $|\varepsilon|\le(\mathit{max}-\mathit{min})/2$. The bound $\mathit{RTT}/2-\mathit{min}$ uses only $\mathit{min}$: it is smaller when the measured RTT is small, but if the RTT is close to $2\,\mathit{max}$ it approaches $\mathit{max}-\mathit{min}$, twice the other bound (in that case both delays are close to $\mathit{max}$ and the real error is near $0$). Both bounds are valid, so the error is at most their minimum. (b) A message $m$ is sent by $p$ at clock value $100$ and received by $q$ at $q$'s clock $105$; then $q$'s clock is set back by $10$ and $q$ timestamps the next event, caused by $m$, as $97<100$: the effect appears to precede its cause.
+\end{solution}
+
+\begin{solution}{exe:ch04-ntp-num}
+$\hat\theta=((190-100)+(192-118))/2=(90+74)/2=82$~ms. $\delta=(118-100)-(192-190)=18-2=16$~ms. Maximum error $\delta/2=8$~ms. (Sanity: $\theta\in[74,90]$.)
+\end{solution}

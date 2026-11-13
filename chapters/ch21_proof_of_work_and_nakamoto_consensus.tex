@@ -5,4 +5,721 @@
 % ============================================================
 \chapter{Proof of Work and Nakamoto Consensus}\label{ch:proof_of_work_and_nakamoto_consensus}
 
-\stubchapter{plan/chapters/21-proof_of_work_and_nakamoto_consensus.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Explain why classical consensus does not apply directly to an open network, and what Nakamoto consensus guarantees instead.
+  \item Describe proof of work as leader election by a computational puzzle, and the creation and resolution of forks by the longest-chain rule.
+  \item Explain difficulty adjustment, timeouts and network partitions, and describe the 51\% attack and the cost of rewriting history.
+  \item Discuss incentives, mining pools, sustainability and scalability, and relate them to the trilemma.
+  \item Define finality, safety and liveness for Bitcoin and reproduce the intuition of the Nakamoto analysis (Poisson mining, tailgaters, loners, the condition $g^2\alpha>\beta$), and compute the attacker's catch-up probability.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:consensus} (agreement, validity, termination, FLP) and \cref{ch:blockchain_building_blocks} (hash functions, blocks, Merkle roots, validation rules).}
+\chaptersources{The consensus lecture of the blockchain part (consensus in a blockchain, forks, longest chain, timeouts and difficulty, network partitions, proof of work, the 51\% attack, incentives, sustainability, mining pools, scalability, the trilemma) and the lecture on safety and liveness of Bitcoin (finality, Poisson mining, tailgaters and loners, the Nakamoto analysis).}
+
+\Cref{ch:blockchain_building_blocks} assumed that somebody tells every node which block comes next. In this chapter that ``somebody'' disappears. The nodes are thousands, anonymous, may join and leave at will, and some of them are malicious. Classical consensus protocols (Paxos, PBFT, \cref{ch:paxos} and \cref{ch:byzantine_consensus}) need to know the set of participants and count votes; against an attacker who can create unlimited identities, voting is meaningless. Satoshi Nakamoto's solution \cite{nakamoto2008bitcoin} replaces ``one identity, one vote'' by ``one unit of computational work, one lottery ticket'', and replaces certain agreement by agreement that becomes more and more probable.
+
+\Cref{sec:ch21-consensus} states what must be agreed and builds the simplest protocol, which breaks when proposals are simultaneous. \Cref{sec:ch21-fork} resolves forks, tunes the timing and handles partitions. \Cref{sec:ch21-pow} introduces proof of work. \Cref{sec:ch21-attacks} discusses cheating and the 51\% attack. \Cref{sec:ch21-eco} examines incentives, energy, mining pools and scalability. \Cref{sec:ch21-sl} gives the formal-flavoured analysis of safety and liveness, and \cref{sec:ch21-compare} compares Nakamoto consensus with classical protocols.
+
+%------------------------------------------------------------
+\section{Consensus in a blockchain}\label{sec:ch21-consensus}
+
+\emph{What exactly do the nodes of a blockchain have to agree on?}
+
+\subsection{What must be agreed}
+
+The nodes must agree on \emph{the order of events}: the goal is that every node holds exactly the same copy of the blockchain. A block is added in two steps: a \emph{leader} (commander) \emph{proposes} a block as candidate next block, and the other peers (lieutenants) reach consensus on the proposed block. The three classical requirements of consensus (\cref{ch:consensus}) are the reference: \emph{agreement} (all correct nodes decide the same value), \emph{validity} (the decided value was proposed by some node), \emph{termination} (all correct nodes eventually decide). Here the ``value'' is the next block, and the difficulty is to obtain these properties in an open, asynchronous and adversarial network.
+
+\subsection{Why not a random election?}
+
+An obvious way to pick the proposer is to draw one node at random. This fails for two reasons.
+\begin{itemize}
+  \item \emph{Sybil attack}: impersonating many nodes is easy and cheap, so an attacker can create thousands of identities (a \term{Sybil attack}) and be chosen almost surely.
+  \item \emph{Unfairness}: whoever has more identities increases the probability of winning.
+\end{itemize}
+The election needs a resource that is \emph{costly to acquire and cannot be forged}; \cref{sec:ch21-pow} chooses computational power.
+
+\subsection{The simplest consensus algorithm}
+
+Assume for a moment that the proposer is given. Each node keeps a chain and a set of pending transactions. The proposer creates a block and \emph{gossips} it to its neighbours; each node that receives a valid block appends it to its chain and gossips it further (the ``novelty'' is gossip: no node needs to know everybody). When the block has spread, every node holds the same chain.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,x=1cm,y=1cm]
+  \foreach \i/\x in {1/0,2/5,3/10}{
+    \node[ds node,fill=dslight] (n\i) at (\x,0) {$n_\i$};
+    \node[font=\scriptsize] at (\x,-0.9) {chain: $\cdots\!-\!b_k$};}
+  \draw[ds darrow] (n1)--node[above,font=\scriptsize]{$b_{k+1}$}(n2);
+  \draw[ds darrow] (n2)--node[above,font=\scriptsize]{$b_{k+1}$}(n3);
+  \draw[ds darrow,dashed] (n1) to[bend left=25] node[above,font=\scriptsize]{gossip} (n3);
+\end{tikzpicture}
+\caption{With a single proposer the simplest protocol works: the block $b_{k+1}$ is gossiped and every node appends it, so all chains end with the same block.}\label{fig:ch21-simple}
+\end{figure}
+
+\subsection{Simultaneous proposals create a fork}
+
+The protocol works \emph{if a single node makes the proposal}. If two nodes propose different blocks ``simultaneously'' (before hearing about each other's proposal), some nodes append one and some the other.
+
+\begin{definition}{Fork}{pow-fork}
+A \term{fork} is a situation in which a block has more than one successor, so the blocks form a tree instead of a chain; different nodes may hold different branches as their current chain.
+\end{definition}
+
+A fork is a disagreement on the next block: exactly the failure of agreement we wanted to avoid. Two nodes cannot prevent this by communicating, since messages take time; the consensus protocol must therefore \emph{tolerate} forks and make them disappear.
+
+%------------------------------------------------------------
+\section{Fork resolution}\label{sec:ch21-fork}
+
+\emph{How do nodes get rid of forks, and how fast can blocks be produced?}
+
+\subsection{The longest-chain rule}
+
+\begin{definition}{Longest-chain rule}{pow-longest}
+A node always adopts, among all valid chains it knows, the \emph{longest} one (breaking ties arbitrarily), mines on its tip, and broadcasts every new block it learns. A shorter branch is abandoned: its blocks become \term{orphans} (stale blocks) and their transactions return to the pool of pending transactions.
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,
+  b/.style={ds box,minimum width=0.9cm,inner sep=2pt},
+  ob/.style={ds box,minimum width=0.9cm,inner sep=2pt,dashed}]
+  \node[b] (g) at (0,0) {$b_k$};
+  \node[b] (a1) at (1.6,0.7) {$a_1$};
+  \node[b] (c1) at (1.6,-0.7) {$c_1$};
+  \node[b] (a2) at (3.2,0.7) {$a_2$};
+  \node[b] (a3) at (4.8,0.7) {$a_3$};
+  \node[ob] (c2) at (3.2,-0.7) {$c_2$};
+  \draw[ds darrow] (g)--(a1); \draw[ds darrow] (g)--(c1);
+  \draw[ds darrow] (a1)--(a2); \draw[ds darrow] (a2)--(a3); \draw[ds darrow,dashed] (c1)--(c2);
+  \node[font=\scriptsize] at (6.8,0.7) {main chain (longest)};
+  \node[font=\scriptsize] at (6.8,-0.7) {abandoned branch};
+\end{tikzpicture}
+\caption{Fork and resolution. Two blocks $a_1$ and $c_1$ extend $b_k$ at about the same time. Nodes that first heard $c_1$ work on it, the others on $a_1$. When $a_2$ is found the branch $a_1a_2$ is longer, every node switches to it, and $c_1$ (and anything built on it, like $c_2$) becomes an orphan.}\label{fig:ch21-fork}
+\end{figure}
+
+\begin{intuition}
+Nodes do not try to agree on one value for ever. They agree that \emph{the longest chain is the truth}, and a longer chain is, by construction, supported by more work. Consensus is thus about the \emph{probability} of a value being correct: every new block on the longest chain lowers the probability that a malicious node can build another valid chain that overtakes it. The consensus can in principle \emph{change} over time: a block that looked final may later be orphaned.
+\end{intuition}
+
+The rule works only if nodes learn about the longest chain before the situation changes: if the network is slow, a node may learn about the longest branch when it is no longer the longest, and a node that adds blocks much faster than it learns about others' blocks keeps creating new forks.
+
+\subsection{How much time? Choosing a timeout}
+
+The remedy is to \emph{slow down block creation} so that the network has time to propagate each block: a node sleeps a random amount of time before adding a block (a random timer), and when it hears of a block from another node it abandons its own attempt and starts over. Two quantities compete: the \emph{time until the first timer expires} and the \emph{time until consensus on the block} (propagation to the whole network). If the first is much longer than the second, forks are rare. In Bitcoin the random timer is the time needed to solve the puzzle (\cref{sec:ch21-pow}), whose \emph{difficulty} sets the mean of the timer; the value is chosen empirically (10 minutes) and consensus is \emph{probabilistic}: eventually all nodes agree.
+
+\begin{definition}{Difficulty}{pow-difficulty}
+The \term{difficulty} of the puzzle is the parameter that fixes the probability that one hash attempt succeeds. A block header is valid if its hash, read as a number, is below a \emph{target} $\Theta$; the success probability per attempt is $p=\Theta/2^{256}$. The difficulty is $D=\Theta_{\max}/\Theta$, with $\Theta_{\max}$ the target of the lowest difficulty, so a higher difficulty means a lower target. The expected number of hashes per block is $2^{256}/\Theta\approx D\cdot2^{32}$.
+\end{definition}
+
+\subsection{Adjusting the difficulty}
+
+If a network of hash rate $H$ (hashes per second) mines with difficulty $D$, a block is found on average every $D\cdot2^{32}/H$ seconds. The hash rate changes (more miners, faster hardware, market conditions), so the difficulty must follow. Bitcoin aims at one block every 10 minutes and \emph{samples} the actual block times every 2016 blocks (about two weeks, since $2016\cdot10\,\mathrm{min}=14$ days): if the blocks were mined faster the difficulty increases, if slower it decreases.
+\[
+  D_{\text{new}} \;=\; D_{\text{old}}\cdot\frac{2016\cdot 600\,\mathrm{s}}{\text{actual time of the last 2016 blocks}} .
+\]
+
+\begin{example}{Difficulty adjustment}{pow-adjust}
+The last 2016 blocks took 12 days instead of 14: the network was faster by $14/12$, so $D_{\text{new}}=1.1667\,D_{\text{old}}$ (the target decreases by the same factor, and mining at the same hash rate again takes 10 minutes per block). If they took 20 days, $D_{\text{new}}=14/20\,D_{\text{old}}=0.7\,D_{\text{old}}$. As a numerical check of the formula: with $D=1.1057\cdot10^{14}$ and $H=7.915\cdot10^{20}$ hashes per second, the expected block time is $D\cdot2^{32}/H=600$\,s.
+\end{example}
+
+\begin{remark}[Beyond the course]
+The Bitcoin software limits a single adjustment to a factor of four in either direction. The statement ``in Bitcoin every 2 weeks'', sometimes made about the timeout, refers to this adjustment period, not to the block interval, which is 10 minutes.
+\end{remark}
+
+\begin{pitfall}
+Difficulty adjustment makes the \emph{block time} constant, not the \emph{hash rate} or the \emph{number of blocks per unit of power}. If half of the miners switch off the next 2016 blocks are slower (about 20 minutes per block) until the adjustment; the protocol never changes its mind about a block because of the difficulty.
+\end{pitfall}
+
+\subsection{Network partitions}
+
+Suppose the network splits into two parts that cannot communicate. Each part keeps mining, so the chain forks and each side extends its own branch. The side with more computational power finds blocks faster (with high probability), hence its branch is \emph{longer}; when the partition heals the nodes of the smaller part switch to the longer branch, and their blocks are orphaned.
+
+\begin{example}{A 70/30 partition}{pow-partition}
+Total expected block rate is 6 per hour. During a partition with a 70\% part and a 30\% part and unchanged difficulty, the first finds blocks at $0.7\cdot6=4.2$ per hour on average and the second at $1.8$ per hour (one block per 33 minutes). After 2 hours the expected lengths are 8.4 and 3.6 blocks; when the partition ends the second group abandons about 3.6 blocks and the transactions in them, unless included also in the other branch, must be confirmed again. In the other direction, a 50/50 split forks the chain evenly: the first block found after the merge settles which side survives.
+\end{example}
+
+\begin{remark}[Beyond the course: CAP]
+A partitioned Bitcoin network keeps \emph{accepting} blocks on both sides, i.e.\ it chooses availability over consistency, and reconciles later by orphaning one branch (\cref{ch:cap_and_consistency}). Safety is therefore only \emph{eventual} and \emph{probabilistic}.
+\end{remark}
+
+%------------------------------------------------------------
+\section{Proof of work}\label{sec:ch21-pow}
+
+\emph{How can a block proposer be chosen fairly, cheaply to verify, and without trusting anybody?}
+
+\subsection{A cheat-resistant timer}
+
+A malicious node can cheat in two ways. It can cheat on the \emph{content} of a transaction: this is impossible, because validators refuse to propagate invalid transactions and blocks. It can cheat on the \emph{expiration of the timer}: claiming that its random timer has expired when it has not. Thus the timer must be \emph{cheat resistant}. The solution is a mathematical problem that is (i) impossible to solve quickly, and (ii) easy and fast to check. Solving it is the \term{proof of work} (PoW).
+
+\subsection{Computational power as a scarce resource}
+
+The puzzle makes the node \emph{spend computational power}, which is a scarce resource: acquiring more of it is expensive (anti-economic), so a Sybil attack no longer pays; creating a thousand identities gives no more computational power than one. The node that solves the puzzle first becomes the \emph{leader} and proposes the block, communicating it to the peers: PoW is a \emph{leader election} where the probability of winning is proportional to the share of computational power.
+
+\begin{definition}{Proof-of-work puzzle (Bitcoin)}{pow-puzzle}
+Given a candidate block header $B$ with unfixed field \emph{nonce}, find a nonce such that $H_2(B)<\Theta$, where $H_2$ is double SHA-256 and $\Theta$ is the current target. A solution is a \emph{proof of work}: producing it takes about $2^{256}/\Theta$ hash evaluations on average, verifying it takes one.
+\end{definition}
+
+\begin{example}{The puzzle in the small}{pow-puzzle-ex}
+Take the data ``A$\to$B 100000'' and a nonce $n$. We need $\mathrm{SHA\text{-}256}(\text{data}\,\|\,n)$ to start with three hexadecimal zeros (12 bits), i.e.\ $\Theta=2^{244}$. The probability per try is $2^{-12}=1/4096$. Brute force reaches $n=14\,175$ with digest \texttt{000ed708\dots} (see \cref{ex:h-puzzle}); a verifier hashes once. There is no strategy better than brute force: changing $n$ by one gives an unrelated digest.
+\end{example}
+
+\subsection{Can we reverse hashes?}
+
+The puzzle is secure if no shortcut exists. It is not proved that hashes cannot be reversed faster than by brute force (that would be a result of complexity theory); the practical impossibility stems from the algorithms being designed to remove all known weaknesses. A simple analogy: addition of two numbers is easy and the sum is unique, but from the sum alone infinitely many pairs fit; a real hash chains hundreds of such one-way steps, each using the output of the previous one, so a wrong guess of the inputs becomes inconsistent only after working all the way back, and there are too many candidates to try. \emph{In cryptography we trust}: there is no known back door and nobody can invert a hash faster than anybody else. In the words of Silvio Micali, if the majority of the money (here: of the resource) is in honest hands, the system works; a society without an honest majority no longer exists.
+
+\subsection{Discussion}
+
+\begin{itemize}
+  \item \textbf{Brute force}: more computational power gives a higher probability of solving the puzzle first. With more than 50\% of the total power an attacker wins the race ``with high probability''.
+  \item \textbf{Scarcity}: computational power is difficult to concentrate (more so than in the toy random election), and the probability of solving the puzzle is proportional to power, so the election is \emph{fair} with respect to the resource.
+\end{itemize}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Requirement of the leader election} & \textbf{How proof of work meets it}\\\midrule
+Not forgeable by many identities & chances depend on hash power, not on the number of identities\\
+Unpredictable & success of an attempt is an independent coin toss with probability $p=\Theta/2^{256}$\\
+Cheap to verify & one hash\\
+Tunable rate & difficulty sets the mean time to a block\\
+Fair & the probability of winning is proportional to the share of power\\\bottomrule
+\end{tabularx}
+\caption{Proof of work as a leader election.}\label{tab:ch21-pow-election}
+\end{table}
+
+\subsection{Agreeing on the candidate block: the two rules}
+
+When a leader has proposed a block, nodes decide whether to record it by two simple rules.
+\begin{enumerate}
+  \item \textbf{The proposed block must be valid}: every peer checks the proof of work and all the transactions with the validation rules of \cref{tab:ch20-validation} (syntax, values within range, inputs exist and are unspent, coinbase maturity, scripts, fee).
+  \item \textbf{The longest chain wins}: the chain that is accepted is the one \emph{supported by the majority of the computational power of the network}, since the longest chain is the one on which most work has been spent. Temporary forks are possible and quite common.
+\end{enumerate}
+
+\begin{definition}{Confirmation and finality in Bitcoin}{pow-confirm}
+A transaction has \term{one confirmation} when it is included in a block of the main chain; each further block built on top adds one confirmation. A node \term{commits} (considers final) a block when it is buried at least $k$ blocks deep in the chain it has adopted (\emph{$k$-confirmation rule}). Finality is \emph{probabilistic}: the probability that a block with $k$ confirmations is later orphaned decreases (exponentially) with $k$ but is never zero.
+\end{definition}
+
+\begin{keyidea}
+PoW + longest chain turns the impossible problem (agree on one block among anonymous nodes) into a possible one: elect a leader by lottery, tolerate forks and let the work spent on branches decide. Agreement becomes \emph{probabilistic} and \emph{eventual}.
+\end{keyidea}
+
+\subsection{Why the longest chain gives eventual agreement}
+
+An informal argument (made precise in \cref{sec:ch21-sl}). Assume messages take at most $\Delta$, honest nodes follow the longest-chain rule, and honest blocks arrive as a Poisson process with rate $\alpha$. Consider an honest block $B$ found at time $t$ such that \emph{no other block} (honest or not) is found in $[t-\Delta,t+\Delta]$.
+\begin{enumerate}
+  \item All blocks found before $t-\Delta$ have reached every honest node by $t$; during $[t-\Delta,t]$ no new block appears, so at time $t$ all honest nodes hold the \emph{same set of blocks}, hence agree on the longest chain (or hold tied tips).
+  \item $B$ extends one of the longest chains, so it is strictly longer than every other chain known to honest nodes.
+  \item During $[t,t+\Delta]$ no other block appears and $B$ reaches everybody, so at $t+\Delta$ all honest nodes have $B$ as the tip of their longest chain.
+\end{enumerate}
+After such an instant all honest nodes share the same prefix. The event has positive probability (about $e^{-2(\alpha+\beta)\Delta}$ for each honest block, with $\beta$ the adversarial rate of \cref{sec:ch21-sl}) and occurs repeatedly, so honest views are synchronised again and again; an adversary can undo this only by producing as much work as the honest nodes. This is a \emph{probabilistic termination} argument: consensus is not reached by a deterministic round, and this is how Nakamoto consensus escapes the FLP impossibility of \cref{ch:consensus}, at the price of eventual, probabilistic agreement.
+
+\begin{examtip}
+A model answer to ``Explain PoW and fork resolution'' has five parts: (1) \emph{why}: random election is Sybil-prone, so use a scarce resource; (2) \emph{puzzle}: find a nonce with hash below the target, hard to find, trivial to verify; (3) \emph{leader}: the first solver proposes; (4) \emph{forks}: simultaneous solutions fork the chain, nodes follow the longest; (5) \emph{adjustment}: difficulty keeps 10 minutes per block, so forks stay rare. End with the weak point: security needs an honest majority of the computational power.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Attacks and security}\label{sec:ch21-attacks}
+
+\emph{What can a dishonest participant do, and what does it cost?}
+
+\subsection{Rewriting history is expensive}
+
+A miner who wants to alter a transaction in a buried block (say block 74, when the network is working on block 91) must redo the proof of work of block 74 and of every later block up to 90 (17 blocks) and then outrun the whole honest network, which is meanwhile working on block 91 and onwards. The cost grows with the depth of the block: this is why the longest chain is a record that cannot be cheated cheaply (\cref{thm:h-tamper} gives the structural reason, the puzzle the economic one).
+
+\subsection{The 51\% attack (double spend by a private chain)}
+
+\begin{definition}{51\% attack}{pow-51}
+In a \term{51\% attack} (majority attack) an adversary who controls the majority of the computational power secretly mines a chain \emph{in parallel to the public one}, does not broadcast it, and publishes it once it is longer than the public chain, so that all honest nodes switch to it. The adversary uses it to reverse a payment it made: a \emph{double spend}.
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,
+  h/.style={ds box,minimum width=1.2cm,inner sep=2pt},
+  m/.style={ds box,minimum width=1.2cm,inner sep=2pt,fill=dslight}]
+  \node[h] (b38) at (0,0) {38};
+  \node[h] (b39) at (1.7,0) {39};
+  \node[h] (b40) at (3.4,0) {40\\[-2pt]\scriptsize pays 100};
+  \node[h] (b41) at (5.1,0) {41};
+  \node[h] (b42) at (6.8,0) {42};
+  \draw[ds darrow] (b38)--(b39); \draw[ds darrow] (b39)--(b40); \draw[ds darrow] (b40)--(b41); \draw[ds darrow] (b41)--(b42);
+  \node[m] (m39) at (1.7,-1.9) {39$'$};
+  \node[m] (m40) at (3.4,-1.9) {40$'$\\[-2pt]\scriptsize pays 0};
+  \node[m] (m41) at (5.1,-1.9) {41$'$};
+  \node[m] (m42) at (6.8,-1.9) {42$'$};
+  \node[m] (m43) at (8.5,-1.9) {43$'$};
+  \draw[ds darrow] (b38.south) |- ([yshift=0cm]m39.west);
+  \draw[ds darrow] (m39)--(m40); \draw[ds darrow] (m40)--(m41); \draw[ds darrow] (m41)--(m42); \draw[ds darrow] (m42)--(m43);
+  \node[font=\scriptsize,anchor=west] at (7.5,0) {public chain: honest miners};
+  \node[font=\scriptsize,anchor=west] at (9.2,-1.9) {private chain: attacker};
+\end{tikzpicture}
+\caption{A 51\% attack. The attacker pays 100 BTC on the public chain (block 40) and, in secret, mines a branch from block 38 in which the same coins are not spent (block $40'$). When the private branch becomes longer than the public one (here $43'$ against 42) it is published; honest nodes switch and the payment disappears. The attacker still owns the coins and can spend them again.}\label{fig:ch21-51}
+\end{figure}
+
+The steps are as in \cref{fig:ch21-51}: (1) the attacker pays a merchant on the public chain; (2) while honest miners extend the public chain, the attacker mines a private branch from before the payment, in which the coins are \emph{not} spent (or are spent to himself); (3) the merchant, after $k$ confirmations, delivers the goods; (4) the attacker, with more total power than the honest miners, eventually has the longer private branch and broadcasts it; (5) honest nodes apply the longest-chain rule and drop the old chain: the merchant's payment no longer exists, and the old data are irrelevant.
+
+\begin{pitfall}
+A 51\% attacker cannot create coins out of nothing, forge signatures of others or change the rules that all nodes validate (an invalid block is rejected whatever its work). The attack lets the attacker \emph{reorder and reverse his own transactions} and \emph{censor} others'; the damage is limited to double spending and to denial of service. Also, ``51\%'' is the threshold in expectation for \emph{certain} success; below 50\% the success probability is positive but decays with the number of confirmations (\cref{sec:ch21-nakamoto-calc}).
+\end{pitfall}
+
+\begin{remark}[Beyond the course: other attacks]
+Beyond the Sybil attack of \cref{sec:ch21-consensus} and the majority attack, the literature describes \emph{selfish mining}, in which a miner withholds blocks to gain more than its fair share of the rewards, and eclipse attacks on the network layer. They exploit the same facts that block times are random and the chain rule is purely local. They are mentioned here only as pointers; they are not part of the lectures.
+\end{remark}
+
+\subsection{The probability of catching up}\label{sec:ch21-nakamoto-calc}
+
+Let the attacker control a fraction $q$ of the total power and the honest nodes $p=1-q$. After a merchant waits for $z$ confirmations the attacker must overcome a deficit of $z$ blocks. Model the race as a random walk: the next block is the attacker's with probability $q$ and honest with probability $p$. This is a gambler's ruin problem: if $q<p$ the probability that the attacker ever catches up from $z$ blocks behind is
+\[
+  \Pr[\text{catch up from } z] \;=\; (q/p)^{z}\qquad(q<p),
+\]
+and $1$ if $q\ge p$. The derivation: let $a_z$ be the catch-up probability from a deficit of $z$ blocks. Catching up from $z$ behind means catching up one block $z$ times in a row, each with the same probability, so $a_z=a_1^{\,z}$. Conditioning on the next block, $a_1=q\cdot1+p\cdot a_2=q+p\,a_1^{2}$, a quadratic whose roots are $1$ and $q/p$. When $q<p$ the catch-up probability is the smaller root, $q/p$ (it cannot be 1, since the attacker drifts backwards on average). For example $q=0.3$, $z=3$: $(3/7)^3=0.0787$.
+
+\medskip
+The attacker does not start from a flat deficit: while the honest network finds the $z$ blocks, the attacker also makes progress. The whitepaper \cite{nakamoto2008bitcoin} (Section~11) models the attacker's progress during the time the honest network needs for $z$ blocks as a Poisson variable with mean $\lambda=z\,q/p$ (the expected number of attacker blocks per honest block is $q/p$). If the attacker has made $k$ blocks, he still has to catch up $z-k$ blocks, with probability $(q/p)^{z-k}$ (and $1$ if $k>z$). Summing over $k$:
+\[
+  P_{\text{success}}(q,z)\;=\;1-\sum_{k=0}^{z}\frac{\lambda^{k}e^{-\lambda}}{k!}\Bigl(1-(q/p)^{\,z-k}\Bigr),\qquad \lambda=z\frac{q}{p}.
+\]
+
+\begin{table}[ht]\centering\small
+\begin{tabular}{@{}r c c c c c c c@{}}
+\toprule
+$z$ & 0 & 1 & 2 & 3 & 4 & 5 & 6\\\midrule
+$q=0.1$ & 1.0000 & 0.2046 & 0.0510 & 0.0132 & 0.0035 & 0.0009137 & 0.0002428\\
+$q=0.3$ & 1.0000 & 0.6277 & 0.4457 & 0.3246 & 0.2391 & 0.1774 & 0.1321\\\bottomrule
+\end{tabular}
+\caption{Attacker success probability $P_{\text{success}}(q,z)$ computed with the formula above. $q=0.1$ reaches below 0.1\% at $z=5$; $q=0.3$ needs $z=24$.}\label{tab:ch21-nakamoto}
+\end{table}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.82\linewidth,height=6.2cm,ymode=log,xlabel={confirmations $z$},ylabel={attacker success},xmin=0,xmax=30,ymin=1e-6,ymax=1.5,
+  legend pos=south west,legend cell align=left,grid=both,minor grid style={draw=none},font=\small,legend style={font=\scriptsize}]
+\addplot[thick,mark=*,mark size=1.6pt] coordinates {(0,1)(1,0.2046)(2,0.0510)(3,0.01317)(4,0.003455)(5,0.0009137)(6,0.0002428)(7,0.0000647)(8,0.0000173)(9,0.00000463)(10,0.00000124)};
+\addplot[thick,dashed,mark=square*,mark size=1.6pt] coordinates {(0,1)(2,0.4457)(4,0.2391)(6,0.1321)(8,0.07392)(10,0.04166)(12,0.02358)(14,0.01339)(16,0.007622)(18,0.004345)(20,0.00248)(24,0.00081)};
+\addplot[thick,dotted,mark=triangle*,mark size=1.8pt] coordinates {(0,1)(5,0.5506)(10,0.3600)(15,0.2413)(20,0.1636)(25,0.1116)(30,0.07646)};
+\legend{$q=0.1$,$q=0.3$,$q=0.4$}
+\end{axis}
+\end{tikzpicture}
+\caption{Probability that an attacker with fraction $q$ of the hash power rewrites a transaction that has $z$ confirmations. For $q<1/2$ the probability decays exponentially in $z$; the smaller $q$, the steeper the decay. Values computed with the formula of the text.}\label{fig:ch21-nakamoto}
+\end{figure}
+
+\begin{example}{How many confirmations?}{pow-conf}
+A merchant wants the attacker's success probability to be below 0.1\%. Solving $P_{\text{success}}(q,z)<0.001$ gives $z=5$ for $q=0.1$, $8$ for $0.15$, $11$ for $0.2$, $15$ for $0.25$, $24$ for $0.3$, $41$ for $0.35$, $89$ for $0.4$ and $340$ for $0.45$. The number explodes as $q\to1/2$. So the folk rule ``6 confirmations'' is a statement about attackers that control at most about 10--15\% of the power (for $q=0.1$ and $z=6$ the success probability is 0.024\%), not a guarantee.
+\end{example}
+
+%------------------------------------------------------------
+\section{Incentives and ecosystem}\label{sec:ch21-eco}
+
+\emph{Why do miners spend so much to participate, and what does it do to the system?}
+
+\subsection{Why should miners participate?}
+
+A miner who finds a block collects (i) all the transaction \emph{fees} in the block and (ii) a \emph{block reward} of newly minted coins, the first (coinbase) transaction of the block. The reward started at 50\,BTC per block in 2009 and is halved every 210\,000 blocks, about every four years ($210\,000\text{ blocks}/144\text{ blocks per day}\approx4$ years): 50, 25, 12.5, 6.25\,BTC. The total number of coins is a geometric series,
+\[
+  \sum_{i\ge0}210\,000\cdot\frac{50}{2^{i}}\;=\;210\,000\cdot100\;=\;21\,000\,000,
+\]
+so the number of bitcoins stays slightly below 21 million. The block rate is kept at 6 per hour by the difficulty adjustment. Rewards are the incentive that aligns the miners: a miner following the protocol earns coins whose value depends on the system working.
+
+\begin{remark}[Beyond the course]
+Later halvings continue the schedule (3.125\,BTC from 2024). As the reward shrinks, fees must replace it as the main incentive; whether they will suffice for security is an open question.
+\end{remark}
+
+\subsection{A lot of work, most of it lost}
+
+Only \emph{one} miner solves each puzzle; the work of all the others is thrown away. This is intended: it is the cost that makes the lottery unforgeable. It also explains why miners are organised in \emph{pools} to reduce variance: a solo miner with 1\% of the hash power finds a block, on average, every $600/0.01=60\,000$\,s $=16.7$\,hours, with large variance (the number of blocks found is Poisson), so many miners combine their power and share the reward in proportion to the contributed work.
+
+\subsection{Sustainability}
+
+Computation spent on puzzles consumes electricity. The Cambridge Bitcoin Electricity Consumption Index gave, at the time of the snapshot consulted, an estimated demand of about 15.4\,GW (a theoretical lower bound 6.06\,GW and an upper bound 35.85\,GW), i.e.\ an annualised consumption of about 135\,TWh (53\,TWh to 314\,TWh), consistent with $15.38\,\mathrm{GW}\times8760\,\mathrm{h}\approx134.7$\,TWh. The environmental impact is \emph{controversial}: the usual arguments are the amount of energy against the value of securing the network, the energy sources used (a map of the geography of mining shows where consumption exceeds that of nations), and the possibility that the energy would otherwise be wasted. Proof of stake (\cref{ch:proof_of_stake_and_modern_ledgers}) was proposed as an alternative that does not spend energy to elect the leader.
+
+\subsection{Concentration of mining pools}
+
+Pools coordinate the hash power of many miners; the largest pools therefore command large shares of the total.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{axis}[xbar,width=0.85\linewidth,height=6cm,xlabel={share of the hash rate (\%)},symbolic y coords={Foundry USA,AntPool,ViaBTC,F2Pool,MARA Pool,Binance Pool,SpiderPool,all others},ytick=data,y dir=reverse,xmin=0,xmax=36,
+  nodes near coords,nodes near coords align={horizontal},bar width=7pt,font=\small,every node near coord/.append style={font=\scriptsize},enlarge y limits=0.07]
+\addplot[fill=black!35] coordinates {(30.2,Foundry USA)(23.43,AntPool)(13.45,ViaBTC)(10.97,F2Pool)(4.16,MARA Pool)(2.95,Binance Pool)(2.7,SpiderPool)(12.14,all others)};
+\end{axis}
+\end{tikzpicture}
+\caption{Distribution of block production among mining pools over one year in a public monitoring service (values read from the published chart; ``all others'' is the sum of the remaining entries of the chart: eight smaller pools and ``Other''). The two largest pools together exceed 50\%. \figsource{Mempool.space, mining-pool statistics, one-year view}}\label{fig:ch21-pools}
+\end{figure}
+
+In \cref{fig:ch21-pools} the top two pools have $30.2+23.43=53.63\%$, the top three $67.08\%$, the top four $78.05\%$. The security argument of PoW (no coalition has the majority of power) holds formally for \emph{miners}, but a pool operator decides which transactions the pool's power mines: if the pool coordinated its members, or if members could not leave quickly, a majority attack or censorship would be possible. Pool members can switch pool, which limits the risk; but the concentration is the main threat to the \emph{decentralisation} corner of the trilemma and to censorship resistance (\cref{ch:blockchain_foundations}). The geographical distribution of mining is also volatile: a historical chart of mining shares by country shows the share of China falling sharply in mid-2021 while that of the United States rises.
+
+A further centralisation point is \emph{governance}: who decides the changes of the protocol. In Bitcoin changes to the core code are in practice decided by a small group of core developers (a 2015 email exchange reproduced in the course describes five, among about a hundred contributors); code and rules, not miners alone, determine what the network is.
+
+\subsection{Scalability and the trilemma}
+
+Throughput is the weak point. In a published comparison of transaction speeds, Bitcoin handles about 7 transactions per second, Ethereum about 20, Dash 48, Litecoin 56, Bitcoin Cash 60, PayPal 193, Ripple 1\,500 and Visa 24\,000. The cause is structural: a block every 10 minutes and a block size of about 1 MB. Raising the block size gives larger blocks that propagate more slowly (more forks, a higher stale rate) and burden the nodes (fewer full nodes). Decreasing the block time raises the fork rate too ($1-e^{-\lambda\Delta}$ grows with $\lambda$, \cref{sec:ch21-sl}). Security, scalability and decentralisation cannot be pushed together: the \emph{blockchain trilemma}. The description of its three corners is: without \emph{security}, blocks of transactions can vanish and the ledger can be tampered with to the adversary's benefit; without \emph{scalability}, you can transact only within a small network and cannot take part in the global financial system; without \emph{decentralisation}, you remain in the exclusive, secretive financial system that already exists.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Family} & \textbf{Permissionless} & \textbf{Permissioned}\\\midrule
+Leader by resource & proof of work, proof of stake, delegated proof of stake & ---\\
+Voting among known nodes & (committee-based variants) & PBFT and derivatives, leader-based consensus (Paxos/Raft-like), round robin, federated consensus\\\bottomrule
+\end{tabularx}
+\caption{A coarse taxonomy of consensus mechanisms in distributed-ledger systems, following a published survey of distributed-ledger consensus mechanisms.}\label{tab:ch21-taxonomy}
+\end{table}
+
+\subsection{What if no transactions are proposed for a long time?}
+
+Blocks do not need transactions to be valid: the puzzle depends on the header only, and a miner may produce a block that contains only the coinbase transaction (an \emph{empty block}). If the demand for transactions drops, blocks keep arriving at the pace set by the difficulty; the chain keeps growing and old blocks keep being buried, so the \emph{liveness of the chain} does not depend on the transactions. What changes is the incentive (fees vanish) and the latency of a transaction submitted later (it waits only for the next block). More generally, a chain that stops growing is a violation of liveness, the topic of the next section.
+
+%------------------------------------------------------------
+\section{Safety and liveness of Bitcoin}\label{sec:ch21-sl}
+
+\emph{In which sense does Bitcoin satisfy the properties of a dependable distributed system?}
+
+\subsection{Dependability for blockchains}
+
+\Cref{ch:distributed_systems_and_dependability} defined the attributes of dependability. For a blockchain they become two properties (from the theory of distributed systems).
+
+\begin{definition}{Liveness and safety (security) of a blockchain}{pow-sl}
+\emph{Liveness}: something good eventually happens, i.e.\ honest transactions are eventually included in the ledger, committed by all honest nodes. \emph{Safety} (\emph{security}, in the consensus sense): nothing bad happens, i.e.\ no two honest nodes see different committed histories: honest nodes do not commit different blocks at the same height (consistency, finality).
+\end{definition}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+\textbf{Dependability attribute} & \textbf{Blockchain property} & \textbf{Meaning}\\\midrule
+Availability & Liveness & new transactions can be processed and included: the system is ``alive''\\
+Integrity and safety & Security (safety) & no invalid transaction is confirmed and no conflicting views of history are accepted\\
+Reliability & Security + Liveness & both hold under the adversary model considered\\
+Maintainability & (governance) & less discussed, but needed for upgrades and protocol changes\\\bottomrule
+\end{tabularx}
+\caption{Dependability attributes and the corresponding properties of a blockchain.}\label{tab:ch21-dep}
+\end{table}
+
+\subsection{Finality: probabilistic versus deterministic}
+
+\emph{Finality} is the guarantee that a transaction cannot be reversed. There are two approaches.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Probabilistic finality} & \textbf{Absolute (deterministic) finality}\\\midrule
+Used by & Bitcoin and other PoW chains & BFT-style protocols, some proof-of-stake chains, centralised payment systems\\
+Mechanism & no explicit ``final'' marker: each block on top makes reversal exponentially harder and more expensive & a block is added only when a supermajority ($>2/3$) of validators has signed it; then it is final at once\\
+User experience & wait: 0 confirmations (in the pool, not safe), 1 (mostly safe, small chance of a reorganisation), 6 (statistically final) & ``success'' means done; no more confirmations needed\\
+Reversal requires & an attacker with enough work to outrun the chain & a third of the validators to misbehave (and, with stake, lose it)\\
+Favours & \emph{liveness}: the chain never stops & \emph{safety}: certainty at once\\
+Cost & time to feel safe & the chain can \emph{halt} if validators cannot agree\\\bottomrule
+\end{tabularx}
+\caption{Probabilistic versus deterministic finality. This is the practical form of the safety--liveness trade-off (\cref{ch:cap_and_consistency}, \cref{ch:byzantine_consensus}).}\label{tab:ch21-finality}
+\end{table}
+
+\subsection{The model and the assumptions}
+
+The analysis of Nakamoto consensus uses the following parameters.
+
+\begin{table}[ht]\centering\small
+\begin{tabular}{@{}c l@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning}\\\midrule
+$\Delta$ & upper bound on the network delay\\
+$\alpha$ & collective honest mining rate (honest blocks per second)\\
+$\beta$ & collective malicious (adversarial) mining rate\\
+$g=e^{-\alpha\Delta}$ & discount factor of the honest rate caused by network delay\\
+$k$ & number of confirmations needed to commit\\\bottomrule
+\end{tabular}
+\caption{Parameters of the Nakamoto analysis.}\label{tab:ch21-params}
+\end{table}
+
+The protocol is: (i) \emph{longest chain wins}: a node adopts the longest PoW chain it knows (ties broken arbitrarily) and mines on top of it; (ii) \emph{disseminate blocks}: on adopting a new longest chain, through mining or reception, a node broadcasts the new blocks; (iii) \emph{$k$-confirmation commit}: a node commits a block if it is buried at least $k$ blocks deep in the longest chain it has adopted. Mining is modelled as a Poisson process.
+
+\subsection{Mining as a Poisson process}
+
+A \term{Poisson process} of rate $\lambda$ is a stream of memoryless events: here, the finding of a block (each hash is a trial with a tiny success probability, so the successes are well approximated by a Poisson process). In a time window of duration $t$ the number of events $K$ has distribution
+\[
+  \Pr[K=k]=e^{-\lambda t}\frac{(\lambda t)^{k}}{k!},\qquad \mathbb{E}[K]=\lambda t,
+\]
+and the inter-arrival time $X$ between two consecutive events is exponential with parameter $\lambda$: $\Pr[X>\Delta]=e^{-\lambda\Delta}$. Bitcoin has about one block every 10 minutes ($\lambda=1/600$ per second); Ethereum, before its change of consensus, one every 13 seconds ($\lambda=1/13$).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\linewidth,height=5.6cm,xlabel={$k$ (blocks)},ylabel={$\Pr[K=k]$},xmin=0,xmax=20,ymin=0,ymax=0.4,grid=both,font=\small,legend style={font=\scriptsize}]
+\addplot[only marks,mark=*,mark size=1.8pt,domain=0:20,samples=21] {exp(-1)*1^x/factorial(x)};
+\addplot[only marks,mark=square*,mark size=1.8pt,domain=0:20,samples=21] {exp(-4)*4^x/factorial(x)};
+\addplot[only marks,mark=triangle*,mark size=2pt,domain=0:20,samples=21] {exp(-10)*10^x/factorial(x)};
+\legend{$\lambda t=1$,$\lambda t=4$,$\lambda t=10$}
+\end{axis}
+\end{tikzpicture}
+\caption{Poisson distribution of the number of events in a window, for mean $\lambda t=1,4,10$. For Bitcoin, a window of one hour has $\lambda t=6$.}\label{fig:ch21-poisson}
+\end{figure}
+
+\begin{example}{Poisson numbers for Bitcoin}{pow-poisson}
+With $\lambda=1/600$\,s$^{-1}$: the probability that a given block interval exceeds 10 minutes is $e^{-1}=0.368$; exceeds 30 minutes $e^{-3}=0.050$; exceeds one hour $e^{-6}=0.0025$; is shorter than one minute $1-e^{-0.1}=0.095$. In one hour the mean is 6 blocks, $\Pr[K=0]=e^{-6}=0.0025$, $\Pr[K=6]=0.1606$, and $\Pr[K\ge12]=0.020$. The probability that a second block appears within $\Delta=10$\,s of a given block is $1-e^{-10/600}=0.0165$: forks from simultaneous discovery are rare when blocks are rare; they would be common with $\lambda\Delta$ large (Ethereum's 13\,s blocks with a 2\,s delay: $1-e^{-2/13}=0.143$).
+\end{example}
+
+\subsection{Tailgaters and loners}
+
+Consider only honest blocks, mined at rate $\alpha$, and let $\Delta$ be the delay bound. Take three consecutive honest blocks $L$, $N$, $T$ in time order.
+
+\begin{definition}{Tailgater and non-tailgater}{pow-tail}
+An honest block is a \term{non-tailgater} if the previous honest block was mined more than $\Delta$ before it: it had time to receive the previous one and extends a chain that contains it. It is a \term{tailgater} if the previous honest block was mined less than $\Delta$ before it: it cannot yet know the previous block and may extend a different branch.
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,x=1cm,y=1cm]
+  \draw[thick,-{Stealth}] (0,0) -- (12.4,0) node[right]{$t$};
+  \foreach \x/\n in {0.8/{$L_0$},3.2/{$L$},6.0/{$N$},8.1/{$T$},11.0/{$N'$}}{
+    \node[draw,fill=white,minimum size=5mm,inner sep=0] (h\n) at (\x,0.9) {};
+    \draw[dotted] (\x,0.65)--(\x,0);}
+  \node[above=1mm,font=\scriptsize] at (0.8,1.15) {$L_0$};
+  \node[above=1mm,font=\scriptsize] at (3.2,1.15) {$L$};
+  \node[above=1mm,font=\scriptsize] at (6.0,1.15) {$N$};
+  \node[above=1mm,font=\scriptsize] at (8.1,1.15) {$T$};
+  \node[above=1mm,font=\scriptsize] at (11.0,1.15) {$N'$};
+  \draw[ds darrow] (3.2,0.9) -- (0.8,0.9);
+  \draw[ds darrow] (6.0,0.9) -- (3.2,0.9);
+  \draw[ds darrow] (8.1,1.0) to[bend right=25] (3.2,1.0);
+  \draw[ds darrow] (11.0,0.9) -- (8.1,0.9);
+  \draw[<->] (3.2,-0.4)--(6.0,-0.4) node[midway,below,font=\scriptsize]{$>\Delta$};
+  \draw[<->] (6.0,-0.4)--(8.1,-0.4) node[midway,below,font=\scriptsize]{$<\Delta$};
+  \draw[<->] (8.1,-0.4)--(11.0,-0.4) node[midway,below,font=\scriptsize]{$>\Delta$};
+  \draw[<->] (0.8,-0.4)--(3.2,-0.4) node[midway,below,font=\scriptsize]{$>\Delta$};
+\end{tikzpicture}
+\caption{Honest blocks on a time line and the chain pointers they follow. $N$ is mined more than $\Delta$ after $L$, so it extends $L$; $T$ is mined less than $\Delta$ after $N$, cannot know $N$, and also extends $L$: $N$ and $T$ are two distinct legitimate histories (a fork between honest blocks). $T$ is the \emph{tailgater}; $N$, $L$ and $N'$ are non-tailgaters. $N$ is not a loner (its successor $T$ is within $\Delta$), $L$ and $N'$ are loners.}\label{fig:ch21-tail}
+\end{figure}
+
+\paragraph{Fractions.} The gap $T_{\mathrm{gap}}$ between two consecutive honest blocks is exponential with parameter $\alpha$, so $\Pr[T_{\mathrm{gap}}>\Delta]=e^{-\alpha\Delta}=g$: a fraction $g$ of the honest blocks are non-tailgaters and $1-g$ are tailgaters. The expected rate of non-tailgaters is therefore $g\alpha$.
+
+\begin{lemma}{Non-tailgaters have distinct heights}{pow-lemma5i}
+No two non-tailgaters have the same height.
+\end{lemma}
+\begin{proof}[Proof sketch]
+A non-tailgater is mined more than $\Delta$ after the previous honest block, so the miner has already received every earlier honest block, including the one mined most recently, and extends a chain at least as long as it. Its height is therefore strictly greater than that of every honest block mined before it. Two non-tailgaters are ordered in time, so the later one has the larger height.
+\end{proof}
+
+\paragraph{Liveness.} Since non-tailgaters have distinct heights, the longest chain grows \emph{at least} as fast as the rate at which non-tailgaters appear, $g\alpha$ per unit of time (the chain gains at least one height per non-tailgater). Hence the chain keeps growing and honest transactions are eventually included: \emph{liveness holds} whenever $g\alpha>0$, with the guaranteed growth rate $g\alpha$.
+
+\begin{definition}{Loner}{pow-loner}
+A \term{loner} is an honest block that is the \emph{only honest block at its height}. A non-tailgater whose successor honest block is also a non-tailgater (gaps larger than $\Delta$ both before and after) is a loner.
+\end{definition}
+
+Both gaps exceed $\Delta$ with probability $g\cdot g=g^2$, so the expected rate of loners is $g^2\alpha$.
+
+\paragraph{Safety.} To make two honest nodes commit different blocks at the same height the adversary needs a competing block \emph{at that height}. Honest nodes provide competition only through tailgaters; at a loner's height there is just one honest block, so every competing block at that height must be \emph{adversarial}. For each height of a loner the adversary must mine a block of its own to rival it, and these adversarial blocks are mined at rate $\beta$. If the adversary mines fewer blocks than honest nodes mine loners, it cannot build a chain that rivals the honest one at the heights of the loners; in the long run, the loners decide. This gives the condition.
+
+\begin{theorem}{Safety and liveness of Nakamoto consensus (informal)}{pow-main}
+Nakamoto consensus guarantees safety and liveness (the probability of a safety violation for a block with $k$ confirmations decreases exponentially in $k$) if
+\[
+  g\alpha\;>\;g^{2}\alpha\;>\;\beta,\qquad g=e^{-\alpha\Delta}.
+\]
+\end{theorem}
+
+The first inequality always holds ($g<1$); the condition that matters is $g^2\alpha>\beta$: the adversary must mine fewer blocks than honest nodes mine loners. The formal proof is delicate (the references of the lectures give the whole argument, including the matching upper and lower bounds on the probability of safety violation as a function of $k$); the above is the intuition, and the statement is a theorem of those references.
+
+\begin{intuition}
+Network delay \emph{discounts} the honest power: two honest miners working at the same height waste one block, so only a fraction $g$ of honest blocks are ``useful'' and only $g^2$ are loners. If the block interval is much larger than $\Delta$, then $\alpha\Delta\approx0$, $g\approx1$ and the condition reads $\alpha>\beta$: honest majority. If the block interval is comparable to $\Delta$, then $g$ is noticeably smaller than 1 and the fault tolerance \emph{worsens}. This is why Bitcoin's 10-minute interval, large against the seconds needed to propagate a block, makes 50\% almost reachable.
+\end{intuition}
+
+\begin{example}{Adversary tolerated for given delays}{pow-tol}
+Let the total mining rate be $\lambda=\alpha+\beta$ and let the adversary hold the fraction $f=\beta/\lambda$. The condition $g^2\alpha>\beta$ with $g=e^{-\alpha\Delta}$ gives the largest tolerated $f$ by solving $e^{-2(1-f)\lambda\Delta}(1-f)=f$. (This table is not part of the course material: it is a derivation made for this book from the condition and the Poisson model, checked numerically.) Numerically: Bitcoin, $\lambda=1/600$ and $\Delta=10$\,s ($\lambda\Delta=0.0167$): $f<0.496$. $\Delta=2$\,s: $f<0.499$. A chain with 13\,s blocks and $\Delta=2$\,s ($\lambda\Delta=0.154$): $f<0.458$; with $\Delta=1$\,s ($0.077$): $f<0.480$. A chain with one block per second and $\Delta=0.5$\,s ($\lambda\Delta=0.5$): $f<0.341$; if $\lambda\Delta=1$: $f<0.156$; if $\lambda\Delta=2$: $f<0.019$. The faster the chain relative to the network delay, the smaller the tolerated adversary.
+\end{example}
+
+\begin{pitfall}
+Do not read $g^2\alpha>\beta$ as ``51\% attack impossible''. It is the \emph{sufficient condition} of the analysis; and it is more demanding than $\alpha>\beta$. Do not confuse the two directions either: safety (adversary rate versus loners) is what protects against a double spend; liveness is protected by the honest non-tailgaters even against a minority adversary that cannot reverse anything.
+\end{pitfall}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  \begin{axis}[width=0.75\linewidth,height=5.2cm,xlabel={$\lambda\Delta$ (network delay relative to the block interval)},ylabel={max.\ adversary fraction $f$},xmin=0,xmax=2,ymin=0,ymax=0.55,grid=both,font=\small]
+  \addplot[thick,mark=*,mark size=1.6pt] coordinates {(0,0.5)(0.0167,0.4958)(0.0769,0.48)(0.1538,0.4584)(0.5,0.341)(1,0.1561)(2,0.0194)};
+  \end{axis}
+\end{tikzpicture}
+\caption{Largest adversarial fraction $f=\beta/(\alpha+\beta)$ for which the condition $g^2\alpha>\beta$ holds, against $\lambda\Delta$. As $\lambda\Delta\to0$ it tends to $1/2$ (honest majority); it is below 2\% at $\lambda\Delta=2$.}\label{fig:ch21-tolerance}
+\end{figure}
+
+\subsection{Reading the confirmation chart}
+
+The analysis also yields bounds on the probability of a safety violation as a function of the confirmation depth $k$. For an adversary with 40\% of the power ($60\%$ honest) the probability decays very slowly, and for 25\% (75\% honest) and 10\% (90\% honest) it falls to negligible values within a few tens of confirmations, in line with \cref{fig:ch21-nakamoto}: on a log scale each curve is a straight line, i.e.\ exponential decay in $k$ with a slope that steepens as the honest fraction grows. The practical rule is the same as in \cref{ex:pow-conf}: the number of confirmations to demand depends on the attacker you want to resist.
+
+%------------------------------------------------------------
+\section{Comparison with classical consensus}\label{sec:ch21-compare}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Paxos / Raft (crash)} & \textbf{PBFT (Byzantine)} & \textbf{Nakamoto (PoW)}\\\midrule
+Membership & fixed, known set & fixed, known set & open, unknown, changing\\
+Identity & required & required (authenticated) & not required\\
+Fault bound & $f<n/2$ crashes & $f<n/3$ Byzantine & adversary power $\beta$ below the loner rate ($\approx$ 50\% of the hash power)\\
+Resource counted & processes (votes) & processes (votes) & computational power\\
+Agreement & deterministic & deterministic & probabilistic, eventual\\
+Finality & immediate & immediate & probabilistic: $k$ confirmations\\
+Timing assumption & partial synchrony for liveness & partial synchrony for liveness & bounded delay $\Delta$ relative to the block interval\\
+Under partition & the minority stops & the minority stops & both sides continue; the shorter branch is discarded\\
+Throughput / latency & high / milliseconds--seconds & high / seconds & low / tens of minutes to final\\
+Messages per decision & $O(n)$ & $O(n^2)$ & gossip, independent of $n$ per block\\\bottomrule
+\end{tabularx}
+\caption{Classical consensus versus Nakamoto consensus. Nakamoto gives up determinism and speed to obtain open membership and Sybil resistance.}\label{tab:ch21-compare}
+\end{table}
+
+\begin{keyidea}
+Classical protocols count \emph{identities}, so they need to know them and bound the number of faulty ones; Nakamoto consensus counts \emph{work}, so it needs no identities and bounds the faulty \emph{power}. The price is probabilistic agreement and a throughput limited by propagation delay.
+\end{keyidea}
+
+\begin{examtip}
+Safety versus liveness questions about Bitcoin: say \emph{what bad thing} (two honest nodes commit different blocks at the same height) and \emph{what good thing} (honest transactions eventually included) the property forbids or guarantees; recall that liveness is carried by non-tailgaters (rate $g\alpha$), safety by loners (rate $g^2\alpha$) against the adversary rate $\beta$; recall that finality is probabilistic. A comparison with PBFT: membership, finality, fault bound ($n/3$ identities versus $<50\%$ power), throughput.
+\end{examtip}
+
+\paragraph{Bridge.} Proof of work buys decentralised security at the price of energy, concentration of mining and low throughput. \Cref{ch:proof_of_stake_and_modern_ledgers} examines the alternatives: proof of stake, committee and BFT-based ledgers and directed acyclic graphs of transactions.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Blockchain consensus must agree on the order of blocks in an open, adversarial network; random election fails (Sybil, unfairness), so a scarce resource, computational power, is used.
+  \item Proof of work is a leader election: find a nonce with hash below the target; hard to find, one hash to verify; the winner proposes the block.
+  \item Simultaneous proposals create forks; nodes follow the longest chain, so shorter branches are orphaned; difficulty adjustment (every 2016 blocks) keeps block time near 10 minutes so forks are rare.
+  \item Network partitions fork the chain; the side with more power produces the longer branch and wins after the merge.
+  \item Rewriting history requires redoing the work; a 51\% attacker can double spend by a secret longer branch; below 50\% the success probability decays exponentially with the number of confirmations ($(q/p)^z$ in the simplest model).
+  \item Miners are paid by block reward (halving every 210\,000 blocks, total below 21 million) and fees; the costs are energy, concentration in pools and a throughput of about 7 transactions per second: the trilemma.
+  \item Finality in Bitcoin is probabilistic; liveness follows from non-tailgaters (rate $g\alpha$), safety from loners (rate $g^2\alpha$) outpacing the adversary $\beta$, so Nakamoto consensus is safe and live if $g^2\alpha>\beta$ with $g=e^{-\alpha\Delta}$.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item What must the nodes of a blockchain agree on, and why is a random election not adequate?
+  \item Describe the simplest consensus algorithm and why it breaks when two nodes propose simultaneously.
+  \item Define a fork. How does the longest-chain rule resolve it?
+  \item Why is block creation deliberately slowed down? What plays the role of the random timer in Bitcoin?
+  \item Define difficulty and describe the adjustment rule and its period.
+  \item What happens to the chain during and after a network partition?
+  \item What does it mean that the timer must be cheat resistant? State the two requirements of the puzzle.
+  \item Why is proof of work a leader election, and why does it resist a Sybil attack?
+  \item Describe a 51\% attack step by step and say what the attacker cannot do.
+  \item Why does the cost of rewriting a block grow with its depth?
+  \item Why do miners participate? What is the reward schedule and why is the supply bounded?
+  \item Why are mining pools a concern? Give the figures of the largest pools.
+  \item Define liveness and safety for a blockchain and map the dependability attributes onto them.
+  \item Distinguish probabilistic and deterministic finality, with an example of each.
+  \item Define tailgater and loner, and state the roles of $g\alpha$ and $g^2\alpha$.
+  \item State the condition of the Nakamoto analysis and its meaning when $\alpha\Delta\approx0$.
+  \item Compare Nakamoto consensus with PBFT.
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item In a proof-of-work blockchain two honest miners can find valid blocks at about the same time. \hfill\emph{(T/F)}
+  \item After a fork is resolved, the transactions of the orphaned block are lost for ever. \hfill\emph{(T/F)}
+  \item Bitcoin adjusts the difficulty after every block so that block time never deviates from 10 minutes. \hfill\emph{(T/F)}
+  \item If half of the hash power leaves the network, the next blocks take about twice as long until the adjustment. \hfill\emph{(T/F)}
+  \item Verifying a proof of work costs as much computation as finding it. \hfill\emph{(T/F)}
+  \item An attacker with 40\% of the hash power can never reverse a transaction with 6 confirmations. \hfill\emph{(T/F)}
+  \item A 51\% attacker can spend coins that belong to other users. \hfill\emph{(T/F)}
+  \item In a partitioned network, the partition with more computational power wins with high probability after the merge. \hfill\emph{(T/F)}
+  \item In Bitcoin the finality of a transaction is deterministic once it has one confirmation. \hfill\emph{(T/F)}
+  \item Under the Nakamoto analysis a larger network delay $\Delta$ lowers the fraction of adversarial power tolerated. \hfill\emph{(T/F)}
+  \item An empty block (only the coinbase transaction) is invalid. \hfill\emph{(T/F)}
+  \item PBFT counts identities whereas Nakamoto consensus counts computational power. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Simultaneous blocks}{pow-simult}
+\exmeta{2}{Seed: why can two miners find a block at the same time?}
+Bitcoin has $\lambda=1/600$\,s$^{-1}$. (a) Explain why two miners can find a block at (almost) the same time and what happens in the network. (b) The propagation delay of a block is $\Delta=10$\,s. Compute the probability that, after one block is found, another one is found within $\Delta$. (c) What happens to this probability if the block time is reduced to 60 seconds, and what does this say about the throughput--security trade-off?
+\end{exercise}
+
+\begin{exercise}{The 51\% attack}{pow-51-ex}
+\exmeta{2}{Seed: explain the 51\% attack}
+An attacker controls $30\%$ of the hash power of a network and pays a merchant who waits $z=3$ confirmations. (a) Describe the attack. (b) Compute the probability, in the simple gambler's-ruin model, that the attacker catches up. (c) Compute it with the Poisson refinement of Nakamoto and say why it is larger. (d) What changes at $q=0.55$?
+\end{exercise}
+
+\begin{exercise}{Difficulty adjustment}{pow-adjust-ex}
+\exmeta{2}{Seed: how is difficulty adjusted and why?}
+At the start of a 2016-block period the difficulty is $D_0$ and the network rate is $H_0$ such that blocks take 10 minutes. During the period the rate rises to $1.25H_0$ for the whole period. (a) How long do the 2016 blocks take? (b) What is the new difficulty? (c) What happens if instead the rate had fallen to $0.5H_0$? (d) Explain why the adjustment is needed and why its period is 2016 blocks and not one.
+\end{exercise}
+
+\begin{exercise}{Safety versus liveness in Bitcoin}{pow-sl-ex}
+\exmeta{3}{Seed: safety vs liveness in Bitcoin}
+Assess and motivate: (a) ``If the adversary has 20\% of the hash power, Bitcoin's liveness is lost.'' (b) ``A transaction with 1 confirmation is final.'' (c) ``If the network delay doubles, the guaranteed growth rate of the chain $g\alpha$ does not change.'' (d) ``A deterministic-finality protocol can sacrifice liveness.'' Then state, for a Bitcoin-like chain, the property violated by a double spend and the one violated by a network on which no block is ever found.
+\end{exercise}
+
+\begin{exercise}{Tolerated adversary}{pow-tol-ex}
+\exmeta{3}{Numeric}
+A chain has one block per 15\,s on average ($\lambda=1/15$) and $\Delta=3$\,s. (a) Compute $g$ when all of the power is honest, and $g\alpha$ and $g^2\alpha$ when the adversary holds 20\% of the total rate. (b) Does $g^2\alpha>\beta$ hold? (c) Find, numerically, the largest adversary fraction that satisfies the condition.
+\end{exercise}
+
+\begin{exercise}{Mining economics}{pow-econ}
+\exmeta{1}{Numeric}
+(a) Sum the supply of bitcoins up to the end of the fourth era (rewards 50, 25, 12.5, 6.25) and compare with the final supply. (b) A pool has 12\% of the hash power. How many blocks does it expect per day? How long is the expected time between two blocks of the pool? (c) With a reward of 6.25 BTC, how many bitcoins are created per day?
+\end{exercise}
+
+\begin{exercise}{PBFT versus Nakamoto for a consortium}{pow-design}
+\exmeta{3}{Design}
+Fifteen known banks want a shared ledger with immediate finality and tolerance to some malicious members; another group of ten thousand anonymous volunteers wants a public ledger. For each, choose between PBFT-like and PoW consensus. State the number of faulty members each tolerates, the finality, and the main weakness.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item On the order of blocks, so that all nodes hold the same chain. A random draw is vulnerable to Sybil attacks (cheap identities) and unfair to those with fewer identities.
+  \item A given proposer builds a block and gossips it; all append it. With two simultaneous proposers some nodes append one block and the rest the other, so chains differ: a fork.
+  \item A block with two successors. Nodes adopt the longest chain and mine on it; shorter branches are abandoned and their blocks orphaned.
+  \item To let blocks propagate, preventing endless forks. In Bitcoin the random timer is the time needed to solve the puzzle, whose mean is set by the difficulty.
+  \item Difficulty fixes the success probability per hash (target). Every 2016 blocks (about 2 weeks) it is scaled by $2016\cdot600/\text{actual time}$.
+  \item Each part extends its own branch; after the merge the nodes of the part with less work switch to the longer branch and orphan their blocks.
+  \item A node must not be able to claim that its timer has expired. The puzzle must be hard to solve and easy to verify.
+  \item The first solver proposes the block; the probability is proportional to hash power, which cannot be multiplied by creating identities.
+  \item Pay on the public chain, secretly mine a longer branch without the payment, publish it, honest nodes switch. The attacker cannot forge others' signatures, create invalid coins or change the rules.
+  \item To alter block $i$ the attacker must redo the work of $i$ and all later blocks and then outpace the honest network.
+  \item Block reward (halving every 210\,000 blocks: 50, 25, 12.5, 6.25\dots) plus fees; the geometric series sums to 21 million.
+  \item The pool operator controls the hash power of many; the top two pools exceed 50\% (Foundry USA 30.2\%, AntPool 23.43\%).
+  \item Liveness: honest transactions eventually included (availability); safety: no two honest nodes commit different blocks at one height (integrity and safety); reliability = both.
+  \item Probabilistic: Bitcoin, confirmations. Deterministic: BFT protocols with a supermajority signature; the chain may halt.
+  \item Tailgater: honest block mined less than $\Delta$ after the previous honest block; loner: sole honest block at its height. Non-tailgaters, rate $g\alpha$, give liveness; loners, rate $g^2\alpha$, give safety against $\beta$.
+  \item $g^2\alpha>\beta$; if $\alpha\Delta\approx0$, $g\approx1$ and it becomes $\alpha>\beta$, honest majority.
+  \item PBFT: known identities, $f<n/3$, deterministic immediate finality, $O(n^2)$ messages; Nakamoto: open membership, power below about 50\%, probabilistic finality, low throughput.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{True.} Block discovery is a Poisson process; two discoveries within the propagation delay create a fork.
+  \item \textbf{False.} The transactions return to the pending pool and are usually included in a later block (unless invalidated by a conflicting transaction).
+  \item \textbf{False.} The adjustment happens every 2016 blocks, and block times fluctuate (exponentially distributed) in between.
+  \item \textbf{True.} Block time is $D\cdot2^{32}/H$; halving $H$ doubles it until the next adjustment.
+  \item \textbf{False.} Verification is one hash evaluation.
+  \item \textbf{False.} The probability is small but positive for $q<1/2$ ($q=0.4$, $z=6$ gives about 0.50 in the Nakamoto formula, and $z=89$ is needed to go below 0.1\%); no confirmation count gives certainty.
+  \item \textbf{False.} Valid blocks need valid signatures; he can only reverse his own payments and censor.
+  \item \textbf{True.} Its branch grows faster and so is longer; the other part switches.
+  \item \textbf{False.} Finality in Bitcoin is probabilistic; one confirmation is ``mostly safe''.
+  \item \textbf{True.} $g=e^{-\alpha\Delta}$ decreases with $\Delta$, so $g^2\alpha>\beta$ is harder to satisfy.
+  \item \textbf{False.} The puzzle depends on the header only; empty blocks are valid.
+  \item \textbf{True.} PBFT bounds the number of faulty identities ($f<n/3$); Nakamoto bounds the faulty share of computational power.
+\end{enumerate}
+
+\begin{solution}{exe:pow-simult}
+(a) Mining is a lottery run by every miner in parallel; each miner's attempts succeed independently with tiny probability, so two (or more) successes can fall within the propagation delay: neither miner knows about the other. Some nodes receive one block first and some the other: a fork. It is resolved when the next block extends one of them, making it longest; the other is orphaned. (b) $1-e^{-\lambda\Delta}=1-e^{-10/600}=1-e^{-0.0167}=0.0165$ (about 1.7\%). (c) With 60\,s blocks, $\lambda\Delta=10/60=0.1667$, $1-e^{-0.1667}=0.153$, i.e.\ about 15\%: about nine times more forks. Shorter blocks increase throughput but waste more work on orphaned blocks and weaken the security margin (and the tolerated adversary, \cref{ex:pow-tol}).
+\end{solution}
+
+\begin{solution}{exe:pow-51-ex}
+(a) The attacker pays the merchant on the public chain; secretly mines a branch from before that payment in which the coins are not spent; the merchant waits 3 confirmations and delivers; the attacker, if its branch becomes longer, publishes it and honest nodes switch, erasing the payment. (b) $q=0.3$, $p=0.7$: $(q/p)^3=(3/7)^3=0.0787$. (c) $\lambda=z\,q/p=3\cdot3/7=1.2857$. $P_{\text{success}}=1-\sum_{k=0}^{3}\frac{\lambda^ke^{-\lambda}}{k!}(1-(3/7)^{3-k})$; $e^{-1.2857}=0.2765$; the terms are: $k=0$: $0.2765\cdot(1-0.0787)=0.2547$; $k=1$: $0.2765\cdot1.2857\cdot(1-0.1837)=0.2902$; $k=2$: $0.2765\cdot0.8265\cdot(1-0.4286)=0.1306$; $k=3$: $0.2765\cdot0.3542\cdot(1-1)=0$. The sum is $0.6754$, so $P_{\text{success}}=0.3246$. It is larger than 0.0787 because while the honest network mines its $z$ blocks the attacker has already made progress (on average $zq/p=1.29$ blocks), so the deficit is not a full $z$. (d) With $q\ge1/2$ the attacker catches up with probability 1, whatever $z$: waiting longer does not help.
+\end{solution}
+
+\begin{solution}{exe:pow-adjust-ex}
+(a) Block time is proportional to $1/H$: $10/1.25=8$ minutes per block, so $2016\cdot8=16\,128$ minutes $=11.2$ days. (b) $D_{\text{new}}=D_0\cdot(14\text{ days})/(11.2\text{ days})=1.25\,D_0$; with $1.25H_0$ the time is again 10 minutes. (c) With $0.5H_0$ blocks take 20 minutes, the period lasts 28 days, and $D_{\text{new}}=D_0\cdot14/28=0.5D_0$. (d) Without adjustment the block time would drift with the hash rate, increasing forks when blocks are fast and slowing confirmation when slow. The period of 2016 blocks averages the random block times (a single block time has standard deviation equal to its mean, 10 minutes), so the estimate of the hash rate is accurate; adjusting at every block would follow the noise.
+\end{solution}
+
+\begin{solution}{exe:pow-sl-ex}
+(a) \textbf{False.} Liveness is carried by honest non-tailgaters (rate $g\alpha$, with $\alpha$ the honest rate), and an adversary with 20\% cannot stop the honest 80\% from extending the chain; (b) \textbf{False.} One confirmation is only mostly safe; finality is probabilistic and grows with the confirmations. (c) \textbf{False.} $g=e^{-\alpha\Delta}$ decreases when $\Delta$ doubles, so $g\alpha$ decreases. (d) \textbf{True.} If the validators cannot agree the chain halts rather than finalising conflicting blocks. A double spend violates \emph{safety} (two histories, one reversed); a network where no block is ever found violates \emph{liveness}.
+\end{solution}
+
+\begin{solution}{exe:pow-tol-ex}
+(a) With all power honest, $\alpha=\lambda=1/15$, $\alpha\Delta=3/15=0.2$, $g=e^{-0.2}=0.8187$. With the adversary at 20\%: $\alpha=0.8/15=0.05333$, $\beta=0.2/15=0.01333$, $g=e^{-0.05333\cdot3}=e^{-0.16}=0.8521$; $g\alpha=0.04544$; $g^2\alpha=0.8521^2\cdot0.05333=0.7261\cdot0.05333=0.03872$. (b) $g^2\alpha=0.0387>\beta=0.0133$: yes, it holds. (c) Set $f=\beta/\lambda$; solve $(1-f)e^{-2(1-f)\cdot0.2}=f$. Try $f=0.4$: $0.6e^{-0.24}=0.472>0.4$; $f=0.45$: $0.55e^{-0.22}=0.4413<0.45$; $f=0.44$: $0.56e^{-0.224}=0.4478>0.44$; $f=0.445$: $0.555e^{-0.222}=0.4445<0.445$. So the largest is about $f\approx0.445$.
+\end{solution}
+
+\begin{solution}{exe:pow-econ}
+(a) Era supplies: $210\,000\cdot(50+25+12.5+6.25)=210\,000\cdot93.75=19\,687\,500$ BTC, about 93.75\% of the final supply of $21\,000\,000$. (b) 144 blocks per day, $0.12\cdot144=17.3$ blocks per day; expected time between two blocks of the pool $600/0.12=5\,000$\,s $=83.3$ minutes. (c) $144\cdot6.25=900$ BTC per day (plus fees).
+\end{solution}
+
+\begin{solution}{exe:pow-design}
+Fifteen banks: PBFT-like consensus; $n=15$ tolerates $f=4$ Byzantine members ($n\ge3f+1$, so $f\le4$); finality is deterministic and immediate; weakness: known, small set (limited decentralisation), message cost $O(n^2)$, and it halts if more than a third misbehave or the network is partitioned. Ten thousand anonymous volunteers: PoW (or another Sybil-resistant scheme), because identities are free; tolerates an adversary below about 50\% of the computational power (less with large $\Delta/$block-time); finality is probabilistic ($k$ confirmations); weakness: energy cost, low throughput, concentration of power in pools.
+\end{solution}

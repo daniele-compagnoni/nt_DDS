@@ -1,6 +1,6 @@
 # Chapter 24 — Solidity, Tokens and Decentralised Applications
 
-- **Status:** not-started   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch24_solidity_tokens_and_dapps.tex`
 - **Part 7:** Blockchain and Web3
 - **Prerequisites (read their text first):** ch23
@@ -43,8 +43,8 @@ Use this as the skeleton; you may split or reorder when the pedagogy needs it, b
 
 Default: redraw in TikZ (`style/tikz-ds.sty`). Extract only screenshots/photos/charts via `tools/figure.py`.
 
-- [ ] TikZ: DApp architecture (browser, wallet, node, contract)
-- [ ] extract: screenshots of Remix/Etherscan when informative
+- [x] TikZ: DApp architecture (browser, wallet, node, contract)
+- [x] extract: screenshots of Remix/Etherscan when informative
 
 ## Beyond the slides (the notes must be more complete than the lectures)
 
@@ -69,49 +69,66 @@ Forward/backward links to: ch23, ch25
 
 ## Coverage checklist (auto-generated from the slide titles; tick when the concept is fully covered in the chapter)
 
-- [ ] `B04S` s1 — Smart Contracts in Solidity
-- [ ] `B04S` s2 — https://soliditylang.org/
-- [ ] `B04S` s3 — https://remix-project.org/?lang=en
-- [ ] `B04S` s4 — https://ethereum-blockchain-developer.com/
-- [ ] `B04S` s5 — Remixd : give the Remix IDE access to a folder on your computer
-- [ ] `B04S` s6 — Storage Example
-- [ ] `B04S` s7 — Up to now
-- [ ] `B04S` s8 — Wrap up: The Wallet Example
-- [ ] `B04S` s9 — Send Ether to the wallet
-- [ ] `B04S` s10 — OO when using the resources cost!
-- [ ] `B04S` s11 — Gas Optimization in Ethereum Smart Contracts: 10 Best Practices
-- [ ] `B04S` s12 — Public vs External costs
-- [ ] `B04S` s13 — Subcurrency Example
-- [ ] `B04S` s14 — TOKENS
-- [ ] `B04S` s15 — A library for secure smart contract development.
-- [ ] `B04S` s16 — Fungible Tokens: ERC20
-- [ ] `B04S` s17 — Exercise: implement the subcurrency functionalities compliant with ERC20 standar
-- [ ] `B04S` s18 — (untitled / figure only)
-- [ ] `B04S` s19 — https://www.cryptokitties.co/catalogue/cryptokitties
-- [ ] `B04S` s20 — (untitled / figure only)
-- [ ] `B04S` s21 — https://blog.aelf.com/posts/testnet-vs-mainnet-guide-tokens
-- [ ] `B04S` s22 — https://www.alchemy.com/faucets/ethereum-sepolia
-- [ ] `B04S` s23 — https://sepolia.etherscan.io/tx/0x080a105db508f6d326450c531909f2968a75832f41a917
-- [ ] `B04S` s24-25 — (untitled / figure only)
-- [ ] `B04S` s26 — Non-fungible tokens: ERC 721
-- [ ] `B04S` s27 — Smart contract: defines ownership and rules (on-chain).
-- [ ] `B04S` s28 — Why not storing in-chain
-- [ ] `B04S` s29 — Address vs Content
-- [ ] `B04S` s30 — Can you clone an NFT?
-- [ ] `B04S` s31 — Solidity by example Voting
-- [ ] `B04S` s32 — AUCTION
-- [ ] `B04S` s33 — (untitled / figure only)
-- [ ] `B04S` s34 — ZKP in Solidity
-- [ ] `B07` s1 — From Web2.0 to Web3.0
-- [ ] `B07` s2 — SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Block
-- [ ] `B07` s3-6 — Web2
-- [ ] `B07` s7 — Connect the wallet
-- [ ] `B07` s8 — Get coins from faucet
-- [ ] `B07` s9 — https://explorer.testnet.rootstock.io/address/0x4b0dac5616574bee18cb60e78f59b97b
-- [ ] `B07` s10 — Remixd
-- [ ] `B07` s11-12 — python3 -m http.server
-- [ ] `B07` s13-14 — Web3
+- [x] `B04S` s1 — Smart Contracts in Solidity
+- [x] `B04S` s2 — https://soliditylang.org/
+- [x] `B04S` s3 — https://remix-project.org/?lang=en
+- [x] `B04S` s4 — https://ethereum-blockchain-developer.com/
+- [x] `B04S` s5 — Remixd : give the Remix IDE access to a folder on your computer
+- [x] `B04S` s6 — Storage Example
+- [x] `B04S` s7 — Up to now
+- [x] `B04S` s8 — Wrap up: The Wallet Example
+- [x] `B04S` s9 — Send Ether to the wallet
+- [x] `B04S` s10 — OO when using the resources cost!
+- [x] `B04S` s11 — Gas Optimization in Ethereum Smart Contracts: 10 Best Practices
+- [x] `B04S` s12 — Public vs External costs
+- [x] `B04S` s13 — Subcurrency Example
+- [x] `B04S` s14 — TOKENS
+- [x] `B04S` s15 — A library for secure smart contract development.
+- [x] `B04S` s16 — Fungible Tokens: ERC20
+- [x] `B04S` s17 — Exercise: implement the subcurrency functionalities compliant with ERC20 standar
+- [x] `B04S` s18 — (untitled / figure only)
+- [x] `B04S` s19 — https://www.cryptokitties.co/catalogue/cryptokitties
+- [x] `B04S` s20 — (untitled / figure only)
+- [x] `B04S` s21 — https://blog.aelf.com/posts/testnet-vs-mainnet-guide-tokens
+- [x] `B04S` s22 — https://www.alchemy.com/faucets/ethereum-sepolia
+- [x] `B04S` s23 — https://sepolia.etherscan.io/tx/0x080a105db508f6d326450c531909f2968a75832f41a917
+- [x] `B04S` s24-25 — (untitled / figure only)
+- [x] `B04S` s26 — Non-fungible tokens: ERC 721
+- [x] `B04S` s27 — Smart contract: defines ownership and rules (on-chain).
+- [x] `B04S` s28 — Why not storing in-chain
+- [x] `B04S` s29 — Address vs Content
+- [x] `B04S` s30 — Can you clone an NFT?
+- [x] `B04S` s31 — Solidity by example Voting
+- [x] `B04S` s32 — AUCTION
+- [x] `B04S` s33 — (untitled / figure only)
+- [x] `B04S` s34 — ZKP in Solidity
+- [x] `B07` s1 — From Web2.0 to Web3.0
+- [x] `B07` s2 — SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Block
+- [x] `B07` s3-6 — Web2
+- [x] `B07` s7 — Connect the wallet
+- [x] `B07` s8 — Get coins from faucet
+- [x] `B07` s9 — https://explorer.testnet.rootstock.io/address/0x4b0dac5616574bee18cb60e78f59b97b
+- [x] `B07` s10 — Remixd
+- [x] `B07` s11-12 — python3 -m http.server
+- [x] `B07` s13-14 — Web3
 
 ## Writer's log (decisions, slide ambiguities/errors found, things to ask the professor)
 
-- (empty)
+- Outline: tools; Solidity by examples (storage, wallet, receive/fallback, contract-vs-struct, visibility, gas checklist, re-entrancy/CEI); tokens (Coin, ERC20, testnet/faucet/Sepolia); NFTs (ERC721, three layers, address vs content, cloning); ballot + blind auction; Web2 vs Web3 (DApp stack, Rootstock session, JS front-end); end matter (8 exercises).
+- Slide errors/ambiguities: B04S s11 (gas best practices) has only links, checklist table built from standard knowledge (flagged Beyond the course in the remark/table caption); s12 public/external 496 vs 261 gas figures come from an old compiler (0.4.12), noted. s31/s32 (voting, auction) contain no code on the slides: Ballot is the Solidity-docs contract, BlindAuction is a simplified commit-reveal contract written by the author (not compiled: solc unavailable; traced by hand). s23 Etherscan fee check: 21000 x 2.000000034 gwei = 0.000042000000714 ETH, consistent.
+- Omitted deliberately: URL lists, OpenZeppelin/Remix tutorial menu screenshots (s16, s26, s33), generic NFT infographic (s18, s20, kept as prose), personal photos (s27).
+- Figures all redrawn in TikZ; no raster extraction (Etherscan/faucet screenshots have tiny text; REGISTRY untouched).
+- Chapter is ~27 pages (above target 18+25%) because of listings; trimmed end matter once. Solidity code not compiled (no solc here): reviewer should check listings in Remix.
+- Cross-chapter: references only chapter labels (ch:smart_contracts_and_ethereum, ch:blockchain_building_blocks, ch:zero_knowledge_proofs). cref has no format for lstlisting, so listings are referenced with Listing~\ref.
+
+### Review 2026-11-13
+Method: re-read B04S/B07 digests and slide images (s12, 22-25, 29, 32-34; B07 s3-9, 13-14); compiled every Solidity listing with solc 0.8.26 (and 0.8.15 for the 0.8.15 pragma, 0.4.26 for the old Test contract) via py-solc-x with OpenZeppelin 5 from npm: all compile (fragments compiled with a pragma / with VulnerableBank prepended; `test`/`test2` need `pure` and calldata/memory on modern compilers, already flagged as old-compiler code). Recomputed: 21000 x 2.000000034 gwei = 0.000042000000714 ETH; 32 x 20000 = 640000 gas/KB; 50 KB = 1600 slots = 3.2e7 gas; sha256("cat.png")/("dog.png") mod 6 = 1/0 (prefixes correct); ballot trace (X0,Y2,Z3, winner Z) and re-entrancy trace (11 withdrawals, 11 ETH taken) correct; fee exercises correct. Lint 0 errors/0 warnings; private build clean (only cross-chapter refs undefined in the partial build).
+- (no ERROR found)
+- WARN: Ballot (Solidity-docs contract) and BlindAuction (author's own design, not from the course) are NOT in the slides; both compile and were traced by hand, but BlindAuction is unaudited: an unrevealed or mistyped opening locks the deposit (stated), `auctionEnd` uses `transfer` to the beneficiary. Treat as illustrative.
+- WARN: Fig. fig:ch24-dapp draws chain->IPFS; in the course figure (B07 s13-14) IPFS/Swarm is linked to the front-end and the provider, and The Graph to the front-end and the chain. Harmless; redraw if time allows.
+- WARN: T/F 11 (re-entrancy "only if state updated after the call") is true for the classic single-function attack; cross-function re-entrancy also relies on stale state, so keep the answer as is, but do not extend it to "re-entrancy impossible when CEI is used with other shared state".
+- NIT: Exercise 'offchain' calls a 46-byte IPFS URI; a CIDv0 is 46 characters, "ipfs://"+CID is 53 bytes; both need 2 slots, conclusion unchanged.
+- NIT: slide 9 says fallback "gets precedence" for non-matching calldata: consistent with the chapter (receive only for empty calldata).
+- Length: ~26 pp vs 18 target; the excess is listings and 8 exercises; no clear padding found, not trimmed.
+- Fixed directly: none needed in ch24.
+Status set to reviewed.

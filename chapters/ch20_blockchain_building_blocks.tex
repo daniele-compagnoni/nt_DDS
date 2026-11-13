@@ -5,4 +5,662 @@
 % ============================================================
 \chapter{Cryptographic Building Blocks and the Bitcoin Data Model}\label{ch:blockchain_building_blocks}
 
-\stubchapter{plan/chapters/20-blockchain_building_blocks.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item State the properties of cryptographic hash functions and their uses (integrity, commitments, hash pointers, puzzles), and give the birthday bound.
+  \item Explain how hash pointers make the chain of blocks tamper-evident, and describe the fields of a Bitcoin block header and the identifier of a transaction, including malleability and throughput limits.
+  \item Explain digital signatures (key generation, signing, verification), why addresses are public keys, why no certification authority is needed, and why this gives only pseudo-anonymity.
+  \item Explain the UTXO model (inputs, outputs, change, fee, chained transactions), compare it with the account model and list the validation rules.
+  \item Distinguish full, light and client nodes and miners, and build and verify a Merkle proof, computing its size and the bandwidth it saves.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:blockchain_foundations}: transactions, ledgers, blockchain, validation versus consensus, the six technologies.}
+\chaptersources{The lecture on the technical ingredients of a blockchain: hash functions, the chain of blocks and block structure, digital signatures and addresses, the unspent-transaction-output model, validation rules, types of nodes and Merkle trees.}
+
+\Cref{ch:blockchain_foundations} defined a blockchain by what it promises: an immutable, verifiable, permanent ledger of transactions. This chapter explains \emph{how} those promises are implemented, under the simplifying assumption introduced there: consensus is for the moment a free service that tells every node which pending transactions go into the next block. Under that assumption the rest of the machinery is surprisingly small: a hash function, a signature scheme, a transaction format and a tree of hashes.
+
+\Cref{sec:ch20-hash} introduces hash functions. \Cref{sec:ch20-chain} builds the chain of blocks and discusses transaction identifiers, malleability and throughput. \Cref{sec:ch20-sig} covers digital signatures and identities. \Cref{sec:ch20-utxo} presents the Bitcoin data model, the unspent-transaction-output model. \Cref{sec:ch20-nodes} classifies nodes, and \cref{sec:ch20-merkle} closes with Merkle trees, which let a node prove that a transaction is in a block at logarithmic cost.
+
+%------------------------------------------------------------
+\section{Hash functions}\label{sec:ch20-hash}
+
+\emph{What is a hash function, and which of its properties does a blockchain rely on?}
+
+\subsection{Definition and basic properties}
+
+A hash function maps an input of arbitrary length to a fixed-size output, the \emph{digest}. If the output space $Y$ has $|Y|=2^k$ elements, the digest is a $k$-bit string.
+
+\begin{definition}{Hash function}{h-hash}
+A \term{hash function} $H$ maps a binary string $x$ of any length to a $k$-bit string $H(x)$. It is expected to satisfy:
+\begin{description}[leftmargin=2.2em,labelwidth=2em]
+  \item[P1] \emph{Fast to compute}: $H(x)$ is cheap to evaluate for any $x$.
+  \item[P2] \emph{Low probability of collision}: it is unlikely that $H(x)=H(x')$ for $x\neq x'$; to this end $H$ should spread its outputs \emph{uniformly} over $Y$ (it should approximate a \emph{random oracle}, which returns an independent uniform $k$-bit string for every new input).
+\end{description}
+\end{definition}
+
+\begin{definition}{Cryptographic hash function}{h-crypto}
+A hash function is \term{cryptographic} if, in addition:
+\begin{description}[leftmargin=2.2em,labelwidth=2em]
+  \item[P3] \emph{Difficult to invert} (\term{pre-image resistance}): given $y'$, it is computationally infeasible to find any $x'$ with $H(x')=y'$; the only known method is an exhaustive search.
+  \item[P4] \emph{Collision resistance}: it is infeasible to find two different values $x\neq x'$ with $H(x)=H(x')$.
+\end{description}
+Textbooks also list \term{second pre-image resistance}: given $x$, it is infeasible to find $x'\neq x$ with $H(x')=H(x)$. A collision-resistant function is second-pre-image resistant (in the sense that finding a second pre-image yields a collision), but not conversely.
+\end{definition}
+
+The output space must be large. If $k$ were small, a collision could be found by iterating over the output space, so cryptographic hashes have $k\ge 128$ in general and $k=256$ in Bitcoin (SHA-256). Any change in the input, even one bit, changes about half of the output bits unpredictably (the \emph{avalanche effect}), as \cref{ex:h-avalanche} shows.
+
+\begin{example}{Avalanche effect}{h-avalanche}
+Hashing two strings that differ in the last character (computed with SHA-256, shown in hexadecimal):
+\begin{center}\small\ttfamily
+SHA-256(``Hi there silly boy.'') = caf9a2e352f53c1c2e4b9c8db61242fe8a62f1c637f325c1f07699e3621a3e08\\
+SHA-256(``Hi there silly boy!'') = 64772f1ede4ff4fba7780d609ae15cf98031024d0b19affd204783396f3762f2
+\end{center}
+The digests have no visible relationship, although the inputs differ in a single character. Both are 64 hexadecimal digits, i.e.\ 256 bits.
+\end{example}
+
+\subsection{Birthday bound}
+
+How many hashes must an attacker compute to find a collision by pure luck? By the birthday paradox, the probability of at least one collision among $m$ independent uniform $k$-bit hashes is approximately
+\[
+  p_{\mathrm{coll}} \;\approx\; 1-\exp\!\left(-m^2\cdot 2^{-k}\right).
+\]
+It becomes constant ($1-e^{-1}\approx 0.63$) for $m=2^{k/2}$. So collision resistance of a $k$-bit function is at most $k/2$ bits, whereas a pre-image attack needs about $2^k$ tries. For $k=256$ a collision needs about $2^{128}\approx 3.4\cdot10^{38}$ hashes: infeasible. For $k=32$ it needs only $2^{16}=65\,536$: with $m=2^{16}$ the formula gives $1-e^{-1}=0.632$.
+
+\subsection{Uses of cryptographic hashes}
+
+\begin{itemize}
+  \item \textbf{Chain of blocks}: each block contains the hash of the previous one (\cref{sec:ch20-chain}).
+  \item \textbf{Commitments}: publish $H(\text{bid}\,\|\,\text{nonce})$ now, reveal later; the committer cannot change the bid (collision resistance) and others learn nothing before the reveal.
+  \item \textbf{Hash pointers}: a pointer that also certifies the content it points to (as in content-addressed storage such as IPFS).
+  \item \textbf{Hash puzzles}: find an input whose hash has a given form, used to rate-limit spam and for proof of work (\cref{ch:proof_of_work_and_nakamoto_consensus}).
+  \item \textbf{Tamper-proof data structures}: Merkle trees (\cref{sec:ch20-merkle}).
+  \item \textbf{Signatures}: one signs the hash of a transaction, not the transaction itself (\cref{sec:ch20-sig}).
+\end{itemize}
+
+\begin{example}{A hash puzzle and its cost}{h-puzzle}
+\emph{Puzzle}: given the data $d=$``A$\to$B 100000'', find a nonce $n$ such that the first hexadecimal digits of $\mathrm{SHA\text{-}256}(d\,\|\,n)$ are zero. The simplest form of the puzzle fixes a number of leading zero bits. Searching $n=0,1,2,\dots$ (concatenating the decimal digits of $n$) the first nonce whose hash starts with three zero hexadecimal digits (12 bits) is $n=14\,175$, with digest \texttt{000ed7082a3e\dots}; for four zero digits (16 bits) the first is $n=130\,999$. Each extra hexadecimal zero multiplies the expected effort by 16.
+
+\emph{Cost.} Requiring $b$ leading zero bits has success probability $2^{-b}$ per attempt, so about $2^{b}$ hashes are needed on average (the number of attempts is geometric with mean $2^b$). At 10\,ns per hash: $b=32$ takes $2^{32}\cdot10^{-8}\,\mathrm{s}\approx 43$\,s; $b=40$ takes $2^{40}\cdot10^{-8}\,\mathrm{s}\approx 1.1\cdot10^4$\,s $\approx 3.05$ hours; $b=64$ takes about $1.8\cdot10^{11}$\,s $\approx 5\,800$ years. \emph{Verification} is a single hash, whatever $b$: the puzzle is \emph{hard to solve and easy to check}.
+\end{example}
+
+\begin{pitfall}
+``Hashing is encryption'' is wrong: a hash is not reversible and uses no key. Equally wrong: ``a hash is unique''. Collisions \emph{exist} (infinitely many inputs, finitely many digests); the claim is only that they are infeasible to \emph{find}.
+\end{pitfall}
+
+\begin{remark}[Beyond the course: unproven hardness]
+Nobody has proved that the pre-image of a cryptographic hash cannot be found faster than by exhaustive search; the hardness is a well-tested assumption. Real hash functions are designed to remove all \emph{known} weaknesses that would make them easy to invert. Proof-of-work security relies on exactly this assumption: no one can invert the hash faster than others.
+\end{remark}
+
+%------------------------------------------------------------
+\section{The chain of blocks}\label{sec:ch20-chain}
+
+\emph{How do hash pointers turn a list of blocks into an immutable, ordered history?}
+
+\subsection{Hash pointers and tamper evidence}
+
+Each block stores its \emph{data} (the transactions) and the hash of the \emph{previous block}; the block's own identifier is the hash of its content, which includes that previous hash. A pointer made of a hash instead of a memory address is a \emph{hash pointer}: it says where the previous block is \emph{and} what it must contain.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  \foreach \i/\x in {1/0,2/4.2,3/8.4}{
+    \node[draw,thick,rounded corners=2pt,minimum width=3.4cm,minimum height=2.1cm,anchor=west] (B\i) at (\x,0) {};
+    \node[anchor=north west,font=\scriptsize\bfseries] at (\x+0.1,1.0) {Block $B_\i$};
+    \node[draw,fill=dslight,minimum width=3.1cm,anchor=west,font=\scriptsize] (P\i) at (\x+0.15,0.35) {Previous hash};
+    \node[draw,minimum width=3.1cm,anchor=west,font=\scriptsize] (D\i) at (\x+0.15,-0.25) {Data (transactions)};
+    \node[font=\scriptsize,anchor=west] at (\x+0.15,-0.8) {$h_\i=H(B_\i)$};}
+  \draw[ds darrow] (P2.west) -- ++(-0.35,0) |- ([yshift=0.15cm]B1.east);
+  \draw[ds darrow] (P3.west) -- ++(-0.35,0) |- ([yshift=0.15cm]B2.east);
+  \draw[ds darrow] ([xshift=-0.9cm]P1.west) -- (P1.west);
+  \node[font=\scriptsize] at (-0.1,0.65) {$\cdots$};
+\end{tikzpicture}
+\caption{A chain of blocks with hash pointers: the ``previous hash'' field of $B_{i+1}$ is $h_i=H(B_i)$. Since $h_{i+1}$ covers the field $h_i$, the last hash depends on the \emph{whole} history.}\label{fig:ch20-chain}
+\end{figure}
+
+\begin{theorem}{Tamper evidence}{h-tamper}
+Let $B_1,\dots,B_n$ be a chain with $B_{i+1}$ containing $h_i=H(B_i)$. If an adversary replaces $B_i$ ($i<n$) by $B_i'\neq B_i$, then either (a) $H(B_i')\neq h_i$, so the pointer in $B_{i+1}$ no longer matches and $B_{i+1}$ must be changed too, and so on up to $B_n$, changing $h_n$; or (b) $H(B_i')=h_i$, i.e.\ the adversary has found a collision of $H$.
+\end{theorem}
+\begin{proof}
+If $H(B_i')=h_i$ then $B_i,B_i'$ is a collision, which is infeasible by P4. Otherwise the pointer in $B_{i+1}$ differs from the hash of the replaced block, so a verifier detects the inconsistency unless $B_{i+1}$ is replaced by $B_{i+1}'$ containing $H(B_i')$. Then $B_{i+1}'\neq B_{i+1}$, and the same argument applies to $B_{i+1}$ and $B_{i+2}$. By induction every block up to $B_n$ must be rewritten and the head hash $h_n$ changes. Anybody who knows the correct $h_n$ (for example from a trusted copy) detects the tampering.
+\end{proof}
+
+\begin{intuition}
+The last hash is a \emph{fingerprint of the whole history}. A forger who wants to change an old transaction must recompute every later block; in Bitcoin each recomputation also requires solving a proof-of-work puzzle (\cref{ch:proof_of_work_and_nakamoto_consensus}), so rewriting deep history costs as much as the honest network spent building it. This is what ``immutable, i.e.\ events are ordered'' means: the chain is not physically unwritable, it is \emph{tamper-evident} and expensive to rewrite.
+\end{intuition}
+
+\subsection{No trust: verifying means downloading everything}
+
+The only way to verify the integrity of the blockchain \emph{without trusting anybody} is to download all of it and recompute the hashes and check every transaction. One cannot require this of every user, or one reintroduces trust. Once the check has been done, ad-hoc data structures can answer queries efficiently: a \emph{full node} exposes them through remote procedure calls (RPC) such as retrieving a block, a block header or a raw transaction by its identifier. Later sections show how to avoid the full download (light nodes, Merkle proofs).
+
+\subsection{Block structure}
+
+A Bitcoin block has a header of exactly 80 bytes and a body that lists the transactions. The header contains six fields.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l r Y@{}}
+\toprule
+\textbf{Field} & \textbf{Size} & \textbf{Content}\\\midrule
+Version & 4 B & protocol version / set of rules the block follows\\
+Previous block hash & 32 B & hash of the previous block header: the hash pointer\\
+Merkle root & 32 B & root of the Merkle tree of the block's transactions (\cref{sec:ch20-merkle})\\
+Time & 4 B & block timestamp, in seconds since 1 January 1970\\
+Bits & 4 B & compact encoding of the \emph{target} the block hash must not exceed (difficulty)\\
+Nonce & 4 B & counter varied by the miner to solve the puzzle\\\bottomrule
+\end{tabularx}
+\caption{The block header: $4+32+32+4+4+4=80$ bytes. The block hash is the double SHA-256 of these 80 bytes.}\label{tab:ch20-header}
+\end{table}
+
+\begin{example}{Decoding a real header}{h-header}
+The header of block 885\,646 (a real block, early 2025) is, in hexadecimal and little-endian byte order, the 80-byte string \texttt{00800720 5df458a8\dots 4212c167 b18b0217 861ce43e}. Decoding it field by field (recomputed for this exercise):
+\begin{itemize}
+  \item version: bytes \texttt{00800720} read little-endian give \texttt{0x20078000};
+  \item previous hash: the 32 bytes reversed give \texttt{00000000000000000000 f631826d\dots a858f45d};
+  \item Merkle root: \texttt{2e91d016\dots358f76ad} (reversed);
+  \item time: 1\,740\,706\,370, i.e.\ 28 February 2025, 01:32:50 UTC;
+  \item bits: \texttt{17028bb1}: exponent \texttt{0x17}$=23$, coefficient \texttt{0x028bb1}$=166\,833$, so the target is $166\,833\cdot 256^{23-3}$;
+  \item nonce: 1\,055\,136\,902.
+\end{itemize}
+The double SHA-256 of the 80 bytes, byte-reversed, is \texttt{00000000000000000001ced1d3f544d37600af6a\dots}, which begins with 19 zero hexadecimal digits: it is below the target, so the block solves the puzzle. The target implies an expected number of hashes $2^{256}/\mathrm{target}\approx4.7\cdot10^{23}$ per block; at one block every 600\,s this is a network rate of about $7.9\cdot10^{20}$ hashes per second, i.e.\ roughly 790 EH/s.
+\end{example}
+
+\subsection{Identifying transactions; malleability}
+
+A transaction is identified by its \term{transaction identifier} (txid): the double SHA-256 of its serialised bytes, shown with the bytes reversed. Hashing twice is a design choice of Bitcoin (a defence against a class of attacks that exploit the structure of the hash function; the details are outside the course).
+
+The txid depends on the \emph{whole} content, but signatures are computed over a \emph{modified copy} of the transaction in which the signatures themselves are removed (a signature cannot sign itself). The signature data (their encoding, length prefix, dummy data) are nevertheless included in the txid. Hence a third party can alter the \emph{encoding} of a signature without invalidating it, producing a transaction that is still valid, moves the same money to the same recipient, but has a different txid.
+
+\begin{definition}{Transaction malleability}{h-malleability}
+\term{Transaction malleability} is the possibility to change the txid of a transaction before it is confirmed, without changing its effect and without invalidating its signatures.
+\end{definition}
+
+\begin{example}{Why malleability hurts}{h-malleability-ex}
+Alice pays Bob with $T_1$ (txid $a$) and, before $T_1$ is confirmed, builds $T_2$ spending an output of $T_1$ by referring to $a$. A node alters the signature encoding of $T_1$; the modified $T_1'$ has txid $a'\neq a$ and is confirmed. Now $T_2$ refers to a txid that does not exist and is invalid. Consequently it is not safe to accept a \emph{chain of unconfirmed transactions}. A service that waits for the original txid could also be tricked into believing the payment failed.
+\end{example}
+
+\subsection{Throughput}
+
+The throughput is limited by two parameters: the \emph{block time} (how often a block is added) and the \emph{block size} (how much data each block holds). Bitcoin has a block time of 10 minutes and a base block size of 1 MB. As a rough bound, if a transaction takes about 250 bytes (an assumption; real sizes vary), a block holds $10^6/250=4\,000$ transactions, and per second $4\,000/600\approx 6.7$ transactions: the figure of about 7 per second, to be compared with about 24\,000 for a card circuit. \emph{Segregated Witness} (SegWit, BIP\,141) moves the signature (witness) outside the data that determine the txid. This removes the malleability described above, because changing the signature no longer changes the txid, and, since the witness is a large part of a transaction, more transactions fit in a block.
+
+\begin{remark}[Hard forks and scaling]
+Bitcoin Cash (BCH) was created in August 2017 by a hard fork of Bitcoin because of a disagreement on scaling: Bitcoin kept small blocks, adopted SegWit (a soft fork) and moved further load to second-layer solutions, while Bitcoin Cash chose bigger blocks (32 MB). At the fork the unspent outputs were duplicated on both chains and spending on one chain does not affect the coins on the other.
+\end{remark}
+
+%------------------------------------------------------------
+\section{Digital signatures and identities}\label{sec:ch20-sig}
+
+\emph{How does a payer prove authorisation, and who is the payer?}
+
+\subsection{The scheme}
+
+A digital signature scheme uses a pair of keys: a \emph{private} (secret) key $\mathit{SK}$ and a \emph{public} key $\mathit{PK}$, mathematically related, such that $\mathit{PK}$ can be published without revealing $\mathit{SK}$ (asymmetric cryptography).
+
+\begin{definition}{Digital signature scheme}{h-sig}
+A \term{digital signature scheme} consists of three algorithms:
+\begin{description}[leftmargin=2.2em,labelwidth=2em]
+  \item[$\mathrm{Gen}()\to(\mathit{SK},\mathit{PK})$] generates a key pair.
+  \item[$\mathrm{Sign}(m,\mathit{SK})\to\sigma$] produces a signature $\sigma$ on message $m$.
+  \item[$\mathrm{Verify}(m,\sigma,\mathit{PK})\to\{\text{true},\text{false}\}$] checks the signature.
+\end{description}
+\emph{Correctness}: $\mathrm{Verify}(m,\mathrm{Sign}(m,\mathit{SK}),\mathit{PK})=\text{true}$ for every key pair produced by $\mathrm{Gen}$. \emph{Unforgeability}: without $\mathit{SK}$ it is infeasible to produce a pair $(m,\sigma)$ with $\mathrm{Verify}(m,\sigma,\mathit{PK})=\text{true}$, even after seeing signatures on other messages.
+\end{definition}
+
+A valid signature says: ``this message was signed by someone who knows the private key corresponding to $\mathit{PK}$''. The private key is \emph{never revealed}, only the signature. In practice one signs the \emph{hash} of the message (\cref{fig:ch20-sign}): the hash is short, fixed-size, and collision resistance guarantees that a signature on $H(m)$ is not valid for another message. The verifier also hashes the received message and checks that the two digests agree: this validates \emph{integrity} (the message was not altered) and \emph{authenticity} (it was signed by the owner of $\mathit{PK}$).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=5mm,font=\small]
+  \node[ds box] (m) {message $m$};
+  \node[ds box,right=9mm of m] (h) {$H(m)$};
+  \node[ds box,right=9mm of h,fill=dslight] (s) {Sign with $\mathit{SK}$};
+  \node[ds box,right=9mm of s] (sig) {signature $\sigma$};
+  \draw[ds darrow] (m)--(h); \draw[ds darrow] (h)--(s); \draw[ds darrow] (s)--(sig);
+  \node[ds box,below=14mm of m] (m2) {$m,\ \sigma$ received};
+  \node[ds box,right=9mm of m2,fill=dslight] (v) {Verify with $\mathit{PK}$};
+  \node[ds box,right=9mm of v] (r) {accept\ /\ reject};
+  \draw[ds darrow] (m2)--(v); \draw[ds darrow] (v)--(r);
+  \draw[ds darrow,dashed] (sig.south) -- ++(0,-0.9) -| node[pos=0.25,above,font=\scriptsize]{network} (m2.north);
+  \node[font=\scriptsize,above=1pt of s] {signer};
+  \node[font=\scriptsize,above=1pt of v] {verifier};
+\end{tikzpicture}
+\caption{Sign and verify. The signer hashes the transaction and signs the digest with the private key; any verifier, knowing only the public key, recomputes the hash and checks the signature.}\label{fig:ch20-sign}
+\end{figure}
+
+\subsection{Do we need a certification authority?}
+
+In everyday life a certification authority (CA) vouches that a public key belongs to a named person or server. In a blockchain \emph{no CA is needed}, for two reasons.
+\begin{enumerate}
+  \item The \emph{identity is the public key itself}. A payment is authorised by a signature that verifies under $\mathit{PK}_a$; the ledger only needs to know \emph{who may spend what} (``coins locked to $\mathit{PK}_a$ can be spent by whoever signs with $\mathit{SK}_a$''), not who the holder is in the real world.
+  \item \emph{Verification needs only public data}: the public key is in the transaction and the signature is checkable by every node. Nobody has to be asked whether the key is genuine, because it is not a claim about a person; ownership \emph{is} the knowledge of the secret key.
+\end{enumerate}
+The price is that there is no recourse for a lost or stolen private key: whoever holds $\mathit{SK}$ owns the coins.
+
+\subsection{Addresses and pseudo-anonymity}
+
+A blockchain \term{address} is, essentially, a public key (in Bitcoin, the hash of a public key, which is shorter and adds protection). Generating a new key pair is free, so one user can own many unrelated addresses. This is \term{pseudo-anonymity}: the ledger shows addresses, not names, and creating multiple identities is very easy.
+
+\begin{pitfall}
+Pseudo-anonymity is not anonymity. Addresses in transactions are public and the ledger is permanent, so the transaction \emph{graph} can be analysed to link addresses to the same entity or to real people: an address per se says nothing about you, but your transaction history does. For example, an address that buys goods at a merchant that knows the buyer's name is linked to that buyer for ever. Research on the deanonymisation and linkability of cryptocurrency transactions (network and graph analysis) shows that the link is fragile.
+\end{pitfall}
+
+\begin{remark}[Beyond the course: a common heuristic]
+A heuristic often used in graph analysis is that all the input addresses of one transaction are controlled by the same entity, since the transaction must be signed with all the corresponding private keys. It is a heuristic, not a theorem, and mixing services are designed to break it.
+\end{remark}
+
+A signed transaction therefore gives three things at once: \emph{identity} (who authorised), \emph{immutability} (any change invalidates the signature and, through hash pointers, the chain) and \emph{verifiability} (anybody can check it).
+
+%------------------------------------------------------------
+\section{The UTXO model}\label{sec:ch20-utxo}
+
+\emph{How does Bitcoin represent who owns what?}
+
+\subsection{How tokens are obtained}
+
+A user obtains coins in four ways: by transactions from others, by mining (the block reward that a miner creates in the first transaction of a block, the \emph{coinbase}), by transaction fees paid by others, and by buying them on an exchange (which is a transaction from the seller).
+
+\subsection{Unspent outputs}
+
+Bitcoin does not store account balances. The ledger records \emph{transactions}, each consuming some earlier \emph{outputs} and creating new ones.
+
+\begin{definition}{UTXO and transaction}{h-utxo}
+A \term{transaction output} is a pair (value, locking condition): an amount and a condition that must be satisfied to spend it (in the example below, ``a valid signature of the owner of $\mathit{PK}_b$''). An output that has not yet been spent is an \term{unspent transaction output} (\term{UTXO}). A transaction has a list of \emph{inputs} and a list of \emph{outputs}.
+\begin{itemize}
+  \item An \emph{input} references one earlier UTXO (by txid and output index) and carries the \emph{unlocking data}, i.e.\ the signature (plus public key) that satisfies the locking condition.
+  \item An \emph{output} creates a new UTXO with an amount and a locking condition (an address).
+\end{itemize}
+The \emph{fee} is the difference $\sum\text{inputs}-\sum\text{outputs}\ge0$; it is not a separate field, and the miner of the block collects it.
+\end{definition}
+
+UTXOs are \emph{indivisible}: a UTXO is spent entirely or not at all. To pay less than the value of the UTXO, the payer creates a second output that pays the \emph{change} back to himself.
+
+\begin{example}{Alice pays Bob 0.6 BTC}{h-alice-bob}
+Alice owns a UTXO of 1\,BTC locked to $\mathit{PK}_{\mathrm{Alice}}$. She wants to pay Bob 0.6\,BTC and has no fee in this simplified example. She creates the transaction
+\begin{center}\small
+\begin{tabular}{@{}l l@{}}
+\textbf{IN}: & UTXO\#1 (1\,BTC), unlock: signature of Alice\\
+\textbf{OUT\,1}: & 0.6\,BTC, lock: $\mathit{PK}_{\mathrm{Bob}}$ (payment)\\
+\textbf{OUT\,2}: & 0.4\,BTC, lock: $\mathit{PK}_{\mathrm{Alice}}$ (change)
+\end{tabular}
+\end{center}
+Inputs total 1\,BTC, outputs total $0.6+0.4=1$\,BTC. If the transaction paid a fee of 0.001\,BTC the change would be 0.399\,BTC. After the transaction is recorded, the UTXO of Alice has been consumed, and two new UTXOs exist; whoever can sign with $\mathit{SK}_{\mathrm{Bob}}$ can spend the first, Alice the second. The signature is $\sigma=\mathrm{Sign}(m,\mathit{SK}_{\mathrm{Alice}})$ and every node checks $\mathrm{Verify}(m,\sigma,\mathit{PK}_{\mathrm{Alice}})=\text{true}$.
+\end{example}
+
+\begin{remark}
+Some printed versions of this example show the first output as ``1\,BTC lock: $\mathit{PK}_{\mathrm{Bob}}$''. This is a slip: the amounts of outputs must sum to the inputs (minus the fee), so Bob's output is 0.6\,BTC as in the title.
+\end{remark}
+
+To spend a UTXO: (1) create a transaction including the UTXO as an input; (2) specify the recipient address and amount (and the change); (3) sign the transaction with the private key corresponding to the input (unlock); (4) broadcast it to the network. The wallet performs steps 1--3.
+
+\begin{example}{Selecting several UTXOs}{h-alex}
+Alex owns UTXOs of 5, 0.2, 0.8 and 1\,BTC and wants to pay 5.10\,BTC. No single UTXO is enough, and the wallet selects UTXO\#1 (5) and UTXO\#2 (0.2): inputs total 5.20. Outputs: 5.10 to Julia and 0.09 change to Alex. The sum of outputs is 5.19, hence the \emph{fee is $5.20-5.19=0.01$\,BTC}. UTXO\#3 and \#4 stay unspent.
+\end{example}
+
+\subsection{Transactions are chained}
+
+Every input refers to an output of an earlier transaction, so transactions form a directed graph in which the UTXOs are the \emph{leaves}: outputs that nobody has yet spent.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.4cm,y=1.0cm,font=\small,
+  tx/.style={ds box,minimum width=1.0cm,inner sep=2pt},
+  lab/.style={font=\scriptsize,midway,above,sloped}]
+  \node[tx] (t0) at (0,0) {TX0};
+  \node[tx] (t1) at (1.6,1.2) {TX1};
+  \node[tx] (t2) at (1.6,-1.2) {TX2};
+  \node[tx] (t3) at (3.2,1.2) {TX3};
+  \node[tx] (t4) at (3.2,-0.4) {TX4};
+  \node[tx] (t5) at (3.2,-2.0) {TX5};
+  \node[tx] (t6) at (4.8,-1.2) {TX6};
+  \draw[ds darrow] (t0)--node[lab]{40k}(t1);
+  \draw[ds darrow] (t0)--node[lab]{50k}(t2);
+  \draw[ds darrow] (t1)--node[lab]{30k}(t3);
+  \draw[ds darrow] (t2)--node[lab]{20k}(t4);
+  \draw[ds darrow] (t2)--node[lab]{20k}(t5);
+  \draw[ds darrow] (t4)--node[lab]{10k}(t6);
+  \draw[ds darrow] (t5)--node[lab]{10k}(t6);
+  \draw[ds darrow,dashed] (t3)--node[lab]{20k UTXO}++(1.7,0);
+  \draw[ds darrow,dashed] (t6)--node[lab]{10k UTXO}++(1.6,0);
+  \draw[ds darrow,dotted] (-1.5,0)--node[lab]{100k}(t0);
+\end{tikzpicture}
+\caption{A graph of chained transactions (amounts in satoshis, $1\,\mathrm{BTC}=10^8$ satoshis). Every transaction pays a fee of 10k. The two dashed arrows are the unspent outputs.}\label{fig:ch20-utxo-graph}
+\end{figure}
+
+\begin{example}{Balance and fees from a transaction graph}{h-graph}
+In \cref{fig:ch20-utxo-graph}, TX0 consumes 100k and creates two outputs of 40k and 50k: fee $100-90=10$k. TX1 consumes 40k and creates 30k (fee 10k). TX2 consumes 50k and creates two outputs of 20k (fee 10k). TX3 consumes 30k and creates 20k (fee 10k). TX4 and TX5 each consume 20k and create 10k (fee 10k each). TX6 consumes the two 10k outputs (total 20k) and creates 10k (fee 10k). The \emph{UTXO set} is $\{20\text{k (TX3)},\,10\text{k (TX6)}\}$: the total spendable value is 30k. The fees of the seven transactions sum to 70k and $100-70=30$: the value is conserved.
+\end{example}
+
+The UTXO set is what a node needs in order to validate new transactions: an input is valid only if it points into this set.
+
+\subsection{UTXO versus account model}
+
+Ethereum (\cref{ch:smart_contracts_and_ethereum}) uses the \emph{account model}: the global state maps each account to its balance (and, for contracts, code and storage); a transaction names a sender, a recipient and an amount, and updates the state $S\to S'$.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{UTXO (Bitcoin)} & \textbf{Account (Ethereum)}\\\midrule
+State & set of unspent outputs & map account $\to$ balance (and contract storage)\\
+Balance & sum of the UTXOs one can unlock; computed by scanning & stored in the state; read directly\\
+Transaction & consumes outputs, creates outputs & debits one account, credits another\\
+Double spending & each output can be spent once & checked through balance and a per-account sequence number\\
+Parallelism & transactions on different UTXOs are independent & transactions of one account are ordered\\
+Smart contracts & awkward & natural\\\bottomrule
+\end{tabularx}
+\caption{UTXO versus account model.}\label{tab:ch20-utxo-account}
+\end{table}
+
+\paragraph{Benefits of UTXO.} (1) \emph{Parallelism}: transactions that spend different outputs are independent and can be validated in parallel, as no global state may change underneath. (2) \emph{Simpler, stateless validation}: a transaction contains what is needed to validate it; the node only asks whether each referenced output exists and is unspent. (3) \emph{Relative privacy}: coins can be split and merged and addresses are used once, so balances are harder to link than in an account. (4) \emph{Inherent double-spend protection}: an output, once referenced as an input, is consumed for ever, with no locks or mutexes. The model makes complex smart contracts harder than the account model.
+
+\paragraph{The role of the wallet.} In the UTXO model your balance is not stored in one place: it is the sum of the unspent outputs that you can unlock, scattered over the chain. Most wallets keep an \emph{index}: they monitor the chain, track relevant transactions and maintain a local database of the user's UTXOs. In the account model the balance is in the state and is available through an RPC call.
+
+\subsection{Validation rules}
+
+A node accepts a new transaction only if it passes a list of checks. They can be grouped as follows.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Group} & \textbf{Rules (summary)}\\\midrule
+Syntax and size & well-formed data structure; neither inputs nor outputs empty; size below the maximum block size (and not below a minimum of 100 bytes); lock time within range; number of signature operations below the limit\\
+Values & every output, and their sum, within the allowed range (positive, below 21 million coins); sum of inputs $\ge$ sum of outputs\\
+Inputs exist and are unspent & each referenced output exists in the main chain or in the pool of unconfirmed transactions and is not already spent; no other pending transaction spends the same output; a missing referenced transaction makes it an \emph{orphan}, kept apart\\
+Coinbase & coinbase transactions (input hash 0, index $-1$) are never relayed; the output of a coinbase can be spent only after 100 confirmations\\
+Scripts & the unlocking scripts must satisfy the locking scripts of the referenced outputs; only \emph{standard} script forms are relayed\\
+Fee & reject if the fee is too low to be included in an empty block\\\bottomrule
+\end{tabularx}
+\caption{Bitcoin transaction validation rules (condensed).}\label{tab:ch20-validation}
+\end{table}
+
+\begin{examtip}
+The decisive rules of this list are the economic ones: the referenced output must exist and be \emph{unspent}, and inputs $\ge$ outputs. A transaction that spends an already-spent output, or creates money from nothing, fails exactly there. Exam variants: ``is this transaction valid?'' with a small table of UTXOs; check (i) existence, (ii) not already spent, (iii) $\sum$in $\ge$ $\sum$out, (iv) signatures.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Nodes}\label{sec:ch20-nodes}
+
+\emph{Who stores and checks what?}
+
+Recall from \cref{ch:blockchain_foundations} that \emph{validation} verifies that transactions are legal and \emph{consensus} orders the validated ones. Different participants do different amounts of work.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Full node} & \textbf{Light node} & \textbf{Client node}\\\midrule
+Stores & the complete chain & only the chain of block headers & nothing (queries a remote host)\\
+Validates & independently validates all blocks and pending transactions & verifies header chain, asks content of bodies from full nodes with Merkle proofs & nothing\\
+Trust & none & none in a specific full node (proofs are checked) & full trust in the hosting provider\\
+Resources & highest & several orders of magnitude lower & minimal\\\bottomrule
+\end{tabularx}
+\caption{Types of nodes. A client node relies on a third-party API (for instance a hosted node service) and trusts its answers without cryptographic proof.}\label{tab:ch20-nodes}
+\end{table}
+
+\paragraph{Miners.} In proof-of-work systems the \emph{miners} are the nodes that participate in consensus. When a transaction is made it is broadcast; the miners collect a set of transactions, validate them and put them into a block. Miners hear about different transactions at different times and choose different transactions, typically by fee, so each miner builds \emph{its own} block, possibly completely different from the others. A block made only of valid transactions may still fail to be accepted by the network: if somebody else's block is selected, the miner discards his candidate and starts again with a new one (\cref{ch:proof_of_work_and_nakamoto_consensus}).
+
+\begin{remark}[Beyond the course]
+Light nodes are also called \emph{SPV} (simplified payment verification) clients in the Bitcoin whitepaper \cite{nakamoto2008bitcoin}. With 80-byte headers, the header chain up to block 885\,646 is about $885\,646\cdot80\approx70.9$ MB, against hundreds of gigabytes for the full chain (the latter figure varies with time).
+\end{remark}
+
+%------------------------------------------------------------
+\section{Merkle trees}\label{sec:ch20-merkle}
+
+\emph{How can a light node check that a transaction is in a block without downloading the block?}
+
+\subsection{Construction}
+
+Suppose a block contains $n$ transactions. A light node knows the block header, hence the Merkle root. Giving it the hashes of all $n$ transactions would work (it can recompute the root) but costs $n$ hashes. A Merkle tree reduces this to about $\log_2 n$.
+
+\begin{definition}{Merkle tree}{h-merkle}
+Given leaves $\ell_1,\dots,\ell_n$ (the transactions or their txids), the \term{Merkle tree} is the binary tree defined bottom-up: the node for a leaf is $H(\ell_i)$ (in Bitcoin, the txid), and the parent of two nodes $a,b$ is $H(a\,\|\,b)$. The value at the top is the \term{Merkle root}. If a level has an odd number of nodes the last node is duplicated (as Bitcoin does).
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.45cm,y=1.25cm,font=\small,
+  n/.style={draw,rounded corners=1.5pt,minimum width=1.15cm,minimum height=0.6cm,inner sep=1pt},
+  pr/.style={n,fill=dslight,thick},
+  pa/.style={n,very thick}]
+  \foreach \i/\l in {0/A,1/B,2/C,3/D,4/E,5/F,6/G,7/H}{
+    \node[n] (l\l) at (\i,0) {$H_{\l}$};}
+  \node[pr] at (3,0) {$H_{D}$};
+  \foreach \i/\l in {0/AB,1/CD,2/EF,3/GH}{\node[n] (m\l) at ({\i*2+0.5},1.2) {$H_{\l}$};}
+  \node[pr] at (0.5,1.2) {$H_{AB}$};
+  \node[n] (qABCD) at (1.5,2.4) {$H_{ABCD}$};
+  \node[pr] (qEFGH) at (5.5,2.4) {$H_{EFGH}$};
+  \node[n,very thick] (R) at (3.5,3.6) {Merkle root};
+  \foreach \a/\b in {lA/mAB,lB/mAB,lC/mCD,lD/mCD,lE/mEF,lF/mEF,lG/mGH,lH/mGH}{\draw (\a.north)--(\b.south);}
+  \draw (mAB.north)--(qABCD.south); \draw (mCD.north)--(qABCD.south);
+  \draw (mEF.north)--(qEFGH.south); \draw (mGH.north)--(qEFGH.south);
+  \draw (qABCD.north)--(R.south); \draw (qEFGH.north)--(R.south);
+  \node[pa] at (2,0) {$H_{C}$};
+  \node[pa] at (2.5,1.2) {$H_{CD}$};
+  \node[pa] at (1.5,2.4) {$H_{ABCD}$};
+  \node[pa] at (3.5,3.6) {Merkle root};
+  \node[font=\scriptsize] at (3.5,-0.8) {thick: path of the leaf $C$ to the root; shaded: the proof $\{H_D,H_{AB},H_{EFGH}\}$};
+\end{tikzpicture}
+\caption{Merkle tree of eight transactions $A,\dots,H$ with the inclusion proof of $C$. To recompute the root from $H_C$ the verifier needs one sibling per level: $H_D$, $H_{AB}$, $H_{EFGH}$.}\label{fig:ch20-merkle}
+\end{figure}
+
+The Merkle root is stored in the block header; it is therefore in the chain, known to everybody and immutable: changing any transaction of the block changes the leaf, the path above it and the root, hence the header and, by the tamper-evidence of \cref{thm:h-tamper}, the whole chain from that block on.
+
+\subsection{Merkle proofs}
+
+\begin{definition}{Merkle proof}{h-proof}
+A \term{Merkle proof} (inclusion proof, verification path) for leaf $\ell$ at position $i$ is the list of the siblings of the nodes on the path from $\ell$ to the root, one per level, together with the position bits that say whether each sibling is on the left or on the right. It has $\lceil\log_2 n\rceil$ hashes.
+\end{definition}
+
+\begin{algorithm}[H]
+\caption{Verifying a Merkle proof (light node)}\label{alg:merkle-verify}
+\Input{leaf $\ell$, proof $(s_1,d_1),\dots,(s_h,d_h)$ with sibling hashes $s_j$ and side flags $d_j\in\{L,R\}$, trusted root $r$ taken from the block header}
+\Output{true iff $\ell$ is in the tree with root $r$}
+$v\leftarrow H(\ell)$\;
+\For{$j\leftarrow 1$ \KwTo $h$}{
+  \eIf{$d_j=R$}{$v\leftarrow H(v\,\|\,s_j)$ \Comment*{sibling is on the right}}{$v\leftarrow H(s_j\,\|\,v)$ \Comment*{sibling is on the left}}
+}
+\Return{$v=r$}\;
+\end{algorithm}
+
+\begin{proof}[Correctness of \cref{alg:merkle-verify}]
+\emph{Completeness}: if the proof is the true sibling list, then by induction $v$ after step $j$ equals the hash of the ancestor of $\ell$ at height $j$, so after $h$ steps $v$ is the root. \emph{Soundness}: if the algorithm returns true for a leaf $\ell$ and a proof that is not the real path, then the computed chain of hashes differs from the real one at some first level but converges to the same root, so at that level two different inputs have the same hash: a collision of $H$, infeasible by P4. Hence an accepted proof certifies membership.
+\end{proof}
+
+The verification needs $h=\lceil\log_2 n\rceil$ hash computations and $h$ hashes of data, against $n$ for the naive list.
+
+\begin{example}{Proof for a block of eight transactions}{h-merkle8}
+For $n=8$ the proof has $\log_2 8=3$ hashes. To prove that $C$ is in the block the prover sends $(H_D,R)$, $(H_{AB},L)$, $(H_{EFGH},R)$ (\cref{fig:ch20-merkle}). The verifier computes $v_0=H_C$; $v_1=H(H_C\|H_D)=H_{CD}$; $v_2=H(H_{AB}\|H_{CD})=H_{ABCD}$; $v_3=H(H_{ABCD}\|H_{EFGH})=$ the root. It compares $v_3$ with the root in the header. The proof for $C$ is 3 hashes $=96$ bytes (32 bytes each), against $8\cdot32=256$ bytes for all the leaves.
+\end{example}
+
+\begin{example}{A numeric Merkle tree}{h-merkle-num}
+To make the computation concrete, take four leaves ``Hi'', ``there'', ``silly'', ``boy.'' and a toy hash: SHA-256, truncated to the first 8 hexadecimal digits (Bitcoin uses double SHA-256 and byte reversal, see below). Then: $H_A=\texttt{3639efcd}$, $H_B=\texttt{e244f187}$, $H_C=\texttt{30b87954}$, $H_D=\texttt{655b71a3}$; $H_{AB}=H(H_A\|H_B)=\texttt{c65ef167}$ and $H_{CD}=H(H_C\|H_D)=\texttt{de3d227a}$; root $=H(H_{AB}\|H_{CD})=\texttt{3e446e0e}$ (hash of the concatenation of the \emph{bytes} of the two digests). \emph{Proof for ``silly''}: $\{(H_D,R),(H_{AB},L)\}$. The verifier computes $H(H_C\|H_D)=\texttt{de3d227a}$, then $H(\texttt{c65ef167}\|\texttt{de3d227a})=\texttt{3e446e0e}$: equal to the root, accepted. If the leaf were ``silly!'' the first hash would change, and so would the root: rejected.
+\end{example}
+
+\begin{example}{Four real transactions}{h-merkle-real}
+A block of four transactions with txids $A,B,C,D$ has root $\mathrm{root}=\mathrm{rev}(H_2(H_2(\mathrm{rev}A\|\mathrm{rev}B)\,\|\,H_2(\mathrm{rev}C\|\mathrm{rev}D)))$, where $H_2$ is double SHA-256 and $\mathrm{rev}$ reverses the bytes (Bitcoin displays hashes in the reverse of the order used for computing). The proof that $A$ is in the block consists of $B$ and $H_{CD}=H_2(\mathrm{rev}C\|\mathrm{rev}D)$; the verifier computes $H_{AB}$ from $A,B$ and then the root, and compares it with the root of the header. The byte reversal is the only difference from the toy computation above.
+\end{example}
+
+\subsection{Cost and bandwidth}
+
+The proof size is logarithmic: $\lceil\log_2 n\rceil$ hashes of 32 bytes.
+
+\begin{table}[ht]\centering\small
+\begin{tabular}{@{}r r r r@{}}
+\toprule
+\textbf{Transactions $n$} & \textbf{Proof hashes} & \textbf{Proof (bytes)} & \textbf{All leaves (bytes)}\\\midrule
+8 & 3 & 96 & 256\\
+1\,000 & 10 & 320 & 32\,000\\
+2\,351 & 12 & 384 & 75\,232\\
+4\,096 & 12 & 384 & 131\,072\\
+$10^6$ & 20 & 640 & $3.2\cdot10^7$\\\bottomrule
+\end{tabular}
+\caption{Merkle proof size ($\lceil\log_2 n\rceil\cdot32$ B) against sending all txids ($32n$ B). The row $n=2\,351$ is the block 562\,943 used as a real case.}\label{tab:ch20-proof-size}
+\end{table}
+
+In the real block 562\,943 with 2\,351 transactions, verifying one transaction without a Merkle root needs 75\,232 bytes ($2\,351\times32$), with it only 384 bytes ($12\times32$); $\log_2 2\,351=11.2$, rounded up to 12. A Merkle tree takes a little more effort to build, but saves bandwidth at every later verification. In summary, Merkle trees make it possible to: verify efficiently that a transaction is in a block; verify the integrity of a block, in particular of one transaction; and limit the memory needed to use Bitcoin, supporting light clients such as mobile phones.
+
+\begin{pitfall}
+A Merkle proof shows that a transaction is \emph{in a block}; it does not show that the block is \emph{in the best chain}, nor that the transaction is \emph{valid}. The light node checks the former against the header chain it holds, and trusts the proof-of-work behind the headers; it does not validate the transaction semantics itself. Also, the proof must come with the left/right flags, otherwise $H(a\|b)\neq H(b\|a)$ gives a wrong root.
+\end{pitfall}
+
+\begin{remark}[A figure to read carefully]
+In a commonly reproduced drawing of this tree the third and fourth leaf hashes are labelled ``Hash(B)'' twice; they should read Hash(C) and Hash(D), as in \cref{fig:ch20-merkle}.
+\end{remark}
+
+\begin{examtip}
+Merkle questions: (i) \emph{compute the root} for 4 or 8 leaves, symbolic ($H_{AB}=H(H_A\|H_B)$, \dots) or numeric; (ii) \emph{list the proof} for a given leaf: the \emph{siblings} on the path, one per level, with sides, never the path nodes themselves; (iii) \emph{size}: $\lceil\log_2 n\rceil$ hashes. Always say what is checked against what: the recomputed root against the root in the header.
+\end{examtip}
+
+\paragraph{Bridge.} Everything so far assumed that someone tells every node which block comes next. \Cref{ch:proof_of_work_and_nakamoto_consensus} removes the assumption: it shows how thousands of mutually untrusted nodes agree on the order of blocks by solving hash puzzles, how forks arise and are resolved, and what safety and liveness mean for Bitcoin.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Cryptographic hash functions are fast, spread outputs uniformly, are hard to invert and collision resistant; the birthday bound limits collision resistance to $k/2$ bits for a $k$-bit digest.
+  \item A chain of blocks with hash pointers is tamper-evident: changing an old block changes every later hash, and in Bitcoin forces recomputing the proof of work.
+  \item The block header (80 bytes) contains version, previous hash, Merkle root, time, bits and nonce; the txid is the double SHA-256 of the transaction, which exposes malleability, fixed by SegWit.
+  \item Digital signatures (Gen, Sign, Verify) identify the payer by a public key; no certification authority is needed, but pseudo-anonymity is weak because the transaction graph can be analysed.
+  \item In the UTXO model a transaction consumes earlier outputs (inputs) and creates new ones, with change and an implicit fee equal to inputs minus outputs; a node validates a transaction by checking existence, unspent status, value conservation and scripts.
+  \item Full nodes verify everything, light nodes keep only headers and rely on Merkle proofs, client nodes trust a third party; miners propose blocks.
+  \item A Merkle proof has $\lceil\log_2 n\rceil$ hashes (siblings with sides) and lets a light node verify inclusion against the root in the header.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item State the properties of a cryptographic hash function and say which are properties of an ordinary hash function.
+  \item Distinguish pre-image, second pre-image and collision resistance.
+  \item State the birthday bound and what it implies for the output size.
+  \item List four uses of cryptographic hashes in a blockchain.
+  \item Why is a chain of hash pointers tamper-evident? Why does an attacker have to rewrite all later blocks?
+  \item List the fields of a Bitcoin block header and their role.
+  \item How is a transaction identified, and what is transaction malleability?
+  \item What limits the throughput of Bitcoin and what does SegWit change?
+  \item Describe $\mathrm{Gen}$, $\mathrm{Sign}$ and $\mathrm{Verify}$ and the two properties a signature scheme must have.
+  \item Why is no certification authority needed in Bitcoin? What is lost?
+  \item What is a UTXO? Explain inputs, outputs, change and fee.
+  \item Compare the UTXO and account models.
+  \item State four validation rules of a Bitcoin transaction.
+  \item Distinguish full, light and client nodes.
+  \item How many hashes does a Merkle proof contain for $n$ transactions, and what does the verifier compute?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item A collision-resistant hash function can never have two inputs with the same digest. \hfill\emph{(T/F)}
+  \item If one bit of an old block changes, the hash pointers of all later blocks become inconsistent. \hfill\emph{(T/F)}
+  \item Requiring 40 leading zero bits in the hash needs, on average, about $2^{40}$ hash evaluations. \hfill\emph{(T/F)}
+  \item Verifying a hash puzzle solution costs about as much as finding it. \hfill\emph{(T/F)}
+  \item A third party can change a transaction's txid without invalidating the signature. \hfill\emph{(T/F)}
+  \item A Bitcoin address reveals the real identity of the owner. \hfill\emph{(T/F)}
+  \item In the UTXO model a UTXO can be partly spent. \hfill\emph{(T/F)}
+  \item If inputs total 2\,BTC and outputs total 1.99\,BTC, the miner gets 0.01\,BTC. \hfill\emph{(T/F)}
+  \item A light node has to download all the transactions of a block to verify that one is in the block. \hfill\emph{(T/F)}
+  \item The Merkle proof of one leaf in a tree with 16 leaves contains 4 hashes. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Merkle proof size and verification}{h-merkle-size}
+\exmeta{2}{Seed: Merkle proof for $n=1000$}
+(a) How many hashes does a Merkle proof contain for a block with $n=1000$ transactions, and how many bytes (32 bytes per hash)? Compare with sending all the txids. (b) For $n=8$ with leaves $A,\dots,H$, list the proof for leaf $F$ and write the verification step by step. (c) A block has $n=5$ transactions: how are the levels built, and how long is the proof for the fifth?
+\end{exercise}
+
+\begin{exercise}{UTXO balance after three transactions}{h-utxo-bal}
+\exmeta{2}{Seed: UTXO balance after 3 transactions}
+Alice has two UTXOs, $u_1=3$ and $u_2=2$ BTC. (i) She pays Bob 4 BTC using $u_1$ and $u_2$, change to herself, fee 0.1. (ii) Bob spends the 4 BTC output to pay Carol 1.5, change to himself, fee 0.05. (iii) Carol pays Dave 1 BTC using her 1.5 output, change to herself, fee 0.02. Write the three transactions, give the final UTXO set and each person's balance, and check that the sum of balances plus fees equals the initial 5 BTC.
+\end{exercise}
+
+\begin{exercise}{Why does changing one block invalidate the rest?}{h-tamper-ex}
+\exmeta{2}{Seed: tamper evidence}
+A chain has 100 blocks. An attacker changes one transaction in block 40. Explain exactly which fields become inconsistent, which blocks must be recomputed to hide the change, what additional cost is imposed by proof of work, and why the attacker cannot simply keep the old Merkle root.
+\end{exercise}
+
+\begin{exercise}{Why is a CA not required?}{h-ca}
+\exmeta{1}{Seed: certification authority}
+Explain why a Bitcoin payment can be verified without a certification authority, what it means that an address is a public key, and what the owner of a lost private key can do.
+\end{exercise}
+
+\begin{exercise}{Hash puzzle numerics}{h-puzzle-ex}
+\exmeta{2}{Numeric}
+A miner computes one hash every 20\,ns and wants a digest with $b$ leading zero bits. (a) Expected time for $b=30$ and $b=45$. (b) What is the probability of success within the first $2^{b}$ attempts? (c) Probability that a 24-bit puzzle is solved within $2^{24}$ trials, and the number of trials needed for success probability 0.99.
+\end{exercise}
+
+\begin{exercise}{Malleability}{h-malleab-ex}
+\exmeta{2}{Exam style}
+Alice builds $T_1$ (pays Bob) and immediately $T_2$ spending $T_1$'s change, broadcasting both before $T_1$ is confirmed. Explain how a malicious relay can make $T_2$ invalid without stealing any money, which property of the txid is used, and two remedies.
+\end{exercise}
+
+\begin{exercise}{Design: a light-client verifier}{h-light}
+\exmeta{3}{Design}
+Write the procedure that a light node follows to accept a payment of value $v$ to its address with at least $k$ confirmations, given a full node that answers queries, assuming the light node holds the chain of headers. State what is trusted and what is verified.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item P1 fast, P2 low collision probability (uniform outputs), P3 hard to invert, P4 collision resistance (cryptographic). P1 and P2 hold for ordinary hashes.
+  \item Pre-image: given $y$ find $x$ with $H(x)=y$. Second pre-image: given $x$ find $x'\neq x$ with the same hash. Collision: find any pair $x\neq x'$ with equal hashes.
+  \item $p\approx 1-\exp(-m^2 2^{-k})$: a collision is likely after $m\approx2^{k/2}$ hashes, so $k$ must be at least twice the desired security level in bits (256 for 128-bit security).
+  \item Chain of blocks, commitments, hash pointers, hash puzzles/proof of work, Merkle trees, signatures on digests, transaction identifiers.
+  \item Each block contains the hash of the previous one; changing a block changes its hash, breaks the pointer in the next block, which must change, and so on. Hiding the change means recomputing all later blocks (each with proof of work).
+  \item Version, previous hash (chain link), Merkle root (commitment to the transactions), time, bits (target), nonce (puzzle variable); 80 bytes.
+  \item By the double SHA-256 of the serialised transaction. Malleability: changing the txid without changing the effect or invalidating signatures.
+  \item Block time (10 min) and block size (1 MB). SegWit moves the signatures out of the txid-defining data, solves malleability and lets more transactions fit.
+  \item Gen creates the key pair, Sign produces $\sigma$ with the private key, Verify checks $\sigma$ with the public key. Correctness and unforgeability.
+  \item The identity is the public key; verification uses only public data. Lost: recourse, since whoever has the private key owns the coins.
+  \item An unspent output: amount plus lock. Inputs reference UTXOs and unlock them with signatures, outputs create new UTXOs, change returns the rest to the payer, the fee is inputs minus outputs.
+  \item UTXO: set of outputs, independent transactions, balances computed by scanning; account: balances in state, ordered transactions per account, better for contracts.
+  \item E.g.\ inputs exist and are unspent; inputs $\ge$ outputs; valid signatures/scripts; coinbase outputs mature after 100 confirmations; correct syntax and size.
+  \item Full: all data and validation. Light: headers and Merkle proofs. Client: trusts a hosted node.
+  \item $\lceil\log_2 n\rceil$ hashes; the verifier combines the leaf hash with each sibling (in the right order) and compares the result with the header's root.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} Collisions exist (more inputs than outputs); the property is that they are infeasible to find.
+  \item \textbf{True.} The next block's pointer no longer equals the hash of the modified block, and so on for all later blocks (\cref{thm:h-tamper}).
+  \item \textbf{True.} The success probability per hash is $2^{-40}$, so the attempts are geometric with mean $2^{40}$.
+  \item \textbf{False.} Verification is one hash; solving needs about $2^b$.
+  \item \textbf{True.} Re-encoding the signature changes the txid but not the validity; this is malleability.
+  \item \textbf{False.} An address is a public key (or its hash); it reveals no name, although transaction analysis can link it to one.
+  \item \textbf{False.} UTXOs are spent entirely; change is a new output.
+  \item \textbf{True.} The fee is inputs minus outputs, $2-1.99=0.01$, collected by the miner.
+  \item \textbf{False.} It needs only the Merkle proof ($\lceil\log_2 n\rceil$ hashes) and the root in the header.
+  \item \textbf{True.} $\log_2 16=4$.
+\end{enumerate}
+
+\begin{solution}{exe:h-merkle-size}
+(a) $\lceil\log_2 1000\rceil=10$ hashes (since $2^9=512<1000\le1024$), i.e.\ $10\times32=320$ bytes, against $1000\times32=32\,000$ bytes for all txids: about 100 times less. (b) Leaf $F$ is at position 6; siblings: $H_E$ (left), $H_{GH}$ (right), $H_{ABCD}$ (left). Verification: $v_0=H_F$; $v_1=H(H_E\|v_0)=H_{EF}$; $v_2=H(v_1\|H_{GH})=H_{EFGH}$; $v_3=H(H_{ABCD}\|v_2)=$ root; compare with the root in the header. (c) $n=5$: level 0 has 5 hashes; since odd the last is duplicated: level 1 has $3$ nodes $H_{AB},H_{CD},H_{EE}$ (with $H_{EE}=H(H_E\|H_E)$); level 1 is odd, so duplicate $H_{EE}$: level 2: $H_{ABCD}$ and $H_{EEEE}$; root $=H(H_{ABCD}\|H_{EEEE})$. The proof for the fifth leaf $E$ is $(H_E,R)$, $(H_{EE},R)$, $(H_{ABCD},L)$: 3 hashes $=\lceil\log_2 5\rceil$.
+\end{solution}
+
+\begin{solution}{exe:h-utxo-bal}
+(i) $T_1$: inputs $u_1,u_2$ (5); outputs: 4 to Bob ($b_1$), 0.9 change to Alice ($a_1$); fee $5-4.9=0.1$. (ii) $T_2$: input $b_1$ (4); outputs 1.5 to Carol ($c_1$), 2.45 change to Bob ($b_2$); fee $4-3.95=0.05$. (iii) $T_3$: input $c_1$ (1.5); outputs 1 to Dave ($d_1$), 0.48 change to Carol ($c_2$); fee $1.5-1.48=0.02$. Final UTXO set: $a_1=0.9$, $b_2=2.45$, $c_2=0.48$, $d_1=1$. Balances: Alice 0.9, Bob 2.45, Carol 0.48, Dave 1. Check: $0.9+2.45+0.48+1=4.83$, fees $0.1+0.05+0.02=0.17$, $4.83+0.17=5$.
+\end{solution}
+
+\begin{solution}{exe:h-tamper-ex}
+Changing a transaction in block 40 changes its leaf hash, hence the Merkle root in header 40, hence the hash $h_{40}$ of block 40, so the pointer in block 41 is wrong; fixing it changes $h_{41}$, and so on to block 100: blocks 40--100 (61 blocks) are inconsistent unless recomputed. In Bitcoin each recomputed header must also satisfy the proof-of-work target: the attacker has to redo the work of 61 blocks, and keep up with the honest network that adds blocks meanwhile. Keeping the old Merkle root would make the header inconsistent with the block body (the recomputed root of the modified transactions differs), which any node checks.
+\end{solution}
+
+\begin{solution}{exe:h-ca}
+A payment is authorised by a signature that verifies under the public key named in the referenced output; every node checks it using public data. The ledger does not need to know \emph{who} owns the key, only that the spender can sign with it; the address \emph{is} the public key (or its hash). A CA would be needed only to bind a key to a real-world identity, which the ledger never requires. If the private key is lost nobody can spend the coins (no recourse), and if it is stolen the thief can spend them.
+\end{solution}
+
+\begin{solution}{exe:h-puzzle-ex}
+(a) Expected attempts $2^{b}$: $b=30$: $2^{30}\cdot20\,\mathrm{ns}=1.0737\cdot10^9\cdot2\cdot10^{-8}\approx21.5$\,s; $b=45$: $2^{45}=3.518\cdot10^{13}$, times $2\cdot10^{-8}$ gives $7.04\cdot10^{5}$\,s $\approx 8.1$ days. (b) Each attempt succeeds with $p=2^{-b}$, so $P=1-(1-2^{-b})^{2^b}\approx1-e^{-1}\approx0.632$. (c) Same: 0.632. For $0.99$: $1-e^{-t/2^{24}}=0.99\Rightarrow t=2^{24}\ln100\approx 4.6\cdot2^{24}\approx7.7\cdot10^{7}$ trials.
+\end{solution}
+
+\begin{solution}{exe:h-malleab-ex}
+The txid is the hash of the whole serialised transaction, including the signature data, but signatures are produced over a copy without signature data. A relay can re-encode the signature (e.g.\ a different length encoding) so that it is still valid: $T_1'$ has the same inputs and outputs, hence the same effect, but a new txid. If $T_1'$ is confirmed, $T_2$ refers to the old txid and becomes invalid; the money is not stolen but the plan fails (and Alice could be misled that $T_1$ failed). Remedies: do not build on unconfirmed transactions (wait for confirmation); SegWit, which excludes the signature (witness) from the txid computation.
+\end{solution}
+
+\begin{solution}{exe:h-light}
+\begin{algorithm}[H]
+\caption{Light-node acceptance of a payment}
+\Input{header chain $\mathcal{H}$ (verified), txid $x$, value $v$, address, $k$}
+Ask a full node for the block header $B$ containing $x$ and for the Merkle proof $\pi$ of $x$\;
+Check that $B\in\mathcal{H}$ lies on the longest header chain and that $k$ headers follow it\;
+Check $\mathrm{Verify\_Merkle}(x,\pi,\mathrm{root}(B))$ (\cref{alg:merkle-verify})\;
+Ask for the transaction itself; check $H_2(\text{tx})=x$, that it has an output of value $v$ locked to the address\;
+\Return{accept iff all checks pass}\;
+\end{algorithm}
+\emph{Verified}: header chain linkage and work, inclusion of $x$ in $B$ (Merkle proof), that the transaction pays $v$ to the address, the depth $k$. \emph{Trusted}: that the headers' proof of work reflects the honest majority, and that the transaction was valid according to the protocol (a light node does not validate it semantically; it relies on the honest majority of miners having done so). The full node is \emph{not} trusted: a lying node cannot produce a valid proof for an absent transaction without finding a hash collision.
+\end{solution}

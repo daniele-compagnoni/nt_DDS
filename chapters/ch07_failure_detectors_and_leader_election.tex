@@ -1,8 +1,927 @@
 % ============================================================
 % ch07_failure_detectors_and_leader_election.tex  --  Chapter 7: Failure Detectors and Leader Election
-% Brief : plan/chapters/07-failure_detectors_and_leader_election.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:failure_detectors_and_leader_election  sec:ch07-*  def:/prop:/thm:/ex:/exe:  fig:ch07-*
 % ============================================================
 \chapter{Failure Detectors and Leader Election}\label{ch:failure_detectors_and_leader_election}
 
-\stubchapter{plan/chapters/07-failure_detectors_and_leader_election.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Explain what a failure detector is, and classify detectors by \emph{completeness} (strong, weak) and \emph{accuracy} (strong, weak, eventual).
+  \item Specify the perfect failure detector $\mathcal{P}$ and the eventually perfect failure detector $\mdlgwhtdiamond\mathcal{P}$, implement them with heartbeats and timeouts, and prove them correct in the right timing model.
+  \item Specify leader election (LE) and eventual leader election ($\Omega$), implement them on top of $\mathcal{P}$ and $\mdlgwhtdiamond\mathcal{P}$, and execute them on runs.
+  \item Describe the crash-recovery version of $\Omega$ (fair-loss links, timeouts, epoch counters, candidates).
+  \item Decide when a perfect failure detector can be built given the quality of the channels, and write detectors and leader election for exotic topologies (line, oracle-assisted).
+  \item Answer a ``specification + implementation + system model'' essay on eventual leader election.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:modelling_distributed_systems}: processes, crash failures, safety and liveness, timing assumptions. \Cref{ch:point_to_point_links}: perfect and fair-loss point-to-point links.}
+\chaptersources{Lecture 7 (failure detection; leader election), exercise sheet~2 (Ex.\,1--2), exercise sheet~3 (Ex.\,2), past exam B (Ex.\,1).}
+
+A distributed algorithm often has to answer a deceptively simple question: \emph{is that process still alive?} A client must decide whether to retry against another replica, a coordinator must be replaced when it dies, a replicated service must stop waiting for acknowledgements from a crashed peer. In an asynchronous system the question has no reliable answer: a slow process and a crashed one look identical from the outside. Manipulating time (timers, timeouts, retries) directly inside every protocol makes protocols hard to write and their correctness proofs error-prone.
+
+The cure used throughout this book is to \emph{isolate time in a separate abstraction}. A \term{failure detector} is a module that hides all timing assumptions and offers the protocol above it a clean stream of information about crashes. This chapter defines failure detectors and their classes (\cref{sec:ch07-fd}), builds the perfect detector for synchronous systems (\cref{sec:ch07-pfd}) and the eventually perfect one for partially synchronous systems (\cref{sec:ch07-epfd}). A second oracle, \emph{leader election}, does not report who failed but names \emph{one} process that is alive (\cref{sec:ch07-le}); its eventual variant $\Omega$ (\cref{sec:ch07-omega}) is the ingredient of consensus and Paxos (\cref{ch:consensus,ch:paxos}) and has a crash-recovery version (\cref{sec:ch07-cr}). \Cref{sec:ch07-design} studies when failure detection is possible at all, using the channel-quality and topology exercises of the course.
+
+%------------------------------------------------------------
+\section{The failure-detector abstraction}\label{sec:ch07-fd}
+
+\emph{Why do we need failure detectors, and how are they classified?}
+
+\subsection{Timing assumptions in one page}
+
+\begin{recall}[Recall: timing assumptions]
+A \emph{synchronous} system has explicit upper bounds on process execution time and message delay (and possibly a common global clock). An \emph{asynchronous} system has no timing assumption at all. A \emph{partially synchronous} system behaves asynchronously for an unknown initial period and becomes synchronous after an unknown time $t$ (often called the \emph{global stabilisation time}). See \cref{ch:modelling_distributed_systems}.
+\end{recall}
+
+There are two ways to deal with such assumptions. The \emph{explicit} way puts them in the system model (links and processes) and manages timers inside every algorithm. The \emph{implicit} way creates a \emph{separate abstraction} that encapsulates them; the algorithms above it are written, and proved, in an (almost) asynchronous model and only consume the abstraction's output. Failure detectors are the second way.
+
+\begin{definition}{Failure detector}{fd}
+A \term{failure detector} is a distributed oracle that provides information about the crash status of processes. It is a software module used together with the process and link abstractions, and it encapsulates the timing assumptions of the system (synchronous or partially synchronous). The stronger the timing assumptions, the more accurate the information it can provide.
+\end{definition}
+
+A failure detector is described by two kinds of property, in the same spirit as safety and liveness: \emph{completeness} (it eventually detects all failures) and \emph{accuracy} (it avoids mistakes).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=7mm]
+  \node[ds box, minimum width=6.4cm] (alg) {Algorithm (e.g.\ leader election, consensus, broadcast)};
+  \node[ds box, minimum width=3.0cm, below=9mm of alg, xshift=-1.7cm] (fd) {Failure detector\\ $\mathcal{P}$ or $\mdlgwhtdiamond\mathcal{P}$};
+  \node[ds box, minimum width=3.0cm, below=9mm of alg, xshift=1.8cm] (pl) {Perfect link};
+  \node[ds box, minimum width=6.4cm, below=9mm of fd, xshift=1.75cm, fill=dslight] (net) {Network and clocks (timing assumptions live here)};
+  \draw[ds darrow] ([xshift=-2mm]fd.north) -- node[left,font=\scriptsize]{Crash $|$ Suspect $|$ Restore} ([xshift=-2mm]alg.south -| fd.north);
+  \draw[ds darrow] ([xshift=-3mm]alg.south -| pl.north) -- node[left,font=\scriptsize]{Send} ([xshift=-3mm]pl.north);
+  \draw[ds darrow] ([xshift=3mm]pl.north) -- node[right,font=\scriptsize]{Deliver} ([xshift=3mm]alg.south -| pl.north);
+  \draw[ds darrow] (fd.south) -- ([xshift=-1.7cm]net.north);
+  \draw[ds darrow] (pl.south) -- ([xshift=1.9cm]net.north);
+\end{tikzpicture}
+\caption{A failure detector as an architectural component: it consumes the network (and timers) and exposes only crash information to the algorithm above, which can then be reasoned about without mentioning time.}\label{fig:ch07-stack}
+\end{figure}
+
+\subsection{Completeness and accuracy}
+
+\begin{definition}{Completeness}{completeness}
+\emph{Strong completeness}: eventually every process that crashes is permanently suspected by \emph{every} correct process.
+\emph{Weak completeness}: eventually every process that crashes is permanently suspected by \emph{some} correct process.
+\end{definition}
+
+\begin{definition}{Accuracy}{accuracy}
+\emph{Strong accuracy}: correct processes are never suspected (no process is suspected before it crashes).
+\emph{Weak accuracy}: some correct process is never suspected.
+\emph{Eventual strong accuracy}: there is a time after which correct processes are not suspected by any correct process.
+\emph{Eventual weak accuracy}: there is a time after which some correct process is not suspected by any correct process.
+\end{definition}
+
+Completeness is a \emph{liveness} property (eventually something good happens), accuracy of the non-eventual kind is a \emph{safety} property (nothing bad ever happens), eventual accuracy is liveness again.
+
+\begin{intuition}
+Completeness is about \emph{not missing} failures; accuracy is about \emph{not inventing} them. Trivial detectors satisfy one of them: ``suspect everybody always'' is complete but inaccurate; ``suspect nobody'' is accurate but incomplete. Useful detectors need both, and the interesting question is how much of each the timing assumptions allow.
+\end{intuition}
+
+Combining the two completeness and the four accuracy properties yields the classes of \cref{tab:ch07-classes}. Practically, weak accuracy (``some correct process is \emph{never} suspected'') is hard to guarantee, which is why the \emph{eventual} variants are relevant in partially synchronous systems. The course focuses on the two classes highlighted in the table, $\mathcal{P}$ and $\mdlgwhtdiamond\mathcal{P}$.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Strong completeness} & \textbf{Weak completeness}\\\midrule
+Strong accuracy & $\mathcal{P}$ \emph{perfect} (course) & $\mathcal{Q}$ quasi-perfect\\
+Weak accuracy & $\mathcal{S}$ strong & $\mathcal{W}$ weak\\
+Eventual strong accuracy & $\mdlgwhtdiamond\mathcal{P}$ \emph{eventually perfect} (course) & $\mdlgwhtdiamond\mathcal{Q}$\\
+Eventual weak accuracy & $\mdlgwhtdiamond\mathcal{S}$ & $\mdlgwhtdiamond\mathcal{W}$\\\bottomrule
+\end{tabularx}
+\caption{The eight classes of failure detectors. Moving down the table weakens accuracy (strong $\to$ weak $\to$ eventual); moving right weakens completeness. The course implements $\mathcal{P}$ and $\mdlgwhtdiamond\mathcal{P}$.}\label{tab:ch07-classes}
+\end{table}
+
+\begin{remark}[Beyond the course]
+The table is the Chandra--Toueg hierarchy \cite{chandra1996unreliable}. Weak completeness can be turned into strong completeness by letting every process gossip its suspicions, so $\mathcal{Q}$ and $\mathcal{P}$ (and $\mathcal{W}$ and $\mathcal{S}$, $\mdlgwhtdiamond\mathcal{W}$ and $\mdlgwhtdiamond\mathcal{S}$) are interchangeable in power; the interesting differences are therefore in the accuracy dimension. The leader-election detector $\Omega$ of \cref{sec:ch07-omega} is, for consensus, the weakest useful oracle \cite{chandra1996weakest}; this is stated here without proof.
+\end{remark}
+
+\begin{examtip}
+Questions of the form ``define completeness and accuracy and say which classes the course uses'' are answered by the two definitions above plus the observation that the \emph{timing model} decides which class is implementable: synchronous $\Rightarrow\mathcal{P}$, partially synchronous $\Rightarrow\mdlgwhtdiamond\mathcal{P}$, asynchronous $\Rightarrow$ none of the useful ones.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{The perfect failure detector}\label{sec:ch07-pfd}
+
+\emph{What can be detected exactly, and under which assumptions?}
+
+The perfect failure detector reports crashes, and only real crashes. Its \emph{system model} is a \textbf{synchronous} system with \textbf{crash} failures: using its own clock and the known bounds, a process can \emph{infer} that another has crashed.
+
+\begin{module}{Perfect failure detector ($\mathcal{P}$)}{pfd}
+\mhead{Events}
+\mevent{Indication}{\ev{\mathcal{P}}{Crash}{p}}{detects that process $p$ has crashed.}
+\mhead{Properties}
+\mprop{PFD1}{Strong completeness}{Eventually, every process that crashes is permanently detected by every correct process.}
+\mprop{PFD2}{Strong accuracy}{If a process $p$ is detected by any process, then $p$ has crashed.}
+\end{module}
+
+PFD1 is liveness, PFD2 is safety. ``Detected'' (not ``suspected'') is deliberate: a $\mathcal{P}$ detection is a \emph{certainty}, so once a $\mathcal{P}$ event \ev{\mathcal{P}}{Crash}{p} has been output, the algorithm above can safely treat $p$ as dead for ever.
+
+\subsection{Implementation: exclude on timeout}
+
+Every $\Delta$ time units each process asks every process \textsf{are you alive?} (a \textsc{HeartbeatRequest}); processes that answer within the window are \emph{alive}; processes that do not are declared crashed, permanently.
+
+\begin{algorithm}[H]
+\caption{Exclude on Timeout (implements $\mathcal{P}$; uses perfect links $\mathit{pl}$)}\label{alg:ch07-pfd}
+\Implements{PerfectFailureDetector, \textbf{instance} $\mathcal{P}$}\;
+\Uses{PerfectPointToPointLinks, \textbf{instance} \textit{pl}}\;
+\Upon{\evn{\mathcal{P}}{Init}}{
+  $\mathit{alive} \leftarrow \Pset$\;
+  $\mathit{detected} \leftarrow \emptyset$\;
+  \textbf{starttimer}($\Delta$)\;
+}
+\Upon{$\langle\,\mathrm{Timeout}\,\rangle$}{
+  \ForEach{$p \in \Pset$}{
+    \If{$p \notin \mathit{alive} \wedge p \notin \mathit{detected}$}{\nllabel{ln:pfd-detect}
+      $\mathit{detected} \leftarrow \mathit{detected} \cup \{p\}$\;
+      \Trigger \ev{\mathcal{P}}{Crash}{p}\;
+    }
+    \Trigger \ev{pl}{Send}{p,[\textsc{HeartbeatRequest}]}\;
+  }
+  $\mathit{alive} \leftarrow \emptyset$\;\nllabel{ln:pfd-reset}
+  \textbf{starttimer}($\Delta$)\;
+}
+\Upon{\ev{pl}{Deliver}{q,[\textsc{HeartbeatRequest}]}}{
+  \Trigger \ev{pl}{Send}{q,[\textsc{HeartbeatReply}]}\;
+}
+\Upon{\ev{pl}{Deliver}{p,[\textsc{HeartbeatReply}]}}{
+  $\mathit{alive} \leftarrow \mathit{alive} \cup \{p\}$\;
+}
+\end{algorithm}
+
+\paragraph{Walk-through.} The variable \textit{alive} collects the processes that have answered in the current window, \textit{detected} the processes already reported. At start-up everybody is optimistically \emph{alive} (so nobody can be detected at the first timeout; the first requests are only sent then). At each timeout the process (i) detects every process that is neither alive in the window just ended nor already detected (line~\ref{ln:pfd-detect}), (ii) sends a new request to \emph{everybody} (also to already-detected processes, which is harmless), (iii) clears \textit{alive} (line~\ref{ln:pfd-reset}) and restarts the timer. Requests are answered immediately; replies populate \textit{alive}.
+
+\paragraph{Timing assumptions made explicit.} Let $\delta$ be the (known) upper bound on message delay between correct processes, and $\sigma$ the (known) upper bound on the time a process needs to react to a message. The timeout $\Delta$ must satisfy $\Delta \ge 2\delta + \sigma$, i.e.\ at least a round trip. Under this choice, a request sent at the beginning of a window by a correct process $p$ to a process $q$ that is alive when the request arrives is answered within the window.
+
+\begin{proof}[Correctness of \cref{alg:ch07-pfd}]
+\emph{PFD2 (strong accuracy).} Suppose $p$ detects $q$ at a timeout at time $T$. By the algorithm $q \notin \mathit{alive}$ at $T$, so $p$ received no reply from $q$ in the window $(T-\Delta, T]$, and $T$ is not the first timeout (at the first timeout $\mathit{alive}=\Pset$). The request that opens that window was sent to $q$ at $T-\Delta$ and, $p$ being correct (it is executing the timeout), the perfect link delivers it to $q$ within $\delta$ if $q$ is correct. A correct $q$ would then reply within $\sigma$ and the reply would reach $p$ within another $\delta$, i.e.\ by $T-\Delta+2\delta+\sigma \le T$: $q$ would be in $\mathit{alive}$. Hence $q$ has crashed (before handling the request). \emph{PFD1 (strong completeness).} Let $q$ crash at time $t_q$. A crashed process sends no further reply, and the replies it sent before crashing are delivered within $\delta$ of being sent, so after time $t_q+\delta+\sigma+\Delta$ no reply from $q$ falls into any window. Every correct process therefore finds $q \notin \mathit{alive}$ at its next timeout and, if it has not already done so, detects $q$; as $q$ is never removed from \textit{detected}, the detection is permanent.
+\end{proof}
+
+\paragraph{Complexity.} Each period costs $2n(n-1)$ messages ($n(n-1)$ requests and as many replies, ignoring the self-messages): $O(n^2)$ per $\Delta$. Detection latency: if $q$ crashes at $t_q$, its last reply arrives by $t_q+\delta$; the first timeout $T$ after that may still find $q$ in \textit{alive}, and the next one, $T+\Delta$, detects it: at most $t_q+\delta+2\Delta$. Memory is $O(n)$.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5,axis=1]{$p$,$q$}
+  \dsvline{0.2}{start}
+  \dsvline{2.4}{timeout 1}
+  \dsvline{5.4}{timeout 2}
+  \dsvline{8.4}{timeout 3}
+  \dsmsg[req]{1}{2.4}{2}{3.1}
+  \dsmsg[reply]{2}{3.1}{1}{3.8}
+  \dsmsg[req]{1}{5.4}{2}{6.1}
+  \dscrash{2}{4.5}
+  \dsdeliver{1}{8.4}{\textsf{Crash}$(q)$}
+  \dsnote{1}{4.6}{$q\in\mathit{alive}$}
+  \dsnote{1}{7.0}{$q\notin\mathit{alive}$}
+\end{dsdiagram}
+\caption{Run of \cref{alg:ch07-pfd} at $p$ with $\Delta=3$. After timeout~1 $p$ asks $q$, who replies in time. $q$ crashes at $4.5$; the request sent at timeout~2 is lost (the crashed $q$ never replies), so at timeout~3 $q \notin \mathit{alive}$ and $p$ outputs \ev{\mathcal{P}}{Crash}{q}. The detection happens one window after the crash, never before.}\label{fig:ch07-heartbeat}
+\end{figure}
+
+\begin{example}{Latency and the timeout choice}{pfd-timeout}
+Let $\delta=20\,\mathrm{ms}$ and $\sigma=5\,\mathrm{ms}$. The smallest admissible timeout is $\Delta = 2\cdot 20+5 = 45\,\mathrm{ms}$ and a crash is detected in the worst case $2\Delta+\delta=110\,\mathrm{ms}$ after it occurs. A larger $\Delta=500\,\mathrm{ms}$ remains \emph{correct} (accuracy and completeness hold) but detects crashes up to $\approx 1\,\mathrm{s}$ late and sends 11 times fewer messages. A $\Delta<45\,\mathrm{ms}$ may expire before the replies of correct processes arrive and violates accuracy.
+\end{example}
+
+\begin{pitfall}[Questions on the timeout and the links]
+(i) \emph{Timeout too long}: correctness is preserved, only the detection latency grows. (ii) \emph{Timeout too short}: a correct but slow process is declared crashed, so PFD2 is violated; in a synchronous system with correctly chosen bounds this cannot happen, but with wrong bounds it does. (iii) \emph{Fair-loss links}: a lost heartbeat looks exactly like a crash, so PFD2 cannot be guaranteed (the algorithm needs \emph{perfect} links; see also \cref{sec:ch07-design}). (iv) The detector is not equivalent to ``a process that I have not heard of for a while'': the guarantee is built on \emph{bounds}, not on observation.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{The eventually perfect failure detector}\label{sec:ch07-epfd}
+
+\emph{What survives when the system is only partially synchronous?}
+
+In a partially synchronous system the bounds hold only after an unknown time $t$ (``GST''). Before $t$ the system is asynchronous, so a timeout may expire before the heartbeat of a correct process arrives. Detection can then only be \emph{suspicion}: wrong suspicions are tolerated as long as they \emph{stop} eventually. The detector can change its mind, hence the second event \textsf{Restore}.
+
+\begin{module}{Eventually perfect failure detector ($\mdlgwhtdiamond\mathcal{P}$)}{epfd}
+\mhead{Events}
+\mevent{Indication}{\ev{\mdlgwhtdiamond\mathcal{P}}{Suspect}{p}}{notifies that process $p$ is suspected to have crashed.}
+\mevent{Indication}{\ev{\mdlgwhtdiamond\mathcal{P}}{Restore}{p}}{notifies that process $p$ is not suspected anymore.}
+\mhead{Properties}
+\mprop{EPFD1}{Strong completeness}{Eventually, every process that crashes is permanently suspected by every correct process.}
+\mprop{EPFD2}{Eventual strong accuracy}{Eventually, no correct process is suspected by any correct process.}
+\end{module}
+
+System model: partial synchrony, crash failures, \emph{perfect} point-to-point links (messages are never lost, only possibly very late before $t$).
+
+The construction rules are three: use timeouts to suspect processes that did not send the expected messages; a suspicion may be wrong and the detector is ready to revise it as soon as a message from the suspect arrives, and in that case it \emph{increases the timeout} (it learns that the previous value was too short); if the process really crashed, no message ever arrives and the judgement never changes.
+
+\begin{algorithm}[H]
+\caption{Increasing Timeout (implements $\mdlgwhtdiamond\mathcal{P}$; uses perfect links $\mathit{pl}$)}\label{alg:ch07-epfd}
+\Implements{EventuallyPerfectFailureDetector, \textbf{instance} $\mdlgwhtdiamond\mathcal{P}$}\;
+\Uses{PerfectPointToPointLinks, \textbf{instance} \textit{pl}}\;
+\Upon{\evn{\mdlgwhtdiamond\mathcal{P}}{Init}}{
+  $\mathit{alive} \leftarrow \Pset$\;
+  $\mathit{suspected} \leftarrow \emptyset$\;
+  $\mathit{delay} \leftarrow \Delta$\;
+  \textbf{starttimer}($\mathit{delay}$)\;
+}
+\Upon{$\langle\,\mathrm{Timeout}\,\rangle$}{
+  \If{$\mathit{alive} \cap \mathit{suspected} \neq \emptyset$}{\nllabel{ln:epfd-incr}
+    $\mathit{delay} \leftarrow \mathit{delay} + \Delta$\;
+  }
+  \ForEach{$p \in \Pset$}{
+    \eIf{$p \notin \mathit{alive} \wedge p \notin \mathit{suspected}$}{\nllabel{ln:epfd-susp}
+      $\mathit{suspected} \leftarrow \mathit{suspected} \cup \{p\}$\;
+      \Trigger \ev{\mdlgwhtdiamond\mathcal{P}}{Suspect}{p}\;
+    }{
+      \If{$p \in \mathit{alive} \wedge p \in \mathit{suspected}$}{\nllabel{ln:epfd-rest}
+        $\mathit{suspected} \leftarrow \mathit{suspected} \setminus \{p\}$\;
+        \Trigger \ev{\mdlgwhtdiamond\mathcal{P}}{Restore}{p}\;
+      }
+    }
+    \Trigger \ev{pl}{Send}{p,[\textsc{HeartbeatRequest}]}\;
+  }
+  $\mathit{alive} \leftarrow \emptyset$\;
+  \textbf{starttimer}($\mathit{delay}$)\;
+}
+\Upon{\ev{pl}{Deliver}{q,[\textsc{HeartbeatRequest}]}}{
+  \Trigger \ev{pl}{Send}{q,[\textsc{HeartbeatReply}]}\;
+}
+\Upon{\ev{pl}{Deliver}{p,[\textsc{HeartbeatReply}]}}{
+  $\mathit{alive} \leftarrow \mathit{alive} \cup \{p\}$\;
+}
+\end{algorithm}
+
+\paragraph{Walk-through.} The structure is that of \cref{alg:ch07-pfd}, with three differences. (i) A process in \textit{alive} that is currently in \textit{suspected} proves that the suspicion was wrong: it is \emph{restored} (line~\ref{ln:epfd-rest}). (ii) In this case the timeout is increased by $\Delta$ (line~\ref{ln:epfd-incr}) \emph{before} the new timer is started. (iii) A process may be suspected again later (line~\ref{ln:epfd-susp} is evaluated at every timeout), because suspicion is not permanent.
+
+\begin{proof}[Correctness of \cref{alg:ch07-epfd}]
+\emph{EPFD1 (strong completeness).} Let $q$ crash. Perfect links deliver every message that was sent to a correct process, so only finitely many replies of $q$ ever reach a correct $p$; after the last one $q$ never appears in $\mathit{alive}$. At the next timeout $p$ suspects $q$ (if not suspected already) and, because a restoration needs $q \in \mathit{alive}$, $p$ never restores it again.
+
+\emph{EPFD2 (eventual strong accuracy).} Let $p$ and $q$ be correct, and let $t$ be the instant after which message delays are at most $\delta$ and processing at most $\sigma$ (partial synchrony). \emph{Claim:} $p$ suspects $q$ only finitely many times. Each suspicion of the correct $q$ is eventually followed by the arrival of one of $q$'s replies (perfect links, $q$ keeps answering), so at some later timeout $q \in \mathit{alive}\cap\mathit{suspected}$ and the timeout of $p$ grows by $\Delta$. If $p$ suspected $q$ infinitely often, $\mathit{delay}$ would grow without bound; once $\mathit{delay} \ge 2\delta+\sigma$ and the system is stable, every window contains the reply of $q$, so $q$ is never again outside \textit{alive} and is never again suspected, a contradiction. Hence there is a last suspicion; the restoration that follows (if $q$ is still in \textit{suspected}, it is removed at the next timeout) is the last event concerning $q$, and from then on $q \notin \mathit{suspected}$ at $p$ for ever. Taking the maximum over the finitely many pairs of correct processes gives EPFD2.
+\end{proof}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=11,axis=1]{$p_1$,$p_2$}
+  \dsvline{2}{$T_1$}\dsvline{4}{$T_2$}\dsvline{6}{$T_3$}\dsvline{10}{$T_4$}
+  \dsmsg{1}{2}{2}{3}
+  \dsmsg{2}{3}{1}{5}
+  \dsmsg{1}{4}{2}{5.2}
+  \dsmsg{2}{5.2}{1}{7}
+  \dsmsg{1}{6}{2}{6.5}
+  \dsmsg{2}{6.5}{1}{7}
+  \dsdeliver{1}{4}{}\dsnote{1}{3.6}{\textsf{Suspect}$(p_2)$}
+  \dsdeliver{1}{6}{}\dsnote{1}{6.5}{\textsf{Restore}$(p_2)$}
+  \dsnote{2}{9}{synchronous from here}
+\end{dsdiagram}
+\caption{A false suspicion in \cref{alg:ch07-epfd} (only $p_2$'s traffic is drawn; the heartbeat exchange with $p_1$ itself is local). The reply to the request sent at $T_1=2$ arrives at time~5, after the timeout $T_2=4$, so $p_2$ is suspected; at $T_3=6$ the reply is in \textit{alive}, $p_2$ is restored and the timeout grows from $2$ to $4$. Afterwards the longer window ($T_4=10$) absorbs the delay and no suspicion recurs.}\label{fig:ch07-epfd-run}
+\end{figure}
+
+\begin{example}{Tracing $\mdlgwhtdiamond\mathcal{P}$ with a delay jump}{epfd-trace}
+Two processes, $\Delta=2$. Before time~6 the round trip $p_1\leftrightarrow p_2$ takes $3$ time units; from time~6 on it takes $1$. Replies from $p_1$ to itself are instantaneous. The state of $p_1$ is recorded after each event.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l X l l l@{}}
+\toprule
+\textbf{time} & \textbf{event} & \textit{alive} & \textit{suspected} / \textit{delay} & \textbf{output}\\\midrule
+$0$ & init, timer$(2)$ & $\{p_1,p_2\}$ & $\emptyset$ / $2$ & --\\
+$2$ & timeout; send req (reply of $p_2$ due at $5$) & $\emptyset$ then $\{p_1\}$ & $\emptyset$ / $2$ & --\\
+$4$ & timeout: $p_2 \notin \mathit{alive}$; send req (reply due at $7$) & $\emptyset$ then $\{p_1\}$ & $\{p_2\}$ / $2$ & Suspect$(p_2)$\\
+$5$ & reply to the request of time $2$ arrives & $\{p_1,p_2\}$ & $\{p_2\}$ / $2$ & --\\
+$6$ & timeout: $\mathit{alive}\cap\mathit{suspected}=\{p_2\}$, delay $\leftarrow 4$; restore; send req (reply at $7$) & $\emptyset$ then $\{p_1\}$ & $\emptyset$ / $4$ & Restore$(p_2)$\\
+$7$ & replies to the requests of times $4$ and $6$ arrive & $\{p_1,p_2\}$ & $\emptyset$ / $4$ & --\\
+$10$ & timeout: all alive, nothing changes & $\emptyset$ then $\{p_1\}$ & $\emptyset$ / $4$ & --\\\bottomrule
+\end{tabularx}
+\end{center}
+After time~6 the round trip ($1$) is smaller than the delay ($4$): no further false suspicion. If $p_2$ crashed at time~12, its reply to the request of time~10 (due at time~11) would still arrive, so $p_2$ would be in \textit{alive} at time~14; the request of time~14 would get no reply and $p_2$ would be suspected, for ever, at time~18.
+\end{example}
+
+\begin{keyidea}
+$\mdlgwhtdiamond\mathcal{P}$ does not say \emph{when} it becomes accurate, only that it \emph{will}. The price of tolerating an unknown stabilisation time is that an application may be told ``crashed'' about a correct process, so it must tolerate being wrong and being corrected later.
+\end{keyidea}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & $\mathcal{P}$ (\cref{alg:ch07-pfd}) & $\mdlgwhtdiamond\mathcal{P}$ (\cref{alg:ch07-epfd})\\\midrule
+Timing model & synchronous (known bounds) & partially synchronous\\
+Events & \textsf{Crash} (final) & \textsf{Suspect}, \textsf{Restore}\\
+Accuracy & strong: never wrong & eventually: mistakes allowed, finitely many\\
+Timeout & fixed $\Delta \ge 2\delta+\sigma$ & grows by $\Delta$ after each mistake\\
+Cost per period & $O(n^2)$ messages & $O(n^2)$ messages\\\bottomrule
+\end{tabularx}
+\caption{The two detectors implemented in the course.}\label{tab:ch07-p-vs-ep}
+\end{table}
+
+%------------------------------------------------------------
+\section{Leader election}\label{sec:ch07-le}
+
+\emph{What if we do not want to monitor everybody but only know one process that is alive?}
+
+Many protocols need a \emph{coordinator} (a sequencer, a primary, a proposer). Instead of tracking all failures it is enough to have an oracle, the \term{leader election} module, that tells every process one process that is alive.
+
+\begin{module}{Leader election (\textit{le})}{le}
+\mhead{Events}
+\mevent{Indication}{\ev{le}{Leader}{p}}{indicates that process $p$ is elected as leader.}
+\mhead{Properties}
+\mprop{LE1}{Eventual detection}{Either there is no correct process, or some correct process is eventually elected as the leader.}
+\mprop{LE2}{Accuracy}{If a process is leader, then all previously elected leaders have crashed.}
+\end{module}
+
+LE1 is liveness, LE2 is safety. LE2 says that the leader changes only because of a crash: once $p$ has been elected, nobody else will be elected unless $p$ crashes.
+
+\subsection{Monarchical leader election}
+
+The idea is the monarchy: the leader is the \emph{highest-ranked process that has not been detected as crashed}. Ranks are the process identifiers, $\mathrm{maxrank}(S)$ is the highest identifier in $S$, and $\mathrm{maxrank}(\emptyset)=\bot$.
+
+\begin{algorithm}[H]
+\caption{Monarchical Leader Election (implements \textit{le}; uses $\mathcal{P}$)}\label{alg:ch07-le}
+\Implements{LeaderElection, \textbf{instance} \textit{le}}\;
+\Uses{PerfectFailureDetector, \textbf{instance} $\mathcal{P}$}\;
+\Upon{\evn{le}{Init}}{
+  $\mathit{suspected} \leftarrow \emptyset$\;
+  $\mathit{leader} \leftarrow \bot$\;
+}
+\Upon{\ev{\mathcal{P}}{Crash}{p}}{
+  $\mathit{suspected} \leftarrow \mathit{suspected} \cup \{p\}$\;
+}
+\Uponc{$\mathit{leader} \neq \mathrm{maxrank}(\Pset \setminus \mathit{suspected})$}{\nllabel{ln:le-when}
+  $\mathit{leader} \leftarrow \mathrm{maxrank}(\Pset \setminus \mathit{suspected})$\;
+  \Trigger \ev{le}{Leader}{\mathit{leader}}\;
+}
+\end{algorithm}
+
+The last block is not an event handler but a \emph{condition}: whenever the guard becomes true the body is executed. At start-up \textit{leader} is $\bot$ and the guard fires, electing the highest identifier $p_n$; afterwards it fires after each \textsf{Crash} indication that removes the current leader.
+
+\begin{proof}[Correctness of \cref{alg:ch07-le}]
+\emph{LE1.} If all processes are faulty there is nothing to prove. Otherwise let $c$ be the highest-ranked correct process. By PFD1 every correct process eventually detects every crashed process, in particular all processes ranked higher than $c$; by PFD2 no process ever detects $c$ (or any other correct process). Hence, from some time on, $\Pset\setminus\mathit{suspected}$ at every correct process has maximum $c$, and each correct process outputs \ev{le}{Leader}{c}, once, and never changes it again.
+
+\emph{LE2.} The leader sequence output by one process is strictly decreasing in rank (a rank-$r$ leader is replaced only by one of lower rank, since processes only join \textit{suspected}). When a process elects $\ell$, every process ranked above $\ell$ is in \textit{suspected}, hence crashed by PFD2: each leader previously elected \emph{by that process} (all ranked above $\ell$) has crashed.
+\end{proof}
+
+\begin{figure}[ht]\centering
+\small\textbf{(a)} $p_3$ crashes; the detector is slower at $p_2$ than at $p_1$.
+\begin{dsdiagram}[len=10]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{0.5}{\textsf{L}$(p_3)$}\dsdeliver{2}{0.5}{\textsf{L}$(p_3)$}\dsdeliver{3}{0.5}{\textsf{L}$(p_3)$}
+  \dscrash{3}{2}
+  \dsdeliver{1}{4}{\textsf{C}$(p_3)$,\;\textsf{L}$(p_2)$}
+  \dsdeliver{2}{7}{\textsf{C}$(p_3)$,\;\textsf{L}$(p_2)$}
+  \dsnote{1}{5.5}{$\mathit{susp}_1=\{p_3\}$}
+  \dsnote{2}{8.5}{$\mathit{susp}_2=\{p_3\}$}
+  \dsvline{4}{}\dsvline{7}{}
+\end{dsdiagram}
+
+\small\textbf{(b)} $p_2$ crashes, then $p_3$: the leader $p_3$ is replaced only after its own crash.
+\begin{dsdiagram}[len=10]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{0.5}{\textsf{L}$(p_3)$}\dsdeliver{2}{0.5}{\textsf{L}$(p_3)$}\dsdeliver{3}{0.5}{\textsf{L}$(p_3)$}
+  \dscrash{2}{1.5}
+  \dsdeliver{1}{3.5}{\textsf{C}$(p_2)$}
+  \dsdeliver{3}{3.5}{\textsf{C}$(p_2)$}
+  \dscrash{3}{6}
+  \dsdeliver{1}{8}{\textsf{C}$(p_3)$,\;\textsf{L}$(p_1)$}
+\end{dsdiagram}
+
+\small\textbf{(c)} $p_3$ crashes, then $p_2$.
+\begin{dsdiagram}[len=10]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{0.5}{\textsf{L}$(p_3)$}\dsdeliver{2}{0.5}{\textsf{L}$(p_3)$}\dsdeliver{3}{0.5}{\textsf{L}$(p_3)$}
+  \dscrash{3}{1.5}\dscrash{2}{5}
+  \dsdeliver{1}{3.5}{\textsf{C}$(p_3)$,\;\textsf{L}$(p_2)$}
+  \dsdeliver{1}{8}{\textsf{C}$(p_2)$,\;\textsf{L}$(p_1)$}
+\end{dsdiagram}
+
+\small\textbf{(d)} $p_3$ crashes, later $p_1$: $p_2$ keeps its leadership.
+\begin{dsdiagram}[len=10]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{0.5}{\textsf{L}$(p_3)$}\dsdeliver{2}{0.5}{\textsf{L}$(p_3)$}\dsdeliver{3}{0.5}{\textsf{L}$(p_3)$}
+  \dscrash{3}{1.5}
+  \dsdeliver{1}{3.5}{\textsf{C}$(p_3)$,\;\textsf{L}$(p_2)$}
+  \dsdeliver{2}{5.5}{\textsf{C}$(p_3)$,\;\textsf{L}$(p_2)$}
+  \dscrash{1}{7}
+  \dsdeliver{2}{9}{\textsf{C}$(p_1)$}
+\end{dsdiagram}
+\caption{Four runs of \cref{alg:ch07-le} ($\textsf{L}(p)$ = \ev{le}{Leader}{p}, $\textsf{C}(p)$ = \ev{\mathcal{P}}{Crash}{p}). In (a) $p_1$ and $p_2$ temporarily have different leaders, one of which is faulty; LE2 is not violated, because $p_2$ is elected \emph{after} $p_3$ crashed. In (d) the second crash does not change the leader: the guard of \cref{alg:ch07-le} stays false, no event is triggered.}\label{fig:ch07-le-runs}
+\end{figure}
+
+\begin{example}{Reading the four runs}{le-runs}
+In run (a) between times~4 and~7 two correct processes have \emph{different} leaders ($p_2$ at $p_1$, the crashed $p_3$ at $p_2$): this is allowed, it is the \emph{latency} of the failure detector. In run (b) $p_1$ is never told to switch to $p_2$ (the only crash seen so far is $p_2$'s, whose identifier is not the current leader's), then it jumps directly from $p_3$ to $p_1$. In run (d) $\mathit{susp}_2$ becomes $\{p_1,p_3\}$ and $\mathrm{maxrank}=p_2$ is unchanged: no \textsf{Leader} event.
+\end{example}
+
+\begin{remark}[Beyond the course: reading LE2 globally]
+LE2 is proved above \emph{per process}. A global reading (``every previously elected leader, \emph{at any process}, has crashed'') can fail for \cref{alg:ch07-le} when different processes detect the same crashes in different orders: with $p_3,p_4$ crashed, $p_1$ may detect both and elect $p_2$, while $p_2$, which so far detected only $p_4$, then elects $p_3$ (already crashed, not yet noticed). The textbook proof, and the exam answers, use the per-process argument; the algorithm is not affected for the use that matters (a single coordinator is eventually agreed).
+\end{remark}
+
+\paragraph{What if the failure detector is not perfect?}
+With $\mdlgwhtdiamond\mathcal{P}$ in place of $\mathcal{P}$ the same code violates LE2: a correct leader may be suspected and replaced, another leader is elected \emph{while the previous one has not crashed}. Weakening the specification accordingly gives $\Omega$.
+
+\begin{pitfall}
+The leader is not ``the process with the highest identifier'' but ``the highest identifier \emph{not detected}''. A common slip is to forget that the leader indication of different processes may differ for a while, and that a correct process can \emph{never} be dethroned by \cref{alg:ch07-le}.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Eventual leader election (\texorpdfstring{$\Omega$}{Omega})}\label{sec:ch07-omega}
+
+\emph{Which guarantee is left when detection may be wrong?}
+
+\begin{module}{Eventual leader detector ($\Omega$)}{omega}
+\mhead{Events}
+\mevent{Indication}{\ev{\text{Ω}}{Trust}{p}}{indicates that process $p$ is trusted to be leader.}
+\mhead{Properties}
+\mprop{ELD1}{Eventual accuracy}{There is a time after which every correct process trusts some correct process.}
+\mprop{ELD2}{Eventual agreement}{There is a time after which no two correct processes trust different correct processes.}
+\end{module}
+
+Together, ELD1 and ELD2 say: eventually all correct processes trust \emph{the same} correct process. Both are liveness properties: $\Omega$ has no safety property.
+
+\paragraph{Observation.} $\Omega$ guarantees only that \emph{eventually} the correct processes elect the same correct leader. It does \emph{not} guarantee that leaders do not change in an arbitrary manner and for an arbitrary period of time, nor that a leader is not replaced when it has not crashed (several leaders may be elected in the same period without any crash). Once a unique leader has been determined and never changes, the leader has \emph{stabilised}; no process can know when this happened.
+
+\subsection{From \texorpdfstring{$\mdlgwhtdiamond\mathcal{P}$}{eventually perfect detector} to \texorpdfstring{$\Omega$}{Omega}}
+
+In the crash-stop model $\Omega$ is obtained directly from $\mdlgwhtdiamond\mathcal{P}$ by the monarchical rule: \emph{trust the process with the highest identifier among those not suspected}. The one assumption: \textbf{at least one process is correct} (otherwise no $\Omega$ can be built).
+
+\begin{algorithm}[H]
+\caption{Monarchical Eventual Leader Detection (implements $\Omega$; uses $\mdlgwhtdiamond\mathcal{P}$)}\label{alg:ch07-omega}
+\Implements{EventualLeaderDetector, \textbf{instance} $\Omega$}\;
+\Uses{EventuallyPerfectFailureDetector, \textbf{instance} $\mdlgwhtdiamond\mathcal{P}$}\;
+\Upon{\evn{\text{Ω}}{Init}}{
+  $\mathit{suspected} \leftarrow \emptyset$\;
+  $\mathit{leader} \leftarrow \bot$\;
+}
+\Upon{\ev{\mdlgwhtdiamond\mathcal{P}}{Suspect}{p}}{
+  $\mathit{suspected} \leftarrow \mathit{suspected} \cup \{p\}$\;
+}
+\Upon{\ev{\mdlgwhtdiamond\mathcal{P}}{Restore}{p}}{
+  $\mathit{suspected} \leftarrow \mathit{suspected} \setminus \{p\}$\;
+}
+\Uponc{$\mathit{leader} \neq \mathrm{maxrank}(\Pset \setminus \mathit{suspected})$}{
+  $\mathit{leader} \leftarrow \mathrm{maxrank}(\Pset \setminus \mathit{suspected})$\;
+  \Trigger \ev{\text{Ω}}{Trust}{\mathit{leader}}\;
+}
+\end{algorithm}
+
+\begin{proof}[Correctness of \cref{alg:ch07-omega}]
+Let $c$ be the highest-ranked correct process (it exists by assumption). By EPFD1 there is a time after which every process ranked above $c$ and crashed is permanently in \textit{suspected} at every correct process; by EPFD2 there is a time after which $c$ is never in \textit{suspected} of a correct process, and neither is any correct process. After the later of the two instants $\mathrm{maxrank}(\Pset\setminus\mathit{suspected}) = c$ at every correct process, forever: from then on each correct process trusts $c$ (ELD1: a correct process is trusted; ELD2: it is the \emph{same} one for all).
+\end{proof}
+
+\begin{figure}[ht]\centering
+\small\textbf{(a)} $p_3$ is wrongly suspected by $p_1$ for a while, then restored.
+\begin{dsdiagram}[len=10]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{0.5}{\textsf{T}$(p_3)$}\dsdeliver{2}{0.5}{\textsf{T}$(p_3)$}\dsdeliver{3}{0.5}{\textsf{T}$(p_3)$}
+  \dsdeliver{1}{3.5}{\textsf{S}$(p_3)$,\;\textsf{T}$(p_2)$}
+  \dsdeliver{1}{7}{\textsf{R}$(p_3)$,\;\textsf{T}$(p_3)$}
+  \dsnote{1}{5.2}{$\mathit{susp}_1=\{p_3\}$}
+\end{dsdiagram}
+
+\small\textbf{(b)} $p_3$ crashes after a false suspicion at $p_1$; both correct processes end up trusting $p_2$.
+\begin{dsdiagram}[len=10]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{0.5}{\textsf{T}$(p_3)$}\dsdeliver{2}{0.5}{\textsf{T}$(p_3)$}\dsdeliver{3}{0.5}{\textsf{T}$(p_3)$}
+  \dsdeliver{1}{2}{\textsf{S}$(p_3)$,\;\textsf{T}$(p_2)$}
+  \dsdeliver{1}{3.8}{\textsf{R}$(p_3)$,\;\textsf{T}$(p_3)$}
+  \dscrash{3}{5.5}
+  \dsdeliver{2}{7}{\textsf{S}$(p_3)$,\;\textsf{T}$(p_2)$}
+  \dsdeliver{1}{8.5}{\textsf{S}$(p_3)$,\;\textsf{T}$(p_2)$}
+\end{dsdiagram}
+\caption{Two runs of \cref{alg:ch07-omega} ($\textsf{S}$ = \ev{\mdlgwhtdiamond\mathcal{P}}{Suspect}{\cdot}, $\textsf{R}$ = \ev{\mdlgwhtdiamond\mathcal{P}}{Restore}{\cdot}, $\textsf{T}(p)$ = \ev{\text{Ω}}{Trust}{p}). In (a) the leader flips twice without any crash; this is allowed by $\Omega$ but would violate LE2. In (b) the correct processes eventually agree on $p_2$ although $p_1$ changed its mind three times.}\label{fig:ch07-omega-runs}
+\end{figure}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Leader election (LE)} & \textbf{Eventual leader election ($\Omega$)}\\\midrule
+Event & \textsf{Leader}$(p)$ & \textsf{Trust}$(p)$\\
+Built on & $\mathcal{P}$ (synchrony) & $\mdlgwhtdiamond\mathcal{P}$ (partial synchrony)\\
+Safety part & LE2: change only after crash & none\\
+Liveness part & LE1 & ELD1 + ELD2\\
+Leader may change without a crash? & no & yes, finitely often (eventually never)\\
+Needed by & coordinator-based protocols in synchrony & consensus, Paxos, replication ($\to$ \cref{ch:consensus,ch:paxos})\\\bottomrule
+\end{tabularx}
+\caption{Leader election versus eventual leader election.}\label{tab:ch07-le-vs-omega}
+\end{table}
+
+\begin{intuition}
+$\Omega$ is what Paxos-like protocols need: they do not require that there is \emph{never} more than one leader (their safety does not depend on it), only that \emph{eventually} one correct process is the unique leader, so that progress is possible. That is exactly a liveness-only oracle, and it can live in a partially synchronous world.
+\end{intuition}
+
+\subsection{Model answer: eventual leader election, implementation and system model}
+
+\begin{examtip}[Exam B, Ex.\,1 --- structure of the answer]
+``Provide the specification of the eventual leader election primitive, describe its implementation discussing in detail the system model.'' Answer in four blocks. (1) \emph{Specification}: the interface (\ev{\text{Ω}}{Trust}{p}) and ELD1, ELD2 (\cref{mod:omega}), with the remark that both are liveness properties and that several leaders may coexist for an arbitrary time. (2) \emph{Implementation}: \cref{alg:ch07-omega} on top of $\mdlgwhtdiamond\mathcal{P}$, with \cref{alg:ch07-epfd} underneath; explain the monarchical rule. (3) \emph{System model}: crash-stop processes; partially synchronous (unknown stabilisation time, unknown bounds); perfect links (retransmission below); at least one correct process; unique totally ordered identifiers; why asynchrony alone is not enough (messages are indistinguishable from crashes, and $\Omega$ would give consensus, which is impossible in asynchronous systems by FLP, \cref{ch:consensus}); what changes in crash-recovery (\cref{sec:ch07-cr}). (4) \emph{Correctness}: the two proofs above in a few lines.
+\end{examtip}
+
+\Cref{exe:ch07-xb1} gives the full model answer.
+
+%------------------------------------------------------------
+\section{\texorpdfstring{$\Omega$}{Omega} in crash-recovery systems}\label{sec:ch07-cr}
+
+\emph{What changes when processes may crash and later recover?}
+
+System model: \textbf{crash-recovery} processes, partial synchrony, \textbf{fair-loss} links. A process is \emph{correct} if either (i) it never crashes, or (ii) it crashes, eventually recovers and never crashes again (``eventually up''). Processes that crash and recover infinitely often are \emph{unstable}. Local volatile state is lost at a crash; the processes have \emph{stable storage} (operations \textbf{store} and \textbf{retrieve}).
+
+The monarchical rule of \cref{alg:ch07-omega} is unsuitable: an unstable process with a high identifier keeps disappearing and reappearing, and a leader selected on the identifier would flip without end. The remedy is to measure how \emph{reliable} a process has been, using an \emph{epoch number} that counts its crashes and recoveries. A process that has crashed more often is less trustworthy.
+
+\begin{algorithm}[H]
+\caption{Elect Lower Epoch (implements $\Omega$; uses fair-loss links $\mathit{fll}$; crash-recovery model)}\label{alg:ch07-cr}
+\Implements{EventualLeaderDetector, \textbf{instance} $\Omega$}\;
+\Uses{FairLossPointToPointLinks, \textbf{instance} \textit{fll}}\;
+\Upon{\evn{\text{Ω}}{Init}}{
+  $\mathit{epoch} \leftarrow 0$\;
+  \textbf{store}($\mathit{epoch}$)\;
+  $\mathit{candidates} \leftarrow \emptyset$\;
+  \Trigger \evn{\text{Ω}}{Recovery}\;
+}
+\Upon{\evn{\text{Ω}}{Recovery}}{
+  $\mathit{leader} \leftarrow \mathrm{maxrank}(\Pset)$\;
+  \Trigger \ev{\text{Ω}}{Trust}{\mathit{leader}}\;
+  $\mathit{delay} \leftarrow \Delta$\;
+  \textbf{retrieve}($\mathit{epoch}$)\;
+  $\mathit{epoch} \leftarrow \mathit{epoch}+1$\;\nllabel{ln:cr-epoch}
+  \textbf{store}($\mathit{epoch}$)\;
+  \ForEach{$p \in \Pset$}{
+    \Trigger \ev{\mathit{fll}}{Send}{p,[\textsc{Heartbeat},\mathit{epoch}]}\;
+  }
+  $\mathit{candidates} \leftarrow \emptyset$\;
+  \textbf{starttimer}($\mathit{delay}$)\;
+}
+\Upon{$\langle\,\mathrm{Timeout}\,\rangle$}{
+  $\mathit{newleader} \leftarrow \mathrm{select}(\mathit{candidates})$\;\nllabel{ln:cr-select}
+  \If{$\mathit{newleader} \neq \mathit{leader}$}{
+    $\mathit{delay} \leftarrow \mathit{delay} + \Delta$\;
+    $\mathit{leader} \leftarrow \mathit{newleader}$\;
+    \Trigger \ev{\text{Ω}}{Trust}{\mathit{leader}}\;
+  }
+  \ForEach{$p \in \Pset$}{
+    \Trigger \ev{\mathit{fll}}{Send}{p,[\textsc{Heartbeat},\mathit{epoch}]}\;
+  }
+  $\mathit{candidates} \leftarrow \emptyset$\;
+  \textbf{starttimer}($\mathit{delay}$)\;
+}
+\Upon{\ev{\mathit{fll}}{Deliver}{q,[\textsc{Heartbeat},\mathit{ep}]}}{
+  \If{$\exists (s,e)\in\mathit{candidates}$ \textbf{such that} $s=q \wedge e<\mathit{ep}$}{
+    $\mathit{candidates} \leftarrow \mathit{candidates}\setminus\{(q,e)\}$\;
+  }
+  $\mathit{candidates} \leftarrow \mathit{candidates}\cup\{(q,\mathit{ep})\}$\;
+}
+\end{algorithm}
+
+\paragraph{Walk-through.} At first start-up and after every recovery the process reads the epoch from stable storage, \emph{increments} it (line~\ref{ln:cr-epoch}) and stores it back: the epoch therefore counts the number of times the process started. It broadcasts a heartbeat carrying its epoch to everybody, periodically (every \textit{delay}). The heartbeats received during a timer window form the \emph{candidates} (pairs \textit{process, epoch}), keeping for each process the highest epoch seen. At each timeout the process \emph{selects} (line~\ref{ln:cr-select}) a leader with the deterministic function $\mathrm{select}$: the candidate with the \textbf{lowest epoch number}; among those with the same epoch, the one with the \textbf{lowest identifier}. If the leader changes the timeout grows (as in $\mdlgwhtdiamond\mathcal{P}$, to absorb unknown delays), a new trust event is output, and the window restarts with $\mathit{candidates}=\emptyset$. The initial guess made at Recovery is arbitrary: it is overwritten at the first timeout.
+
+\begin{intuition}
+A process that never crashes (or crashes finitely often) has a bounded epoch; an unstable process has an epoch that grows without bound, so sooner or later any stable process beats it. Resetting \textit{candidates} at each timeout forgets processes that have crashed for good: nobody sends their heartbeats any more.
+\end{intuition}
+
+\begin{proof}[Correctness sketch of \cref{alg:ch07-cr}]
+Assume at least one correct process. Every correct process has a final epoch (it crashes finitely often), and every unstable or permanently crashed process either has an epoch that grows without bound or stops sending. \emph{Eventual accuracy and agreement.} After the last recovery of every correct process, each correct process $c$ sends heartbeats with the same epoch $e_c$ infinitely often; by fair-loss links (FLL1) each heartbeat sent infinitely often reaches every correct process infinitely often, and because the timer grows whenever the leader changes, after stabilisation a window is long enough to contain one heartbeat of each correct process. Candidates then contain all correct processes with their final epochs; an unstable process may appear with arbitrarily large epoch but loses against the correct processes of smaller epoch, and permanently crashed processes do not appear. The pair $(\text{lowest epoch},\text{lowest id})$ among the correct processes is the same at all correct processes: that process is trusted by everyone for ever.
+\end{proof}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=11.5,axis=1]{$p_1$,$p_2$,$p_3$}
+  \dsvline{3}{timeout}\dsvline{6.2}{timeout}\dsvline{9.7}{timeout}
+  \dsdeliver{1}{0.4}{\textsf{T}$(p_1)$}\dsdeliver{2}{0.4}{\textsf{T}$(p_1)$}\dsdeliver{3}{0.4}{\textsf{T}$(p_1)$}
+  \dscrash{1}{4.4}
+  \dsdeliver{1}{6.0}{\scriptsize recover, $\mathit{epoch}=2$}
+  \dsdeliver{2}{3}{\textsf{T}$(p_1)$}
+  \dsdeliver{3}{3}{\textsf{T}$(p_1)$}
+  \dsdeliver{2}{9.7}{\textsf{T}$(p_2)$}
+  \dsdeliver{3}{9.7}{\textsf{T}$(p_2)$}
+  \dsnote{2}{8.0}{$\mathit{cand}=\{\langle1,2\rangle,\langle1,3\rangle,\langle2,1\rangle\}$}
+\end{dsdiagram}
+\caption{Crash and recovery of $p_1$ in \cref{alg:ch07-cr}. In the first window every process trusts $p_1$ (candidates $\{\langle1,1\rangle,\langle1,2\rangle,\langle1,3\rangle\}$, lowest identifier among epoch~1). $p_1$ crashes and recovers with epoch~2. In the next window the candidates at $p_2$ and $p_3$ are $\{\langle1,2\rangle,\langle1,3\rangle,\langle2,1\rangle\}$: the lowest epoch is~1, shared by $p_2$ and $p_3$, and $p_2$ has the lower identifier, so both trust $p_2$. $p_1$ itself will also trust $p_2$ once its first window closes.}\label{fig:ch07-cr}
+\end{figure}
+
+\begin{example}{Candidate sets}{cr-cands}
+Three processes, all start with epoch~1. In the first complete window $p_3$ receives only the heartbeats of $p_2$ and itself, the message of $p_1$ being lost: $\mathit{candidates}_3=\{\langle1,2\rangle,\langle1,3\rangle\}$, so $p_3$ trusts $p_2$ (lowest id among epoch~1) while $p_1$ and $p_2$, whose candidates are $\{\langle1,1\rangle,\langle1,2\rangle,\langle1,3\rangle\}$, trust $p_1$. In the next window the (retransmitted) heartbeat of $p_1$ reaches $p_3$ and $p_3$ switches to $p_1$ and increases its timeout: all three agree. This is the typical transient disagreement that $\Omega$ allows.
+\end{example}
+
+\begin{pitfall}
+In the crash-recovery model ``correct'' includes the processes that crash but \emph{eventually stay up}. A process that crashes and recovers infinitely often is \emph{not} correct, and $\Omega$ is not required (and, thanks to the epoch, not likely) to trust it. Choosing the lowest \emph{identifier} alone would let such a process be elected over and over.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{When can a perfect detector be built? Channels, topologies and oracles}\label{sec:ch07-design}
+
+\emph{How do the guarantees of the channels limit failure detection?}
+
+The two exercises of this section show the typical reasoning of the exam: a failure detector is only as accurate as the \emph{timeliness} of the channels it uses. Two channel types are considered.
+\begin{itemize}
+  \item \textbf{Channel A} (timely): if a correct $p_i$ sends $m$ to a correct $p_j$ at time $t$, then $m$ is delivered by $p_j$ by time $t+\delta$.
+  \item \textbf{Channel B} (probabilistic): under the same premise, $m$ is delivered with probability $p_{\mathit{cons}}<1$.
+\end{itemize}
+Four processes are connected as in \cref{fig:ch07-topo}: each process knows the type of each of its channels, and all channels are bidirectional. We name the processes $p_1$ (top left), $p_2$ (top right), $p_3$ (bottom left), $p_4$ (bottom right).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[scale=1.0, every node/.style={font=\small}]
+  \begin{scope}
+    \node at (1.2,2.7) {System~1};
+    \foreach \n/\x/\y in {1/0/2.2, 2/2.4/2.2, 3/0/0, 4/2.4/0} {\node[ds node] (a\n) at (\x,\y) {$p_\n$};}
+    \foreach \a/\b in {1/2,1/3,1/4,2/3,2/4,3/4} {\draw[ds link] (a\a) -- (a\b);}
+  \end{scope}
+  \begin{scope}[xshift=5cm]
+    \node at (1.2,2.7) {System~2};
+    \foreach \n/\x/\y in {1/0/2.2, 2/2.4/2.2, 3/0/0, 4/2.4/0} {\node[ds node] (b\n) at (\x,\y) {$p_\n$};}
+    \foreach \a/\b in {1/3,2/3,3/4} {\draw[ds link] (b\a) -- (b\b);}
+    \foreach \a/\b in {1/2,1/4,2/4} {\draw[ds link,dashed] (b\a) -- (b\b);}
+  \end{scope}
+  \begin{scope}[xshift=10cm]
+    \node at (1.2,2.7) {System~3};
+    \foreach \n/\x/\y in {1/0/2.2, 2/2.4/2.2, 3/0/0, 4/2.4/0} {\node[ds node] (c\n) at (\x,\y) {$p_\n$};}
+    \foreach \a/\b in {1/2,1/3,1/4,2/3,2/4,3/4} {\draw[ds link,dashed] (c\a) -- (c\b);}
+  \end{scope}
+  \node[font=\scriptsize] at (6.2,-0.9) {solid = channel A (timely) \qquad dashed = channel B (probabilistic)};
+\end{tikzpicture}
+\caption{The three systems of exercise sheet~2, Ex.\,1. In System~1 all channels are timely; in System~2 only the channels incident to $p_3$ are timely; in System~3 all channels are probabilistic.}\label{fig:ch07-topo}
+\end{figure}
+
+\paragraph{Questions.}
+(1) Can a perfect detector be implemented in System~2 if only processes having an outgoing channel of type B can crash? (2) And if any process can crash? (3) And in System~3 (any process can crash)?
+
+\paragraph{Analysis.} \emph{(1) Yes.} In System~2 the processes with an outgoing B channel are $p_1,p_2,p_4$; $p_3$ has only A channels, so by the hypothesis $p_3$ never crashes and is connected to every other process by timely channels in both directions. $p_3$ acts as \emph{monitor}: the algorithm of \cref{alg:ch07-pfd} is run \emph{only} between $p_3$ and each other process, over the A channels (here $\delta$ and $\sigma$ are known, so the exclude-on-timeout argument applies). Whenever $p_3$ detects $q$, it sends \textsc{Crashed}$(q)$ to all processes on the A channels; each process outputs \ev{\mathcal{P}}{Crash}{q} on delivery. PFD2 holds because $p_3$ detects only truly crashed processes (strong accuracy of \cref{alg:ch07-pfd}) and relays only its own detections; PFD1 holds because the crash of $q$ is detected by $p_3$ within bounded time and the announcement reaches every correct process within $\delta$ (all of them are connected to the correct $p_3$ by an A channel).
+
+\emph{(2) No.} Let $p_3$ be allowed to crash. Suppose some algorithm implements $\mathcal{P}$. Consider $p_1$ and $p_2$: they communicate directly only over a B channel and, since $p_3$ may be dead, any other path uses another B channel (through $p_4$). Take two runs. In $R_2$, $p_3$ and $p_2$ crash at time~$0$ and nothing else fails. In $R_1$, $p_3$ crashes at time~$0$, $p_2$ is correct, but every message $p_2$ sends is lost until time $T$ (a finite number of losses has positive probability under channel B, which guarantees delivery only with probability $p_{\mathit{cons}}<1$, so it is a legal run). Up to time $T$ the local executions of $p_1$ (and of $p_4$) are identical in $R_1$ and $R_2$. In $R_2$ strong completeness forces $p_1$ to detect $p_2$ at some finite time $T_0$; choose $T\ge T_0$. Then $p_1$ detects $p_2$ also in $R_1$, where $p_2$ is correct: PFD2 is violated. \emph{Waiting longer is not a remedy: for every finite time bound there is a legal run in which a correct process's messages are all lost for longer.}
+
+\emph{(3) No}, for the same reason, and a fortiori: no process has any timely channel, so the argument holds for \emph{any} pair of processes.
+
+\begin{keyidea}
+Perfect failure detection needs \emph{a timeliness guarantee on the path along which evidence travels}. If the only evidence is the silence of a process, and silence can be produced by loss as well as by a crash, accuracy and completeness cannot be reconciled.
+\end{keyidea}
+
+\subsection{Detectors and leaders on a line with an oracle}
+
+The second family of questions removes the all-to-all connectivity: processes $p_1,\dots,p_n$ are arranged on a \emph{line}; $p_i$ communicates only with its neighbours; links are perfect (FIFO in sheet~3). A \emph{perfect oracle} tells each process its \emph{new} neighbour when the old one has crashed, through the events \ev{o}{NewLeft}{q} and \ev{o}{NewRight}{q}, where $q$ may be \textsf{NULL} if the process becomes the first (last) process of the line. \Cref{fig:ch07-line} shows the idea.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+  \foreach \n/\x in {1/0,2/2,3/4,4/6,5/8} {\node[ds node] (n\n) at (\x,0) {$p_\n$};}
+  \foreach \a/\b in {1/2,2/3,3/4,4/5} {\draw[ds link] (n\a) -- (n\b);}
+  \draw[sapienzared,very thick] ($(n3)+(-0.25,-0.25)$) -- ($(n3)+(0.25,0.25)$);
+  \draw[sapienzared,very thick] ($(n3)+(-0.25,0.25)$) -- ($(n3)+(0.25,-0.25)$);
+  \draw[ds darrow,dashed] (n2) to[bend left=40] node[above,font=\scriptsize]{\textsf{NewRight}$(p_4)$} (n4);
+  \draw[ds darrow,dashed] (n4) to[bend left=40] node[below,font=\scriptsize]{\textsf{NewLeft}$(p_2)$} (n2);
+\end{tikzpicture}
+\caption{$p_3$ crashes: the oracle tells $p_2$ that its new right neighbour is $p_4$ and tells $p_4$ that its new left neighbour is $p_2$. A process learns \emph{that} something between it and the new neighbour crashed, but only by comparing identifiers can it tell \emph{who}.}\label{fig:ch07-line}
+\end{figure}
+
+\Cref{exe:ch07-ex2line} (leader election on the line, solution given) and \cref{exe:ch07-ex3line} (perfect failure detector on the line) are fully solved at the end of the chapter.
+
+\begin{examtip}
+The oracle exercises are exercises in \emph{information flow}: (i) what does an oracle event tell me? (ii) how do I make this information reach \emph{every} correct process (flooding along the line, forwarding only when something is new)? (iii) why are the properties still guaranteed (perfect oracle $\Rightarrow$ accuracy; connectivity of the correct processes $\Rightarrow$ completeness)?
+\end{examtip}
+
+\Cref{tab:ch07-summary-models} sums up the choice of detector.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+\textbf{Module} & \textbf{System model} & \textbf{Built from} & \textbf{Output}\\\midrule
+$\mathcal{P}$ & synchronous, crash-stop, perfect links & heartbeats, fixed timeout & permanent \textsf{Crash}\\
+$\mdlgwhtdiamond\mathcal{P}$ & partially synchronous, crash-stop, perfect links & heartbeats, increasing timeout & \textsf{Suspect} / \textsf{Restore}\\
+LE & as $\mathcal{P}$ & $\mathcal{P}$ + highest rank & \textsf{Leader}\\
+$\Omega$ (crash-stop) & as $\mdlgwhtdiamond\mathcal{P}$, $\ge1$ correct & $\mdlgwhtdiamond\mathcal{P}$ + highest rank & \textsf{Trust}\\
+$\Omega$ (crash-recovery) & partial synchrony, fair-loss links, stable storage & epochs + candidates & \textsf{Trust}\\\bottomrule
+\end{tabularx}
+\caption{Summary of the modules of this chapter and their system models.}\label{tab:ch07-summary-models}
+\end{table}
+
+Failure detectors and leaders tell an algorithm \emph{who is alive}; the next chapter uses a perfect detector, and the eventual one in its spirit, to make a broadcast reliable even when the sender crashes (\cref{ch:broadcast_abstractions}).
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item A failure detector is an oracle that encapsulates timing assumptions; it is characterised by \emph{completeness} (strong/weak) and \emph{accuracy} (strong/weak/eventual), giving eight classes; the course uses $\mathcal{P}$ and $\mdlgwhtdiamond\mathcal{P}$.
+  \item $\mathcal{P}$ (PFD1 strong completeness, PFD2 strong accuracy) is implemented by heartbeats with a fixed timeout $\Delta\ge2\delta+\sigma$ in a \emph{synchronous} system; it never errs.
+  \item $\mdlgwhtdiamond\mathcal{P}$ (EPFD1, EPFD2) is implemented in a \emph{partially synchronous} system with a timeout that grows after each false suspicion; it may suspect correct processes finitely often and then \emph{restores} them.
+  \item Leader election (LE1 eventual detection, LE2 accuracy) is obtained from $\mathcal{P}$ by trusting the highest-ranked non-detected process; $\Omega$ (ELD1, ELD2) is the same on $\mdlgwhtdiamond\mathcal{P}$ and guarantees only eventual agreement on one correct leader.
+  \item In the crash-recovery model $\Omega$ uses fair-loss links, stable-storage epochs and a candidate set ($\mathrm{select}$ = lowest epoch, then lowest id).
+  \item Perfect failure detection is impossible when evidence can only travel on lossy (type B) channels: silence cannot be told from a crash.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Define strong and weak completeness, and strong, weak and eventual strong accuracy.
+  \item State the specification of the perfect failure detector (events and PFD1--PFD2) and say which property is safety.
+  \item In \cref{alg:ch07-pfd}, which condition on $\Delta$ is required and what happens if it is too short or too long?
+  \item Why can a perfect detector not be built with fair-loss links?
+  \item State EPFD1 and EPFD2. Why does \cref{alg:ch07-epfd} increase the timeout, and when?
+  \item State LE1 and LE2 and implement leader election on $\mathcal{P}$.
+  \item What does $\Omega$ guarantee and what does it \emph{not} guarantee? Why is that sufficient for consensus-like protocols?
+  \item Why does the implementation of $\Omega$ on $\mdlgwhtdiamond\mathcal{P}$ need at least one correct process?
+  \item In the crash-recovery model, what is an epoch, how is it maintained and how is the leader selected?
+  \item Compare LE and $\Omega$ in a table (events, base detector, safety/liveness, model).
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item A failure detector satisfying strong completeness and strong accuracy may be implemented in a purely asynchronous system. \hfill\emph{(T/F)}
+  \item An eventually perfect failure detector may suspect a correct process infinitely many times in the same run. \hfill\emph{(T/F)}
+  \item With $\mdlgwhtdiamond\mathcal{P}$, a correct process may output \textsf{Restore} for a process that has actually crashed. \hfill\emph{(T/F)}
+  \item In \cref{alg:ch07-le} two correct processes may temporarily elect different leaders. \hfill\emph{(T/F)}
+  \item $\Omega$ guarantees that a leader is replaced only if it has crashed. \hfill\emph{(T/F)}
+  \item In a run in which all processes crash, any output of $\Omega$ satisfies ELD1 and ELD2. \hfill\emph{(T/F)}
+  \item In \cref{alg:ch07-cr} a process that crashes and recovers infinitely often can be the eventual leader of all correct processes. \hfill\emph{(T/F)}
+  \item In System~2 of \cref{fig:ch07-topo}, a perfect failure detector exists if $p_3$ is allowed to crash. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Eventual leader election: specification, implementation, system model}{ch07-xb1}
+\exmeta{3}{Exam 29/01/2025, Ex.\,1}
+Provide the specification of the eventual leader election primitive, describe its implementation discussing in detail the system model.
+\end{exercise}
+
+\begin{exercise}{Perfect failure detection with channels A and B}{ch07-ex1chan}
+\exmeta{3}{Exercise sheet 2, Ex.\,1}
+Channel A: if a correct $p_i$ sends $m$ to a correct $p_j$ at time $t$, then $m$ is delivered by $p_j$ by $t+\delta$. Channel B: delivered with probability $p_{\mathit{cons}}<1$. Four processes are connected as in \cref{fig:ch07-topo}; each process knows the type of every channel. (1) Is it possible to implement a perfect failure detector in System~2 when only processes having an outgoing channel of type B can crash? (2) Is it possible in System~2 if any process can crash? (3) Is it possible in System~3? For each point, write the pseudo-code if an algorithm exists, otherwise show the impossibility.
+\end{exercise}
+
+\begin{exercise}{Leader election on a line with a neighbour oracle}{ch07-ex2line}
+\exmeta{2}{Exercise sheet 2, Ex.\,2}
+$n$ processes $p_1,\dots,p_n$ (unique integer identifiers increasing from left to right) communicate over a line; initially each knows its left and right neighbour (stored in \textit{LEFT}, \textit{RIGHT}). Processes may crash but have a perfect oracle that notifies the new neighbour through \ev{o}{NewLeft}{p_x} and \ev{o}{NewRight}{p_x} (possibly \textsf{NULL} if the process becomes the first or last of the line). Each process can communicate only with its neighbours, over perfect links. Write the pseudo-code of leader election.
+\end{exercise}
+
+\begin{exercise}{Perfect failure detector on a line with an oracle}{ch07-ex3line}
+\exmeta{3}{Exercise sheet 3, Ex.\,2}
+$n$ processes $\Pi=\{p_1,\dots,p_n\}$ with unique identifiers exchange messages over \emph{FIFO perfect} links and are structured as a line ($p_i$ can talk only to $p_{i-1}$ and $p_{i+1}$ when they exist). Processes may crash; each has a perfect oracle with interface \ev{o}{NewRight}{p} and \ev{o}{NewLeft}{p} reporting a new neighbour when the previous one fails. Write the pseudo-code of a perfect failure detector.
+\end{exercise}
+
+\begin{exercise}{Trace the eventually perfect detector after a delay jump}{ch07-trace}
+\exmeta{2}{Trace}
+Run \cref{alg:ch07-epfd} at $p_1$ with $\Pi=\{p_1,p_2\}$, $\Delta=2$. A request sent by $p_1$ to $p_2$ at time $t$ has round-trip time $5$ if $t<7$ and $1$ if $t\ge7$ ($p_1$'s own replies are instantaneous; the first request is sent at the first timeout, time~2). Give, at every timeout up to time~12, the content of \textit{alive}, \textit{suspected}, \textit{delay} and the indications output. At which time does $p_1$ stop making mistakes, and why?
+\end{exercise}
+
+\begin{exercise}{Omega from the eventually perfect detector}{ch07-omega-proof}
+\exmeta{3}{Proof}
+(a) Prove that \cref{alg:ch07-omega} satisfies ELD1 and ELD2 when at least one process is correct. (b) Show a run, with three processes and no crash at all, in which \cref{alg:ch07-le} fed with a $\mdlgwhtdiamond\mathcal{P}$ instead of $\mathcal{P}$ violates LE2. (c) Show that if all processes crash, ELD1 and ELD2 are vacuous but the algorithm still outputs events.
+\end{exercise}
+
+\begin{exercise}{Execute leader election}{ch07-le-trace}
+\exmeta{2}{Trace}
+Four processes $p_1,\dots,p_4$ run \cref{alg:ch07-le}. $p_4$ crashes at time~1 and $p_3$ at time~2. $p_1$ detects $p_4$ at time~3 and $p_3$ at time~4; $p_2$ detects $p_3$ at time~5 and $p_4$ at time~6; $p_3$ never has the time to detect anything; $p_1$ itself crashes at time~8 and $p_2$ detects it at time~10. List the \textsf{Leader} indications of every process, and state whether LE1 and LE2 hold.
+\end{exercise}
+
+\begin{exercise}{Crash-recovery $\Omega$}{ch07-cr-trace}
+\exmeta{2}{Trace}
+Three processes run \cref{alg:ch07-cr}, all start at epoch 1 and are in the stable state with leader $p_1$. (a) $p_1$ crashes and recovers once. Give $\mathit{candidates}_2$ in the first window after the recovery and the leader selected. (b) Later $p_2$ crashes and recovers once. Which leader do $p_1$, $p_3$ select? (c) What happens if $p_1$ crashes and recovers infinitely often?
+\end{exercise}
+
+\begin{exercise}{Classify the detector}{ch07-classify}
+\exmeta{1}{Design}
+Three processes; $p_1$ crashes at time~5, $p_2$ and $p_3$ are correct. A detector outputs at each process the set of suspected processes. At $p_2$: $\emptyset$ until time~10, then $\{p_1\}$ for ever. At $p_3$: $\{p_2\}$ until time~10, then $\{p_1,p_2\}$ for ever. $p_1$ is irrelevant (it crashed). Which completeness and accuracy properties does this run satisfy, and which classes of \cref{tab:ch07-classes} does it exclude?
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Strong completeness: eventually every crashed process is permanently suspected by every correct process (weak: by some correct process). Strong accuracy: correct processes are never suspected; weak: some correct process is never suspected; eventual strong: after some time no correct process is suspected by any correct process.
+  \item Event \ev{\mathcal{P}}{Crash}{p}; PFD1 strong completeness (liveness), PFD2 strong accuracy (safety: if $p$ is detected by any process, then $p$ has crashed).
+  \item $\Delta\ge2\delta+\sigma$ (round trip plus processing). Too short: correct processes are declared crashed, PFD2 violated. Too long: correct but slow detection.
+  \item A lost heartbeat is indistinguishable from a crash: a correct process would be declared crashed, violating PFD2 (or crashes are never reliably detected).
+  \item EPFD1: eventually every crashed process is permanently suspected by every correct process. EPFD2: eventually no correct process is suspected by any correct process. The timeout grows by $\Delta$ when a suspected process proves alive, so that it eventually exceeds the unknown bound.
+  \item LE1: no correct process, or some correct process is eventually elected; LE2: if a process is leader, all previously elected leaders have crashed. Implementation: \cref{alg:ch07-le}.
+  \item Eventually all correct processes trust the same correct process; it does not guarantee that the leader is stable, unique at any time or replaced only after a crash. Consensus protocols need only that progress becomes possible once, eventually, a unique correct leader exists.
+  \item The rule trusts $\mathrm{maxrank}(\Pi\setminus\mathit{suspected})$, a correct process that is eventually non-suspected; without a correct process the output cannot be correct.
+  \item The number of times the process started, stored in stable storage and incremented at each recovery; the leader is the candidate with the lowest epoch, ties broken by lowest identifier.
+  \item See \cref{tab:ch07-le-vs-omega}.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} Without timing assumptions a slow process is indistinguishable from a crashed one; $\mathcal{P}$ needs synchrony.
+  \item \textbf{False.} EPFD2 requires that eventually no correct process is suspected; each correct process is suspected only finitely many times.
+  \item \textbf{True.} A restoration needs only a late reply: if $q$ answered a request and crashed immediately, the reply can reach $p$ after $p$ suspected $q$, so $p$ restores a process that has crashed. EPFD1 only demands that, eventually, the suspicion of a crashed process is permanent.
+  \item \textbf{True.} Detection latency: see \cref{fig:ch07-le-runs}(a).
+  \item \textbf{False.} That is LE2, which $\Omega$ does not have; $\Omega$ may change its trusted process without any crash (\cref{fig:ch07-omega-runs}a).
+  \item \textbf{True.} ELD1 and ELD2 speak only of correct processes; with no correct process they hold vacuously (the assumption of at least one correct process is needed for the \emph{implementation} to be useful, not for the vacuous truth of the properties).
+  \item \textbf{False.} The epoch of such a process grows without bound; eventually any process with a bounded epoch has a lower one and wins.
+  \item \textbf{False.} It exists only if $p_3$ cannot crash (hypothesis of question~1); if $p_3$ can crash, the impossibility argument applies.
+\end{enumerate}
+
+\begin{solution}{exe:ch07-xb1}
+\textbf{Specification.} Module $\Omega$ (\cref{mod:omega}): indication \ev{\text{Ω}}{Trust}{p}; ELD1 (eventual accuracy): there is a time after which every correct process trusts some correct process; ELD2 (eventual agreement): there is a time after which no two correct processes trust different correct processes. Both are liveness; no safety. It does not forbid frequent changes of leader, the simultaneous existence of several leaders, or electing a correct process that is replaced later.
+
+\textbf{Implementation.} In the crash-stop model, \cref{alg:ch07-omega}: each process keeps \textit{suspected}, updated by \textsf{Suspect}/\textsf{Restore} of $\mdlgwhtdiamond\mathcal{P}$; whenever $\mathrm{maxrank}(\Pi\setminus\mathit{suspected})$ differs from the current leader it triggers \ev{\text{Ω}}{Trust}{\cdot}. The underlying $\mdlgwhtdiamond\mathcal{P}$ is \cref{alg:ch07-epfd}: periodic heartbeat requests and replies over perfect links, suspect a process that does not reply in the window, restore it when a reply arrives, and increase the timeout by $\Delta$ at every restoration.
+
+\textbf{System model.} (i) Processes: crash-stop, unique totally ordered identifiers, at least one correct process. (ii) Timing: partial synchrony: there is an unknown time after which processing time and message delay are bounded by unknown bounds; before it nothing is guaranteed. It is the minimum model for $\mdlgwhtdiamond\mathcal{P}$ (and $\Omega$): in a fully asynchronous system a detector cannot tell a slow from a crashed process; moreover an $\Omega$ would make consensus solvable with a majority of correct processes, contradicting FLP (\cref{ch:consensus}). With stronger assumptions (synchrony) one gets the better LE (\cref{alg:ch07-le}). (iii) Links: perfect (reliable, no duplication), obtained by retransmission over fair-loss links; if the network is only fair-loss, the heartbeat replies are not lost for ever (they are sent infinitely often) so the same code works with a stubborn-link layer. (iv) Crash-recovery: the monarchical rule is replaced by \cref{alg:ch07-cr} with fair-loss links, stable storage and epochs, because unstable processes must not be elected; correct means ``eventually always up''.
+
+\textbf{Correctness.} Let $c$ be the highest-ranked correct process. By EPFD1 all crashed processes are eventually permanently suspected; by EPFD2 no correct process is suspected after some time. Hence from a time on the set $\Pi\setminus\mathit{suspected}$ has the same maximum $c$ at every correct process, and every correct process trusts $c$ for ever. This gives ELD1 and ELD2.
+\end{solution}
+
+\begin{solution}{exe:ch07-ex1chan}
+Naming of processes and the structure of System~2: see \cref{sec:ch07-design}. The solution there is summarised here with the pseudo-code of the case (1).
+
+\textbf{(1) Yes.} $p_3$ has only A channels and cannot crash; every other process has an A channel to and from $p_3$. Algorithm (every process $q\neq p_3$ executes the code of ``other'', $p_3$ the code of ``monitor''):
+
+\begin{algorithm}[H]
+\caption{Perfect failure detector in System~2 with $p_3$ never crashing (solution to \cref{exe:ch07-ex1chan}.1)}\label{alg:ch07-sys2}
+\textbf{Monitor ($p_3$):}\;
+\Upon{\evn{\mathcal{P}}{Init}}{$\mathit{alive}\leftarrow\Pset$; $\mathit{detected}\leftarrow\emptyset$; \textbf{starttimer}$(\Delta)$\;}
+\Upon{$\langle\,\mathrm{Timeout}\,\rangle$}{
+  \ForEach{$q \in \Pset\setminus\{p_3\}$}{
+    \If{$q\notin\mathit{alive}\wedge q\notin\mathit{detected}$}{
+      $\mathit{detected}\leftarrow\mathit{detected}\cup\{q\}$\;
+      \Trigger \ev{\mathcal{P}}{Crash}{q}\;
+      \ForEach{$r\in\Pset\setminus\{p_3\}$}{\Trigger \ev{pl}{Send}{r,[\textsc{Crashed},q]}\;}
+    }
+    \Trigger \ev{pl}{Send}{q,[\textsc{HeartbeatRequest}]}\;
+  }
+  $\mathit{alive}\leftarrow\emptyset$; \textbf{starttimer}$(\Delta)$\;
+}
+\Upon{\ev{pl}{Deliver}{q,[\textsc{HeartbeatReply}]}}{$\mathit{alive}\leftarrow\mathit{alive}\cup\{q\}$\;}
+\textbf{Others ($q \neq p_3$):}\;
+\Upon{\ev{pl}{Deliver}{p_3,[\textsc{HeartbeatRequest}]}}{\Trigger \ev{pl}{Send}{p_3,[\textsc{HeartbeatReply}]}\;}
+\Upon{\ev{pl}{Deliver}{p_3,[\textsc{Crashed},r]}}{\Trigger \ev{\mathcal{P}}{Crash}{r}\;}
+\end{algorithm}
+Here $\Delta\ge2\delta+\sigma$ and $pl$ is used only on the A channels. Correctness: PFD2 as in \cref{alg:ch07-pfd} ($p_3$ is correct and the channels $p_3\leftrightarrow q$ are timely, so a correct $q$ always replies in time); PFD1: a crashed $q$ stops replying, $p_3$ detects it at the next timeout and every correct process receives \textsc{Crashed}$(q)$ within $\delta$. (A process that detects the crash of another process before $p_3$ cannot be trusted: B channels give no guarantees, so it does not try.)
+
+\textbf{(2) No} and \textbf{(3) No}: the indistinguishability argument of \cref{sec:ch07-design}: let $p_3$ crash at time~$0$. In run $R_2$, $p_2$ also crashes at $0$; by PFD1 $p_1$ detects $p_2$ by some $T_0$. In $R_1$ ($p_2$ correct) all the messages of $p_2$ are lost up to $T_0$ (positive probability, a legal run of channel B); $p_1$ cannot distinguish $R_1$ from $R_2$ up to $T_0$ and detects the correct $p_2$, violating PFD2. In System~3 the argument is the same for every pair, since every channel is of type B.
+\end{solution}
+
+\begin{solution}{exe:ch07-ex2line}
+The processes must elect the surviving process with the lowest identifier, i.e.\ the leftmost alive process. Idea: the leftmost process announces its id to the right; every process adopts the id and forwards it; if the leftmost crashes, its right neighbour becomes the new leftmost (the oracle tells it $\textit{LEFT}=\textsf{NULL}$) and starts a new announcement. Identifiers increase from left to right, so a new leftmost has a \emph{larger} identifier than the previous one, and ``adopt larger identifiers'' is monotone (stale announcements are ignored). (The given solution is the same, with ``leader'' compared by $l > \mathit{leader}$ and $\bot$ treated as $-\infty$.)
+
+\begin{algorithm}[H]
+\caption{Leader election on a line (solution to \cref{exe:ch07-ex2line})}\label{alg:ch07-line-le}
+\Upon{\evn{le}{Init}}{
+  $\mathit{left}\leftarrow\textit{LEFT}$; $\mathit{right}\leftarrow\textit{RIGHT}$; $\mathit{leader}\leftarrow\bot$\;
+  \If{$\mathit{left}=\textsf{NULL}$}{
+    $\mathit{leader}\leftarrow\mathrm{id}(\self)$; \Trigger \ev{le}{Leader}{\mathit{leader}}\;
+    \If{$\mathit{right}\neq\textsf{NULL}$}{\Trigger \ev{pl}{Send}{\mathit{right},[\textsc{NewLeader},\mathit{leader}]}\;}
+  }
+}
+\Upon{\ev{pl}{Deliver}{q,[\textsc{NewLeader},l]}}{
+  \If{$l>\mathit{leader}$}{ $\mathit{leader}\leftarrow l$; \Trigger \ev{le}{Leader}{\mathit{leader}}\; }
+  \If{$\mathit{right}\neq\textsf{NULL}$}{\Trigger \ev{pl}{Send}{\mathit{right},[\textsc{NewLeader},\mathit{leader}]}\;}
+}
+\Upon{\ev{o}{NewLeft}{q}}{
+  $\mathit{left}\leftarrow q$\;
+  \If{$q=\textsf{NULL}$}{
+    $\mathit{leader}\leftarrow\mathrm{id}(\self)$; \Trigger \ev{le}{Leader}{\mathit{leader}}\;
+    \If{$\mathit{right}\neq\textsf{NULL}$}{\Trigger \ev{pl}{Send}{\mathit{right},[\textsc{NewLeader},\mathit{leader}]}\;}
+  }
+}
+\Upon{\ev{o}{NewRight}{q}}{
+  $\mathit{right}\leftarrow q$\;
+  \If{$q\neq\textsf{NULL}$}{\Trigger \ev{pl}{Send}{q,[\textsc{NewLeader},\mathit{leader}]}\;}
+}
+\end{algorithm}
+
+\emph{Correctness.} \emph{LE1.} Let $c$ be the leftmost correct process. Every process to its left eventually crashes, the oracle eventually tells $c$ that its left neighbour is \textsf{NULL} (after the last crash on the left), and $c$ announces its id. The announcement travels over perfect links through the correct processes to the right; each of them adopts it (it is larger than anything adopted before: all identifiers to the left of $c$ are smaller). When a process becomes the new right neighbour of another, \textsf{NewRight} makes the latter resend its current leader, so crashes in the middle do not stop the propagation. Hence every correct process eventually elects $c$. \emph{LE2.} A process changes its leader only when it learns a larger identifier, i.e.\ when the leftmost process has crashed (the larger identifier is announced only by a process that has become leftmost, i.e.\ after all processes on its left, including the previous leader, crashed: the oracle is perfect). \emph{Complexity}: $O(n)$ messages per crash event on the line (one announcement along the right-hand part). \emph{Assumption}: identifiers increase from left to right. For arbitrary identifiers, use instead the \emph{position} (or a counter that increments at each new leftmost) in place of $l>\mathit{leader}$.
+\end{solution}
+
+\begin{solution}{exe:ch07-ex3line}
+Assume $\Pi=\{p_1,\dots,p_n\}$ with ids $1,\dots,n$ ordered along the line (known to everybody). \emph{Information given by the oracle}: when $\mathit{RIGHT}$ changes from $r$ to $q$ ($q\neq\textsf{NULL}$), all processes with ids strictly between $\mathrm{id}(\self)$ and $\mathrm{id}(q)$ have crashed (those in $(\mathrm{id}(\self),\mathrm{id}(q))$, including the old neighbour $r$); if the new right neighbour is \textsf{NULL}, every id greater than $\mathrm{id}(\self)$ has crashed. Symmetrically for the left. Each process therefore computes the set of newly crashed processes, outputs \textsf{Crash} for them and \emph{floods} the news along the line with a \textsc{Crashed} message, so that processes on the other side of the failed region also learn of it.
+
+\begin{algorithm}[H]
+\caption{Perfect failure detector on a line with an oracle (solution to \cref{exe:ch07-ex3line})}\label{alg:ch07-line-pfd}
+\Upon{\evn{\mathcal{P}}{Init}}{
+  $\mathit{left}\leftarrow\textit{LEFT}$; $\mathit{right}\leftarrow\textit{RIGHT}$; $\mathit{crashed}\leftarrow\emptyset$\;
+}
+\Upon{\ev{o}{NewRight}{q}}{
+  $C\leftarrow\{\,p_j \mid \mathrm{id}(\self)<j<\mathrm{id}(q)\,\}$ \textbf{if} $q\neq\textsf{NULL}$, \textbf{else} $C\leftarrow\{\,p_j\mid j>\mathrm{id}(\self)\,\}$\;
+  $\mathit{right}\leftarrow q$; \Trigger announce$(C)$\;
+}
+\Upon{\ev{o}{NewLeft}{q}}{
+  $C\leftarrow\{\,p_j \mid \mathrm{id}(q)<j<\mathrm{id}(\self)\,\}$ \textbf{if} $q\neq\textsf{NULL}$, \textbf{else} $C\leftarrow\{\,p_j\mid j<\mathrm{id}(\self)\,\}$\;
+  $\mathit{left}\leftarrow q$; \Trigger announce$(C)$\;
+}
+\Upon{\ev{pl}{Deliver}{s,[\textsc{Crashed},C]}}{ announce$(C)$ \tcp*{forward to the other side below}
+}
+\textbf{procedure} announce$(C)$ \textbf{is}\;
+\Indp
+  $N\leftarrow C\setminus\mathit{crashed}$\;
+  \If{$N\neq\emptyset$}{
+    $\mathit{crashed}\leftarrow\mathit{crashed}\cup N$\;
+    \ForEach{$p\in N$}{\Trigger \ev{\mathcal{P}}{Crash}{p}\;}
+    \ForEach{$d \in\{\mathit{left},\mathit{right}\}$ with $d\neq\textsf{NULL}$}{\Trigger \ev{pl}{Send}{d,[\textsc{Crashed},N]}\;}
+  }
+\Indm
+\end{algorithm}
+
+\emph{PFD2.} The oracle reports a new neighbour only when the previous one crashed, so every $p_j$ between $\self$ and the new neighbour has crashed (a process still alive between them would be a neighbour); the messages carry only such sets; no process outputs \textsf{Crash} for a correct process. \emph{PFD1.} Let $x$ crash. The nearest correct process on each side of the maximal block of crashed processes containing $x$ receives an oracle event revealing $x$ in the computed set; it announces it to its neighbours, and the news is forwarded (only when new, so flooding terminates) through the line of correct processes over FIFO perfect links; the oracle keeps the correct processes connected, so every correct process eventually outputs \textsf{Crash}$(x)$. Detections are permanent since \textit{crashed} only grows. \emph{Cost}: each crash is announced by $O(n)$ messages. (FIFO is not needed for the safety of this sketch: all information is monotone.)
+\end{solution}
+
+\begin{solution}{exe:ch07-trace}
+Windows of length $\mathit{delay}$; replies of $p_1$ itself are immediate (so $p_1\in\mathit{alive}$ after every request).
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l X l l l@{}}
+\toprule
+\textbf{time} & \textbf{actions} & \textit{alive} (before reset) & \textit{suspected}/\textit{delay} after & \textbf{output}\\\midrule
+$2$ & $\mathit{alive}=\Pi$ (init): nothing to suspect. Request sent (reply of $p_2$ at $7$). & $\{p_1,p_2\}$ & $\emptyset$/$2$ & --\\
+$4$ & $p_2\notin\mathit{alive}$: suspect. Request (reply at $9$). & $\{p_1\}$ & $\{p_2\}$/$2$ & Suspect$(p_2)$\\
+$6$ & $p_2\notin\mathit{alive}$ but already suspected; $\mathit{alive}\cap\mathit{suspected}=\emptyset$. Request (reply at $11$, $6<7$). & $\{p_1\}$ & $\{p_2\}$/$2$ & --\\
+$7$ & reply to the request of time $2$ arrives. & & & --\\
+$8$ & $\mathit{alive}=\{p_1,p_2\}$ meets $\mathit{suspected}$: $\mathit{delay}\leftarrow4$; restore. Request ($8\ge7$: reply at $9$). Next timeout at $12$. & $\{p_1,p_2\}$ & $\emptyset$/$4$ & Restore$(p_2)$\\
+$9$ & replies to the requests of times $4$ and $8$ arrive. & & & --\\
+$11$ & reply to the request of time $6$ arrives. & & & --\\
+$12$ & $\mathit{alive}=\{p_1,p_2\}$, nothing suspected; request. & $\{p_1,p_2\}$ & $\emptyset$/$4$ & --\\\bottomrule
+\end{tabularx}
+\end{center}
+$p_1$ makes its last mistake at time~4 (suspicion) and corrects it at time~8; from then on the delay $4$ exceeds the post-stabilisation round trip of $1$ and every window contains $p_2$'s reply. (The late replies of times $4$ and $6$, arriving at $9$ and $11$, fall into the windows $(8,12]$ and merely re-confirm $p_2$ alive.)
+\end{solution}
+
+\begin{solution}{exe:ch07-omega-proof}
+(a) Proof of ELD1--ELD2: see the correctness proof of \cref{alg:ch07-omega}. In detail, let $c$ be the highest-ranked correct process. Let $t_1$ be a time after which every crashed process is permanently in $\mathit{suspected}$ at every correct process (EPFD1, finitely many processes), and $t_2$ a time after which no correct process is in $\mathit{suspected}$ at any correct process (EPFD2). After $\max(t_1,t_2)$, at each correct process $\Pi\setminus\mathit{suspected}$ equals the set of correct processes, whose maximum is $c$. The guard fires if needed, once, and afterwards never. So every correct process trusts the correct $c$ (ELD1) and all trust the same process (ELD2).
+
+(b) Three processes, no crash. $p_1$'s $\mdlgwhtdiamond\mathcal{P}$ suspects $p_3$ at time~3 (before stabilisation); \cref{alg:ch07-le} (with the \textsf{Restore} handled as in \cref{alg:ch07-omega}) elects $p_2$ at $p_1$ while $p_3$, the previously elected leader, \emph{has not crashed}: LE2 is violated. (With only \textsf{Crash} events, $\mathcal{P}$'s algorithm could not even undo the mistake.)
+
+(c) If every process crashes, ELD1/ELD2 hold vacuously (they only quantify over correct processes), and LE1 as well. The algorithm may still output events at processes that are alive for a while, and these events can be arbitrary (e.g.\ the highest-ranked non-suspected, possibly crashed, process), which is harmless since there is no correct process to be misled; the assumption ``at least one correct process'' is needed only to give $\Omega$ a meaningful guarantee.
+\end{solution}
+
+\begin{solution}{exe:ch07-le-trace}
+Each process starts with \textsf{Leader}$(p_4)$ (at $\mathit{leader}=\bot$ the guard fires). $p_1$: time~3 suspected $\{p_4\}$, leader $p_3$ (output \textsf{Leader}$(p_3)$); time~4 suspected $\{p_3,p_4\}$, leader $p_2$ (\textsf{Leader}$(p_2)$). $p_2$: time~5 suspected $\{p_3\}$: $\mathrm{maxrank}(\{p_1,p_2,p_4\})=p_4$, no change; time~6 suspected $\{p_3,p_4\}$: leader $p_2$ (\textsf{Leader}$(p_2)$). Time~10 at $p_2$: suspected $\{p_1,p_3,p_4\}$, $\mathrm{maxrank}=p_2$, no change. $p_1$ and $p_3$ crashed: their last output is the one before crashing. Sequences: $p_1$: $p_4,p_3,p_2$; $p_2$: $p_4,p_2$; $p_3$: $p_4$ (crashed). \emph{LE1}: the correct process $p_2$ is elected and never changes. \emph{LE2 per process}: $p_1$ elects $p_3$ after $p_4$ crashed, $p_2$ after $p_3$ and $p_4$ crashed; $p_2$ elects itself after $p_3,p_4$ crashed: holds. (Interesting global reading: $p_1$ elects $p_3$ at time~3 and $p_2$ elects $p_2$ at 6, after the crash of $p_3$ at 2; in this run the global reading also holds.)
+\end{solution}
+
+\begin{solution}{exe:ch07-cr-trace}
+(a) After the recovery $p_1$ has epoch~2 and sends $[\textsc{Heartbeat},2]$; $p_2,p_3$ have epoch~1: $\mathit{candidates}_2=\{\langle1,2\rangle,\langle1,3\rangle,\langle2,1\rangle\}$ (assuming no loss); lowest epoch $=1$, lowest id among $\langle1,2\rangle,\langle1,3\rangle$ is $p_2$: the leader becomes $p_2$ (and the timeout is increased because the leader changed). (b) $p_2$ now has epoch~2: candidates at $p_1$ and $p_3$: $\{\langle2,1\rangle,\langle2,2\rangle,\langle1,3\rangle\}$: lowest epoch~1 belongs only to $p_3$: leader $p_3$. (c) The epoch of $p_1$ grows without bound; each time it is up its pair $\langle e,1\rangle$ has a larger $e$ than the epochs of the stable processes, so it is never selected (and while it is down it sends nothing); the stable processes agree on the lowest-epoch process among themselves: $p_2$ or $p_3$ as in (a),(b).
+\end{solution}
+
+\begin{solution}{exe:ch07-classify}
+\emph{Completeness.} After time~10 both correct processes permanently suspect the crashed $p_1$: strong completeness (hence also weak). \emph{Accuracy.} The correct $p_2$ is suspected by the correct $p_3$ for ever, and (before time~10 at $p_3$) from the start: neither strong accuracy nor eventual strong accuracy holds. The correct $p_3$ is suspected by nobody, ever: \emph{weak accuracy} holds (and therefore eventual weak accuracy). Consequently the run is compatible with $\mathcal{S}$ and $\mdlgwhtdiamond\mathcal{S}$ (and with $\mathcal{W}$, $\mdlgwhtdiamond\mathcal{W}$, which are weaker), but it is \emph{not} a run of $\mathcal{P}$, $\mdlgwhtdiamond\mathcal{P}$, $\mathcal{Q}$ or $\mdlgwhtdiamond\mathcal{Q}$, whose strong or eventual strong accuracy it violates.
+\end{solution}

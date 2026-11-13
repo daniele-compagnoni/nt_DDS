@@ -1,6 +1,6 @@
 # Chapter 8 — Broadcast Abstractions: BEB, Reliable and Uniform Reliable Broadcast
 
-- **Status:** not-started   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch08_broadcast_abstractions.tex`
 - **Part 3:** Agreement among Crash-Prone Processes
 - **Prerequisites (read their text first):** ch03, ch07
@@ -46,11 +46,11 @@ Use this as the skeleton; you may split or reorder when the pedagogy needs it, b
 
 Default: redraw in TikZ (`style/tikz-ds.sty`). Extract only screenshots/photos/charts via `tools/figure.py`.
 
-- [ ] TikZ: BEB failure scenario
-- [ ] TikZ: RB vs URB counterexample (crash after deliver)
-- [ ] TikZ: lazy RB with FD and retransmission
-- [ ] TikZ: gossip rounds
-- [ ] extract/redraw: slide examples L09 11-14, 24-26
+- [x] TikZ: BEB failure scenario
+- [x] TikZ: RB vs URB counterexample (crash after deliver)
+- [x] TikZ: lazy RB with FD and retransmission
+- [x] TikZ: gossip rounds
+- [x] extract/redraw: slide examples L09 11-14, 24-26
 
 ## Beyond the slides (the notes must be more complete than the lectures)
 
@@ -79,40 +79,55 @@ Forward/backward links to: ch09, ch11, ch15
 
 ## Coverage checklist (auto-generated from the slide titles; tick when the concept is fully covered in the chapter)
 
-- [ ] `L09` p1 — Dependable Distributed Systems
-- [ ] `L09` p2 — Recap: what we know up to now
-- [ ] `L09` p3 — Communication in a group:
-- [ ] `L09` p4-5 — Best Effort Broadcast (BEB)
-- [ ] `L09` p6 — Correctness
-- [ ] `L09` p7 — Observations on Best Effort
-- [ ] `L09` p8 — (Regular) Reliable Broadcast (RB)
-- [ ] `L09` p9 — BEB vs RB
-- [ ] `L09` p10 — (Regular) Reliable Broadcast (RB)
-- [ ] `L09` p11-14 — Example
-- [ ] `L09` p15 — Example with removal of
-- [ ] `L09` p16 — Performance of Lazy RB Algorithm
-- [ ] `L09` p17 — (Regular) Reliable Broadcast (RB)
-- [ ] `L09` p18 — Performance of Eager RB
-- [ ] `L09` p19 — BEB vs RB
-- [ ] `L09` p20 — Uniform Reliable Broadcast (URB)
-- [ ] `L09` p21-22 — BEB vs RB vs URB
-- [ ] `L09` p23 — Uniform Reliable Broadcast (URB)
-- [ ] `L09` p24 — Example
-- [ ] `L09` p25 — Example ack1[m1]= {p3, p2} ack1[m1]= {p3, p2, p1}
-- [ ] `L09` p26 — Example
-- [ ] `L09` p27 — Uniform Reliable Broadcast (URB)
-- [ ] `L09` p28 — Uniform Reliable Broadcast
-- [ ] `L09` p29 — Probabilistic broadcast
-- [ ] `L09` p30 — Ack Implosion and ack tree
-- [ ] `L09` p31 — Probabilistic Broadcast
-- [ ] `L09` p32 — Gossip Dissemination
-- [ ] `L09` p33 — Eager Probabilistic Broadcast
-- [ ] `L09` p34 — References
-- [ ] `EX2` (Lecture 10 - Exercise sheet 2) — every exercise assigned to this chapter above (pages 3)
-- [ ] `EX3` (Lecture 17 - Exercise sheet 3) — every exercise assigned to this chapter above (pages 1-3)
-- [ ] `XA` (Past exam A (19/02/2025)) — every exercise assigned to this chapter above (pages 1-3)
-- [ ] `XB` (Past exam B) — every exercise assigned to this chapter above (pages 1-3)
+- [x] `L09` p1 — Dependable Distributed Systems
+- [x] `L09` p2 — Recap: what we know up to now
+- [x] `L09` p3 — Communication in a group:
+- [x] `L09` p4-5 — Best Effort Broadcast (BEB)
+- [x] `L09` p6 — Correctness
+- [x] `L09` p7 — Observations on Best Effort
+- [x] `L09` p8 — (Regular) Reliable Broadcast (RB)
+- [x] `L09` p9 — BEB vs RB
+- [x] `L09` p10 — (Regular) Reliable Broadcast (RB)
+- [x] `L09` p11-14 — Example
+- [x] `L09` p15 — Example with removal of
+- [x] `L09` p16 — Performance of Lazy RB Algorithm
+- [x] `L09` p17 — (Regular) Reliable Broadcast (RB)
+- [x] `L09` p18 — Performance of Eager RB
+- [x] `L09` p19 — BEB vs RB
+- [x] `L09` p20 — Uniform Reliable Broadcast (URB)
+- [x] `L09` p21-22 — BEB vs RB vs URB
+- [x] `L09` p23 — Uniform Reliable Broadcast (URB)
+- [x] `L09` p24 — Example
+- [x] `L09` p25 — Example ack1[m1]= {p3, p2} ack1[m1]= {p3, p2, p1}
+- [x] `L09` p26 — Example
+- [x] `L09` p27 — Uniform Reliable Broadcast (URB)
+- [x] `L09` p28 — Uniform Reliable Broadcast
+- [x] `L09` p29 — Probabilistic broadcast
+- [x] `L09` p30 — Ack Implosion and ack tree
+- [x] `L09` p31 — Probabilistic Broadcast
+- [x] `L09` p32 — Gossip Dissemination
+- [x] `L09` p33 — Eager Probabilistic Broadcast
+- [x] `L09` p34 — References
+- [x] `EX2` (Lecture 10 - Exercise sheet 2) — every exercise assigned to this chapter above (pages 3)
+- [x] `EX3` (Lecture 17 - Exercise sheet 3) — every exercise assigned to this chapter above (pages 1-3)
+- [x] `XA` (Past exam A (19/02/2025)) — every exercise assigned to this chapter above (pages 1-3)
+- [x] `XB` (Past exam B) — every exercise assigned to this chapter above (pages 1-3)
 
 ## Writer's log (decisions, slide ambiguities/errors found, things to ask the professor)
 
-- (empty)
+- Outline: 1 group communication + notation; 2 BEB (Alg 3.1); 3 RB (lazy Alg 3.2 with P, eager Alg 3.3, trace, cost table, garbage-collection remark); 4 URB (all-ack Alg 3.4 with proof, majority-ack Alg 3.5, theorem f<n/2 needed via partition argument); 5 comparison table + decision flowchart + method box; 6 probabilistic broadcast (ack implosion, gossip Alg 3.9); 7 checking histories: R1-R4 (slides 21-22), EX2 Ex3 partial run, XA/XB Ex2 items 1-5 fully solved, XA Ex4 flooding.
+- Slide/exam observations: (i) lazy-RB slides call it 'synchronous' because of P; proof only needs strong completeness (extra, stated). (ii) Slide eager cost 'n BEB per RB': exactly n+1 BEB broadcasts if the sender's initial broadcast is counted; text says about n. (iii) XA Ex2 item 2: strongest spec is RB (not BEB): m5 is delivered only by faulty p3, which breaks URB4 but not RB4; XB Ex2 item 4 is False for the same reason (m5). (iv) XA Ex4 figure labels two vertices G; renamed G and G'. Byzantine items (2,5) solved by silent-Byzantine counterexamples; ch15 should reuse. (v) Ex3 of EX3 (ring URB): solved modularly via ring-BEB + P derived from oracle; token-based optimisation only mentioned. (vi) EX3 Ex4 (transient failures): own analysis, not given in source: flagged as reasoning. Reading of figures R1-R4 (colours) reconstructed from slides 21-22; broadcast events assumed earlier.
+- Extras: theorem + proof that URB needs f<n/2 (partition), RB-implies-BEB observation, gossip e^{-k} estimate (marked Beyond the course), decision flowchart.
+- Omitted: reference slide. Items 6-10 of XA/XB Ex2 (total order) are left to ch11.
+- Label note: modules labelled mod:beb, mod:rb, mod:urb, mod:pb.
+
+### Review 2026-11-13
+Independent re-read of L09 (pp. 4-33 images), EX2 Ex3, EX3 Ex3-4, XA/XB page 1-2 at 300 dpi. Modules BEB, RB, URB, PB and Algs 3.1-3.5, 3.9 match; R1-R4 colours/labels match slides 21-22. Lint 0/0; private build clean.
+Independently re-derived verdicts (all agree with the chapter):
+- XA Ex2: 1 T; 2 F (strongest = RB: m5 delivered only by faulty p3 breaks URB4 but not RB4: writer's claim confirmed); 3 T; 4 F; 5 F. XB Ex2: 1 T; 2 F (strongest = BEB: m1 delivered only by p2); 3 F (m1 untouched); 4 F (m5 still faulty-only, run is RB not URB: confirmed); 5 F. Both history figures re-checked against the 300-dpi exam pages: identical.
+- EX2 Ex3: partial-run matrix and the three completions are correct (m6 by p3 is the right device for RB-not-URB).
+- XA Ex4: edges of the redrawn topology match the exam; verdicts F,F,T,T,F confirmed (with f=2 nothing beyond A's neighbours ever delivers, even without crashes: sentence added).
+- EX3 Ex3 (ring URB): modular solution (ring-BEB + P from oracle + all-ack) is correct; message cost is high but flagged. EX3 Ex4 (transient failures): the analysis is the writer's own, coherent and consistent with the question's choice of ND/validity/agreement in part 3 (No Creation cannot be restored): keep the 'own reasoning' flag. Residual weakness: part 2 'fresh ids cannot be in garbage' assumes ids not guessable by corrupted state.
+- Gossip numbers (e^-3=4.98%, e^-5=0.67%, e^-7=0.09%; e^-4=1.83% -> 3.7 processes of 200) recomputed.
+Fixes made: (WARN) majority-theorem proof ended with 'contradicts no creation (they cannot know m)': reworded to the indistinguishable run where m was never broadcast. (WARN) the slide's key all-ack scenario (p1 delivers then crashes, p2/p3 still deliver) was missing from the figures: paragraph added before the proof. (NIT) 'ten histories' count corrected.
+Remaining remarks (not changed): lazy/eager cost table says 'about n' vs slide 'n BEB'; chapter is right (n+1 incl. initial). Exercise `ch08-design` solution (lazy RB with diamond-P) is correct but wordy. Omega glyph problem is in ch07 only (see its log).

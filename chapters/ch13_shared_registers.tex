@@ -1,8 +1,990 @@
 % ============================================================
 % ch13_shared_registers.tex  --  Chapter 13: Shared Registers: Safe, Regular and Atomic
-% Brief : plan/chapters/13-shared_registers.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:shared_registers  sec:ch13-*  def:/prop:/thm:/ex:/exe:  fig:ch13-*
+% Brief : plan/chapters/13-shared_registers.md
 % ============================================================
 \chapter{Shared Registers: Safe, Regular and Atomic}\label{ch:shared_registers}
 
-\stubchapter{plan/chapters/13-shared_registers.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Define the register abstraction, its operations, and the precedence and concurrency relations between operations (including failed operations).
+  \item State the specifications of the $(1,N)$ regular and $(1,N)$ atomic registers, and explain how they relate to each other and to the safe register of \cref{ch:byzantine_registers}.
+  \item Implement a regular register (read-one-write-all with a perfect failure detector; majority voting without failure detector) and prove the implementations correct, including why a majority is necessary.
+  \item Build an atomic register from regular ones (timestamps, write-back) and implement it directly (read-impose write-all; read-impose write-majority).
+  \item Decide, for any execution history, which values each read may return under regular and under atomic semantics, and answer true/false items on such histories.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:broadcast_abstractions} (best-effort broadcast, perfect links), \Cref{ch:failure_detectors_and_leader_election} (perfect failure detector~$\mathcal{P}$, eventually perfect~$\mdlgwhtdiamond\mathcal{P}$); \Cref{ch:replication} is the natural companion (linearizability).}
+\chaptersources{Lecture on registers (register specifications and algorithms), the register items of past exams A and B (Ex.\,3) and of exercise sheet~4 (Ex.\,3--5).}
+
+Processes of a multiprocessor communicate through registers in a shared memory.
+A message-passing system has no such memory, yet most distributed designs would be much simpler if it had one: a variable that several processes can read and write, whose behaviour is easy to reason about.
+The \emph{register abstraction} offers exactly this illusion, hiding the network and the replication of the data behind two operations, \textit{read} and \textit{write}.
+The difficulty is the word ``easy'': when operations overlap in time, or when a writer crashes in the middle of a write, the value a read should return is no longer obvious.
+Different answers define different registers, ordered by strength: \emph{safe}, \emph{regular}, \emph{atomic}.
+
+This chapter specifies the regular and atomic registers (\cref{sec:ch13-spec}), implements the regular one in two system models (\cref{sec:ch13-regular}), shows how to climb from regular to atomic (\cref{sec:ch13-from-regular}) and gives two direct atomic implementations (\cref{sec:ch13-atomic}).
+\Cref{sec:ch13-exam} is the practical heart for the exam: a systematic method to read register histories.
+Registers are also the first example of \emph{consistency models}, a thread resumed in \cref{ch:cap_and_consistency}; the Byzantine versions come in \cref{ch:byzantine_registers}.
+
+%------------------------------------------------------------
+\section{The register abstraction}\label{sec:ch13-abstraction}
+
+\emph{What is a register, and how do we talk about operations that last in time?}
+
+\begin{definition}{Register}{register}
+A \term{register} is a shared variable accessed by processes through two operations.
+$\mathit{read}()\to v$ returns the ``current'' value $v$ of the register and does not modify it.
+$\mathit{write}(v)$ writes the value $v$ in the register and returns \textsf{true} (a confirmation) at its end.
+\end{definition}
+
+Each operation starts with an \term{invocation} and terminates with a \term{response} (return): the confirmation for a write, the value for a read.
+Both events occur at single, indivisible points of time; the \emph{execution} of the operation is the interval between them.
+
+\paragraph{Assumptions of the chapter.}
+(i) The register stores positive integers and its initial value is $0$. (ii) Every value written is unique (so a value identifies the write that produced it). (iii) Processes are \emph{sequential}: a process never invokes a new operation before the previous one returned.
+
+\paragraph{Notation $(X,Y)$.}
+A $(X,Y)$ register is one where $X$ processes can write and $Y$ processes can read. $(1,1)$: one known writer and one known reader. $(1,N)$: one known writer and $N$ readers (all processes). The writer is fixed in advance.
+
+\begin{definition}{Complete, failed, preceding and concurrent operations}{ops}
+An operation is \emph{complete} if both its invocation and its response occurred. A \term{failed operation} is one invoked by a process that crashes before the response.
+Operation $o$ \term{precedes} $o'$ ($o \prec o'$) if the response of $o$ occurs before the invocation of $o'$. In particular, a failed operation precedes nothing.
+If neither $o\prec o'$ nor $o'\prec o$, the operations are \term{concurrent}.
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.5,yu=0.95cm]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsop[ds write]{1}{0.5}{2.5}{$o_1$}
+  \dsop[ds read]{2}{3.5}{5.5}{$o_2$}
+  \dsop[ds write]{3}{1.2}{4.2}{$o_3$}
+  \dsop[ds read]{4}{3.5}{6.2}{$o_4$}
+  \dsop[ds write]{1}{6.5}{8.2}{$o_5$}
+  \dscrash{1}{8.4}
+\end{dsdiagram}
+\caption{Precedence and concurrency: $o_1\prec o_2$; $o_3$ is concurrent with $o_2$ and with $o_4$; $o_5$ is a failed operation (its process crashes before the response) and is therefore concurrent with every later operation.}\label{fig:ch13-precedence}
+\end{figure}
+
+\begin{pitfall}[A failed operation is concurrent with everything after it]
+Because the response never occurs, a failed write never precedes any later operation. Whatever happens after the crash, the failed write stays concurrent with it: the write may have taken effect (even long after the crash), or never.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Register semantics}\label{sec:ch13-semantics}
+
+\emph{Which value should a read return?} The answer depends on two ingredients: concurrency and failures.
+
+\begin{itemize}
+  \item \textbf{Serial access, no failures.} Operations never overlap. The \emph{sequential specification} is: every operation eventually terminates (liveness) and every read returns the last value written (safety). There is nothing to discuss.
+  \item \textbf{Concurrency, no failures.} A read overlaps a write. Does it return the old or the new value? Both are defensible; a specification must say which are allowed.
+  \item \textbf{Failures, serial access.} A write is invoked by a process that crashes before returning. It may have updated some replicas and not others, so later reads may return either the previous value or the value of the failed write.
+  \item \textbf{Concurrency and failures.} Combining the two: a read may return the value written by the last write that \emph{completed before} the read, or a value of a write that is concurrent with it, including a failed one.
+\end{itemize}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=8.5,yu=0.9cm]{$p_1$,$p_2$}
+  \dsop[ds write]{1}{0.5}{2.5}{write(5)}
+  \dsop[ds read]{2}{3}{4.5}{read$\to 5$}
+  \dsop[ds write]{2}{5.2}{7.2}{write(8)}
+  \dsop[ds read]{1}{7.8}{9.3}{read$\to 8$}
+\end{dsdiagram}
+\par\medskip
+\begin{dsdiagram}[len=8.5,yu=0.9cm]{$p_1$,$p_2$}
+  \dsop[ds write]{1}{0.5}{3}{write(5)}
+  \dsop[ds read]{2}{1.5}{4}{read$\to$ ?}
+  \dsop[ds write]{2}{4.8}{7.4}{write(8)}
+  \dsop[ds read]{1}{5.2}{8}{read$\to$ ?}
+\end{dsdiagram}
+\par\medskip
+\begin{dsdiagram}[len=8.5,yu=0.9cm]{$p_1$,$p_2$}
+  \dsop[ds write]{1}{0.5}{2.5}{write(5)}
+  \dsop[ds write]{2}{3.2}{5}{write(8)}
+  \dscrash{2}{5.2}
+  \dsop[ds read]{1}{6}{8}{read$\to$ ?}
+\end{dsdiagram}
+\caption{Top: serial run without failures. Middle: concurrent operations: the first read may return the initial value $0$ or $5$, the second $5$ or $8$. Bottom: $p_2$ crashes in the middle of $\mathit{write}(8)$; the final read may return $5$ or $8$.}\label{fig:ch13-semantics}
+\end{figure}
+
+%------------------------------------------------------------
+\section{Specifications}\label{sec:ch13-spec}
+
+\emph{What exactly do regular and atomic registers promise?}
+
+\begin{module}{(1,N) regular register (\textit{onrr})}{regular-register}
+\mhead{Events}
+\mevent{Request}{\evn{onrr}{Read}}{invokes a read operation.}
+\mevent{Request}{\ev{onrr}{Write}{v}}{invokes a write of value $v$ (only at the writer).}
+\mevent{Indication}{\ev{onrr}{ReadReturn}{v}}{completes a read; $v$ is the value read.}
+\mevent{Indication}{\evn{onrr}{WriteReturn}}{completes a write.}
+\mhead{Properties}
+\mprop{RR1}{Termination}{If a correct process invokes an operation, then the operation eventually receives the corresponding confirmation.}
+\mprop{RR2}{Validity}{A read operation returns the last value written or the value concurrently written.}
+\end{module}
+
+``Last value written'' means the value of the write that precedes the read and is the latest among those (or the initial value $0$ if there is none); ``concurrently written'' means the value of any write concurrent with the read, including a failed one. \Cref{prop:ch13-reading-rule} turns this into a checklist.
+
+\begin{module}{(1,N) atomic register (\textit{onar})}{atomic-register}
+\mhead{Events}
+Same as \textit{onrr}: \evn{onar}{Read}, \ev{onar}{Write}{v}, \ev{onar}{ReadReturn}{v}, \evn{onar}{WriteReturn}.
+\mhead{Properties}
+\mprop{AR1}{Termination}{As RR1.}
+\mprop{AR2}{Validity}{A read operation returns the last value written or the value concurrently being written.}
+\mprop{AR3}{Ordering}{If a read returns $v_2$ after a read that precedes it has returned $v_1$, then $v_1$ cannot have been written after $v_2$.}
+\end{module}
+
+Termination is a liveness property; validity and ordering are safety properties. The idea is: \emph{atomic = regular + ordering}.
+\Cref{ch:replication} will recognise the atomic register as the register that is \emph{linearizable}: every operation appears to take effect instantly at some point between its invocation and its response.
+
+\begin{intuition}
+A regular register forgets nothing about the past but is allowed to be ``inconsistent in the present'': while a write is in progress, different readers may see the old or the new value, and the \emph{same} reader may see the new one and then the old one again. An atomic register forbids this flip-back: once a read has returned the new value, no later read, by anyone, can return the old one. The write behaves as if it happened at a single instant in the middle of its interval.
+\end{intuition}
+
+\begin{property}{Reading rule for regular and atomic registers}{ch13-reading-rule}
+Let $r$ be a read. Let $w_\ell$ be the latest write that precedes $r$ ($w_\ell$ is the initial value $0$ if none exists), and let $W_c$ be the set of writes concurrent with $r$ (failed writes invoked before $r$ responds are in $W_c$).
+\begin{itemize}
+  \item \emph{Regular:} $r$ may return the value of $w_\ell$ or of any write in $W_c$, and nothing else. The values returned by different reads are independent.
+  \item \emph{Atomic:} the same set for each read, plus \textbf{ordering}: if $r_1\prec r_2$ (any two processes), the value returned by $r_2$ is not written before the value returned by $r_1$.
+\end{itemize}
+\end{property}
+
+Because the writer is unique and sequential, the writes are totally ordered by their invocation time, so ``written before'' is just the order of the values in the history.
+
+\begin{figure}[ht]\centering
+\small
+\textbf{Scenario 1} --- regular and atomic: $r$ is concurrent with $w(6)$, returns the last completed value $5$.\par
+\begin{dsdiagram}[len=8,yu=0.8cm]{$p_1$,$p_2$}
+  \dsop[ds write]{1}{0.5}{2.5}{write(5)}\dsop[ds write]{1}{3}{6}{write(6)}
+  \dsop[ds read]{2}{4.5}{6.5}{read$\to5$}
+\end{dsdiagram}
+\textbf{Scenario 2} --- neither: $w(6)$ has not started when the read ends; $6$ was never written yet.\par
+\begin{dsdiagram}[len=8,yu=0.8cm]{$p_1$,$p_2$}
+  \dsop[ds write]{1}{0.5}{3}{write(5)}\dsop[ds write]{1}{5}{8}{write(6)}
+  \dsop[ds read]{2}{3.5}{4.5}{read$\to6$}
+\end{dsdiagram}
+\textbf{Scenario 3} --- regular and atomic: the failed write is concurrent with the read, so $0$ is the last value or the value being written.\par
+\begin{dsdiagram}[len=8,yu=0.8cm]{$p_1$,$p_2$}
+  \dsop[ds write]{1}{0.5}{3}{write(5)}\dscrash{1}{3.2}
+  \dsop[ds read]{2}{2}{4}{read$\to0$}
+\end{dsdiagram}
+\textbf{Scenario 4} --- regular, not atomic: a read of $5$ precedes a read of $0$ (ordering violated).\par
+\begin{dsdiagram}[len=8,yu=0.8cm]{$p_1$,$p_2$,$p_3$}
+  \dsop[ds write]{1}{0.5}{6}{write(5)}
+  \dsop[ds read]{2}{1.5}{3}{read$\to5$}
+  \dsop[ds read]{3}{3.5}{5}{read$\to0$}
+\end{dsdiagram}
+\textbf{Scenario 5} --- regular and atomic: the two reads are concurrent, so no ordering constraint applies.\par
+\begin{dsdiagram}[len=8,yu=0.8cm]{$p_1$,$p_2$,$p_3$}
+  \dsop[ds write]{1}{0.5}{3}{write(5)}\dsop[ds write]{1}{4.5}{8}{write(6)}
+  \dsop[ds read]{2}{3.5}{6}{read$\to6$}
+  \dsop[ds read]{3}{3.8}{6.5}{read$\to5$}
+\end{dsdiagram}
+\caption{The five reference scenarios. Scenarios 1, 3, 5 satisfy both specifications; 4 only the regular one; 2 none.}\label{fig:ch13-scenarios}
+\end{figure}
+
+\begin{example}{New/old inversion}{inversion}
+In \cref{fig:ch13-inversion} (left) $p_1$ writes $5$ and then $6$. The reader $p_2$ performs two sequential reads, both concurrent with $\mathit{write}(6)$, and obtains $6$ and then $5$. Each read is valid by itself ($5$ is the last completed value, $6$ the concurrent one), so the run is \emph{regular}. But $6$ was written after $5$ and the read of $6$ precedes the read of $5$: AR3 is violated, the run is \emph{not atomic}. The phenomenon, a \term{new/old inversion}, is the only difference between the two registers. It may also appear across different readers (right): $p_2$ returns $6$ and, afterwards, $p_3$ returns $5$.
+The run in the middle \emph{is} atomic: reads $5,6,6$ never go back.
+\end{example}
+
+\begin{figure}[ht]\centering
+\small
+\begin{dsdiagram}[len=6.2,yu=0.8cm]{$p_1$,$p_2$}
+  \dsop[ds write]{1}{0.3}{1.8}{w(5)}\dsop[ds write]{1}{2.3}{5.8}{w(6)}
+  \dsop[ds read]{2}{2.6}{3.8}{$\to6$}\dsop[ds read]{2}{4.2}{5.4}{$\to5$}
+\end{dsdiagram}
+\begin{dsdiagram}[len=6.2,yu=0.8cm]{$p_1$,$p_2$}
+  \dsop[ds write]{1}{0.3}{1.8}{w(5)}\dsop[ds write]{1}{2.3}{5.8}{w(6)}
+  \dsop[ds read]{2}{0.5}{1.6}{$\to5$}\dsop[ds read]{2}{2.6}{3.7}{$\to6$}\dsop[ds read]{2}{4.2}{5.4}{$\to6$}
+\end{dsdiagram}
+\begin{dsdiagram}[len=6.2,yu=0.8cm]{$p_1$,$p_2$,$p_3$}
+  \dsop[ds write]{1}{0.3}{1.8}{w(5)}\dsop[ds write]{1}{2.3}{5.8}{w(6)}
+  \dsop[ds read]{2}{2.6}{3.8}{$\to6$}\dsop[ds read]{3}{4.2}{5.4}{$\to5$}
+\end{dsdiagram}
+\caption{Left: regular but not atomic (inversion at one reader). Middle: atomic. Right: regular but not atomic (inversion across two readers, because the precedence relation also relates reads of \emph{different} processes).}\label{fig:ch13-inversion}
+\end{figure}
+
+\begin{pitfall}
+Ordering concerns \emph{all} pairs of reads related by precedence, including reads by different processes. Two reads that overlap in time are unordered: reading $6$ in one and $5$ in the other is fine (Scenario~5). Also, ordering is about reads: a single read may return the old value even if some other read \emph{concurrent} with it returned the new one.
+\end{pitfall}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Safe} & \textbf{Regular} & \textbf{Atomic}\\\midrule
+Read without concurrent write & last value & last value & last value\\
+Read concurrent with a write & any value (arbitrary) & old or concurrent value & old or concurrent value\\
+New/old inversion & allowed & allowed & forbidden\\
+Extra property & -- & -- & ordering (AR3)\\
+Linearizable & no & no & yes\\\bottomrule
+\end{tabularx}
+\caption{The three register semantics in increasing strength: every atomic register is regular and every regular register is safe.}\label{tab:ch13-semantics}
+\end{table}
+
+\begin{remark}[Beyond the course]
+A \emph{safe} register only constrains reads that are not concurrent with any write; a read concurrent with a write may return an arbitrary value of the domain. It is the weakest of the three and is the one studied with Byzantine servers in \cref{ch:byzantine_registers}. The three classes (safe, regular, atomic) are due to Lamport. Atomicity is equivalent to linearizability for read/write registers; the book states the definition used by the course (validity plus ordering), which is equivalent for a single writer.
+\end{remark}
+
+%------------------------------------------------------------
+\section{Regular register algorithms}\label{sec:ch13-regular}
+
+\emph{How to replicate a register so that reads and writes are fast, and what each system model allows.}
+
+Both algorithms replicate the register at every process. In the \emph{fail-stop} model processes may crash but crashes are reliably detected by a perfect failure detector $\mathcal{P}$ (strong completeness and strong accuracy, see \cref{ch:failure_detectors_and_leader_election}). In the \emph{fail-silent} model no failure detector exists and a majority of the processes is correct. Links are perfect (\cref{ch:point_to_point_links}) and broadcast is best-effort (\cref{ch:broadcast_abstractions}).
+
+\subsection{Fail-stop: read-one write-all}
+
+\emph{Idea.} Every process keeps a local copy. A read returns the local copy (\emph{read one}). A write updates the copy of \emph{every process the writer considers alive} and completes when all of them acknowledged (\emph{write all}).
+
+\begin{algorithm}[ht]
+\caption{Read-One Write-All (implements \texttt{onrr}; uses \texttt{beb}, \texttt{pl}, $\mathcal{P}$)}\label{alg:rowa}
+\Implements{(1,N)-RegularRegister, \textbf{instance} \textit{onrr}}\;
+\Uses{BestEffortBroadcast (\textit{beb}); PerfectPointToPointLinks (\textit{pl}); PerfectFailureDetector ($\mathcal{P}$)}\;
+\Upon{\evn{onrr}{Init}}{ $\mathit{val}\leftarrow 0$; $\mathit{correct}\leftarrow\Pset$; $\mathit{writeset}\leftarrow\emptyset$\; }
+\Upon{\ev{\mathcal{P}}{Crash}{p}}{ $\mathit{correct}\leftarrow\mathit{correct}\setminus\{p\}$\; }
+\Upon{\evn{onrr}{Read}}{ \Trigger \ev{onrr}{ReadReturn}{\mathit{val}}\; }
+\Upon{\ev{onrr}{Write}{v}}{ \Trigger \ev{beb}{Broadcast}{[\textsc{Write},v]}\; }
+\Upon{\ev{beb}{Deliver}{q,[\textsc{Write},v]}}{
+  $\mathit{val}\leftarrow v$\;
+  \Trigger \ev{pl}{Send}{q,\textsc{Ack}}\;
+}
+\Upon{\ev{pl}{Deliver}{p,\textsc{Ack}}}{ $\mathit{writeset}\leftarrow\mathit{writeset}\cup\{p\}$\; }
+\Uponc{$\mathit{correct}\subseteq\mathit{writeset}$}{
+  $\mathit{writeset}\leftarrow\emptyset$\;
+  \Trigger \evn{onrr}{WriteReturn}\;
+}
+\end{algorithm}
+
+\paragraph{Line-by-line.}
+\textit{Init}: $\mathit{val}$ is the local copy, $\mathit{correct}$ the processes not yet detected, $\mathit{writeset}$ the acknowledgements collected for the current write. The crash handler shrinks $\mathit{correct}$. A \textit{Read} is purely local. A \textit{Write} broadcasts the new value to all (including the writer itself); each receiver stores it and acknowledges. The condition $\mathit{correct}\subseteq\mathit{writeset}$ is re-evaluated whenever either set changes: the write returns when every process that has not been detected as crashed has acknowledged. The inclusion is what matters: a process that acknowledged and later crashes stays in $\mathit{writeset}$ and is simply removed from $\mathit{correct}$.
+
+\begin{example}{Read-one write-all with four processes}{rowa}
+$\Pset=\{p_1,\dots,p_4\}$, writer $p_1$, initial value $0$. In \cref{fig:ch13-rowa} $p_1$ invokes $\mathit{write}(3)$; the message reaches $p_2$ and $p_4$ quickly and $p_3$ late. $p_4$ reads $3$ at once. Then $p_3$, which has not yet received the message, reads $0$ (its local copy): valid, since the read is concurrent with the write. Only when $p_3$'s acknowledgement arrives is $\mathit{correct}\subseteq\mathit{writeset}$ and the write returns. Had $p_3$ crashed meanwhile, $\mathcal{P}$ would have removed it from $\mathit{correct}$ and the write would have returned without its acknowledgement.
+Note the run: $p_4$ returned $3$ and \emph{later} $p_3$ returned $0$ -- a new/old inversion. The algorithm implements a \emph{regular} register, not an atomic one.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5,yu=0.95cm]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsop[ds write]{1}{0.5}{9.2}{write(3)}
+  \dsmsg[{$[W,3]$}]{1}{0.6}{2}{1.8}\dsmsg{1}{0.6}{4}{2.4}\dsmsg{1}{0.6}{3}{7.2}
+  \dsmsg[ack]{2}{1.8}{1}{3.0}\dsmsg{4}{2.4}{1}{3.9}\dsmsg[ack]{3}{7.2}{1}{8.8}
+  \dsop[ds read]{4}{4.2}{5.4}{read$\to3$}
+  \dsop[ds read]{3}{5.2}{6.4}{read$\to0$}
+  \dsnote{2}{1.8}{$\mathit{val}=3$}\dsnote{4}{2.4}{$\mathit{val}=3$}\dsnote{3}{7.2}{$\mathit{val}=3$}
+\end{dsdiagram}
+\caption{Read-one write-all: the write returns after the late acknowledgement of $p_3$ (writer's self-delivery omitted). The reads show that the register is regular but admits a new/old inversion. $\textit{[W,3]}$ is \textsc{Write},3.}\label{fig:ch13-rowa}
+\end{figure}
+
+\paragraph{Correctness.}
+\emph{Termination.} A read is local. For a write, perfect links and best-effort broadcast deliver the \textsc{Write} to every correct process, each of which acknowledges; every crashed process is eventually removed from $\mathit{correct}$ (strong completeness). Eventually $\mathit{correct}$ is made of the correct processes only and all of them are in $\mathit{writeset}$, so the write returns (provided the writer is correct).
+\emph{Validity.} By strong accuracy, $\mathit{correct}$ never excludes a live process, so a write returns only after \emph{every} process that has not crashed has updated its copy. Consider a read at $q$. If it is not concurrent with a write, it follows the last write that returned: $q$ has already stored its value (or crashed), and no newer write has started, so $\mathit{val}$ is the last value written. If it is concurrent with a write, $\mathit{val}$ is either the previous value or, by no creation of links and broadcast, a value actually broadcast, i.e.\ the value being written.
+\emph{Cost.} A write needs at most $2N$ messages ($N$ \textsc{Write}s and $N$ \textsc{Ack}s); a read needs none.
+
+\begin{pitfall}[The failure detector must be perfect]
+If $\mathcal{P}$ is replaced by a detector that may falsely suspect a live process, validity fails. Take \cref{fig:ch13-rowa-bad}: $p_1$ writes $6$ after $5$, falsely suspects $p_2$ and returns without $p_2$'s acknowledgement; $p_2$, whose copy is still $5$, then returns $5$ to a read that \emph{follows} the completed write. This is the situation that \cref{exe:ch13-ex4-ex3} analyses for $\mdlgwhtdiamond\mathcal{P}$.
+\end{pitfall}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9,yu=0.95cm]{$p_1$,$p_2$}
+  \dsop[ds write]{1}{0.3}{1.8}{write(5)}
+  \dsop[ds write]{1}{2.6}{4.4}{write(6)}
+  \dsnote{1}{3.5}{\scriptsize suspects $p_2$}
+  \dsop[ds read]{2}{5.2}{7.2}{read$\to5$}
+  \dsmsg{1}{2.7}{2}{7.8}
+\end{dsdiagram}
+\caption{Read-one write-all with an inaccurate failure detector: the read starts after $\mathit{write}(6)$ has returned but sees $5$ because the \textsc{Write} to $p_2$ is still in transit. Validity is violated.}\label{fig:ch13-rowa-bad}
+\end{figure}
+
+\subsection{Fail-silent: majority voting}
+
+\emph{Why a different algorithm?} Without a failure detector the writer cannot know whom to wait for: waiting for everybody blocks forever on a crashed process, waiting for \emph{some} acknowledgements may leave the value at too few replicas. The remedy is to wait for a \emph{quorum} such that any two quorums intersect, so a reader always meets someone who knows the latest write.
+
+\begin{definition}{Quorum}{quorum}
+A \term{quorum system} is a collection of subsets of $\Pset$ (quorums) any two of which have a non-empty intersection. The \term{majority} quorums are all subsets with more than $N/2$ processes.
+\end{definition}
+
+\begin{theorem}{Majority quorum intersection}{ch13-quorum-intersection}
+Any two sets $Q_1,Q_2\subseteq\Pset$ with $|Q_1|>N/2$ and $|Q_2|>N/2$ have a common process. More generally, if $|Q_1|+|Q_2|>N$ then $Q_1\cap Q_2\neq\emptyset$.
+\end{theorem}
+\begin{proof}
+$|Q_1\cup Q_2|\le N$ and $|Q_1\cup Q_2| = |Q_1|+|Q_2|-|Q_1\cap Q_2|$, so $|Q_1\cap Q_2| \ge |Q_1|+|Q_2|-N>0$. For majorities $|Q_1|+|Q_2|>N$.
+\end{proof}
+
+\emph{Idea.} Every process stores a pair $(\mathit{ts},\mathit{val})$: the timestamp is the number of the write that produced the value (the writer increments $\mathit{wts}$ at each write). A write sends $(\mathit{wts},v)$ to everybody and waits for a majority of acknowledgements. A read asks everybody for their pair, waits for a majority of replies and returns the value with the \emph{highest timestamp}. Processes only overwrite their pair with a higher timestamp.
+
+\begin{algorithm}[ht]
+\caption{Majority Voting Regular Register (implements \texttt{onrr}; uses \texttt{beb}, \texttt{pl})}\label{alg:majority-regular}
+\Implements{(1,N)-RegularRegister, \textbf{instance} \textit{onrr}}\;
+\Uses{BestEffortBroadcast (\textit{beb}); PerfectPointToPointLinks (\textit{pl})}\;
+\Upon{\evn{onrr}{Init}}{ $(\mathit{ts},\mathit{val})\leftarrow(0,0)$; $\mathit{wts}\leftarrow 0$; $\mathit{acks}\leftarrow 0$; $\mathit{rid}\leftarrow 0$; $\mathit{readlist}\leftarrow[\bot]^N$\; }
+\Upon{\ev{onrr}{Write}{v}}{
+  $\mathit{wts}\leftarrow\mathit{wts}+1$; $\mathit{acks}\leftarrow 0$\;
+  \Trigger \ev{beb}{Broadcast}{[\textsc{Write},\mathit{wts},v]}\;
+}
+\Upon{\ev{beb}{Deliver}{p,[\textsc{Write},ts',v']}}{
+  \If{$ts'>\mathit{ts}$}{ $(\mathit{ts},\mathit{val})\leftarrow(ts',v')$\; }
+  \Trigger \ev{pl}{Send}{p,[\textsc{Ack},ts']}\;
+}
+\Upon{\ev{pl}{Deliver}{q,[\textsc{Ack},ts']} \textbf{such that} $ts'=\mathit{wts}$}{
+  $\mathit{acks}\leftarrow\mathit{acks}+1$\;
+  \If{$\mathit{acks}>N/2$}{ $\mathit{acks}\leftarrow0$\; \Trigger \evn{onrr}{WriteReturn}\; }
+}
+\Upon{\evn{onrr}{Read}}{
+  $\mathit{rid}\leftarrow\mathit{rid}+1$; $\mathit{readlist}\leftarrow[\bot]^N$\;
+  \Trigger \ev{beb}{Broadcast}{[\textsc{Read},\mathit{rid}]}\;
+}
+\Upon{\ev{beb}{Deliver}{p,[\textsc{Read},r]}}{ \Trigger \ev{pl}{Send}{p,[\textsc{Value},r,\mathit{ts},\mathit{val}]}\; }
+\Upon{\ev{pl}{Deliver}{q,[\textsc{Value},r,ts',v']} \textbf{such that} $r=\mathit{rid}$}{
+  $\mathit{readlist}[q]\leftarrow(ts',v')$\;
+  \If{$\#(\mathit{readlist})>N/2$}{
+    $v\leftarrow\textit{highestval}(\mathit{readlist})$; $\mathit{readlist}\leftarrow[\bot]^N$\;
+    \Trigger \ev{onrr}{ReadReturn}{v}\;
+  }
+}
+\end{algorithm}
+
+Here $\#(\mathit{readlist})$ is the number of entries different from $\bot$ and $\textit{highestval}(\mathit{readlist})$ the value $v$ of the entry with the largest timestamp (the textbook initialises $\mathit{val}$ to $\bot$, standing for the initial value $0$ used here).
+
+\paragraph{Line-by-line.}
+A write increments $\mathit{wts}$, resets the ack counter and broadcasts. Every receiver adopts the pair only if its timestamp is larger (so late, old messages can never overwrite a newer value) and always acknowledges the timestamp it received. The writer counts only acks for the \emph{current} write ($ts'=\mathit{wts}$), and returns on the $(\lfloor N/2\rfloor+1)$-th. A read tags its request with a fresh identifier $\mathit{rid}$ so that late replies of an older read are ignored; replies are stored by sender, and when more than $N/2$ distinct processes replied the read returns the value with highest timestamp.
+
+\begin{example}{Majority voting, three processes}{majority}
+$N=3$, writer $p_1$. \Cref{fig:ch13-majority}: $\mathit{write}(5)$ gets timestamp $1$; $p_1$ and $p_2$ store $(1,5)$ and acknowledge; with $2>3/2$ acknowledgements the write returns, while the message to $p_3$ is still slow. A later read at $p_3$ broadcasts $[\textsc{Read},1]$; $p_3$ replies to itself with its stale pair $(0,0)$, $p_2$ replies $(1,5)$: two replies, a majority. The highest timestamp is $1$, hence $5$ is returned. The write quorum $\{p_1,p_2\}$ and the read quorum $\{p_2,p_3\}$ intersect in $p_2$, which is what saves the read from the stale local copy.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5,yu=0.95cm]{$p_1$,$p_2$,$p_3$}
+  \dsop[ds write]{1}{0.5}{3.2}{write(5)}
+  \dsmsg[$W,1,5$]{1}{0.6}{2}{1.6}\dsmsg[ack]{2}{1.6}{1}{2.9}
+  \dsmsg{1}{0.6}{3}{9.5}
+  \dsop[ds read]{3}{4.6}{8}{read$\to5$}
+  \dsmsg[$R,1$]{3}{4.8}{2}{5.6}\dsmsg[$V,1,(1,5)$]{2}{5.6}{3}{7.2}
+  \dsnote{3}{4.6}{$(0,0)$}
+\end{dsdiagram}
+\caption{Majority voting. The write returns after a majority ($p_1,p_2$) acknowledged; $p_3$ is still at $(0,0)$ but a read quorum $\{p_2,p_3\}$ intersects the write quorum in $p_2$ and returns $5$. $W$, $R$, $V$ stand for \textsc{Write}, \textsc{Read}, \textsc{Value}.}\label{fig:ch13-majority}
+\end{figure}
+
+\paragraph{Correctness.}
+\emph{Termination.} At least $\lfloor N/2\rfloor+1$ processes are correct, they all deliver the broadcast and answer through perfect links; so a correct writer eventually gets a majority of acks and a correct reader a majority of replies.
+\emph{Validity.} Timestamps at a process never decrease. Let a read $r$ return the highest-timestamped value $(k',v')$ among a read quorum $Q_r$. Suppose $r$ is preceded by the last write $w_k$ (timestamp $k$), which completed with write quorum $Q_w$. By \cref{thm:ch13-quorum-intersection} some $q\in Q_r\cap Q_w$ exists; $q$ had stored $\mathit{ts}\ge k$ before acknowledging, and answers $r$ later (its reply is triggered by $r$'s broadcast, which follows $w_k$'s return). So $k'\ge k$. On the other hand a timestamp $k'>k$ exists only if the write number $k'$ has been invoked, and $r$ ends after that invocation: that write is concurrent with $r$ (it cannot precede $r$ because $w_k$ is the last such). Hence $v'$ is the value of $w_k$ or of a concurrent write. If no write precedes $r$ the pairs are $(0,0)$ or from concurrent writes.
+\emph{Cost.} A write: at most $2N$ messages; a read: at most $2N$ messages (a broadcast and $N$ replies).
+
+\begin{theorem}{A majority of correct processes is necessary}{majority-necessary}
+In an asynchronous system without failure detector, if up to $f\ge N/2$ processes may crash, no algorithm implements a regular register (in which operations of correct processes terminate).
+\end{theorem}
+\begin{proof}
+Partition $\Pset$ into $A$ and $B$ with $|A|,|B|\le f$ (possible because $N\le 2f$), the writer $w\in A$, a reader $q\in B$. \emph{Run 1}: all of $B$ crashes at the start. By termination (at most $f$ crashed) $\mathit{write}(v)$ by $w$ completes, having only interacted with $A$. \emph{Run 2}: nobody crashes but all messages between $A$ and $B$ are delayed until after the write completes at $w$ and until $q$ finishes a read; the processes of $A$ behave exactly as in Run~1, so the write completes. Afterwards $q$ invokes a read. For $q$, Run~2 is indistinguishable from a run in which all of $A$ crashed ($|A|\le f$ is allowed), where by termination $q$'s read must return; so it returns after interacting only with $B$, which never learned about $v$. It returns an old value although $\mathit{write}(v)$ precedes it: validity is violated.
+\end{proof}
+
+\begin{keyidea}
+Termination forces operations to wait for at most $N-f$ processes; validity forces the read and write waiting sets to intersect: $2(N-f)>N$, i.e.\ $N>2f$. A majority is the smallest quorum that is safe and still live.
+\end{keyidea}
+
+\begin{remark}[Beyond the course: asymmetric quorums]
+Only $|Q_r|+|Q_w|>N$ is needed. With $f$ crashes allowed, both sizes can be any $\le N-f$ with $|Q_r|+|Q_w|>N$; reading from one process and writing to all (read-one write-all) is the extreme $|Q_r|=1,|Q_w|=N$, which tolerates no crash without a failure detector.
+\end{remark}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Read-one write-all} & \textbf{Majority voting}\\\midrule
+System model & fail-stop (perfect FD $\mathcal P$) & fail-silent, majority correct\\
+Failures tolerated & any number of crashes & $f<N/2$\\
+Write cost & $\le 2N$ msgs & $\le 2N$ msgs\\
+Read cost & 0 msgs (local) & $\le 2N$ msgs\\
+Data at replica & value & value + timestamp\\
+Weakness & wrong with an inaccurate FD & reads are slower\\\bottomrule
+\end{tabularx}
+\caption{The two regular register algorithms. Both allow new/old inversion.}\label{tab:ch13-regular-algs}
+\end{table}
+
+\begin{examtip}
+Typical exam questions: ``what happens if the failure detector is only $\mdlgwhtdiamond\mathcal P$?'' (read-one write-all loses validity; majority voting needs no detector), ``why do we need a majority?'' (quorum intersection plus necessity), ``how many messages?'' ($2N$ / $0$ and $2N$).
+\end{examtip}
+
+%------------------------------------------------------------
+\section{From regular to atomic}\label{sec:ch13-from-regular}
+
+\emph{What must be added to a regular register to forbid new/old inversion?}
+
+Both regular algorithms allow a reader to see the new value and a later reader to see the old one (\cref{fig:ch13-rowa}). \Cref{fig:ch13-inversion-maj} shows the same in the majority algorithm: while $\mathit{write}(6)$ is in progress ($p_1$ already holds $(2,6)$ but its messages to $p_2,p_3$ are slow), $p_2$ reads from the quorum $\{p_1,p_2\}$ and returns $6$; afterwards $p_3$ reads from $\{p_2,p_3\}$, whose members still hold $(1,5)$, and returns $5$.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=11,yu=0.95cm]{$p_1$,$p_2$,$p_3$}
+  \dsop[ds write]{1}{1}{10.5}{write(6), ts=2}
+  \dsop[ds read]{2}{2}{5}{read$\to6$}
+  \dsmsg[$R$]{2}{2.2}{1}{3}\dsmsg[$V,(2,6)$]{1}{3}{2}{4.4}
+  \dsop[ds read]{3}{6}{9}{read$\to5$}
+  \dsmsg[$R$]{3}{6.2}{2}{7}\dsmsg[$V,(1,5)$]{2}{7}{3}{8.4}
+  \dsnote{2}{2}{$(1,5)$}\dsnote{3}{6}{$(1,5)$}
+\end{dsdiagram}
+\caption{New/old inversion in the majority algorithm: the first read sees the new pair at $p_1$, the second read meets only replicas still holding the old pair. Both reads are concurrent with $\mathit{write}(6)$, so the run is regular, but not atomic.}\label{fig:ch13-inversion-maj}
+\end{figure}
+
+The cure is to make a read \emph{leave a trace}: before returning the value it saw, the reader ensures that enough processes hold it, so that every later read finds it. This is the \term{write-back} (or \emph{read-impose}). The textbook derives the atomic register in two phases, which we keep: phase~1 removes inversions between reads of the \emph{same} reader, phase~2 between \emph{different} readers.
+
+\subsection{Phase 1: $(1,N)$ regular $\to$ $(1,1)$ atomic}
+
+The single reader remembers the highest timestamped pair it has seen. The writer stamps values with increasing timestamps and writes the pair $(\mathit{wts},v)$ into the regular register.
+
+\begin{algorithm}[ht]
+\caption{From $(1,N)$ regular to $(1,1)$ atomic (implements \texttt{ooar}; uses \texttt{onrr})}\label{alg:regular-to-11}
+\Implements{(1,1)-AtomicRegister, \textbf{instance} \textit{ooar}}\;
+\Uses{(1,N)-RegularRegister, \textbf{instance} \textit{onrr}}\;
+\Upon{\evn{ooar}{Init}}{ $(\mathit{ts},\mathit{val})\leftarrow(0,0)$; $\mathit{wts}\leftarrow0$\; }
+\Upon{\ev{ooar}{Write}{v}}{ $\mathit{wts}\leftarrow\mathit{wts}+1$\; \Trigger \ev{onrr}{Write}{(\mathit{wts},v)}\; }
+\Upon{\evn{onrr}{WriteReturn}}{ \Trigger \evn{ooar}{WriteReturn}\; }
+\Upon{\evn{ooar}{Read}}{ \Trigger \evn{onrr}{Read}\; }
+\Upon{\ev{onrr}{ReadReturn}{(ts',v')}}{
+  \If{$ts'>\mathit{ts}$}{ $(\mathit{ts},\mathit{val})\leftarrow(ts',v')$\; }
+  \Trigger \ev{ooar}{ReadReturn}{\mathit{val}}\;
+}
+\end{algorithm}
+
+\emph{Why it works.} The underlying register is regular, so each underlying read returns the last or a concurrent pair. The reader never goes back: it keeps the largest timestamp seen and returns the corresponding value, so its successive reads are non-decreasing in timestamp, which is ordering for a single reader. Validity is inherited (a pair seen earlier is at most as new as the pair of the last write the new read can return). The cost is the same as the regular register: no extra messages.
+
+\begin{example}{Phase 1 repairs an inversion}{phase1}
+$p_w$ writes $5$ with $\mathit{wts}=1$, so $(1,5)$ goes to the regular register. The reader $p_r$ invokes two reads, both concurrent with the write. The first underlying read returns $(1,5)$: since $1>0$, $(\mathit{ts},\mathit{val})$ becomes $(1,5)$ and $5$ is returned. The second underlying read may legally return the old pair $(0,0)$ (regular register inversion): $0>1$ is false, so the reader returns the stored $\mathit{val}=5$. Without the timestamp memory it would have returned $0$ after $5$. (The initial value is $0$, so that a first read returning the initial pair $(0,0)$ also returns $0$; the textbook initialises $\mathit{val}$ to $\bot$, which stands for the same initial value.)
+\end{example}
+
+\subsection{Phase 2: $(1,1)$ atomic $\to$ $(1,N)$ atomic}
+
+With $N$ readers the memory of one reader is not visible to the others. The construction uses $N^2$ $(1,1)$ atomic registers: $\mathit{ooar}.q.r$ is written by process $r$ and read by process $q$. The writer writes the new pair into the $N$ registers it owns, one per reader; a reader reads the $N$ registers addressed to it (one per possible writer, including the other readers), takes the pair with the highest timestamp \emph{and writes it back into the $N$ registers it owns}, so that other readers learn it.
+
+\begin{algorithm}[ht]
+\caption{From $(1,1)$ atomic to $(1,N)$ atomic (implements \texttt{onar}; uses $N^2$ instances $\mathit{ooar}.q.r$, $q$ = reader, $r$ = writer)}\label{alg:11-to-1N}
+\Implements{(1,N)-AtomicRegister, \textbf{instance} \textit{onar}}\;
+\Uses{(1,1)-AtomicRegister, instances $\mathit{ooar}.q.r$ ($q,r\in\Pset$)}\;
+\Upon{\evn{onar}{Init}}{ $\mathit{ts}\leftarrow0$; $\mathit{acks}\leftarrow0$; $\mathit{writing}\leftarrow\textsc{false}$; $\mathit{readval}\leftarrow\bot$; $\mathit{readlist}\leftarrow[\bot]^N$\; }
+\Upon{\ev{onar}{Write}{v}}{
+  $\mathit{ts}\leftarrow\mathit{ts}+1$; $\mathit{writing}\leftarrow\textsc{true}$\;
+  \ForEach{$q\in\Pset$}{ \Trigger \ev{ooar.q.\self}{Write}{(\mathit{ts},v)}\; }
+}
+\Upon{\evn{ooar.q.\self}{WriteReturn}}{
+  $\mathit{acks}\leftarrow\mathit{acks}+1$\;
+  \If{$\mathit{acks}=N$}{
+    $\mathit{acks}\leftarrow0$\;
+    \eIf{$\mathit{writing}=\textsc{true}$}{ $\mathit{writing}\leftarrow\textsc{false}$\; \Trigger \evn{onar}{WriteReturn}\; }{ \Trigger \ev{onar}{ReadReturn}{\mathit{readval}}\; }
+  }
+}
+\Upon{\evn{onar}{Read}}{ \ForEach{$r\in\Pset$}{ \Trigger \ev{ooar.\self.r}{Read}{}\; } }
+\Upon{\ev{ooar.\self.r}{ReadReturn}{(ts',v')}}{
+  $\mathit{readlist}[r]\leftarrow(ts',v')$\;
+  \If{$\#(\mathit{readlist})=N$}{
+    $(\mathit{maxts},\mathit{readval})\leftarrow\textit{highest}(\mathit{readlist})$; $\mathit{readlist}\leftarrow[\bot]^N$\;
+    \ForEach{$q\in\Pset$}{ \Trigger \ev{ooar.q.\self}{Write}{(\mathit{maxts},\mathit{readval})}\; }
+  }
+}
+\end{algorithm}
+
+\paragraph{Idea in words.}
+Write: put $(\mathit{ts},v)$ into all registers I own (each addressed to one reader); return when all $N$ writes returned. Read: read the $N$ registers addressed to me, choose the highest pair, write it into all registers I own, and only then return its value. The write-back makes the information \emph{flow from reader to readers}.
+
+\begin{example}{Phase 2 with three processes}{phase2}
+Processes $p_w,p_1,p_2$; $\mathit{write}(5)$ has $\mathit{ts}=1$. $p_w$ has already written $(1,5)$ into $\mathit{ooar}.p_w.p_w$ and $\mathit{ooar}.p_1.p_w$, but not yet into $\mathit{ooar}.p_2.p_w$. Reader $p_1$ reads its three registers: from $p_w$ it gets $(1,5)$, from $p_1,p_2$ it gets $(0,0)$; the highest is $(1,5)$, so $p_1$ writes $(1,5)$ into $\mathit{ooar}.p_w.p_1,\ \mathit{ooar}.p_1.p_1,\ \mathit{ooar}.p_2.p_1$ and returns $5$. If $p_2$ now reads, its register from $p_w$ may still hold $(0,0)$, but its register from $p_1$ holds $(1,5)$; the highest pair is $(1,5)$ and $5$ is returned: no inversion across readers. Without the write-back $p_2$ would see only $(0,0)$ and return $0$ after $p_1$ returned $5$.
+\end{example}
+
+\paragraph{Correctness and cost.}
+Termination and validity follow from the underlying registers. \emph{Ordering:} let $r_1\prec r_2$, and $r_1$ return $v_2$ with timestamp $s_2$. Before returning, the reader $p_i$ of $r_1$ wrote $(s_2,v_2)$ into $\mathit{ooar}.q.p_i$ for every $q$. The reader $p_j$ of $r_2$ reads $\mathit{ooar}.p_j.p_i$ later; by ordering of the $(1,1)$ atomic register it obtains a timestamp $\ge s_2$, so the highest timestamp read by $r_2$ is $\ge s_2$ and a value written \emph{before} $v_2$ (timestamp $s_1<s_2$) cannot be returned. Cost: a write performs $N$ writes on $(1,1)$ registers; a read performs $N$ reads and $N$ writes.
+
+\begin{pitfall}[Why the write-back is needed]
+Without write-back a reader's knowledge stays private: a reader that read the new value leaves no trace, so a later reader can still obtain the old one. The write-back, and not the timestamps alone, is what makes the register atomic across readers. Timestamps alone fix inversions of the \emph{same} reader only (phase~1).
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Atomic register algorithms}\label{sec:ch13-atomic}
+
+\emph{Can the write-back be built directly into a message-passing algorithm?} Yes: the two regular algorithms of \cref{sec:ch13-regular} are modified so that a read also \emph{writes} the value it is about to return.
+
+\subsection{Fail-stop: read-impose write-all}
+
+A read broadcasts the pair $(\mathit{ts},\mathit{val})$ it holds, exactly as a write would, and returns only when all the processes believed correct acknowledged. A \emph{read imposes} its value on all correct processes unless they store a more recent one (the test $ts'>\mathit{ts}$).
+
+\begin{algorithm}[ht]
+\caption{Read-Impose Write-All (implements \texttt{onar}; uses \texttt{beb}, \texttt{pl}, $\mathcal{P}$)}\label{alg:riwa}
+\Implements{(1,N)-AtomicRegister, \textbf{instance} \textit{onar}}\;
+\Uses{BestEffortBroadcast (\textit{beb}); PerfectPointToPointLinks (\textit{pl}); PerfectFailureDetector ($\mathcal{P}$)}\;
+\Upon{\evn{onar}{Init}}{ $(\mathit{ts},\mathit{val})\leftarrow(0,0)$; $\mathit{correct}\leftarrow\Pset$; $\mathit{writeset}\leftarrow\emptyset$; $\mathit{readval}\leftarrow\bot$; $\mathit{reading}\leftarrow\textsc{false}$\; }
+\Upon{\ev{\mathcal{P}}{Crash}{p}}{ $\mathit{correct}\leftarrow\mathit{correct}\setminus\{p\}$\; }
+\Upon{\evn{onar}{Read}}{
+  $\mathit{reading}\leftarrow\textsc{true}$; $\mathit{readval}\leftarrow\mathit{val}$\;
+  \Trigger \ev{beb}{Broadcast}{[\textsc{Write},\mathit{ts},\mathit{val}]}\;
+}
+\Upon{\ev{onar}{Write}{v}}{ \Trigger \ev{beb}{Broadcast}{[\textsc{Write},\mathit{ts}+1,v]}\; }
+\Upon{\ev{beb}{Deliver}{p,[\textsc{Write},ts',v']}}{
+  \If{$ts'>\mathit{ts}$}{ $(\mathit{ts},\mathit{val})\leftarrow(ts',v')$\; }
+  \Trigger \ev{pl}{Send}{p,\textsc{Ack}}\;
+}
+\Upon{\ev{pl}{Deliver}{p,\textsc{Ack}}}{ $\mathit{writeset}\leftarrow\mathit{writeset}\cup\{p\}$\; }
+\Uponc{$\mathit{correct}\subseteq\mathit{writeset}$}{
+  $\mathit{writeset}\leftarrow\emptyset$\;
+  \eIf{$\mathit{reading}=\textsc{true}$}{ $\mathit{reading}\leftarrow\textsc{false}$\; \Trigger \ev{onar}{ReadReturn}{\mathit{readval}}\; }{ \Trigger \evn{onar}{WriteReturn}\; }
+}
+\end{algorithm}
+
+\paragraph{Differences with \cref{alg:rowa}.} (i) A read is no longer local: it fixes the value to return, $\mathit{readval}$, and broadcasts it with its timestamp. (ii) A pair is adopted only with a larger timestamp, so an imposed old pair cannot overwrite a newer one. (iii) The completion handler distinguishes a read from a write by the flag $\mathit{reading}$. The writer uses $\mathit{ts}+1$: its own copy always holds the last timestamp (it has delivered its own previous write before that write returned).
+
+\begin{example}{Read-impose write-all}{riwa}
+$N=4$, writer $p_1$, all correct. In \cref{fig:ch13-riwa} $\mathit{write}(3)$ ($\mathit{ts}=1$) has reached $p_2,p_3$ but the message to $p_4$ is slow. $p_3$ reads: it returns after all four processes acknowledged its imposed $(1,3)$. In particular $p_4$ now holds $(1,3)$, \emph{although the writer's message has not arrived}. A read by $p_4$ right afterwards returns $3$, never $0$: the inversion of \cref{fig:ch13-rowa} cannot occur. When the writer's message finally reaches $p_4$ it is ignored ($1>1$ is false) but still acknowledged.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=11,yu=0.95cm]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsop[ds write]{1}{0.5}{10}{write(3)}
+  \dsmsg{1}{0.6}{2}{1.5}\dsmsg{1}{0.6}{3}{2.0}\dsmsg{1}{0.6}{4}{9.3}
+  \dsop[ds read]{3}{3.5}{7.4}{read$\to3$}
+  \dsmsg[$W,1,3$]{3}{3.6}{4}{4.6}\dsmsg[ack]{4}{4.6}{3}{5.8}
+  \dsmsg{3}{3.6}{1}{4.3}\dsmsg{1}{4.3}{3}{5.2}
+  \dsmsg{3}{3.6}{2}{4.9}\dsmsg{2}{4.9}{3}{6.2}
+  \dsop[ds read]{4}{7.8}{9}{read$\to3$}
+\end{dsdiagram}
+\caption{Read-impose write-all: the read of $p_3$ imposes $(1,3)$ on $p_4$ before returning, so the later read of $p_4$ returns $3$ even though the writer's own message is still in transit.}\label{fig:ch13-riwa}
+\end{figure}
+
+\paragraph{Correctness.}
+\emph{Termination and validity} as for \cref{alg:rowa}. \emph{Ordering.} When a read returns value $v$ with timestamp $s$, every process in $\mathit{correct}$ acknowledged after storing a pair with timestamp $\ge s$ (accuracy of $\mathcal P$: excluded processes really crashed). Timestamps never decrease, hence every correct process holds $\mathit{ts}\ge s$ from then on. A later read at a correct process returns its local value with $\mathit{ts}\ge s$, so it cannot return a value written before $v$. \emph{Cost.} A read or a write needs at most $2N$ messages.
+
+\subsection{Fail-silent: read-impose write-majority}
+
+The same transformation on \cref{alg:majority-regular}: a read first collects a majority of pairs, then writes the highest back to a majority, and only then returns.
+
+\begin{algorithm}[ht]
+\caption{Read-Impose Write-Majority (implements \texttt{onar}; uses \texttt{beb}, \texttt{pl})}\label{alg:riwm}
+\Implements{(1,N)-AtomicRegister, \textbf{instance} \textit{onar}}\;
+\Uses{BestEffortBroadcast (\textit{beb}); PerfectPointToPointLinks (\textit{pl})}\;
+\Upon{\evn{onar}{Init}}{ $(\mathit{ts},\mathit{val})\leftarrow(0,0)$; $\mathit{wts}\leftarrow0$; $\mathit{acks}\leftarrow0$; $\mathit{rid}\leftarrow0$; $\mathit{readlist}\leftarrow[\bot]^N$; $\mathit{readval}\leftarrow\bot$; $\mathit{reading}\leftarrow\textsc{false}$\; }
+\Upon{\evn{onar}{Read}}{
+  $\mathit{rid}\leftarrow\mathit{rid}+1$; $\mathit{acks}\leftarrow0$; $\mathit{readlist}\leftarrow[\bot]^N$; $\mathit{reading}\leftarrow\textsc{true}$\;
+  \Trigger \ev{beb}{Broadcast}{[\textsc{Read},\mathit{rid}]}\;
+}
+\Upon{\ev{beb}{Deliver}{p,[\textsc{Read},r]}}{ \Trigger \ev{pl}{Send}{p,[\textsc{Value},r,\mathit{ts},\mathit{val}]}\; }
+\Upon{\ev{pl}{Deliver}{q,[\textsc{Value},r,ts',v']} \textbf{such that} $r=\mathit{rid}$}{
+  $\mathit{readlist}[q]\leftarrow(ts',v')$\;
+  \If{$\#(\mathit{readlist})>N/2$}{
+    $(\mathit{maxts},\mathit{readval})\leftarrow\textit{highest}(\mathit{readlist})$; $\mathit{readlist}\leftarrow[\bot]^N$\;
+    \Trigger \ev{beb}{Broadcast}{[\textsc{Write},\mathit{rid},\mathit{maxts},\mathit{readval}]}\;
+  }
+}
+\Upon{\ev{onar}{Write}{v}}{
+  $\mathit{rid}\leftarrow\mathit{rid}+1$; $\mathit{wts}\leftarrow\mathit{wts}+1$; $\mathit{acks}\leftarrow0$\;
+  \Trigger \ev{beb}{Broadcast}{[\textsc{Write},\mathit{rid},\mathit{wts},v]}\;
+}
+\Upon{\ev{beb}{Deliver}{p,[\textsc{Write},r,ts',v']}}{
+  \If{$ts'>\mathit{ts}$}{ $(\mathit{ts},\mathit{val})\leftarrow(ts',v')$\; }
+  \Trigger \ev{pl}{Send}{p,[\textsc{Ack},r]}\;
+}
+\Upon{\ev{pl}{Deliver}{q,[\textsc{Ack},r]} \textbf{such that} $r=\mathit{rid}$}{
+  $\mathit{acks}\leftarrow\mathit{acks}+1$\;
+  \If{$\mathit{acks}>N/2$}{
+    $\mathit{acks}\leftarrow0$\;
+    \eIf{$\mathit{reading}=\textsc{true}$}{ $\mathit{reading}\leftarrow\textsc{false}$\; \Trigger \ev{onar}{ReadReturn}{\mathit{readval}}\; }{ \Trigger \evn{onar}{WriteReturn}\; }
+  }
+}
+\end{algorithm}
+
+\paragraph{Line-by-line.}
+The write is unchanged except that the same counter $\mathit{rid}$ identifies read and write phases and acks are matched on it. A read has two phases: (1) \textsc{Read}/\textsc{Value} collects pairs from a majority, takes the highest; (2) it broadcasts that pair as a \textsc{Write} with the \emph{same} $\mathit{rid}$ and waits for a majority of \textsc{Ack}s, then returns $\mathit{readval}$. The flag $\mathit{reading}$ tells the final \textsc{Ack} handler whether to return a read or a write, and the resets of $\mathit{readlist}$ and $\mathit{acks}$ keep the two phases apart.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=11,yu=0.95cm]{$p_1$,$p_2$,$p_3$}
+  \dsop[ds write]{1}{1}{10.8}{write(6), ts=2}
+  \dsop[ds read]{2}{2}{7}{read$\to6$}
+  \dsmsg[$R$]{2}{2.2}{1}{3}\dsmsg[$V,(2,6)$]{1}{3}{2}{3.9}
+  \dsmsg[$W,2,6$]{2}{4}{1}{4.9}\dsmsg[ack]{1}{4.9}{2}{5.9}
+  \dsop[ds read]{3}{7.5}{10.5}{read$\to6$}
+  \dsmsg[$R$]{3}{7.7}{2}{8.4}\dsmsg[$V,(2,6)$]{2}{8.4}{3}{9.4}
+  \dsnote{2}{2}{$(1,5)$}\dsnote{3}{7.5}{$(1,5)$}\dsnote{2}{4.2}{$(2,6)$}
+\end{dsdiagram}
+\caption{Write-back in the majority algorithm, same scenario as \cref{fig:ch13-inversion-maj}. After collecting $(2,6)$ from $p_1$, the reader $p_2$ imposes it on the majority $\{p_1,p_2\}$ before returning; the later read of $p_3$ must hear from $p_2$ or $p_1$ and finds $(2,6)$.}\label{fig:ch13-writeback}
+\end{figure}
+
+\begin{example}{Read-impose write-majority with a slow replica}{riwm}
+$N=5$, writer $p_1$; $p_5$ is slow (its messages arrive very late). $\mathit{write}(4)$ with $\mathit{wts}=1$ is acknowledged by $p_1,p_2,p_3$ (three acks, $>5/2$) and returns; $p_4$ and $p_5$ have not received it. $p_4$ now reads. It queries everybody: its own pair $(0,0)$, $p_3$ replies $(1,4)$, $p_2$ replies $(1,4)$: three replies, a majority; the highest is $(1,4)$. $p_4$ broadcasts $[\textsc{Write},\mathit{rid},1,4]$: $p_4$ itself stores $(1,4)$ and acks, $p_1,p_2$ ack: three acks, $p_4$ returns $4$. A later read by $p_5$ (still at $(0,0)$) collects replies from any three processes; at least one of $p_1,p_2,p_3,p_4$ has $(1,4)$ (any three processes out of five meet $\{p_1,\dots,p_4\}$ in at least two) and so $p_5$ returns $4$, not $0$.
+\end{example}
+
+\paragraph{Correctness.}
+\emph{Termination, validity} as in \cref{alg:majority-regular} (the read adds a second phase that also needs only a majority). \emph{Ordering.} Let $r_1\prec r_2$ and let $r_1$ return the pair with timestamp $s$. $r_1$ returns after a write quorum $W_1$ (a majority) acknowledged the imposed $(s,\cdot)$; each member of $W_1$ stored $\mathit{ts}\ge s$ before acking. $r_2$ starts later and collects replies from a majority $Q_2$; by \cref{thm:ch13-quorum-intersection} some $q\in W_1\cap Q_2$; $q$ still has $\mathit{ts}\ge s$ (timestamps never decrease) when it answers $r_2$, which happens after $r_1$'s return. So $r_2$'s maximum timestamp is $\ge s$ and it cannot return a value written before the one returned by $r_1$. \emph{Cost.} A write: $\le 2N$ messages; a read: $\le 4N$ messages (two phases of $\le 2N$).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y Y@{}}
+\toprule
+ & \textbf{ROWA} & \textbf{Majority regular} & \textbf{Read-impose write-all} & \textbf{Read-impose write-majority}\\\midrule
+Semantics & regular & regular & atomic & atomic\\
+Model & fail-stop, $\mathcal P$ & fail-silent, $f<N/2$ & fail-stop, $\mathcal P$ & fail-silent, $f<N/2$\\
+Write msgs & $\le 2N$ & $\le 2N$ & $\le 2N$ & $\le 2N$\\
+Read msgs & $0$ & $\le 2N$ & $\le 2N$ & $\le 4N$\\
+Replica state & $\mathit{val}$ & $(\mathit{ts},\mathit{val})$ & $(\mathit{ts},\mathit{val})$ & $(\mathit{ts},\mathit{val})$\\\bottomrule
+\end{tabularx}
+\caption{The four register algorithms: the price of atomicity is the write-back, which doubles the cost of a read (or makes it non-local).}\label{tab:ch13-algs}
+\end{table}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Situation} & \textbf{Threshold / rule}\\\midrule
+Majority quorum & $>N/2$ processes, so any two intersect\\
+Fail-silent register tolerates $f$ crashes & $N>2f$ (e.g.\ $f=2\Rightarrow N\ge5$, quorum $3$)\\
+Quorums of sizes $Q_r$, $Q_w$ & $Q_r+Q_w>N$ and $Q_r,Q_w\le N-f$\\
+Fail-stop (perfect FD) & any $f<N$; $\mathcal P$ must be perfect at all times\\\bottomrule
+\end{tabularx}
+\caption{Summary of thresholds.}\label{tab:ch13-thresholds}
+\end{table}
+
+%------------------------------------------------------------
+\section{Exam skills: reading register histories}\label{sec:ch13-exam}
+
+\emph{Given a drawn history, which values may each read return, and which statements about the history are true?} This is Exercise~3 of every past exam: ten true/false items with motivation.
+
+\begin{examtip}[Method for register histories]
+\textbf{Step 1.} Number the writes in the order of the writer: $0$ (initial), $w_1,w_2,\dots$ A write whose process crashes is \emph{failed}: concurrent with everything after its invocation.
+\textbf{Step 2.} For \emph{each} read $r$, compute (a) $w_\ell$, the last write that \emph{responded before} $r$ was invoked, and (b) the writes concurrent with $r$ (invoked before $r$ responds and not preceding $r$). \textbf{Allowed set} $=\{w_\ell\}\cup$ concurrent writes. This is the regular answer.
+\textbf{Step 3 (atomic).} Mark pairs $r_i\prec r_j$ (response of $r_i$ before invocation of $r_j$, any processes). Add the constraint $\mathit{value}(r_i)\le\mathit{value}(r_j)$ in write order. Reads that overlap are \emph{unconstrained}.
+\textbf{Step 4.} Evaluate each statement: ``valid/may return'' = membership in the set; ``only/must/necessarily'' = all admissible runs; ``iff'' = both directions; a \emph{hypothetical} (``if $r_2$ returned $a$\dots'') restricts the runs and may shrink other sets through the precedence constraints.
+\end{examtip}
+
+\begin{example}{Exam A, Ex.\,3: the allowed sets}{examA}
+\Cref{fig:ch13-examA} shows the history of Exam~A (initial value $0$; $p_1$ crashes after $\mathit{write}(b)$). \Cref{tab:ch13-examA} gives the allowed values per read under the regular semantics; the precedences that matter for the atomic semantics are $r_1\prec r_2,r_3,r_4$; $r_2\prec r_3,r_4$; $r_3,r_4\prec r_5$; $r_5\prec r_6$, while $r_3$ and $r_4$ overlap. The statements are solved in \cref{exe:ch13-examA}.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.6,yu=0.95cm]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsop[ds write]{1}{0.3}{1.6}{write($x$)}\dsop[ds write]{1}{2.35}{5.1}{write($a$)}\dsop[ds write]{1}{5.7}{7.3}{write($b$)}
+  \dscrash{1}{8.8}
+  \dsop[ds read]{2}{2.05}{3.15}{r$_2$}\dsop[ds read]{2}{8.0}{9.1}{r$_6$}
+  \dsop[ds read]{3}{0.3}{1.3}{r$_1$}\dsop[ds read]{3}{4.67}{6.05}{r$_3$}\dsop[ds read]{3}{6.4}{7.8}{r$_5$}
+  \dsop[ds read]{4}{4.2}{6.05}{r$_4$}
+\end{dsdiagram}
+\caption{History of Exam~A, Ex.\,3 ($r_i$ stands for $\mathit{read}_i()$).}\label{fig:ch13-examA}
+\end{figure}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l l l Y@{}}
+\toprule
+\textbf{Read} & \textbf{Last preceding write} & \textbf{Concurrent writes} & \textbf{Regular: allowed}\\\midrule
+$r_1$ & initial & $w(x)$ & $\{0,x\}$\\
+$r_2$ & $w(x)$ & $w(a)$ & $\{x,a\}$\\
+$r_3$ & $w(x)$ & $w(a)$, $w(b)$ & $\{x,a,b\}$\\
+$r_4$ & $w(x)$ & $w(a)$, $w(b)$ & $\{x,a,b\}$\\
+$r_5$ & $w(a)$ & $w(b)$ & $\{a,b\}$\\
+$r_6$ & $w(b)$ & -- & $\{b\}$\\\bottomrule
+\end{tabularx}
+\caption{Exam A history: allowed values under the regular semantics.}\label{tab:ch13-examA}
+\end{table}
+
+\begin{example}{Exam B, Ex.\,3: the allowed sets}{examB}
+\Cref{fig:ch13-examB}: $p_1$'s $\mathit{write}(b)$ is interrupted by the crash. \Cref{tab:ch13-examB} lists the sets. Whether $\mathit{write}(b)$ is considered returned just before the crash does not change any verdict (it overlaps $r_5$ in any case).
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.6,yu=0.95cm]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsop[ds write]{1}{0.26}{1.5}{write($x$)}\dsop[ds write]{1}{2.52}{5.19}{write($a$)}\dsop[ds write]{1}{5.9}{8.3}{write($b$)}
+  \dscrash{1}{8.4}
+  \dsop[ds read]{2}{4.5}{6.4}{r$_1$}\dsop[ds read]{2}{7.68}{8.75}{r$_5$}
+  \dsop[ds read]{3}{0.83}{2.97}{r$_2$}\dsop[ds read]{3}{3.57}{5.45}{r$_3$}
+  \dsop[ds read]{4}{3.3}{4.4}{r$_4$}\dsop[ds read]{4}{4.78}{8.45}{r$_6$}
+\end{dsdiagram}
+\caption{History of Exam~B, Ex.\,3. $r_4$ ends where $r_1$ starts; the verdicts do not depend on that detail.}\label{fig:ch13-examB}
+\end{figure}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l l l Y@{}}
+\toprule
+\textbf{Read} & \textbf{Last preceding write} & \textbf{Concurrent writes} & \textbf{Regular: allowed}\\\midrule
+$r_1$ & $w(x)$ & $w(a)$, $w(b)$ & $\{x,a,b\}$\\
+$r_2$ & initial & $w(x)$, $w(a)$ & $\{0,x,a\}$\\
+$r_3$ & $w(x)$ & $w(a)$ & $\{x,a\}$\\
+$r_4$ & $w(x)$ & $w(a)$ & $\{x,a\}$\\
+$r_5$ & $w(a)$ & $w(b)$ (failed) & $\{a,b\}$\\
+$r_6$ & $w(x)$ & $w(a)$, $w(b)$ & $\{x,a,b\}$\\\bottomrule
+\end{tabularx}
+\caption{Exam B history: allowed values under the regular semantics.}\label{tab:ch13-examB}
+\end{table}
+
+\begin{example}{Exam sheet 4, Ex.\,5: a history with a failed write}{ex4e5}
+\Cref{fig:ch13-ex45} shows a history where $p_1$ writes $1$, $2$, and crashes during $\mathit{write}(3)$. Regular allowed sets: $r_1\in\{1,2\}$, $r_2\in\{0,1,2\}$, $r_3\in\{1,2,3\}$, $r_4\in\{2,3\}$, $r_5\in\{2,3\}$. Under the atomic semantics each read has the same set but the precedence relations tie the reads together: $r_1,r_2\prec r_3,r_4$ and $r_3\prec r_5$, $r_1,r_2\prec r_5$. See \cref{exe:ch13-ex4-ex5}.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.2,yu=0.95cm]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsop[ds write]{1}{0.25}{1.33}{w(1)}\dsop[ds write]{1}{2.59}{4.17}{w(2)}\dsop[ds write]{1}{4.52}{5.88}{w(3)}
+  \dscrash{1}{6.0}
+  \dsop[ds read]{2}{6.53}{7.54}{r$_5$}
+  \dsop[ds read]{3}{1.01}{3.05}{r$_2$}\dsop[ds read]{3}{4.04}{5.35}{r$_3$}
+  \dsop[ds read]{4}{1.78}{2.81}{r$_1$}\dsop[ds read]{4}{4.31}{7.06}{r$_4$}
+\end{dsdiagram}
+\caption{History of exercise sheet~4, Ex.\,5.}\label{fig:ch13-ex45}
+\end{figure}
+
+\begin{figure}[ht]\centering
+\small
+\textbf{H1} --- regular, not atomic: the read of $2$ precedes the read of $1$.\par
+\begin{dsdiagram}[len=8,yu=0.8cm]{$p_1$,$p_2$,$p_3$}
+  \dsop[ds write]{1}{0.5}{2}{w(1)}\dsop[ds write]{1}{3}{9}{w(2)}
+  \dsop[ds read]{2}{3.5}{5}{$\to2$}\dsop[ds read]{3}{5.5}{7}{$\to1$}
+\end{dsdiagram}
+\textbf{H2} --- regular and atomic: the same values but the reads overlap.\par
+\begin{dsdiagram}[len=8,yu=0.8cm]{$p_1$,$p_2$,$p_3$}
+  \dsop[ds write]{1}{0.5}{2}{w(1)}\dsop[ds write]{1}{3}{9}{w(2)}
+  \dsop[ds read]{2}{3.5}{6}{$\to2$}\dsop[ds read]{3}{4.5}{7}{$\to1$}
+\end{dsdiagram}
+\textbf{H3} --- failed write $w(2)$: with returns $(2,1)$ regular but not atomic; with $(1,2)$ atomic.\par
+\begin{dsdiagram}[len=8,yu=0.8cm]{$p_1$,$p_2$,$p_3$}
+  \dsop[ds write]{1}{0.5}{2}{w(1)}\dsop[ds write]{1}{3}{4.2}{w(2)}\dscrash{1}{4.5}
+  \dsop[ds read]{2}{5}{6}{$\to ?$}\dsop[ds read]{3}{7}{8}{$\to ?$}
+\end{dsdiagram}
+\textbf{H4} --- not regular: $w(2)$ has completed, so $1$ is stale.\par
+\begin{dsdiagram}[len=8,yu=0.8cm]{$p_1$,$p_2$}
+  \dsop[ds write]{1}{0.5}{2}{w(1)}\dsop[ds write]{1}{3}{4}{w(2)}
+  \dsop[ds read]{2}{5}{6}{$\to1$}
+\end{dsdiagram}
+\caption{Four more histories for training. In H3 the second read, by $p_3$, may return $1$ or $2$; the combination read$_{p_2}\to2$, read$_{p_3}\to1$ is regular but not atomic, $1,2$ is atomic.}\label{fig:ch13-hist}
+\end{figure}
+
+\begin{pitfall}[Typical wrong verdicts]
+(1) Forgetting that the read starting at the same time as a write is concurrent with it. (2) Treating a failed write as ``did not happen'' (it is concurrent with every later read, so its value stays admissible) or as ``happened'' (it need not have). (3) Applying the ordering rule to concurrent reads. (4) Reading ``must'' as ``may'': ``$r_3$ and $r_4$ must return the same value'' is false as soon as one admissible pair differs. (5) In hypotheticals, forgetting that ``if $r$ returned $v$'' also restricts the reads that \emph{follow} $r$.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item A register is a shared variable with $\mathit{read}$ and $\mathit{write}$; operations are intervals, $o\prec o'$ iff $o$ responds before $o'$ is invoked, otherwise they are concurrent; a failed write is concurrent with everything after it.
+  \item Regular: a read returns the last completed value or a concurrent one. Atomic: regular plus \emph{ordering}, i.e.\ no new/old inversion between reads related by precedence (any processes). Atomic = linearizable.
+  \item Read-one write-all (fail-stop, perfect FD): local reads, write waits for all processes not detected as crashed; breaks with an imperfect detector.
+  \item Majority voting (fail-silent): timestamps plus majority quorums; any two majorities intersect; $N>2f$ is necessary and sufficient for this style of algorithm.
+  \item Regular to atomic: timestamps (phase~1) remove inversions of one reader, \emph{write-back} (phase~2) removes inversions across readers.
+  \item Read-impose write-all and read-impose write-majority are the direct atomic algorithms: the read writes back the value (to all correct / to a majority) before returning; costs $2N$ and $4N$ messages per read.
+\end{itemize}
+\end{chaptersummary}
+
+Registers hide a single replicated variable. \Cref{ch:cap_and_consistency} asks what remains of such guarantees when the network partitions, and which weaker consistency models scalable data stores adopt in exchange for availability and latency.
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Define precedence and concurrency of register operations. What is a failed operation, and with which operations is it concurrent?
+  \item State the properties of a $(1,N)$ regular register.
+  \item State the properties of a $(1,N)$ atomic register. Which property distinguishes it from the regular register?
+  \item What is a new/old inversion? Draw a history that is regular but not atomic.
+  \item Why must the failure detector be \emph{perfect} in read-one write-all? What goes wrong if it is only eventually perfect?
+  \item Why does majority voting need timestamps?
+  \item Prove that two majorities intersect, and explain where the proof of validity of majority voting uses it.
+  \item Why is a majority of correct processes necessary for a regular register without failure detector?
+  \item What does the write-back of a read fix that timestamps alone do not?
+  \item Compare the number of messages of the four register algorithms.
+  \item In the $(1,1)\to(1,N)$ construction, how many $(1,1)$ registers are used and why?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item Every atomic register is regular. \hfill\emph{(T/F)}
+  \item In a regular register, a read concurrent with a write may return any value of the domain. \hfill\emph{(T/F)}
+  \item If two reads are concurrent in an atomic register, one may return $6$ and the other $5$ where $5$ was written before $6$. \hfill\emph{(T/F)}
+  \item A regular register can return $5$ then $0$ to the same reader if the reads are concurrent with $\mathit{write}(5)$. \hfill\emph{(T/F)}
+  \item In read-one write-all, the writer may return from a write before some correct process has updated its copy. \hfill\emph{(T/F)}
+  \item Majority voting works with $N=4$ processes if two of them may crash. \hfill\emph{(T/F)}
+  \item In read-impose write-majority, a read may need up to $4N$ messages. \hfill\emph{(T/F)}
+  \item A value written by a write whose process crashed can never be returned by a read. \hfill\emph{(T/F)}
+  \item The ordering property relates only reads by the same process. \hfill\emph{(T/F)}
+  \item Read-one write-all reads need no message exchange. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Exam A, Ex.\,3}{ch13-examA}
+\exmeta{2}{Exam 19/02/2025, Ex.\,3}
+Consider the history of \cref{fig:ch13-examA}; the initial value is $0$. Assess the truthfulness of every statement and provide a motivation.
+(1) If the run refers to a regular register, then $0$ is a valid value for $\mathit{read}_1$.
+(2) If regular, then $0$ is not a valid value for $\mathit{read}_2$.
+(3) If regular, then $a$ is a valid value for $\mathit{read}_4$.
+(4) If regular, then $x$ can be returned only by $\mathit{read}_2$.
+(5) If regular, then $\mathit{read}_6$ may return only $b$.
+(6) If atomic, then $\mathit{read}_1$ and $\mathit{read}_2$ must return the same value.
+(7) If atomic, then $\mathit{read}_5$ returns $b$ iff $\mathit{read}_3$ returns $b$.
+(8) If atomic, then $\mathit{read}_3$ and $\mathit{read}_4$ must always return the same value.
+(9) If atomic and $\mathit{read}_3$ returns $b$, then $\mathit{read}_5$ necessarily returned $b$.
+(10) If atomic and $\mathit{read}_2$ returned $a$, then $\mathit{read}_4$ can return only the value $a$.
+\end{exercise}
+
+\begin{exercise}{Exam B, Ex.\,3}{ch13-examB}
+\exmeta{2}{Exam 29/01/2025, Ex.\,3}
+Consider the history of \cref{fig:ch13-examB}; the initial value is $0$.
+(1) If regular, then $0$ is a valid value for $\mathit{read}_1$.
+(2) If regular, then $0$ is not a valid value for $\mathit{read}_2$.
+(3) If regular, then $a$ is a valid value for $\mathit{read}_4$.
+(4) If regular, then $x$ can be returned only by $\mathit{read}_2$.
+(5) If regular, then $\mathit{read}_5$ may return only $b$.
+(6) If atomic, then $\mathit{read}_5$ and $\mathit{read}_6$ must return the same value.
+(7) If atomic, then $\mathit{read}_5$ returns $b$ iff $\mathit{read}_1$ returns $b$.
+(8) If atomic, then $\mathit{read}_1$ and $\mathit{read}_2$ must always return different values.
+(9) If atomic and $\mathit{read}_1$ returns $b$, then $\mathit{read}_6$ necessarily returned $b$.
+(10) If atomic and $\mathit{read}_2$ returned $a$, then $\mathit{read}_4$ can return only the value $a$.
+\end{exercise}
+
+\begin{exercise}{Atomic register: eventually perfect detector and modified read}{ch13-ex4-ex3}
+\exmeta{3}{Exercise sheet 4, Ex.\,3}
+The algorithm of the exercise (in a synchronous system, over perfect links and best-effort broadcast) is \cref{alg:riwa}; the sheet numbers its lines, and ``line~12'' is the broadcast in the read handler (the first statement of the \textit{Read} handler that broadcasts $[\textsc{Write},\mathit{ts},\mathit{val}]$). It implements a $(1,N)$ atomic register. (1) Discuss what happens to termination, validity and ordering if the failure detector is eventually perfect and not perfect. (2) Discuss what happens to the same properties if the read's broadcast of line~12 is changed to $[\textsc{Write},\mathit{ts}+1,\mathit{val}]$.
+\end{exercise}
+
+\begin{exercise}{Atomic register on a ring}{ch13-ex4-ex4}
+\exmeta{3}{Exercise sheet 4, Ex.\,4}
+$n$ processes $p_1,\dots,p_n$ are connected in a ring. Each process knows the list of correct processes and a variable $\mathit{next}$ with the id of the following process. A process can only communicate with its $\mathit{next}$ through FIFO perfect point-to-point channels. Processes may crash and each has a perfect failure detector. Write the pseudocode of an algorithm implementing a $(1,N)$ atomic register.
+\end{exercise}
+
+\begin{exercise}{All possible values of reads}{ch13-ex4-ex5}
+\exmeta{2}{Exercise sheet 4, Ex.\,5}
+For the history of \cref{fig:ch13-ex45}: (1) define all the values that can be returned by the reads if the run refers to a regular register; (2) the same if it refers to an atomic register, including the constraints between reads.
+\end{exercise}
+
+\begin{exercise}{Read-impose write-majority with a slow replica}{ch13-slow}
+\exmeta{2}{Trace}
+$N=5$, writer $p_1$, all links perfect; $p_5$ is very slow. Trace \cref{alg:riwm} for: $\mathit{write}(7)$ by $p_1$ (acks from $p_1,p_2,p_3$ arrive first), then a read at $p_5$, then a read at $p_4$. Give for each process the pair $(\mathit{ts},\mathit{val})$ after each step, the replies used and the values returned.
+\end{exercise}
+
+\begin{exercise}{Is the write-back needed?}{ch13-writeback}
+\exmeta{3}{Design / counterexample}
+Give a run of \cref{alg:majority-regular} ($N=3$) in which the register is not atomic. Show that the same scheduling cannot happen in \cref{alg:riwm}. Then say what is wrong in the following ``optimisation'' of \cref{alg:riwm}: the read broadcasts the \textsc{Write} but returns right after the \emph{first} acknowledgement.
+\end{exercise}
+
+\begin{exercise}{Quorum sizes}{ch13-quorum}
+\exmeta{1}{Numeric}
+(1) At most $f=2$ processes may crash in a fail-silent system. What is the minimal $N$ for majority voting, and the size of the quorums? (2) For $N=7$, how many crashes can majority voting tolerate? (3) With $N=6$ and $f=2$, which quorum sizes $Q_r,Q_w$ work? (4) How many messages does a write and a read of \cref{alg:riwm} need at most when $N=5$?
+\end{exercise}
+
+\begin{exercise}{Classify the histories}{ch13-classify}
+\exmeta{2}{Exam-style}
+Classify histories H1--H4 of \cref{fig:ch13-hist} (for H3 consider both return pairs) and Scenarios 1--5 of \cref{fig:ch13-scenarios} as: atomic, regular but not atomic, or neither.
+\end{exercise}
+
+\begin{exercise}{Phase 2 construction}{ch13-phase2}
+\exmeta{3}{Proof / trace}
+In \cref{alg:11-to-1N} let $N=3$, $\mathit{write}(5)$ at $p_w$ with $\mathit{ts}=1$ write the pair into the registers addressed to $p_w$ and $p_1$ only; then $p_1$ reads and $p_2$ reads, strictly sequentially. Give the content of the nine registers after each step. Then prove ordering for two sequential reads at $p_1$ and $p_2$.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item $o\prec o'$ iff $o$'s response precedes $o'$'s invocation; otherwise concurrent. A failed operation is invoked by a process that crashes before its response; it is concurrent with all operations that are not preceded by it, i.e.\ every later operation.
+  \item Termination (an operation of a correct process eventually returns) and Validity (a read returns the last value written or a value concurrently written).
+  \item Termination, Validity and Ordering (if a read returns $v_2$ after a preceding read returned $v_1$, then $v_1$ was not written after $v_2$). Ordering distinguishes it.
+  \item A read returns the new value and a later read the old one while the write is still in progress: $5$ written, then $6$ concurrent; reads $6$ then $5$ (\cref{fig:ch13-inversion}).
+  \item A false suspicion lets the writer return without the acknowledgement of a live process, which keeps the old value and later returns it. With $\mdlgwhtdiamond\mathcal P$ this can happen before stabilisation, and since $\mathit{correct}$ is never restored the copy can stay stale.
+  \item Different replicas may hold different values; the timestamp says which is newest, so a read quorum can select the latest among the pairs it sees.
+  \item $|Q_1\cap Q_2|\ge|Q_1|+|Q_2|-N>0$. Validity uses it to guarantee that the read quorum contains a replica that acknowledged the last completed write.
+  \item With $N\le2f$ the system can split into two halves that cannot distinguish the other half's crash from slowness; a write may complete in one half and a read in the other return the old value.
+  \item Timestamps only fix inversions of the same reader; the write-back makes the value read visible to all later readers.
+  \item ROWA: write $2N$, read $0$; majority voting: $2N$/$2N$; read-impose write-all: $2N$/$2N$; read-impose write-majority: $2N$/$4N$.
+  \item $N^2$: one per ordered pair (reader, writer), so that every process can read what every process wrote and write back to every other.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{True.} Atomic adds ordering to regular validity.
+  \item \textbf{False.} Only the last value or a concurrently written value; arbitrary values are allowed by the \emph{safe} register.
+  \item \textbf{True.} Ordering only constrains reads related by precedence; concurrent reads are unconstrained, as in Scenario~5.
+  \item \textbf{True.} $0$ is the last value and $5$ the concurrent one; regular registers allow inversion.
+  \item \textbf{False.} With a perfect detector the writer waits for all processes not detected as crashed, i.e.\ all correct ones.
+  \item \textbf{False.} With $N=4$ and $f=2$, $N>2f$ fails; the two live processes cannot form a majority ($3$).
+  \item \textbf{True.} Two phases of at most $2N$ messages each.
+  \item \textbf{False.} A failed write is concurrent with later reads, so its value is admissible (Scenario~3).
+  \item \textbf{False.} Ordering holds for every pair of reads related by precedence, whatever the processes.
+  \item \textbf{True.} The read returns the local copy; the cost is in the write.
+\end{enumerate}
+
+\begin{solution}{exe:ch13-examA}
+Sets in \cref{tab:ch13-examA}. Precedence: $r_1\prec r_2,r_3,r_4$ (it ends at $1.3$); $r_2\prec r_3,r_4$ ($r_2$ ends at $3.15$, before both start); $r_3,r_4\prec r_5$; $r_5\prec r_6$.
+\textbf{1 -- True.} $r_1$ overlaps $\mathit{write}(x)$ and no write precedes it, so $0$ (last value) and $x$ (concurrent) are valid.
+\textbf{2 -- True} (the statement says $0$ is \emph{not} valid): $\mathit{write}(x)$ completed before $r_2$, so $0$ is stale; admissible: $x$, $a$.
+\textbf{3 -- True.} $r_4$ overlaps $\mathit{write}(a)$ (and $\mathit{write}(b)$); $a\in\{x,a,b\}$.
+\textbf{4 -- False.} $x$ may also be returned by $r_1$, $r_3$, $r_4$ (last value or concurrent).
+\textbf{5 -- True.} $\mathit{write}(b)$ completed before $r_6$ and nothing is concurrent ($p_1$ crashes afterwards without a new write).
+\textbf{6 -- False.} $r_1\in\{0,x\}$, $r_2\in\{x,a\}$ with $r_1\prec r_2$: the pair $(0,a)$ respects ordering.
+\textbf{7 -- False.} ($\Rightarrow$) holds: $r_3\prec r_5$ so $r_3=b$ forces $r_5=b$. ($\Leftarrow$) fails: $r_3=a$, $r_5=b$ is admissible.
+\textbf{8 -- False.} They overlap ($r_3$ starts inside $r_4$): $r_4=x$ and $r_3=a$ is allowed.
+\textbf{9 -- True.} $r_3\prec r_5$; $r_3=b$ means $b$ already seen, so $r_5\ge b$, i.e.\ $b$.
+\textbf{10 -- False.} $r_2=a$ and $r_2\prec r_4$ exclude $x$ but $r_4$ overlaps $\mathit{write}(b)$, so $b$ is admissible too: $\{a,b\}$.
+\end{solution}
+
+\begin{solution}{exe:ch13-examB}
+Sets in \cref{tab:ch13-examB}. Precedence relevant here: $r_2\prec r_1,r_3,r_4$; $r_1\prec r_5$; $r_3,r_4\prec r_6$? ($r_4$ ends at $4.4<4.78$ so $r_4\prec r_6$; $r_3$ ends at $5.45$, after $r_6$ starts, so they overlap); $r_6$ and $r_5$ overlap; $r_2\prec r_4$ ($2.97<3.3$).
+\textbf{1 -- False.} $\mathit{write}(x)$ completed before $r_1$: $0$ is stale.
+\textbf{2 -- False.} $r_2$ overlaps $\mathit{write}(x)$ and no write precedes it: $0$ is valid.
+\textbf{3 -- True.} $r_4$ overlaps $\mathit{write}(a)$.
+\textbf{4 -- False.} $x$ is admissible for $r_1,r_2,r_3,r_4,r_6$.
+\textbf{5 -- False.} $\mathit{write}(a)$ completed before $r_5$, and $\mathit{write}(b)$ is concurrent (failed or not): $\{a,b\}$.
+\textbf{6 -- False.} $r_5,r_6$ overlap: e.g.\ $r_6=x$ and $r_5=a$ is admissible.
+\textbf{7 -- False.} $r_1\prec r_5$, so $r_1=b\Rightarrow r_5=b$, but $r_5=b$ with $r_1=a$ is possible.
+\textbf{8 -- False.} $r_2=x$, $r_1=x$ is possible.
+\textbf{9 -- False.} $r_1$ and $r_6$ overlap: $r_6$ may be linearised earlier and return $a$.
+\textbf{10 -- True.} $r_2=a$ and $r_2\prec r_4$, $r_4\in\{x,a\}$: so $a$.
+\end{solution}
+
+\begin{solution}{exe:ch13-ex4-ex3}
+Recall \cref{alg:riwa}: both read and write complete when $\mathit{correct}\subseteq\mathit{writeset}$.
+\textbf{(1) $\mdlgwhtdiamond\mathcal P$.} \emph{Termination} is preserved: completeness still removes the crashed processes, and false suspicions only make $\mathit{correct}$ smaller. \emph{Validity} and \emph{ordering} can be violated: before stabilisation a live process $q$ may be falsely suspected and removed from $\mathit{correct}$ (the algorithm has no way to put it back). A write completes without $q$'s acknowledgement; $q$'s copy may still be old; a later read at $q$ returns the old value (validity), and it may follow a read at another process that returned the new value (ordering). Example: $N=3$, $p_1$ writes $7$, falsely suspects $p_3$, returns after acks of $p_1,p_2$; $p_2$ reads $7$; then $p_3$ reads $0$ before the message arrives. Because $\mathit{correct}$ is never restored, the loss of accuracy is not repaired even after stabilisation.
+\textbf{(2) Read broadcast (line~12) with $\mathit{ts}+1$.} The read now fabricates a new timestamp $\mathit{ts}+1$ with an old value. \emph{Termination} is preserved (acks are unchanged). \emph{Validity} can be violated: let $p_1$ invoke $\mathit{write}(v)$, which broadcasts $[\textsc{Write},\mathit{ts}+1,v]$, and let $p_2$ concurrently read, which broadcasts $[\textsc{Write},\mathit{ts}+1,\mathit{val}_\mathit{old}]$. A process $p_3$ that delivers the read's message first sets $(\mathit{ts}{+}1,\mathit{val}_\mathit{old})$ and then ignores the write's message ($ts'>\mathit{ts}$ is false) though it acknowledges it. The write completes, but $p_3$ still stores the old value, so a later read at $p_3$ returns it: stale read, validity and ordering broken. Two different values share the same timestamp, which also makes ``highest timestamp'' ill-defined. (In purely sequential use it would work, but the point of the register is concurrency.)
+\end{solution}
+
+\begin{solution}{exe:ch13-ex4-ex4}
+\emph{Idea.} Every operation is a \emph{lap}: the invoker puts $(\mathit{ts},\mathit{val})$ into a message that circulates along the ring; each process adopts the pair if its timestamp is larger and forwards the message to its current $\mathit{next}$, the first process after it in ring order that it has not detected as crashed; the operation completes when the message returns to the invoker. A read also circulates (read-impose). Crashes are the delicate part. A message sent to a process that has crashed is lost, and different processes learn of a crash at different times, so a single relaunch by the invoker is \emph{not} enough: the invoker may relaunch before the predecessor of the crashed process has noticed the crash, and that predecessor would send the new lap into the void again. The remedy is local: every process remembers the last message it forwarded for each origin and, when its $\mathit{next}$ crashes, resends it to the new $\mathit{next}$ (perfect detector: it will eventually notice).
+\begin{algorithm}[H]
+\caption{Atomic register on a ring (at $p_i$; uses perfect links to $\mathit{next}$, which are FIFO, and $\mathcal P$)}\label{alg:ring-atomic}
+\Upon{\evn{onar}{Init}}{ $(\mathit{ts},\mathit{val})\leftarrow(0,0)$; $\mathit{correct}\leftarrow\Pset$; $\mathit{opn}\leftarrow0$; $\mathit{pending}\leftarrow\bot$; $\mathit{last}\leftarrow[\bot]^N$\; }
+\Upon{\ev{\mathcal{P}}{Crash}{q}}{
+  $\mathit{correct}\leftarrow\mathit{correct}\setminus\{q\}$\;
+  $\mathit{next}\leftarrow$ first process after $p_i$ in ring order that is in $\mathit{correct}$ ($p_i$ itself if it is alone)\;
+  \ForEach{$o\in\mathit{correct}$ \textbf{such that} $\mathit{last}[o]\neq\bot$}{ \Trigger \ev{pl}{Send}{\mathit{next},\mathit{last}[o]}\; }
+}
+\Upon{\evn{onar}{Read}}{ $\mathit{opn}\leftarrow\mathit{opn}+1$; $\mathit{pending}\leftarrow(\textsc{read},\mathit{opn},\mathit{val})$; \textit{launch}$(\mathit{ts},\mathit{val})$\; }
+\Upon{\ev{onar}{Write}{v}}{ $\mathit{opn}\leftarrow\mathit{opn}+1$; $\mathit{pending}\leftarrow(\textsc{write},\mathit{opn},v)$; \textit{launch}$(\mathit{ts}+1,v)$\; }
+\Upon{\textit{launch}$(s,u)$}{ $\mathit{last}[i]\leftarrow[\textsc{Round},i,\mathit{opn},s,u]$; \Trigger \ev{pl}{Send}{\mathit{next},\mathit{last}[i]}\; }
+\Upon{\ev{pl}{Deliver}{\_,[\textsc{Round},o,k,s,u]}}{
+  \If{$s>\mathit{ts}$}{ $(\mathit{ts},\mathit{val})\leftarrow(s,u)$\; }
+  \eIf{$o=i$}{
+    \If{$\mathit{pending}=(\mathit{kind},k,u')$ for some $\mathit{kind},u'$}{
+      $\mathit{pending}\leftarrow\bot$; $\mathit{last}[i]\leftarrow\bot$\;
+      \eIf{$\mathit{kind}=\textsc{read}$}{ \Trigger \ev{onar}{ReadReturn}{u'}\; }{ \Trigger \evn{onar}{WriteReturn}\; }
+    }
+  }{
+    \If{$o\in\mathit{correct}$}{ $\mathit{last}[o]\leftarrow[\textsc{Round},o,k,s,u]$; \Trigger \ev{pl}{Send}{\mathit{next},\mathit{last}[o]}\; }
+  }
+}
+\end{algorithm}
+If $p_i$ is alone, $\mathit{next}=p_i$ and the lap is a message to itself, which completes the operation through the ordinary delivery handler (the resending loop only concerns origins in $\mathit{correct}$, so it never loops).
+\paragraph{Trace.} $N=4$, ring $p_1\to p_2\to p_3\to p_4\to p_1$, all at $(0,0)$. $p_1$ invokes $\mathit{write}(7)$: $\mathit{pending}=(\textsc{write},1,7)$, it sends $[\textsc{Round},1,1,1,7]$ to $p_2$. $p_2$ adopts $(1,7)$, stores the message in $\mathit{last}[1]$ and forwards it; meanwhile $p_3$ crashes. The message sent by $p_2$ to $p_3$ is lost. $p_2$ detects the crash, sets $\mathit{next}=p_4$ and resends $\mathit{last}[1]$ to $p_4$ (the loop at line~6). $p_4$ adopts $(1,7)$ and forwards to $p_1$; $p_1$ adopts nothing new ($1>1$ is false), finds $o=i$ and $\mathit{pending}$ matching, and returns \textsf{WriteReturn}. If $p_1$ had detected the crash \emph{earlier} than $p_2$ and relaunched, $p_2$ would still have sent into the void: this is why the resending is done by the \emph{predecessor} of the crashed process.
+
+\paragraph{Correctness.} \emph{Termination.} Let $o$ be a correct invoker and $c_0=o,c_1,\dots,c_m$ the correct processes in ring order. By induction $c_j$ receives the lap message $M$: $c_{j-1}$ sent $M$ to its current $\mathit{next}$; if that process has crashed, the message may be lost, but by strong completeness $c_{j-1}$ eventually detects the crash and resends $\mathit{last}[o]=M$ (it is not overwritten, since $o$ starts a new operation only after this one returned) to the following process, and so on over the finitely many crashed processes between $c_{j-1}$ and $c_j$; by strong accuracy $c_{j-1}$ never skips a live process. Hence $M$ returns to $o$. \emph{Validity.} Writes have increasing timestamps and pairs are adopted only when larger. When a write lap has returned, every process that has not crashed has adopted a pair with $\mathit{ts}\ge s$ (the lap visited all correct processes and none was skipped by mistake); so a later read, which returns the local value at its invocation, returns the last completed value or a value of a concurrent (possibly failed) write whose pair has already been adopted. \emph{Ordering.} A read returns the pair it held at invocation, with timestamp $s$, only after a lap in which every correct process adopted a pair with timestamp $\ge s$; later reads at correct processes read local copies with $\mathit{ts}\ge s$ (timestamps never decrease), so they cannot return an older value. A crashed invoker leaves the operation partially applied: it is a failed operation, whose value may or may not be seen; a forwarder drops messages of crashed origins ($o\in\mathit{correct}$ test). Resent duplicates are harmless: adoption is idempotent and the invoker ignores a message not matching $\mathit{pending}$. \emph{Cost.} $O(N)$ messages per operation when nobody crashes (a read costs as much as a write); every crash adds at most $O(N)$ resent messages per process. FIFO channels are not needed by this design; they are assumed because the exercise grants them.
+\end{solution}
+
+\begin{solution}{exe:ch13-ex4-ex5}
+Last preceding write and concurrent writes: $r_2$ overlaps $w(1)$ and $w(2)$, none precedes. $r_1$: $w(1)$ precedes, $w(2)$ concurrent. $r_3$: $w(1)$ precedes, $w(2)$ ends after $r_3$ starts, $w(3)$ (failed) concurrent. $r_4$: $w(2)$ precedes (it ends at $4.17<4.31$), $w(3)$ concurrent. $r_5$: $w(2)$ precedes, $w(3)$ concurrent (failed writes are concurrent with all later operations).
+\textbf{Regular:} $r_1\in\{1,2\}$, $r_2\in\{0,1,2\}$, $r_3\in\{1,2,3\}$, $r_4\in\{2,3\}$, $r_5\in\{2,3\}$.
+\textbf{Atomic:} each read has the same set, plus the precedence constraints $r_1,r_2\prec r_3,r_4,r_5$; $r_3\prec r_5$ (all written order). $r_1$ and $r_2$ overlap each other, so they are unconstrained; $r_3$ and $r_4$ overlap; $r_4$ and $r_5$ overlap. So any combination with $\max(r_1,r_2)\le r_3\le r_5$ and $\max(r_1,r_2)\le r_4$ is atomic: for instance $r_3=3\Rightarrow r_5=3$, $r_3=1\Rightarrow r_1=1,r_2\le1$, but $r_3=3,r_4=2$ is allowed and $r_4=3,r_5=2$ too. The individual value sets do not shrink, only the combinations do. (Brute-force check: of the $72$ combinations of regular values, $44$ are atomic.)
+\end{solution}
+
+\begin{solution}{exe:ch13-slow}
+Initially all $(0,0)$. \textbf{Write(7):} $p_1$: $\mathit{wts}=1$, broadcasts $[\textsc{Write},1,1,7]$ ($\mathit{rid}=1$). $p_1,p_2,p_3$ store $(1,7)$ and ack; three acks $>2.5$, write returns. $p_4,p_5$ still $(0,0)$ ($p_4$'s message is in transit, $p_5$'s very late).
+\textbf{Read at $p_5$} ($\mathit{rid}=1$): broadcast $[\textsc{Read},1]$. Replies: $p_5$ itself $(0,0)$ immediately; the other replies come from the fastest three processes, say $p_1$: $(1,7)$, $p_2$: $(1,7)$. Three replies, majority; highest $(1,7)$; $\mathit{readval}=7$. $p_5$ broadcasts $[\textsc{Write},1,1,7]$; $p_5$ stores $(1,7)$, acks; with $p_1$ and $p_2$ three acks: returns $7$. (Any three distinct repliers include one of $p_1,p_2,p_3$, since only $p_4,p_5$ are stale.)
+\textbf{Read at $p_4$:} $p_4$ still holds $(0,0)$ unless the writer's message arrived. Replies from $p_4$ $(0,0)$ and any two of the others: at least one holds $(1,7)$ (only two processes are stale). Returns $7$. State afterwards: $p_1,p_2,p_3,p_5$ $(1,7)$; $p_4$ $(1,7)$ after its own write-back.
+\end{solution}
+
+\begin{solution}{exe:ch13-writeback}
+\emph{Counterexample for \cref{alg:majority-regular}} ($N=3$, writer $p_1$): see \cref{fig:ch13-inversion-maj}. $\mathit{write}(5)$ completed everywhere; $\mathit{write}(6)$ ($\mathit{wts}=2$) stored at $p_1$ only. $p_2$ reads from $\{p_1,p_2\}$: pairs $(2,6),(1,5)$, returns $6$. $p_3$ reads afterwards from $\{p_2,p_3\}$: pairs $(1,5),(1,5)$, returns $5$. Both reads are concurrent with $\mathit{write}(6)$: regular, not atomic.
+\emph{In \cref{alg:riwm}} $p_2$'s read, before returning $6$, broadcasts $[\textsc{Write},\cdot,2,6]$ and waits for a majority of acks; $p_2$ itself stores $(2,6)$. The later read of $p_3$ needs two replies: any two processes contain $p_1$ or $p_2$ (the only ones not stale together with the acker), hence a pair with timestamp $2$; returns $6$. Formally: majority $W$ of the first read and majority $Q$ of the second intersect.
+\emph{Faulty optimisation.} Returning after \emph{one} ack leaves the imposed value on only $\{p_i,q\}$, which for $N\ge4$ ($N=5$: $2<3$) is not a majority and may miss the quorum of a later read: the intersection argument fails and inversions reappear. The write-back must reach a majority.
+\end{solution}
+
+\begin{solution}{exe:ch13-quorum}
+(1) $N>2f$ gives $N\ge5$; majority quorum $=3$ (indeed $N-f=3$). (2) $f<7/2$: $f\le3$ crashes, $4$ processes remain, a majority. (3) Need $Q_r+Q_w>6$ and $Q_r,Q_w\le N-f=4$: $(Q_r,Q_w)\in\{(3,4),(4,3),(4,4)\}$; the majority ($4$) is the symmetric choice and is feasible because $N>2f$ ($6>4$). (4) $N=5$: write $\le 2N=10$ messages; read $\le4N=20$.
+\end{solution}
+
+\begin{solution}{exe:ch13-classify}
+Verdicts (checked by enumerating admissible values): H1 regular, not atomic ($2$ read by $p_2$ precedes the read of $1$ by $p_3$; both reads are concurrent with $w(2)$ so each is valid). H2 atomic (the reads overlap). H3 with returns $(2,1)$ (first $p_2$ reads $2$, later $p_3$ reads $1$): regular (the failed $w(2)$ is concurrent with both), not atomic; with $(1,2)$: atomic. H4 neither: $w(2)$ completed before the read, which returns the stale $1$. Scenarios: $1$ atomic, $2$ neither, $3$ atomic, $4$ regular only, $5$ atomic (see \cref{fig:ch13-scenarios}).
+\end{solution}
+
+\begin{solution}{exe:ch13-phase2}
+Name registers $R[q][r]$ (reader $q$, writer $r$) $=\mathit{ooar}.q.r$; all $(0,0)$. After the partial write: $R[p_w][p_w]=R[p_1][p_w]=(1,5)$, $R[p_2][p_w]=(0,0)$. \emph{$p_1$ reads:} it reads $R[p_1][p_w]=(1,5)$, $R[p_1][p_1]=(0,0)$, $R[p_1][p_2]=(0,0)$; highest $(1,5)$; it writes $(1,5)$ into $R[p_w][p_1],R[p_1][p_1],R[p_2][p_1]$ and returns $5$. \emph{$p_2$ reads:} $R[p_2][p_w]=(0,0)$, $R[p_2][p_1]=(1,5)$, $R[p_2][p_2]=(0,0)$; highest $(1,5)$, returns $5$ after writing it into $R[\cdot][p_2]$.
+\emph{Ordering.} Let $r_1$ at $p_1$ return $(s,v)$, with $r_1\prec r_2$ and $r_2$ at $p_2$. When $r_1$ returns, $R[p_2][p_1]$ holds a pair with timestamp $\ge s$ (written before the return). $r_2$ reads $R[p_2][p_1]$ after invocation, so by the ordering of the $(1,1)$ atomic register it obtains timestamp $\ge s$ and hence the maximum chosen by $r_2$ has timestamp $\ge s$; a value written before $v$ has a smaller timestamp and is not returned.
+\end{solution}

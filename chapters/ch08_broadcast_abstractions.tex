@@ -1,8 +1,1000 @@
 % ============================================================
 % ch08_broadcast_abstractions.tex  --  Chapter 8: Broadcast Abstractions: BEB, Reliable and Uniform Reliable Broadcast
-% Brief : plan/chapters/08-broadcast_abstractions.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:broadcast_abstractions  sec:ch08-*  def:/prop:/thm:/ex:/exe:  fig:ch08-*
 % ============================================================
 \chapter{Broadcast Abstractions: BEB, Reliable and Uniform Reliable Broadcast}\label{ch:broadcast_abstractions}
 
-\stubchapter{plan/chapters/08-broadcast_abstractions.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Specify best-effort (BEB), regular reliable (RB), uniform reliable (URB) and probabilistic broadcast, property by property, with the course's labels.
+  \item Implement BEB, lazy and eager RB, all-ack and majority-ack URB, and eager probabilistic broadcast, and prove each correct under its system model.
+  \item Explain why regular RB is not uniform and why URB over a majority needs $f<n/2$.
+  \item Decide, for a given execution history (including hypotheticals such as ``if $p_3$ does not deliver $m_5$''), which of BEB, RB and URB it satisfies: the strongest-specification procedure.
+  \item Compare the primitives by guarantee, assumptions, messages and steps; explain ack implosion and gossip.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:point_to_point_links}: perfect links. \Cref{ch:failure_detectors_and_leader_election}: perfect and eventually perfect failure detectors. \Cref{ch:modelling_distributed_systems}: crash failures, safety and liveness.}
+\chaptersources{Lecture 9 (broadcast communications: BEB, RB, URB, probabilistic broadcast), exercise sheet~2 (Ex.\,3), exercise sheet~3 (Ex.\,3--4), past exams A and B (Ex.\,2 items 1--5, Ex.\,4 of exam A).}
+
+Point-to-point links connect \emph{two} processes. Replicated services, group membership, publish/subscribe and consensus need a process to speak to \emph{all} the others at once. The obvious implementation, ``send the message to everybody'', is correct only while the sender survives: if the sender crashes in the middle, some processes receive the message and others do not, and the group is left in an inconsistent state. The hierarchy built in this chapter fixes this one problem at increasing prices. \emph{Best-effort broadcast} (\cref{sec:ch08-beb}) is the naive loop. \emph{Regular reliable broadcast} (\cref{sec:ch08-rb}) makes the correct processes agree. \emph{Uniform reliable broadcast} (\cref{sec:ch08-urb}) extends the agreement to the processes that crash. \cref{sec:ch08-compare} compares them and gives the decision procedure for the exam; \cref{sec:ch08-pb} presents the scalable, probabilistic alternative; and \cref{sec:ch08-histories} trains the skill that every past exam asked: reading an execution history.
+
+%------------------------------------------------------------
+\section{Communication in a group}\label{sec:ch08-group}
+
+\emph{What changes when a message must reach a whole group, and how do we draw it?}
+
+A broadcast abstraction has a \emph{request} event to broadcast and an \emph{indication} event to deliver. Every process is at once a potential sender and a receiver, and may crash at any time. Failures make the difference: without failures the naive loop works; with crashes the sender may stop after reaching only some processes.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[scale=0.9, every node/.style={font=\scriptsize}]
+  \begin{scope}
+    \node[font=\small\bfseries] at (2,3.1) {no failures};
+    \node[ds node] (s) at (0,1) {$p_1$};
+    \foreach \n/\x/\y in {2/3.5/2.4, 3/4/1, 4/3.5/-0.4} {\node[ds node] (r\n) at (\x,\y) {$p_\n$}; \draw[ds darrow] (s) -- (r\n);}
+  \end{scope}
+  \begin{scope}[xshift=7cm]
+    \node[font=\small\bfseries] at (2,3.1) {sender crashes midway};
+    \node[ds node, ds faulty] (s2) at (0,1) {$p_1$};
+    \node[ds node] (a) at (3.5,2.4) {$p_2$}; \node[ds node] (b) at (4,1) {$p_3$}; \node[ds node] (c) at (3.5,-0.4) {$p_4$};
+    \draw[ds darrow] (s2) -- (a);
+    \draw[ds darrow,dashed] (s2) -- (b); \draw[ds darrow,dashed] (s2) -- (c);
+    \node at (2.3,-0.9) {\textbf{?} $p_3,p_4$ never receive $m$};
+  \end{scope}
+\end{tikzpicture}
+\caption{Broadcast without and with a crash. In the second case the message reaches only $p_2$: the group disagrees on whether $m$ was broadcast.}\label{fig:ch08-group}
+\end{figure}
+
+\paragraph{Notation of the diagrams.} Execution histories are drawn with time running to the right, one horizontal line per process. A vertical double arrow (here a filled dot) marks a \emph{broadcast} event, a box marks a \emph{deliver} event, a cross on the line marks the \emph{crash} of the process (nothing happens on that line afterwards, and the process is \emph{faulty}); a process without a cross is \emph{correct}. The messages of the underlying links are normally not drawn: what matters is the sequence of broadcast and deliver events.
+
+\begin{definition}{Correct and faulty process}{ch08-correct}
+In a run, a process is \term{correct} if it never crashes and \term{faulty} otherwise. Properties of the form ``if a \emph{correct} process\dots'' constrain only correct processes; this is the reason why most results of this chapter distinguish \emph{regular} (about correct processes) and \emph{uniform} (about all processes) properties.
+\end{definition}
+
+\begin{recall}[Assumptions used in the whole chapter]
+Messages are unique (they carry the sender identifier and a sequence number, so that different messages are distinguishable); processes communicate through \emph{perfect links} (\cref{ch:point_to_point_links}); failures are crashes (crash-stop). Specifications are given in the notation of \cref{ch:modelling_distributed_systems}: \ev{beb}{Broadcast}{m} is a request, \ev{beb}{Deliver}{p,m} an indication.
+\end{recall}
+
+%------------------------------------------------------------
+\section{Best-effort broadcast}\label{sec:ch08-beb}
+
+\emph{What is the weakest useful broadcast, and what does it not promise?}
+
+\begin{module}{Best-effort broadcast (\textit{beb})}{beb}
+\mhead{Events}
+\mevent{Request}{\ev{beb}{Broadcast}{m}}{broadcasts a message $m$ to all processes.}
+\mevent{Indication}{\ev{beb}{Deliver}{p,m}}{delivers a message $m$ broadcast by process $p$.}
+\mhead{Properties}
+\mprop{BEB1}{Validity}{If a correct process broadcasts a message $m$, then every correct process eventually delivers $m$.}
+\mprop{BEB2}{No duplication}{No message is delivered more than once.}
+\mprop{BEB3}{No creation}{If a process delivers a message $m$ with sender $s$, then $m$ was previously broadcast by process $s$.}
+\end{module}
+
+BEB1 is a liveness property; BEB2 and BEB3 are safety properties. Note that a process delivers its \emph{own} message too (the broadcast is addressed to \emph{all} processes, itself included).
+
+\begin{algorithm}[H]
+\caption{Basic Broadcast (implements \textit{beb}; uses perfect links \textit{pl})}\label{alg:ch08-beb}
+\Implements{BestEffortBroadcast, \textbf{instance} \textit{beb}}\;
+\Uses{PerfectPointToPointLinks, \textbf{instance} \textit{pl}}\;
+\Upon{\ev{beb}{Broadcast}{m}}{
+  \ForEach{$q \in \Pset$}{ \Trigger \ev{pl}{Send}{q,m}\; }
+}
+\Upon{\ev{pl}{Deliver}{p,m}}{ \Trigger \ev{beb}{Deliver}{p,m}\; }
+\end{algorithm}
+
+System model: asynchronous system, crash failures, perfect links. The idea is a loop of point-to-point sends and a pass-through of deliveries.
+
+\begin{proof}[Correctness of \cref{alg:ch08-beb}]
+\emph{BEB1.} If a correct $p$ broadcasts $m$, it sends $m$ to every process through a perfect link; by PL1 (reliable delivery) every correct $q$ delivers $m$ from $p$ through the link, hence \textit{beb}-delivers it. \emph{BEB2.} Follows from PL2 (no duplication) and the uniqueness of messages: different messages have different identifiers. \emph{BEB3.} Follows from PL3 (no creation).
+\end{proof}
+
+\paragraph{Cost.} One communication step; $n$ messages per broadcast; no state.
+
+\paragraph{The limit.} BEB ensures delivery as long as the \emph{sender does not fail}. If the sender crashes, BEB1 says nothing, and the correct processes may disagree on whether to deliver the message (\cref{fig:ch08-beb-fail}). There is no way to prevent it inside BEB: once the sender has crashed no other process knows that $m$ ever existed.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9,axis=1]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{1}{$m_1$}\dsdeliver{1}{1.4}{}
+  \dsmsg{1}{1}{2}{2.4}\dsdeliver{2}{2.4}{$m_1$}
+  \dscrash{1}{2.3}
+  \dsbcast{2}{5}{$m_2$}
+  \dsmsg{2}{5}{3}{6.2}\dsdeliver{3}{6.2}{$m_2$}\dsdeliver{2}{5.4}{}
+\end{dsdiagram}
+\dslegend
+\caption{Best-effort broadcast with a sender crash: $p_1$ broadcasts $m_1$ and crashes; only $p_2$ (and $p_1$ itself) delivers it, while $p_3$ never does. The run satisfies BEB (BEB1 constrains only correct senders: $m_2$ is broadcast by the correct $p_2$ and delivered by all correct processes) but not RB (agreement).}\label{fig:ch08-beb-fail}
+\end{figure}
+
+\begin{pitfall}
+``BEB is reliable because it uses \emph{perfect} links'' is wrong. Perfect links are reliable \emph{pair by pair, between correct processes}. A crashed sender may have sent to only some of the processes, and each link is oblivious to the others. Reliability of the group needs an extra property: agreement.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Regular reliable broadcast}\label{sec:ch08-rb}
+
+\emph{How can correct processes be made to agree on the set of delivered messages?}
+
+\begin{module}{Regular reliable broadcast (\textit{rb})}{rb}
+\mhead{Events}
+\mevent{Request}{\ev{rb}{Broadcast}{m}}{broadcasts a message $m$ to all processes.}
+\mevent{Indication}{\ev{rb}{Deliver}{p,m}}{delivers a message $m$ broadcast by process $p$.}
+\mhead{Properties}
+\mprop{RB1}{Validity}{If a correct process $p$ broadcasts a message $m$, then $p$ eventually delivers $m$.}
+\mprop{RB2}{No duplication}{No message is delivered more than once.}
+\mprop{RB3}{No creation}{If a process delivers a message $m$ with sender $s$, then $m$ was previously broadcast by process $s$.}
+\mprop{RB4}{Agreement}{If a message $m$ is delivered by some correct process, then $m$ is eventually delivered by every correct process.}
+\end{module}
+
+RB1--RB3 are the properties of BEB (with a weaker validity: the sender delivers its own message; combined with RB4 this recovers BEB1: a correct sender delivers $m$, hence \emph{some correct process} delivers it, hence all do). RB4 is the new \emph{liveness} property, \emph{agreement}.
+
+\begin{keyidea}
+RB $=$ BEB $+$ agreement among the \emph{correct} processes. Every run satisfying RB satisfies BEB, but not the converse (\cref{fig:ch08-beb-fail}). RB says nothing about what a \emph{faulty} process delivers.
+\end{keyidea}
+
+\begin{definition}{Regular and uniform agreement}{ch08-agreements}
+An agreement property is \term{regular} if it speaks only about \emph{correct} processes in its premise (``if a \emph{correct} process delivers $m$\dots''); it is \term{uniform} if its premise covers \emph{all} processes (``if \emph{some} process, correct or faulty, delivers $m$\dots''). In both cases the conclusion is that every correct process eventually delivers $m$.
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{1}{$m$}\dsdeliver{1}{1.4}{$m$}
+  \dsdeliver{2}{2.5}{$m$}
+  \dscrash{1}{3}
+  \dsnote{3}{4.5}{$p_3$ never delivers $m$}
+\end{dsdiagram}
+\par\small\textbf{(a)} Satisfies BEB, violates RB4: $p_2$ (correct) delivers $m$, $p_3$ (correct) does not.
+\begin{dsdiagram}[len=9]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{1}{$m$}\dsdeliver{1}{1.4}{$m$}
+  \dsdeliver{2}{2.5}{$m$}
+  \dsdeliver{3}{4.2}{$m$}
+  \dscrash{1}{3}
+\end{dsdiagram}
+\par\small\textbf{(b)} Satisfies RB (and URB): all correct processes deliver $m$.
+\caption{BEB versus RB: the same broadcast with and without agreement.}\label{fig:ch08-beb-vs-rb}
+\end{figure}
+
+\subsection{Lazy reliable broadcast (synchronous, with a perfect failure detector)}
+
+The idea: do nothing special as long as the sender is alive, and \emph{retransmit only when necessary}. If a process delivers $m$ and the sender is detected as crashed, it relays $m$ to everybody. This needs a failure detector.
+
+\begin{algorithm}[H]
+\caption{Lazy Reliable Broadcast (implements \textit{rb}; uses \textit{beb}, perfect failure detector $\mathcal{P}$)}\label{alg:ch08-lazy}
+\Implements{ReliableBroadcast, \textbf{instance} \textit{rb}}\;
+\Uses{BestEffortBroadcast, \textbf{instance} \textit{beb}; PerfectFailureDetector, \textbf{instance} $\mathcal{P}$}\;
+\Upon{\evn{rb}{Init}}{
+  $\mathit{correct} \leftarrow \Pset$\;
+  $\mathit{from}[p] \leftarrow \emptyset$ \textbf{for every} $p \in \Pset$\;
+}
+\Upon{\ev{rb}{Broadcast}{m}}{
+  \Trigger \ev{beb}{Broadcast}{[\textsc{Data},\self,m]}\;
+}
+\Upon{\ev{beb}{Deliver}{p,[\textsc{Data},s,m]}}{
+  \If{$m \notin \mathit{from}[s]$}{\nllabel{ln:lazy-new}
+    \Trigger \ev{rb}{Deliver}{s,m}\;
+    $\mathit{from}[s] \leftarrow \mathit{from}[s] \cup \{m\}$\;
+    \If{$s \notin \mathit{correct}$}{\nllabel{ln:lazy-late}
+      \Trigger \ev{beb}{Broadcast}{[\textsc{Data},s,m]}\;
+    }
+  }
+}
+\Upon{\ev{\mathcal{P}}{Crash}{p}}{
+  $\mathit{correct} \leftarrow \mathit{correct} \setminus \{p\}$\;
+  \ForEach{$m \in \mathit{from}[p]$}{\nllabel{ln:lazy-relay}
+    \Trigger \ev{beb}{Broadcast}{[\textsc{Data},p,m]}\;
+  }
+}
+\end{algorithm}
+
+\paragraph{Walk-through.} \textit{from}$[s]$ is the set of messages from $s$ already delivered (it doubles as duplicate filter). A \textsc{Data} message carries the \emph{original} sender $s$, which may differ from the process $p$ that relays it. On the first receipt of $m$ (line~\ref{ln:lazy-new}) $m$ is rb-delivered and remembered. If the original sender is already known to be crashed ($s\notin\mathit{correct}$, line~\ref{ln:lazy-late}), the message arrives \emph{after} the crash notification, so it is relayed immediately. If the crash notification comes \emph{after} the delivery, the \textsf{Crash} handler (line~\ref{ln:lazy-relay}) relays everything the process has delivered from the crashed process.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5,axis=1]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{1}{$m_1$}\dsdeliver{1}{1.4}{$m_1$}
+  \dsmsg{1}{1}{2}{2.4}\dsdeliver{2}{2.4}{$m_1$}
+  \dscrash{1}{2.7}
+  \dsvline{5}{$\mathcal{P}$: crash$(p_1)$}
+  \dsbcast{2}{5.2}{$m_1$}
+  \dsmsg{2}{5.2}{3}{6.6}\dsdeliver{3}{6.6}{$m_1$}
+  \dsnote{3}{8.7}{$\mathit{from}_3[p_1]=\{m_1\}$}
+\end{dsdiagram}
+\dslegend
+\caption{Lazy RB, one crash. $p_1$ rb-broadcasts $m_1$ (a \textit{beb} broadcast) and crashes after the message reached only $p_2$. $p_2$ rb-delivers $m_1$ and stores it in $\mathit{from}_2[p_1]$. When $\mathcal{P}$ tells $p_2$ that $p_1$ has crashed, $p_2$ re-broadcasts $m_1$ (line~\ref{ln:lazy-relay}); $p_3$ \textit{beb}-delivers and rb-delivers it. Both correct processes have delivered $m_1$: RB4 holds.}\label{fig:ch08-lazy}
+\end{figure}
+
+\begin{example}{Trace of \cref{alg:ch08-lazy} with two crashes}{ch08-lazy-trace}
+Four processes; $p_1$ broadcasts $m_1$ and then $m_2$, and crashes. The BEB of $m_1$ reaches only $p_2$; the BEB of $m_2$ reaches only $p_3$. $\mathcal{P}$ notifies $p_2$ of the crash of $p_1$ at time $t$, and $p_3$ at $t' > t$.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{event} & \textbf{state change} & \textbf{triggered}\\\midrule
+$p_2$ \textit{beb}-delivers $[\textsc{Data},p_1,m_1]$ & $\mathit{from}_2[p_1]=\{m_1\}$ & \ev{rb}{Deliver}{p_1,m_1}\\
+$p_3$ \textit{beb}-delivers $[\textsc{Data},p_1,m_2]$ & $\mathit{from}_3[p_1]=\{m_2\}$ & \ev{rb}{Deliver}{p_1,m_2}\\
+$p_2$: \ev{\mathcal{P}}{Crash}{p_1} at $t$ & $\mathit{correct}_2=\Pset\setminus\{p_1\}$ & \textit{beb}-broadcast $[\textsc{Data},p_1,m_1]$\\
+$p_3$, $p_4$ \textit{beb}-deliver it & $m_1\in\mathit{from}[p_1]$ at $p_3$ (now $\{m_2,m_1\}$) and at $p_4$ & rb-deliver $m_1$; if they already know $p_1\notin\mathit{correct}$ they relay it at once\\
+$p_3$: \ev{\mathcal{P}}{Crash}{p_1} at $t'$ & $\mathit{correct}_3=\Pset\setminus\{p_1\}$ & \textit{beb}-broadcast $[\textsc{Data},p_1,m_2]$ and $[\textsc{Data},p_1,m_1]$\\
+$p_2$, $p_4$ \textit{beb}-deliver $m_2$ & $m_2\in\mathit{from}[p_1]$ & rb-deliver $m_2$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+At the end $p_2,p_3,p_4$ have delivered $\{m_1,m_2\}$. The order of delivery may differ (RB gives no ordering; see \cref{ch:ordered_broadcast}).
+\end{example}
+
+\begin{proof}[Correctness of \cref{alg:ch08-lazy}]
+\emph{RB1.} A correct sender $p$ \textit{beb}-broadcasts $m$; by BEB1 $p$ \textit{beb}-delivers its own message and, as $m\notin\mathit{from}[p]$ at that time, rb-delivers it. \emph{RB2.} $m$ is delivered only when $m\notin\mathit{from}[s]$ and is then added: at most once. \emph{RB3.} Follows from BEB3 (deliveries come from \textit{beb}-deliveries of \textsc{Data} messages created by the original sender). \emph{RB4.} Let a correct $p$ rb-deliver $m$ with original sender $s$. If $s$ is correct, it \textit{beb}-broadcast $m$ and every correct process \textit{beb}-delivers it (BEB1) and rb-delivers it. If $s$ crashes, then $\mathcal{P}$ eventually notifies $p$ (PFD1). Either $m\in\mathit{from}_p[s]$ when this happens, and the \textsf{Crash} handler relays $m$, or $m$ is delivered afterwards and line~\ref{ln:lazy-late} relays it (note that $s\notin\mathit{correct}_p$ because $p$ is correct and handles the notification before). Either way $p$ \textit{beb}-broadcasts $m$ and, $p$ being correct, every correct process \textit{beb}-delivers it (BEB1), and rb-delivers it unless it already did.
+\end{proof}
+
+\paragraph{What if the failure detector is not perfect?} The proof of RB4 uses only \emph{strong completeness} (every crash is eventually notified); accuracy is never used. A false suspicion only causes superfluous relays: the cost grows, the correctness is unaffected. So lazy RB also works with an eventually perfect detector (even with an unreliable one that is only \emph{complete}). Without any detector, a process cannot know when to relay, and the algorithm must relay always.
+
+\subsection{Eager reliable broadcast (asynchronous, no failure detector)}
+
+If no failure detector is available, the only safe policy is to relay every message at first delivery, before knowing whether the sender is alive.
+
+\begin{algorithm}[H]
+\caption{Eager Reliable Broadcast (implements \textit{rb}; uses \textit{beb})}\label{alg:ch08-eager}
+\Implements{ReliableBroadcast, \textbf{instance} \textit{rb}}\;
+\Uses{BestEffortBroadcast, \textbf{instance} \textit{beb}}\;
+\Upon{\evn{rb}{Init}}{ $\mathit{delivered} \leftarrow \emptyset$\; }
+\Upon{\ev{rb}{Broadcast}{m}}{ \Trigger \ev{beb}{Broadcast}{[\textsc{Data},\self,m]}\; }
+\Upon{\ev{beb}{Deliver}{p,[\textsc{Data},s,m]}}{
+  \If{$m \notin \mathit{delivered}$}{
+    $\mathit{delivered} \leftarrow \mathit{delivered} \cup \{m\}$\;
+    \Trigger \ev{rb}{Deliver}{s,m}\;
+    \Trigger \ev{beb}{Broadcast}{[\textsc{Data},s,m]}\;\nllabel{ln:eager-relay}
+  }
+}
+\end{algorithm}
+
+\begin{proof}[Correctness of \cref{alg:ch08-eager}]
+RB1--RB3 as for the lazy algorithm. \emph{RB4.} If a correct $p$ rb-delivers $m$, it \textit{beb}-broadcasts it at line~\ref{ln:eager-relay} and, $p$ being correct, every correct process \textit{beb}-delivers it (BEB1) and rb-delivers it. No assumption on the timing or on a detector is needed: the algorithm works in an \emph{asynchronous} system.
+\end{proof}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10,axis=1]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{1}{$m$}\dsdeliver{1}{1.4}{$m$}
+  \dsmsg{1}{1}{2}{2.4}\dsdeliver{2}{2.4}{$m$}
+  \dscrash{1}{2.7}
+  \dsbcast{2}{2.6}{}
+  \dsmsg{2}{2.6}{3}{4.2}\dsdeliver{3}{4.2}{$m$}
+  \dsnote{2}{4.2}{relay at first delivery}
+\end{dsdiagram}
+\dslegend
+\caption{Eager RB on the run of \cref{fig:ch08-lazy}: $p_2$ relays $m$ \emph{immediately}, without waiting for any crash notification; $p_3$ delivers although nobody told it that $p_1$ crashed.}\label{fig:ch08-eager}
+\end{figure}
+
+\subsection{Performance and storage}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Lazy RB (\cref{alg:ch08-lazy})} & \textbf{Eager RB (\cref{alg:ch08-eager})}\\\midrule
+System model & synchronous (perfect detector) & asynchronous, no detector\\
+Best case & 1 BEB broadcast per RB message ($n$ messages, 1 step) & $\approx n$ BEB broadcasts ($O(n^2)$ messages)\\
+Worst case & up to $n-1$ BEB broadcasts per RB message (each correct process relays after crashes) & same as best case\\
+Steps & 1 (no crash), 2 (after a crash) & 2 always (original $+$ relays)\\
+State & $\mathit{from}[\cdot]$ $+$ $\mathit{correct}$ & $\mathit{delivered}$\\\bottomrule
+\end{tabularx}
+\caption{Cost of regular reliable broadcast. A BEB broadcast is $n$ point-to-point messages. Eager RB does one BEB broadcast per process: exactly $n$ relays plus the sender's initial broadcast, i.e.\ about $n^2$ messages even without failures.}\label{tab:ch08-rb-cost}
+\end{table}
+
+\begin{remark}[Removal of stored messages]
+The set $\mathit{from}[p]$ plays two roles: duplicate filter and retransmission buffer. Once the crash of $p$ has been handled and its messages relayed, later messages from $p$ are relayed on receipt (line~\ref{ln:lazy-late}), so the \emph{retransmission} role of $\mathit{from}[p]$ is over; only a compact duplicate filter (e.g.\ the highest sequence number delivered from $p$ if messages are numbered consecutively) is needed. Without any garbage collection both algorithms keep every message for ever.
+\end{remark}
+
+\begin{examtip}
+Typical questions: ``why does lazy RB need $\mathcal{P}$?'' (it must know when to relay; completeness suffices), ``which algorithm for an asynchronous system?'' (eager), ``cost in the failure-free case?'' (lazy: one BEB; eager: one BEB per process). Always state the system model with the algorithm.
+\end{examtip}
+
+\begin{pitfall}
+RB does not prevent a \emph{faulty} process from delivering a message that no correct process ever delivers. Take a process that rb-delivers $m$ and crashes at once, before any relay: no correct process delivers $m$, and RB is still satisfied. That is exactly the gap that uniform broadcast closes (\cref{fig:ch08-rb-not-urb}).
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Uniform reliable broadcast}\label{sec:ch08-urb}
+
+\emph{What if a process delivers a message and crashes just afterwards?}
+
+Consider an application that logs every delivered message to stable storage, or a replica that executes a command at delivery. If it delivers and then crashes, its externally visible state reflects $m$; the correct processes that never deliver $m$ would then be inconsistent with the crashed process (think of a bank debit that was executed by a replica and its client acknowledged, then lost). \emph{Uniform} agreement forbids this.
+
+\begin{module}{Uniform reliable broadcast (\textit{urb})}{urb}
+\mhead{Events}
+\mevent{Request}{\ev{urb}{Broadcast}{m}}{broadcasts a message $m$ to all processes.}
+\mevent{Indication}{\ev{urb}{Deliver}{p,m}}{delivers a message $m$ broadcast by process $p$.}
+\mhead{Properties}
+\mprop{URB1--URB3}{Validity, No duplication, No creation}{Same as RB1--RB3.}
+\mprop{URB4}{Uniform agreement}{If a message $m$ is delivered by some process (whether correct or faulty), then $m$ is eventually delivered by every correct process.}
+\end{module}
+
+\begin{intuition}
+Regular agreement: the \emph{correct} processes deliver the same set of messages. Uniform agreement: the set of messages delivered by a correct process is a \emph{superset} of the set delivered by any faulty one. A message that is delivered by anyone, however briefly alive, is delivered by all correct processes.
+\end{intuition}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{1}{$m$}\dsdeliver{1}{1.5}{$m$}
+  \dscrash{1}{2.2}
+  \dsnote{2}{5}{$p_2$ never delivers $m$}
+  \dsnote{3}{5}{$p_3$ never delivers $m$}
+\end{dsdiagram}
+\caption{A run that satisfies RB but not URB: the faulty $p_1$ delivers its own message and crashes before sending it. RB4 is vacuous (no \emph{correct} process delivers $m$), URB4 is violated ($p_1$ delivered $m$, correct $p_2,p_3$ did not). Every URB run is an RB run, never the converse.}\label{fig:ch08-rb-not-urb}
+\end{figure}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{BEB} & \textbf{RB} & \textbf{URB}\\\midrule
+Validity & all correct deliver (sender correct) & sender delivers (sender correct) & sender delivers (sender correct)\\
+Agreement & none & if a \emph{correct} process delivers, all correct do & if \emph{any} process delivers, all correct do\\
+Sender crashes & processes may disagree & correct processes agree & correct processes agree, and faulty deliveries included\\
+Faulty process delivers $m$ & irrelevant & irrelevant & forces all correct to deliver $m$\\\bottomrule
+\end{tabularx}
+\caption{BEB versus RB versus URB: where the guarantees differ.}\label{tab:ch08-three}
+\end{table}
+
+\subsection{All-ack uniform broadcast (synchronous, perfect failure detector)}
+
+The idea: a process delivers $m$ only when it knows that \emph{every correct process} has received it. Every process relays $m$ at first receipt (like the eager algorithm); the relays double as acknowledgements; $m$ is delivered when the acknowledgements of all processes that are still believed correct have arrived.
+
+\begin{algorithm}[H]
+\caption{All-Ack Uniform Reliable Broadcast (implements \textit{urb}; uses \textit{beb}, $\mathcal{P}$)}\label{alg:ch08-allack}
+\Implements{UniformReliableBroadcast, \textbf{instance} \textit{urb}}\;
+\Uses{BestEffortBroadcast, \textbf{instance} \textit{beb}; PerfectFailureDetector, \textbf{instance} $\mathcal{P}$}\;
+\Upon{\evn{urb}{Init}}{
+  $\mathit{delivered} \leftarrow \emptyset$; $\mathit{pending} \leftarrow \emptyset$; $\mathit{correct} \leftarrow \Pset$\;
+  $\mathit{ack}[m] \leftarrow \emptyset$ \textbf{for every} $m$\;
+}
+\Upon{\ev{urb}{Broadcast}{m}}{
+  $\mathit{pending} \leftarrow \mathit{pending} \cup \{(\self,m)\}$\;
+  \Trigger \ev{beb}{Broadcast}{[\textsc{Data},\self,m]}\;
+}
+\Upon{\ev{beb}{Deliver}{p,[\textsc{Data},s,m]}}{
+  $\mathit{ack}[m] \leftarrow \mathit{ack}[m] \cup \{p\}$\;\nllabel{ln:allack-ack}
+  \If{$(s,m) \notin \mathit{pending}$}{
+    $\mathit{pending} \leftarrow \mathit{pending} \cup \{(s,m)\}$\;
+    \Trigger \ev{beb}{Broadcast}{[\textsc{Data},s,m]}\;
+  }
+}
+\Upon{\ev{\mathcal{P}}{Crash}{p}}{ $\mathit{correct} \leftarrow \mathit{correct} \setminus \{p\}$\; }
+\textbf{function} $\mathit{candeliver}(m)$ \textbf{returns} Boolean \textbf{is} \Return{$\mathit{correct} \subseteq \mathit{ack}[m]$}\;\nllabel{ln:allack-can}
+\Uponc{\textbf{exists} $(s,m) \in \mathit{pending}$ \textbf{such that} $\mathit{candeliver}(m) \wedge m \notin \mathit{delivered}$}{\nllabel{ln:allack-del}
+  $\mathit{delivered} \leftarrow \mathit{delivered} \cup \{m\}$\;
+  \Trigger \ev{urb}{Deliver}{s,m}\;
+}
+\end{algorithm}
+
+\paragraph{Walk-through.} $\mathit{pending}$ holds the messages seen (with original sender), $\mathit{ack}[m]$ the set of processes known to have beb-broadcast $m$ (the \emph{relays}: note that $p$ in $\mathit{ack}[m]\cup\{p\}$ is the process whose BEB delivery has just arrived, line~\ref{ln:allack-ack}, not the original sender). $\mathit{candeliver}(m)$ (line~\ref{ln:allack-can}) holds when every process still believed correct has relayed $m$. The last block (line~\ref{ln:allack-del}) is a condition handler: it is checked whenever one of its variables changes, i.e.\ after each BEB delivery and after each crash notification (the latter \emph{shrinks} $\mathit{correct}$ and may enable a delivery).
+
+\begin{figure}[ht]\centering
+\small\textbf{(a)} No crash. $p_3$ broadcasts $m_1$; every process relays; $p_1$ delivers after the acknowledgements of $p_3,p_2,p_1$.
+\begin{dsdiagram}[len=10]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{3}{1}{$m_1$}
+  \dsmsg{3}{1}{1}{2.2}\dsmsg{3}{1}{2}{1.8}
+  \dsnote{1}{2.2}{$\mathit{ack}=\{p_3\}$}
+  \dsmsg{2}{1.8}{1}{4}\dsmsg{2}{1.8}{3}{3.2}
+  \dsmsg{1}{2.2}{2}{4.4}\dsmsg{1}{2.2}{3}{5}
+  \dsdeliver{1}{6}{$m_1$}\dsdeliver{2}{6.4}{$m_1$}\dsdeliver{3}{6.9}{$m_1$}
+  \dsnote{1}{6}{$\mathit{ack}=\{p_3,p_2,p_1\}$}
+\end{dsdiagram}
+\textbf{(b)} $p_1$ crashes (it has acknowledged $m_1$ only towards $p_2$). Once $\mathcal{P}$ reports the crash, $\mathit{correct}=\{p_2,p_3\}\subseteq\mathit{ack}[m_1]=\{p_3,p_2\}$ and $m_1$ is delivered without $p_1$'s acknowledgement.
+\begin{dsdiagram}[len=10]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{3}{1}{$m_1$}
+  \dsmsg{3}{1}{1}{2.0}\dsmsg{3}{1}{2}{1.8}
+  \dscrash{1}{2.5}
+  \dsmsg{2}{1.8}{3}{3.2}
+  \dsvline{6}{crash$(p_1)$}
+  \dsdeliver{2}{6.4}{$m_1$}\dsdeliver{3}{6.4}{$m_1$}
+\end{dsdiagram}
+\textbf{(c)} $p_3$ crashes after reaching $p_1$ and $p_2$ only. Both relay; every correct process collects $\{p_3,p_2,p_1\}$ and $m_1$ is delivered by $p_1$ and $p_2$; $p_3$ crashed before delivering anything.
+\begin{dsdiagram}[len=10]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{3}{1}{$m_1$}
+  \dscrash{3}{1.8}
+  \dsmsg{3}{1}{1}{2.2}\dsmsg{3}{1}{2}{2.0}
+  \dsmsg{1}{2.2}{2}{4}\dsmsg{2}{2.0}{1}{3.8}
+  \dsvline{6}{crash$(p_3)$}
+  \dsdeliver{1}{6.4}{$m_1$}\dsdeliver{2}{6.4}{$m_1$}
+\end{dsdiagram}
+\caption{Three runs of \cref{alg:ch08-allack}. In (b) and (c) the delivery is triggered by the crash notification that shrinks \textit{correct}. In none of them is $m_1$ delivered before all correct processes hold it, which is what makes the delivery \emph{uniform}.}\label{fig:ch08-allack}
+\end{figure}
+
+\paragraph{The case that makes it uniform.} Take run (a) and let $p_1$ crash \emph{just after} delivering $m_1$ (it had $\mathit{ack}=\{p_3,p_2,p_1\}$). At that moment $p_2$ and $p_3$ have both relayed $m_1$, so both hold it, and they deliver it as soon as the acknowledgements of the processes they still believe correct have arrived. A faulty process has delivered, and every correct one will: URB4.
+
+\begin{proof}[Correctness of \cref{alg:ch08-allack}]
+\emph{URB2, URB3} as for eager RB (delivered at most once because of the guard $m\notin\mathit{delivered}$; deliveries originate in \textsc{Data} messages of the original sender).
+
+\emph{Lemma (relays reach everybody).} If every correct process beb-broadcasts $[\textsc{Data},s,m]$, then every correct $x$ eventually has $\mathit{Correct}\subseteq\mathit{ack}_x[m]$ and $(s,m)\in\mathit{pending}_x$, where $\mathit{Correct}$ is the set of correct processes. Indeed, by BEB1 each of these broadcasts is beb-delivered by $x$, and the delivery adds the relaying process to $\mathit{ack}_x[m]$.
+
+\emph{URB4.} Let a process $p$ (correct or faulty) deliver $m$. At that time $\mathit{correct}_p\subseteq\mathit{ack}_p[m]$, and by PFD2 (strong accuracy) no correct process is ever removed from $\mathit{correct}_p$: every correct process $q$ is in $\mathit{ack}_p[m]$, hence $q$ has beb-broadcast $m$: all correct processes relay $m$. By the Lemma every correct $x$ eventually has $\mathit{Correct}\subseteq\mathit{ack}_x[m]$; by PFD1 (strong completeness) every faulty process is eventually removed from $\mathit{correct}_x$, so eventually $\mathit{correct}_x=\mathit{Correct}\subseteq\mathit{ack}_x[m]$ and $x$ delivers $m$.
+
+\emph{URB1.} If a correct $p$ broadcasts $m$, it beb-broadcasts it and, by BEB1, every correct process (itself included) beb-delivers it, relays it, and the Lemma applies: $p$ delivers $m$.
+\end{proof}
+
+\begin{keyidea}
+The accuracy of $\mathcal{P}$ is used in URB4 (a correct process is never skipped, so $p$ really waited for everyone who matters), the completeness in termination (a crashed process does not block deliveries for ever). With a detector that may suspect a correct process (e.g.\ $\mdlgwhtdiamond\mathcal{P}$) a process could deliver without the acknowledgement of a correct one and URB4 would break.
+\end{keyidea}
+
+\paragraph{Complexity.} Every process relays every message once: $n$ BEB broadcasts plus the initial one, i.e.\ $O(n^2)$ messages; in a run without failures the delivery happens after two communication steps (initial broadcast, relays). State: $\mathit{ack}[m]$ sets for each message.
+
+\subsection{Majority-ack uniform broadcast (asynchronous, no failure detector)}
+
+If processes are not allowed to rely on a failure detector, they cannot know which processes are correct. Replace ``all correct processes'' by ``more than half of all processes'', and assume a majority of correct processes.
+
+\begin{algorithm}[H]
+\caption{Majority-Ack Uniform Reliable Broadcast (implements \textit{urb}; uses \textit{beb}; assumes $f<n/2$)}\label{alg:ch08-majority}
+Same as \cref{alg:ch08-allack}, \textbf{except}: the failure detector and the variable \textit{correct} are not used, and\;
+\textbf{function} $\mathit{candeliver}(m)$ \textbf{returns} Boolean \textbf{is} \Return{$|\mathit{ack}[m]| > n/2$}\;
+\end{algorithm}
+
+\begin{proof}[Correctness of \cref{alg:ch08-majority} (assuming a majority of correct processes)]
+\emph{URB4.} Let $p$ deliver $m$: then $|\mathit{ack}_p[m]|>n/2$. Since fewer than $n/2$ processes are faulty, $\mathit{ack}_p[m]$ contains at least one \emph{correct} process $q$ (a set larger than $n/2$ cannot consist of faulty processes only). $q$ has beb-broadcast $m$, so every correct process beb-delivers $m$ from $q$ and relays it. Each correct $x$ then collects the acks of all correct processes, which are more than $n/2$: $x$ delivers $m$. \emph{URB1.} If the sender is correct, all correct processes relay, and they are a majority. The other properties as before. \emph{Failure detector:} none needed; the algorithm works in an asynchronous system.
+\end{proof}
+
+\begin{example}{Majority acks with $n=5$, $f=2$}{ch08-majority}
+$n/2=2.5$: a process delivers after $3$ acks. $p_5$ broadcasts $m$ and crashes after $m$ has reached only $p_1,p_2$. $p_1$ and $p_2$ relay; $p_3$ and $p_4$ receive the relays, relay in turn, and every correct process collects the acks of $p_1,p_2,p_3,p_4$, i.e.\ at least $3$: all deliver $m$. If now $p_1$ crashes after delivering (so $f=2$: $p_5,p_1$), the correct processes $p_2,p_3,p_4$ are a majority and still deliver. With a third crash the algorithm could block: only two correct processes remain and $3$ acks are unreachable.
+\end{example}
+
+\begin{theorem}{Majority of correct processes is necessary for URB without a perfect detector}{ch08-majority-needed}
+In an asynchronous system (even with $\mdlgwhtdiamond\mathcal{P}$, i.e.\ partial synchrony with an eventually accurate detector), no algorithm implements URB if $f\ge n/2$ processes may crash.
+\end{theorem}
+\begin{proof}
+Let $n$ be even, $\Pset=A\cup B$ with $|A|=|B|=n/2$; $f\ge n/2$ allows all of $A$ or all of $B$ to crash. Suppose an algorithm exists. \emph{Run $R_1$:} all processes of $B$ crash at time~0; a process $p\in A$ broadcasts $m$. $p$ is correct, so by validity delivers $m$ at some finite time $t_1$. \emph{Run $R_2$:} identical to $R_1$ up to $t_1$ for the processes of $A$, but the processes of $B$ are alive, and all messages between $A$ and $B$ (in both directions) are delayed beyond $t_1$ (asynchrony; if a failure detector $\mdlgwhtdiamond\mathcal{P}$ is available, its false suspicions of $B$ at $A$ before stabilisation are legal, so $A$ cannot tell). Up to $t_1$, process $p$ cannot distinguish $R_2$ from $R_1$, so $p$ delivers $m$ at $t_1$ also in $R_2$. Immediately after $t_1$ all processes of $A$ crash in $R_2$ (that is $n/2\le f$ crashes) and, the senders being faulty, the delayed messages from $A$ are never delivered (a perfect link only guarantees delivery for correct senders). Now $B$ is the set of correct processes, $p$ (faulty) delivered $m$, and no process of $B$ has ever heard of $m$: by uniform agreement they must deliver $m$. But the local histories of $B$ are identical to those of a run in which $m$ was never broadcast; there a delivery of $m$ would violate no creation, so $B$ cannot deliver it. For odd $n$ take $|A|=\lceil n/2\rceil$ and $|B|=\lfloor n/2\rfloor$; since $f\ge n/2$ implies $f\ge\lceil n/2\rceil$, both sets may crash entirely.
+\end{proof}
+
+\begin{remark}
+The theorem answers the question ``can URB be built with $\mdlgwhtdiamond\mathcal{P}$ without a majority of correct processes?'': no. In the argument $\mdlgwhtdiamond\mathcal{P}$ is useless exactly because its mistakes are allowed for an unbounded initial period. With the \emph{perfect} detector the argument fails (in $R_2$ the detector at $A$ would never suspect the correct processes of $B$, so $p$ would not deliver $m$ at $t_1$), and \cref{alg:ch08-allack} tolerates any number of crashes.
+\end{remark}
+
+\begin{pitfall}
+``Majority-ack tolerates $f<n/2$'' is about the \emph{number of faulty} processes, not about the number of acks needed after a crash. With $n=4$ and $f=2$ a majority needs $3$ acks but only $2$ processes are correct: the algorithm blocks. And all-ack with a detector never blocks, but needs the synchrony required to build $\mathcal{P}$.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{BEB versus RB versus URB}\label{sec:ch08-compare}
+
+\emph{Which primitive for which problem, and how to decide which one a run satisfies?}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{BEB} & \textbf{Regular RB} & \textbf{Uniform RB}\\\midrule
+Agreement among & nobody & correct processes & all processes (also faulty ones)\\
+Implementation & loop of sends & lazy ($\mathcal{P}$, completeness only) or eager (no detector) & all-ack ($\mathcal{P}$) or majority-ack (no detector, $f<n/2$)\\
+System model & asynchronous & lazy: synchronous; eager: asynchronous & all-ack: synchronous; majority: asynchronous, $f<n/2$\\
+Messages (failure-free) & $n$ & lazy $n$; eager $O(n^2)$ & $O(n^2)$\\
+Steps & 1 & lazy 1; eager 2 & 2\\
+Failures tolerated & any (no guarantee after a sender crash) & any $f<n$ & all-ack: $f<n$; majority: $f<n/2$\\
+Typical use & building block, best effort & fault-tolerant dissemination & replicated state machines, logging\\\bottomrule
+\end{tabularx}
+\caption{BEB, RB and URB side by side. Every URB run is an RB run, every RB run is a BEB run: URB $\Rightarrow$ RB $\Rightarrow$ BEB, none of the implications reverses.}\label{tab:ch08-compare}
+\end{table}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=7mm and 8mm, every node/.style={font=\scriptsize},
+  q/.style={ds box, text width=5.2cm, fill=dslight},
+  a/.style={ds box, text width=2.6cm},
+  lab/.style={font=\scriptsize\bfseries}]
+  \node[q] (q1) {1. No duplication and no creation hold?};
+  \node[q, below=of q1] (q2) {2. Every message broadcast by a correct process is delivered by \emph{all correct} processes?};
+  \node[q, below=of q2] (q3) {3. Every message delivered by a \emph{correct} process is delivered by all correct processes?};
+  \node[q, below=of q3] (q4) {4. Every message delivered by \emph{any} process (also faulty) is delivered by all correct processes?};
+  \node[a, right=10mm of q1] (n0) {none of them};
+  \node[a, right=10mm of q2] (n1) {none of them};
+  \node[a, right=10mm of q3] (b) {\textbf{BEB} (strongest)};
+  \node[a, right=10mm of q4] (r) {\textbf{RB} (strongest)};
+  \node[a, below=of q4, fill=dsgreen!12] (u) {\textbf{URB}};
+  \foreach \i/\j in {q1/q2,q2/q3,q3/q4,q4/u} {\draw[ds darrow] (\i) -- node[left,lab]{yes} (\j);}
+  \foreach \i/\j in {q1/n0,q2/n1,q3/b,q4/r} {\draw[ds darrow] (\i) -- node[above,lab]{no} (\j);}
+\end{tikzpicture}
+\caption{Decision procedure for the strongest broadcast specification satisfied by a run. In question~2 the sender's own delivery is included ($\mathrm{RB1}$ is implied by BEB1). Hypotheticals change the run first (who crashes, who delivers) and then the questions are asked again.}\label{fig:ch08-flowchart}
+\end{figure}
+
+\begin{examtip}[Method for ``assess the truthfulness'' items on a broadcast history]
+\textbf{Step 1} Mark \emph{correct} and \emph{faulty} processes (a crash symbol makes a process faulty; a hypothetical ``if $p_3$ does not crash'' makes it correct; ``if $p_3$ does not deliver $m$'' removes that delivery from the run). \textbf{Step 2} Build the \emph{delivery matrix}: for each message its broadcaster and the set of processes delivering it. \textbf{Step 3} Check no creation (every delivery comes after the broadcast of that message) and no duplication. \textbf{Step 4} BEB1: for each message broadcast by a \emph{correct} process, all correct processes deliver it. \textbf{Step 5} RB agreement: each message delivered by a \emph{correct} process is delivered by all correct processes. \textbf{Step 6} URB agreement: as step~5 but with deliveries by \emph{any} process. \textbf{Step 7} The strongest specification is the strongest whose steps all succeed (\cref{fig:ch08-flowchart}). In the motivation of each verdict cite the violated property by label (BEB1, RB4, URB4) and the message and processes involved.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Probabilistic broadcast}\label{sec:ch08-pb}
+
+\emph{What if the group is huge, and the all-to-all acknowledgements of reliable broadcast do not scale?}
+
+\paragraph{Ack implosion.} Reliable and uniform broadcasts rely on acknowledgements or relays from every process: a process that sends to, and collects acks from, thousands or millions of members spends all its time on that task (\term{ack implosion}). A tree-shaped dissemination (\cref{fig:ch08-tree}) lowers the load per process but increases latency and requires the tree to be maintained and reconfigured at every failure.
+
+\begin{definition}{Ack implosion}{ch08-implosion}
+\term{Ack implosion} is the overload of a process that must send a message to, and collect acknowledgements from, a very large number of processes: the cost per broadcast grows linearly with the group size at that process, so the algorithm does not scale.
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}, x=0.33cm, y=0.6cm]
+  \begin{scope}
+    \node[ds node, minimum size=5mm] (r) at (4,3) {};
+    \foreach \i in {0,...,8} {\node[circle,fill=black,inner sep=1.2pt] (l\i) at (\i,0) {}; \draw[ds darrow] (r) -- (l\i);}
+    \node at (4,-0.9) {(a) direct: the root sends to and collects acks from everybody};
+  \end{scope}
+  \begin{scope}[xshift=9.8cm]
+    \node[ds node, minimum size=5mm] (r2) at (4,3) {};
+    \node[circle,draw,inner sep=1.5pt] (a1) at (2,1.6) {}; \node[circle,draw,inner sep=1.5pt] (a2) at (6,1.6) {};
+    \draw[ds darrow] (r2)--(a1); \draw[ds darrow] (r2)--(a2);
+    \foreach \i in {0,1,2,3} {\node[circle,fill=black,inner sep=1.2pt] (m\i) at ({\i*1.3+0.2},0) {}; }
+    \foreach \i in {4,5,6,7} {\node[circle,fill=black,inner sep=1.2pt] (m\i) at ({\i*1.3-0.2},0) {}; }
+    \foreach \i in {0,1,2,3} {\draw[ds darrow] (a1)--(m\i);}
+    \foreach \i in {4,5,6,7} {\draw[ds darrow] (a2)--(m\i);}
+    \node at (4,-0.9) {(b) hierarchical: acks are aggregated};
+  \end{scope}
+\end{tikzpicture}
+\caption{Direct versus hierarchical dissemination and acknowledgement. The tree reduces per-process load to its degree but costs latency and needs repair after every crash.}\label{fig:ch08-tree}
+\end{figure}
+
+When the group is large and dynamic, one often accepts a weaker, \emph{probabilistic} guarantee: the message is delivered to every correct process with high probability (say $99\%$), and no acks are collected.
+
+\begin{module}{Probabilistic broadcast (\textit{pb})}{pb}
+\mhead{Events}
+\mevent{Request}{\ev{pb}{Broadcast}{m}}{broadcasts a message $m$ to all processes.}
+\mevent{Indication}{\ev{pb}{Deliver}{p,m}}{delivers a message $m$ broadcast by process $p$.}
+\mhead{Properties}
+\mprop{PB1}{Probabilistic validity}{There is a positive value $\varepsilon$ such that when a correct process broadcasts a message $m$, the probability that every correct process eventually delivers $m$ is at least $1-\varepsilon$.}
+\mprop{PB2}{No duplication}{No message is delivered more than once.}
+\mprop{PB3}{No creation}{If a process delivers a message $m$ with sender $s$, then $m$ was previously broadcast by process $s$.}
+\end{module}
+
+\paragraph{Gossip dissemination.} A process that broadcasts $m$ sends it to $k$ processes chosen at random (the \emph{fanout}); a process receiving $m$ \emph{for the first time} forwards it to $k$ further randomly chosen processes (this is a \emph{round}); the algorithm performs at most $R$ rounds.
+
+\begin{algorithm}[H]
+\caption{Eager Probabilistic Broadcast (implements \textit{pb}; uses fair-loss links \textit{fll}; parameters $k$, $R$)}\label{alg:ch08-pb}
+\Implements{ProbabilisticBroadcast, \textbf{instance} \textit{pb}}\;
+\Uses{FairLossPointToPointLinks, \textbf{instance} \textit{fll}}\;
+\Upon{\evn{pb}{Init}}{ $\mathit{delivered} \leftarrow \emptyset$\; }
+\textbf{procedure} $\mathit{gossip}(\mathit{msg})$ \textbf{is}\;
+\Indp
+  \ForEach{$t \in \mathit{picktargets}(k)$}{ \Trigger \ev{\mathit{fll}}{Send}{t,\mathit{msg}}\; }
+\Indm
+\textbf{function} $\mathit{picktargets}(k)$ \textbf{returns} set of processes \textbf{is}\;
+\Indp
+  $\mathit{targets} \leftarrow \emptyset$\;
+  \While{$|\mathit{targets}| < k$}{
+    $\mathit{candidate} \leftarrow$ random element of $\Pset\setminus\{\self\}$\;
+    \If{$\mathit{candidate}\notin\mathit{targets}$}{ $\mathit{targets} \leftarrow \mathit{targets}\cup\{\mathit{candidate}\}$\; }
+  }
+  \Return{$\mathit{targets}$}\;
+\Indm
+\Upon{\ev{pb}{Broadcast}{m}}{
+  $\mathit{delivered} \leftarrow \mathit{delivered}\cup\{m\}$\;
+  \Trigger \ev{pb}{Deliver}{\self,m}\;
+  $\mathit{gossip}([\textsc{Gossip},\self,m,R])$\;
+}
+\Upon{\ev{\mathit{fll}}{Deliver}{p,[\textsc{Gossip},s,m,r]}}{
+  \If{$m \notin \mathit{delivered}$}{
+    $\mathit{delivered} \leftarrow \mathit{delivered}\cup\{m\}$\;
+    \Trigger \ev{pb}{Deliver}{s,m}\;
+    \If{$r > 1$}{ $\mathit{gossip}([\textsc{Gossip},s,m,r-1])$\; }
+  }
+}
+\end{algorithm}
+
+PB2 follows from the \textit{delivered} filter, PB3 from the fact that messages are only created by the original broadcaster. PB1 is an \emph{analytic} property: it depends on the parameters $k$, $R$ and the group size $n$.
+
+\begin{remark}[Beyond the course: a back-of-the-envelope estimate]
+Let $n=100$ and let every process that delivers $m$ forward it once to $k$ random processes. In the idealised case where all $n$ processes eventually forward, a given process receives on average about $k$ copies, and the probability that it receives none is about $e^{-k}$: $\approx 4.98\%$ for $k=3$, $0.67\%$ for $k=5$, $0.09\%$ for $k=7$. The probability that \emph{all} $n$ processes are reached is therefore only high for a fanout of the order of $\ln n$ plus a margin; the cost is at most $n\cdot k$ messages in total (each process forwards at most once), independent of the number of rounds $R$ provided that $R$ is large enough. These numbers are an approximation of the epidemic model, not a statement of the course.
+\end{remark}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}, scale=0.75]
+  \foreach \r/\xs in {1/0, 2/5.2, 3/10.4} {
+    \begin{scope}[xshift=\xs cm]
+      \node[font=\small] at (2,2.9) {round \r};
+      \foreach \n/\x/\y in {0/0/0.4, 1/1.2/2.2, 2/2.6/0.2, 3/3.8/1.9, 4/2.2/1.2, 5/0.6/1.2, 6/3.6/0.6, 7/1.4/-0.4} {
+        \node[circle,draw,inner sep=1.6pt] (g\r\n) at (\x,\y) {};}
+    \end{scope}}
+  \node[circle,fill=black,inner sep=1.6pt] at (g10) {};
+  \draw[ds darrow] (g10) -- (g14); \draw[ds darrow] (g10) -- (g15);
+  \foreach \n in {0,4,5} {\node[circle,fill=black,inner sep=1.6pt] at (g2\n) {};}
+  \draw[ds darrow] (g20) -- (g26); \draw[ds darrow] (g24) -- (g23); \draw[ds darrow] (g25) -- (g21);
+  \foreach \n in {0,4,5,6,3,1} {\node[circle,fill=black,inner sep=1.6pt] at (g3\n) {};}
+  \draw[ds darrow] (g36) -- (g32); \draw[ds darrow] (g31) -- (g37);
+\end{tikzpicture}
+\caption{Gossip with fanout $k=2$ over three rounds (the formed sets are illustrative): filled circles have delivered the message. The set of informed processes grows roughly geometrically; some processes may stay uninformed (the $\varepsilon$ of PB1).}\label{fig:ch08-gossip}
+\end{figure}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Reliable / uniform broadcast} & \textbf{Probabilistic broadcast}\\\midrule
+Guarantee & deterministic agreement & delivery with probability $\ge1-\varepsilon$\\
+Links & perfect & fair-loss suffice\\
+Per-process load & $O(n)$ messages & $O(k)$ messages\\
+Scalability & poor (ack implosion / tree upkeep) & very good (large, dynamic groups)\\
+Typical use & replicated state machines & dissemination, monitoring, membership\\\bottomrule
+\end{tabularx}
+\caption{Deterministic versus probabilistic broadcast.}\label{tab:ch08-pb}
+\end{table}
+
+%------------------------------------------------------------
+\section{Checking histories: worked examples}\label{sec:ch08-histories}
+
+\emph{How do these definitions apply to the diagrams of the exam?}
+
+The method is that of the \emph{Exam focus} box of \cref{sec:ch08-compare}. This section works through the four canonical runs of the lecture (R1--R4), the partial run of sheet~2 (completed three ways), and the two past exams (items 1--5; items 6--10 on total order are treated in \cref{ch:ordered_broadcast}).
+
+\subsection{Four canonical runs: the same three messages plus one more}
+
+Let $a,b,c$ be three messages and $y$ a fourth (``yellow'') message; each run shows only the deliveries (the broadcasts happened earlier). $p_1$ crashes in all four runs; $p_2,p_3$ are correct.
+
+\begin{figure}[ht]\centering
+\small\textbf{R1}
+\begin{dsdiagram}[len=9]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{1.5}{$a$}\dsdeliver{1}{3.2}{$b$}\dsdeliver{1}{4.8}{$c$}\dscrash{1}{6.2}
+  \dsdeliver{2}{2.4}{$c$}\dsdeliver{2}{5.5}{$a$}\dsdeliver{2}{7}{$b$}
+  \dsdeliver{3}{1}{$c$}\dsdeliver{3}{2.8}{$b$}\dsdeliver{3}{4.5}{$a$}
+\end{dsdiagram}
+\textbf{R2}
+\begin{dsdiagram}[len=9]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{0.7}{$y$}\dsdeliver{1}{2}{$a$}\dsdeliver{1}{3.4}{$b$}\dsdeliver{1}{4.8}{$c$}\dscrash{1}{6.2}
+  \dsdeliver{2}{2.4}{$c$}\dsdeliver{2}{5.5}{$a$}\dsdeliver{2}{7}{$b$}
+  \dsdeliver{3}{1}{$c$}\dsdeliver{3}{2.8}{$b$}\dsdeliver{3}{4.5}{$a$}\dsdeliver{3}{6.5}{$y$}
+\end{dsdiagram}
+\textbf{R3}
+\begin{dsdiagram}[len=9]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{1.5}{$a$}\dsdeliver{1}{3.2}{$b$}\dsdeliver{1}{4.8}{$c$}\dscrash{1}{6.2}
+  \dsdeliver{2}{2.4}{$c$}\dsdeliver{2}{4.2}{$y$}\dsdeliver{2}{5.5}{$a$}\dsdeliver{2}{7}{$b$}
+  \dsdeliver{3}{1}{$c$}\dsdeliver{3}{2.8}{$b$}\dsdeliver{3}{4.5}{$a$}\dsdeliver{3}{6.5}{$y$}
+\end{dsdiagram}
+\textbf{R4}
+\begin{dsdiagram}[len=9]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{1.5}{$a$}\dsdeliver{1}{3.2}{$b$}\dsdeliver{1}{4.5}{$c$}\dsdeliver{1}{5.4}{$y$}\dscrash{1}{6.4}
+  \dsdeliver{2}{2.4}{$c$}\dsdeliver{2}{5.5}{$a$}\dsdeliver{2}{7}{$b$}
+  \dsdeliver{3}{1}{$c$}\dsdeliver{3}{2.8}{$b$}\dsdeliver{3}{4.5}{$a$}
+\end{dsdiagram}
+\caption{R1--R4. In R1 every message is delivered by all processes still correct or alive. In R2 only $p_1$ and $p_3$ deliver $y$; in R3 only $p_2$ and $p_3$; in R4 only $p_1$ (which then crashes).}\label{fig:ch08-r1r4}
+\end{figure}
+
+\begin{example}{Verdicts for R1--R4}{ch08-r1r4}
+\textbf{R1.} $a,b,c$ are delivered by all three processes: URB (hence RB and BEB). \textbf{R2.} $y$ is delivered by $p_1$ (faulty) and $p_3$ (correct) but not by the correct $p_2$: RB4 is violated (a correct process delivered $y$, another correct one did not). If $y$ was broadcast by $p_1$ (faulty) BEB1 does not apply to it, so the run satisfies \emph{BEB} and nothing stronger; if $y$ was broadcast by a correct process, BEB1 fails too (the correct $p_2$ does not deliver it): none of the three. \textbf{R3.} $y$ is delivered by $p_2$ and $p_3$ and, whoever broadcast it, all correct processes delivered it (if the sender is $p_1$ it did not even deliver its own message, allowed for a faulty sender): URB. \textbf{R4.} $y$ is delivered by the faulty $p_1$ only: no correct process delivers it, so RB4 holds; URB4 fails ($p_1$ delivered). If the sender of $y$ is $p_1$: \emph{RB}. If it is a correct process $p_2$ or $p_3$, validity fails: none of the three.
+\end{example}
+
+\subsection{Exercise sheet 2, Ex.\,3: completing a partial run}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsbcast{4}{0.8}{$m_1$}
+  \dsbcast{3}{1.7}{$m_2$}\dsbcast{3}{2.8}{$m_5$}
+  \dsbcast{2}{3.8}{$m_3$}
+  \dsdeliver{3}{5.5}{$m_2$}
+  \dsdeliver{2}{5.8}{$m_1$}
+  \dsbcast{2}{7.3}{$m_4$}
+  \dsdeliver{1}{7.7}{$m_5$}
+  \dsdeliver{4}{7.8}{$m_4$}
+  \dsdeliver{2}{8.8}{$m_2$}
+  \dscrash{3}{9.5}
+\end{dsdiagram}
+\dslegend
+\caption{The partial execution of exercise sheet~2, Ex.\,3. $p_3$ crashes: it is the only faulty process. Existing events cannot be removed; one may add broadcasts, deliveries and crashes.}\label{fig:ch08-ex3-partial}
+\end{figure}
+
+The delivery matrix of the partial run: $m_1$ (broadcast by $p_4$): delivered by $p_2$; $m_2$ ($p_3$): $p_3,p_2$; $m_3$ ($p_2$): nobody; $m_4$ ($p_2$): $p_4$; $m_5$ ($p_3$): $p_1$. The three questions are answered in \cref{exe:ch08-ex3complete}.
+
+\subsection{Exam A (19/02/2025), Ex.\,2}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsdeliver{1}{3.3}{$m_2$}\dsdeliver{1}{5.5}{$m_3$}\dsbcast{1}{6.5}{$m_4$}\dsdeliver{1}{7.55}{$m_4$}
+  \dsdeliver{2}{7.05}{$m_2$}\dsdeliver{2}{8.1}{$m_3$}\dsdeliver{2}{9.2}{$m_4$}
+  \dsbcast{3}{0.75}{$m_1$}\dsbcast{3}{4.2}{$m_5$}\dsdeliver{3}{4.95}{$m_5$}\dsdeliver{3}{6.9}{$m_3$}\dsdeliver{3}{7.95}{$m_4$}\dscrash{3}{9.45}
+  \dsbcast{4}{2.15}{$m_2$}\dsdeliver{4}{3.1}{$m_2$}\dsbcast{4}{4.45}{$m_3$}\dsdeliver{4}{7.25}{$m_3$}\dsdeliver{4}{8.05}{$m_4$}
+\end{dsdiagram}
+\dslegend
+\caption{Exam A, Ex.\,2: the execution history. Faulty process: $p_3$.}\label{fig:ch08-xa}
+\end{figure}
+
+\paragraph{Step 1--2: delivery matrix.} Correct: $p_1,p_2,p_4$; faulty: $p_3$.
+\begin{center}\small
+\begin{tabular}{@{}l l l l@{}}
+\toprule
+\textbf{message} & \textbf{broadcast by} & \textbf{delivered by} & \textbf{missing correct processes}\\\midrule
+$m_1$ & $p_3$ (faulty) & nobody (not even $p_3$) & --\\
+$m_2$ & $p_4$ (correct) & $p_1,p_2,p_4$ & none ($p_3$ is faulty)\\
+$m_3$ & $p_4$ (correct) & $p_1,p_2,p_3,p_4$ & none\\
+$m_4$ & $p_1$ (correct) & $p_1,p_2,p_3,p_4$ & none\\
+$m_5$ & $p_3$ (faulty) & $p_3$ only & $p_1,p_2,p_4$\\\bottomrule
+\end{tabular}
+\end{center}
+No duplication, no creation hold (every delivery follows its broadcast).
+
+\begin{enumerate}
+  \item \textbf{True.} BEB1 constrains the messages broadcast by correct processes: $m_2,m_3$ ($p_4$) and $m_4$ ($p_1$) are delivered by all correct processes ($p_1,p_2,p_4$). BEB2, BEB3 hold. $m_1$ and $m_5$ are broadcast by the faulty $p_3$, so BEB1 does not apply.
+  \item \textbf{False.} $m_5$ is delivered by $p_3$, which is faulty, and by no correct process: URB4 (uniform agreement) is violated. RB holds ($m_5$ is not delivered by any correct process, RB4 is satisfied; the correct broadcasters deliver their own messages), so the strongest specification is \emph{RB}, not URB.
+  \item \textbf{True.} Removing $p_3$'s delivery of $m_5$ leaves $m_1$ and $m_5$ undelivered by everybody, and $m_2,m_3,m_4$ delivered by all correct processes ($m_2$ delivered by no faulty process, $m_3,m_4$ by all): uniform agreement holds for every message actually delivered, validity holds, so the run satisfies URB.
+  \item \textbf{False.} If $p_3$ never crashes it is correct. Then $p_3$ does not deliver its own $m_1$ (RB1 violated, and BEB1 as well), nor $m_5$ (hypothesis), nor $m_2$ which correct processes delivered (RB4/URB4 violated). Not even BEB holds.
+  \item \textbf{False.} If $p_3$ does not crash it is a correct broadcaster of $m_1$, but no correct process delivers $m_1$ (not even $p_3$): BEB1 is violated.
+\end{enumerate}
+
+\subsection{Exam B (29/01/2025), Ex.\,2}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsdeliver{1}{3.3}{$m_2$}\dsdeliver{1}{5.5}{$m_3$}\dsbcast{1}{6.5}{$m_4$}\dsdeliver{1}{7.55}{$m_4$}
+  \dsdeliver{2}{3.9}{$m_1$}\dsdeliver{2}{7.05}{$m_2$}\dsdeliver{2}{8.1}{$m_3$}\dsdeliver{2}{9.2}{$m_4$}
+  \dsbcast{3}{0.75}{$m_1$}\dsbcast{3}{4.2}{$m_5$}\dsdeliver{3}{4.95}{$m_5$}\dscrash{3}{9.45}
+  \dsbcast{4}{2.15}{$m_2$}\dsdeliver{4}{3.1}{$m_2$}\dsbcast{4}{4.45}{$m_3$}\dsdeliver{4}{7.25}{$m_3$}\dsdeliver{4}{8.05}{$m_4$}
+\end{dsdiagram}
+\dslegend
+\caption{Exam B, Ex.\,2: the execution history. Faulty process: $p_3$.}\label{fig:ch08-xb}
+\end{figure}
+
+\paragraph{Delivery matrix} ($p_1,p_2,p_4$ correct, $p_3$ faulty).
+\begin{center}\small
+\begin{tabular}{@{}l l l l@{}}
+\toprule
+\textbf{message} & \textbf{broadcast by} & \textbf{delivered by} & \textbf{correct processes missing it}\\\midrule
+$m_1$ & $p_3$ (faulty) & $p_2$ & $p_1,p_4$\\
+$m_2$ & $p_4$ (correct) & $p_1,p_2,p_4$ & none\\
+$m_3$ & $p_4$ (correct) & $p_1,p_2,p_4$ & none\\
+$m_4$ & $p_1$ (correct) & $p_1,p_2,p_4$ & none\\
+$m_5$ & $p_3$ (faulty) & $p_3$ & $p_1,p_2,p_4$\\\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{enumerate}
+  \item \textbf{True.} The messages broadcast by correct processes ($m_2,m_3$ by $p_4$; $m_4$ by $p_1$) are delivered by all correct processes; no duplication, no creation. $m_1$ and $m_5$ come from the faulty $p_3$.
+  \item \textbf{False.} $m_1$ is delivered by the correct $p_2$ but not by the correct $p_1,p_4$: RB4 is violated, hence neither RB nor URB. The strongest specification satisfied is BEB.
+  \item \textbf{False.} Removing $p_3$'s delivery of $m_5$ does not touch $m_1$, still delivered by $p_2$ only: RB4 still violated.
+  \item \textbf{False.} If $p_2$ does not deliver $m_1$, then $m_1$ is delivered by nobody. But $m_5$ is still delivered by $p_3$ and by no correct process: URB4 is violated. The resulting run satisfies RB (agreement among correct processes holds: no correct process delivers $m_1$ or $m_5$), not URB.
+  \item \textbf{False.} If $p_3$ does not crash it is correct and broadcast $m_1$, which $p_3$, $p_1$, $p_4$ never deliver: BEB1 violated (and $m_2$, delivered by the others, is never delivered by $p_3$).
+\end{enumerate}
+
+\begin{pitfall}
+Two traps recur in these exams. (i) A faulty broadcaster is \emph{not} required to deliver anything, not even its own message (so $m_1$ in exam A does not violate BEB1), but a faulty process that \emph{does} deliver can make URB fail. (ii) A hypothetical such as ``if $p_3$ does not crash'' makes $p_3$ \emph{correct}, which activates \emph{all} the properties about correct processes: check validity for its own broadcasts and agreement for everything the others delivered.
+\end{pitfall}
+
+\subsection{Exam A, Ex.\,4: flooding on a partially connected network}
+
+When processes are not all connected, a broadcast has to be relayed hop by hop. The algorithm of exam~A floods the network: a process delivers (and relays) $m$ either as soon as it receives it and the \emph{original source} is one of its neighbours, or when it has seen $m$ at least $f+1$ times (so that at least one copy comes from a non-faulty path if at most $f$ processes may be faulty).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+  \node[ds node] (A) at (0,0) {$A$};
+  \node[ds node] (B) at (2,1.8) {$B$};
+  \node[ds node] (C) at (2,0) {$C$};
+  \node[ds node] (D) at (2,-1.8) {$D$};
+  \node[ds node] (G) at (4,0.9) {$G$};
+  \node[ds node] (E) at (4.8,2.2) {$E$};
+  \node[ds node] (F) at (4.8,-0.2) {$F$};
+  \node[ds node] (Gp) at (4.8,-2.2) {$G'$};
+  \node[ds node] (H) at (7,0) {$H$};
+  \foreach \a/\b in {A/B,A/C,A/D,B/E,B/G,E/G,E/H,G/C,C/F,F/H,D/F,D/Gp,F/Gp,Gp/H} {\draw[ds link] (\a) -- (\b);}
+\end{tikzpicture}
+\caption{The topology of exam~A, Ex.\,4 (redrawn). The exam labels two vertices $G$; the middle one is called $G$ and the bottom one $G'$ here.}\label{fig:ch08-topo}
+\end{figure}
+
+\begin{algorithm}[H]
+\caption{Flooding broadcast of exam~A, Ex.\,4 (each process knows its neighbours; $f$ = maximum number of faulty processes)}\label{alg:ch08-flood}
+\Upon{\evn{}{Init}}{ $\mathit{neighbours}\leftarrow\textit{get\_my\_neighbours}()$; $\mathit{delivered}\leftarrow\emptyset$; $\mathit{pending}\leftarrow\emptyset$\; }
+\Upon{\ev{}{Broadcast}{m}}{
+  \ForEach{$p_j\in\mathit{neighbours}$}{ \Trigger \ev{pl}{Send}{p_j,[\textsc{Msg},m,\mathit{myId},\mathit{myId}]}\; }
+  \Trigger \ev{}{BcastDeliver}{m}; $\mathit{delivered}\leftarrow\mathit{delivered}\cup\{m\}$\;
+}
+\Upon{\ev{pl}{Deliver}{p_i,[\textsc{Msg},m,\mathit{src}]}}{ $\mathit{pending}\leftarrow\mathit{pending}\cup\{\langle m,\mathit{src},p_i\rangle\}$\; }
+\Uponc{$\mathit{pending}\neq\emptyset$}{
+  \If{$\exists\langle m,\mathit{src},p_i\rangle\in\mathit{pending}$ \textbf{such that} $\mathit{src}\in\mathit{neighbours}\wedge m\notin\mathit{delivered}$}{\nllabel{ln:flood-r1}
+    \Trigger \ev{}{BcastDeliver}{m}; $\mathit{delivered}\leftarrow\mathit{delivered}\cup\{m\}$\;
+    \ForEach{$p_j\in\mathit{neighbours}$}{ \Trigger \ev{pl}{Send}{p_j,[\textsc{Msg},m,\mathit{src},\mathit{myId}]}\; }
+  }
+  \If{$\exists\langle m,\mathit{src},p_i\rangle\in\mathit{pending}$ \textbf{such that} $\mathit{occurrences}(m)\ge f+1\wedge m\notin\mathit{delivered}$}{\nllabel{ln:flood-r2}
+    \Trigger \ev{}{BcastDeliver}{m}; $\mathit{delivered}\leftarrow\mathit{delivered}\cup\{m\}$\;
+    \ForEach{$p_j\in\mathit{neighbours}$}{ \Trigger \ev{pl}{Send}{p_j,[\textsc{Msg},m,\mathit{src},\mathit{myId}]}\; }
+  }
+}
+\end{algorithm}
+
+Rule~1 (line~\ref{ln:flood-r1}) delivers on a \emph{single} copy when the claimed source is a direct neighbour; rule~2 (line~\ref{ln:flood-r2}) needs $f+1$ copies. Under crash failures, $f+1$ copies are more than necessary (one would do), but the bound is needed against Byzantine processes that may forge copies; against crashes the question is whether $f+1$ copies can \emph{reach} a process at all, i.e.\ about the \emph{connectivity} of the graph: a non-neighbour of the source of degree $d$ can collect at most $d$ copies, and $f$ crashed neighbours leave $d-f$. The exercise \cref{exe:ch08-xa4} asks for these verdicts.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item BEB (BEB1 validity for correct senders, BEB2, BEB3) is a loop of perfect-link sends; it gives no guarantee if the sender crashes mid-broadcast.
+  \item Regular RB adds agreement among \emph{correct} processes (RB4): lazy RB (relay when $\mathcal{P}$ reports the sender's crash; needs only completeness) or eager RB (relay at first delivery; asynchronous, no detector).
+  \item Uniform RB adds \emph{uniform} agreement (URB4): if any process, even a crashed one, delivers $m$, all correct processes do. All-ack (with $\mathcal{P}$, any number of crashes) or majority-ack (no detector, $f<n/2$, which is necessary).
+  \item URB $\Rightarrow$ RB $\Rightarrow$ BEB; the strongest specification satisfied by a run is found by checking no creation/duplication, BEB1, RB4, URB4 in this order on the delivery matrix.
+  \item Costs: BEB $n$ messages; lazy RB $n$ in the best case; eager RB, URB $O(n^2)$; the all-to-all acks do not scale (ack implosion).
+  \item Probabilistic (gossip) broadcast trades determinism for scalability: delivery with probability $\ge1-\varepsilon$, $O(k)$ messages per process.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item State BEB1--BEB3 and say which are safety and which liveness.
+  \item Why does BEB not tolerate a sender crash? Give a run.
+  \item State RB1--RB4. What does RB4 add to BEB, and why is it called \emph{regular}?
+  \item Explain the lazy RB algorithm. Which property of $\mathcal{P}$ does it need? What is the cost in the best case?
+  \item Why does eager RB work in an asynchronous system without a failure detector?
+  \item State URB4 and give a run that satisfies RB but not URB.
+  \item Explain the all-ack algorithm: why must every process wait for the acks of \emph{all correct} processes, and what does $\mathcal{P}$ guarantee?
+  \item Why does majority-ack URB need $f<n/2$? Sketch the partition argument.
+  \item What is ack implosion? How does gossip avoid it and what does it give up?
+  \item Write the implications between BEB, RB and URB and the system model of each implementation.
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item A run in which a faulty process delivers a message that no correct process delivers can satisfy RB. \hfill\emph{(T/F)}
+  \item A run satisfying URB may contain a process that crashes after delivering a message. \hfill\emph{(T/F)}
+  \item If the sender of a message crashes, BEB guarantees that either all correct processes deliver it or none does. \hfill\emph{(T/F)}
+  \item Lazy RB remains correct if the failure detector is replaced by one that is strongly complete but may suspect correct processes. \hfill\emph{(T/F)}
+  \item All-ack URB remains correct if $\mathcal{P}$ is replaced by $\mdlgwhtdiamond\mathcal{P}$. \hfill\emph{(T/F)}
+  \item In a run with $n=6$ processes and 3 crashes, majority-ack URB may block. \hfill\emph{(T/F)}
+  \item A faulty process that never delivers its own broadcast violates RB1. \hfill\emph{(T/F)}
+  \item Every run that satisfies RB also satisfies BEB. \hfill\emph{(T/F)}
+  \item If a correct process delivers $m$ before any other process, the run cannot satisfy URB. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Exam A, Ex.\,2 items 1--5}{ch08-xa}
+\exmeta{2}{Exam 19/02/2025, Ex.\,2}
+Consider the execution history of \cref{fig:ch08-xa}. Assess the truthfulness of every statement and provide a motivation: (1) the proposed run satisfies the Best Effort Broadcast specification; (2) the strongest specification satisfied by the proposed run is Uniform Reliable Broadcast; (3) if $p_3$ does not deliver $m_5$, then the resulting run satisfies the Uniform Reliable Broadcast specification; (4) if $p_3$ does not deliver $m_5$ and it remains correct (i.e.\ the failure will not happen), then the resulting run satisfies the Uniform Reliable Broadcast specification; (5) if $p_3$ does not crash, then the resulting run satisfies the Best Effort Broadcast specification.
+\end{exercise}
+
+\begin{exercise}{Exam B, Ex.\,2 items 1--5}{ch08-xb}
+\exmeta{2}{Exam 29/01/2025, Ex.\,2}
+Consider the execution history of \cref{fig:ch08-xb}. Assess the truthfulness and motivate: (1) the run satisfies Best Effort Broadcast; (2) the strongest specification satisfied is Uniform Reliable Broadcast; (3) if $p_3$ does not deliver $m_5$, the resulting run satisfies URB; (4) if $p_2$ does not deliver $m_1$, the resulting run satisfies URB; (5) if $p_3$ does not crash, the resulting run satisfies BEB.
+\end{exercise}
+
+\begin{exercise}{Complete the run three ways}{ch08-ex3complete}
+\exmeta{2}{Exercise sheet 2, Ex.\,3}
+Consider the partial execution of \cref{fig:ch08-ex3-partial}. You can add broadcast, deliver and crash events but cannot remove anything. (1) Complete the execution to obtain a run satisfying Uniform Reliable Broadcast. (2) Complete it to obtain a run satisfying Regular Reliable Broadcast but not URB. (3) Complete it to obtain a run satisfying Best Effort Broadcast but not Regular Reliable Broadcast.
+\end{exercise}
+
+\begin{exercise}{Uniform reliable broadcast on a ring}{ch08-ring}
+\exmeta{3}{Exercise sheet 3, Ex.\,3}
+$n$ processes $\Pi=\{p_1,\dots,p_n\}$ with unique identifiers exchange messages through perfect point-to-point links and are structured on a ring: each process $p_i$ can exchange messages only with the processes $p_i^{-}$ and $p_i^{+}$ adjacent to it; for simplicity let messages be sent to the \emph{successor} $p_{i+1\,(\bmod n)}$. Processes may crash and each process is equipped with a perfect oracle (interface \ev{o}{NewNext}{p}) reporting a new neighbour when the previous one fails. Write the pseudo-code of an algorithm implementing the Uniform Reliable Broadcast primitive.
+\end{exercise}
+
+\begin{exercise}{Regular reliable broadcast under transient failures}{ch08-transient}
+\exmeta{3}{Exercise sheet 3, Ex.\,4}
+A \emph{transient failure} affects a process temporarily and randomly alters the state of the process (its local variables take random values). $N$ processes, of which $f_c$ may crash and $f_t$ may suffer transient failures between times $t_0$ and $t_{stab}$. The Lazy Reliable Broadcast of \cref{alg:ch08-lazy} is used. (1) For every property of regular reliable broadcast, discuss whether it is guaranteed between $t_0$ and $t_{stab}$. (2) For every property, discuss whether it is eventually guaranteed after $t_{stab}$. (3) Assuming the system is synchronous, explain if and how the algorithm can be modified (no pseudo-code) to guarantee No Duplication, Validity and Agreement after $t_{stab}$.
+\end{exercise}
+
+\begin{exercise}{Flooding broadcast on a topology}{ch08-xa4}
+\exmeta{3}{Exam 19/02/2025, Ex.\,4}
+Nine processes are connected as in \cref{fig:ch08-topo} and run the broadcast algorithm of \cref{alg:ch08-flood}; up to $f$ processes may fail during the execution; $\mathit{occurrences}(m)$ returns the number of occurrences of $m$ in \textit{pending}. Assess the truthfulness: (1) if $A$ broadcasts $m$ and up to $f=2$ processes may crash, every correct process eventually delivers $m$; (2) if $A$ broadcasts $m$ and up to $f=1$ process may be Byzantine, every correct process eventually delivers $m$; (3) if $G$ broadcasts $m$ and $f=0$ processes crash, every correct process eventually delivers $m$; (4) if $D$ broadcasts $m$ and $f=0$, process $H$ eventually delivers $m$; (5) if $D$ broadcasts $m$ and up to $f=1$ process may be Byzantine, $H$ eventually delivers $m$.
+\end{exercise}
+
+\begin{exercise}{Trace lazy RB and all-ack URB}{ch08-trace}
+\exmeta{2}{Trace}
+Three processes. $p_1$ broadcasts $m$ and crashes after $m$ has reached only $p_2$. $\mathcal{P}$ notifies $p_2$ of the crash at time $t_1$ and $p_3$ at $t_2>t_1$. (a) Execute \cref{alg:ch08-lazy} and list the broadcasts and deliveries. (b) Execute \cref{alg:ch08-allack} on the same run: when does each of $p_2$ and $p_3$ deliver $m$, and which values do $\mathit{ack}[m]$ and $\mathit{correct}$ have at that time? (c) Does $p_1$ deliver $m$ in either algorithm?
+\end{exercise}
+
+\begin{exercise}{A majority is necessary}{ch08-majority}
+\exmeta{3}{Proof}
+Prove that no asynchronous algorithm implements URB with $n=4$ and $f=2$ crashes: construct the two runs of the partition argument explicitly, name the processes and say which property each run violates.
+\end{exercise}
+
+\begin{exercise}{Gossip numbers}{ch08-gossip}
+\exmeta{1}{Numeric}
+In \cref{alg:ch08-pb} with $n=200$, $k=4$, $R=5$: (a) what is the maximum number of messages generated by one broadcast? (b) With the approximation that every process receives a Poisson number of copies with mean $k$, what fraction of processes misses the message? (c) How many processes would be expected to miss it?
+\end{exercise}
+
+\begin{exercise}{Design: weaker detector in lazy RB}{ch08-design}
+\exmeta{2}{Design}
+Modify \cref{alg:ch08-lazy} so that it works with an eventually perfect failure detector $\mdlgwhtdiamond\mathcal{P}$ (events \textsf{Suspect}, \textsf{Restore}), and argue its correctness (RB1--RB4). What is the price?
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item BEB1 validity (liveness): a correct sender's message is delivered by all correct processes; BEB2 no duplication (safety); BEB3 no creation (safety).
+  \item The sender may crash after sending to only some processes; BEB1 constrains only correct senders. E.g.\ \cref{fig:ch08-beb-fail}.
+  \item RB1 validity (a correct sender delivers its own message), RB2, RB3 and RB4 agreement: if a \emph{correct} process delivers $m$, every correct process eventually does. ``Regular'' because agreement concerns correct processes only.
+  \item Lazy: a process relays the messages it has delivered from a sender when $\mathcal{P}$ reports that sender's crash (and relays immediately late arrivals from crashed senders). It needs PFD1 strong completeness only. Best case: one BEB broadcast ($n$ messages) per RB message.
+  \item Because it relays every message at first delivery, before knowing whether the sender is alive; agreement then follows from BEB1 of the relaying correct process.
+  \item URB4: if any process, correct or faulty, delivers $m$, all correct processes deliver $m$. The run of \cref{fig:ch08-rb-not-urb}.
+  \item A process may deliver only when it knows that each correct process holds $m$ (has relayed it), so that all correct will deliver even if it crashes. $\mathcal{P}$ guarantees that no correct process is skipped (accuracy) and that crashed ones stop blocking (completeness).
+  \item With $f\ge n/2$, partition $A\cup B$: in a run where $B$ looks crashed, $A$ must deliver; in an indistinguishable run $B$ is alive and $A$ then crashes after delivering, so $B$ never learns of $m$ and cannot deliver it: uniform agreement fails.
+  \item Ack implosion: the sender is overwhelmed by acknowledgements from a huge group. Gossip has no acks and bounded per-process fanout, at the price of a probabilistic guarantee.
+  \item URB $\Rightarrow$ RB $\Rightarrow$ BEB. BEB: asynchronous; lazy RB: synchronous + $\mathcal{P}$; eager RB: asynchronous; all-ack URB: synchronous + $\mathcal{P}$; majority-ack URB: asynchronous, $f<n/2$.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{True.} RB4 concerns \emph{correct} deliverers; \cref{fig:ch08-rb-not-urb} satisfies RB (the faulty process's own delivery is not constrained) but not URB.
+  \item \textbf{True.} Crashing after delivering is allowed; URB only requires that all correct processes then deliver the message as well.
+  \item \textbf{False.} That is agreement, which BEB does not provide: some correct processes may deliver the message while others never do.
+  \item \textbf{True.} The proof of RB4 uses only strong completeness; false suspicions only add relays.
+  \item \textbf{False.} A false suspicion may let a process deliver without the ack of a correct process, which may then not hold $m$; if the deliverer crashes, URB4 is violated.
+  \item \textbf{True.} With 3 of 6 crashed no majority ($>3$) of acks is reachable: $|\mathit{ack}|\le3$, not $>3$. Majority-ack needs $f<n/2$.
+  \item \textbf{False.} RB1 constrains only \emph{correct} processes; a faulty broadcaster may not deliver its message.
+  \item \textbf{True.} RB1 plus RB4 give BEB1: a correct sender delivers its message, so some correct process delivers it, hence all do; RB2, RB3 are BEB2, BEB3.
+  \item \textbf{False.} Which process delivers first is irrelevant; what matters is that every correct process eventually delivers: if they all do, URB holds.
+\end{enumerate}
+
+\begin{solution}{exe:ch08-xa}
+See \cref{sec:ch08-histories} (Exam~A): (1) True, (2) False (RB is the strongest: $m_5$ breaks URB4), (3) True, (4) False, (5) False. The full delivery matrix and motivations are given there.
+\end{solution}
+
+\begin{solution}{exe:ch08-xb}
+See \cref{sec:ch08-histories} (Exam~B): (1) True, (2) False (BEB is the strongest: $m_1$ breaks RB4), (3) False, (4) False (the run satisfies RB, not URB, because of $m_5$), (5) False.
+\end{solution}
+
+\begin{solution}{exe:ch08-ex3complete}
+Correct processes: $p_1,p_2,p_4$; faulty: $p_3$. Messages: $m_1$ ($p_4$, correct), $m_2$ ($p_3$), $m_3$ ($p_2$, correct), $m_4$ ($p_2$, correct), $m_5$ ($p_3$). Deliveries present: $m_1$ at $p_2$; $m_2$ at $p_3,p_2$; $m_4$ at $p_4$; $m_5$ at $p_1$.
+
+\textbf{(1) URB.} Add deliveries so that (validity) $p_4$ delivers $m_1$, $p_2$ delivers $m_3$ and $m_4$, and (uniform agreement) every correct process delivers every message delivered by anybody: $m_1$: $p_1,p_4$; $m_2$ (delivered by $p_3,p_2$): $p_1,p_4$; $m_3$: $p_1,p_2,p_4$; $m_4$: $p_1,p_2$; $m_5$ (delivered by $p_1$): $p_2,p_4$. $p_3$ (faulty) need not deliver anything more. Each added delivery is placed after the corresponding broadcast. The final matrix: $p_1$: $\{m_1,m_2,m_3,m_4,m_5\}$; $p_2$: $\{m_1,m_2,m_3,m_4,m_5\}$; $p_4$: all five; $p_3$: $\{m_2\}$.
+
+\textbf{(2) RB but not URB.} The same completion as in (1), plus a new broadcast $m_6$ by $p_3$ before its crash that $p_3$ delivers and no correct process delivers. RB holds (every message delivered by a correct process is delivered by all correct ones); URB4 fails for $m_6$ (delivered by the faulty $p_3$ only). (Using an existing message would not work: $m_2$ is already delivered by correct $p_2$, so a faulty-only delivery is impossible.)
+
+\textbf{(3) BEB but not RB.} Add only the deliveries required by BEB1: all correct processes deliver the messages broadcast by correct processes: $m_1$ ($p_1,p_4$), $m_3$ ($p_1,p_2,p_4$), $m_4$ ($p_1,p_2$). Leave $m_2$ (delivered by the correct $p_2$ but not by $p_1,p_4$) and $m_5$ (delivered by the correct $p_1$ but not by $p_2,p_4$) incomplete: RB4 is violated, BEB1 holds since $m_2,m_5$ come from the faulty $p_3$.
+\end{solution}
+
+\begin{solution}{exe:ch08-ring}
+(Interpretation: each $p_i$ sends to its successor $p_{i+1\,(\bmod n)}$ over a perfect link; the oracle reports the new successor when the current one fails.) Plan: build in three modular steps and use the all-ack URB of \cref{alg:ch08-allack}. \emph{(i) Ring BEB.} Every process stores what it has broadcast or forwarded, and forwards each message once to its successor; on \ev{o}{NewNext}{q} it re-sends everything stored to $q$. \emph{(ii) Perfect detector from the oracle.} If the successor changes from $r$ to $q$, every process with an identifier strictly between $\mathrm{id}(\self)$ and $\mathrm{id}(q)$ in cyclic order has crashed; the process announces these crashes with a ring-BEB broadcast. \emph{(iii)} Run \cref{alg:ch08-allack} on this BEB and detector.
+
+\begin{algorithm}[H]
+\caption{Ring-BEB with a successor oracle (solution to \cref{exe:ch08-ring}, steps (i) and (ii))}\label{alg:ch08-ring}
+\Upon{\evn{ring}{Init}}{ $\mathit{next}\leftarrow\mathit{succ}(\self)$; $\mathit{store}\leftarrow\emptyset$; $\mathit{crashed}\leftarrow\emptyset$\; }
+\Upon{\ev{beb}{Broadcast}{m}}{
+  $\mathit{store}\leftarrow\mathit{store}\cup\{(\self,m)\}$\;
+  \Trigger \ev{beb}{Deliver}{\self,m}\;
+  \Trigger \ev{pl}{Send}{\mathit{next},[\textsc{Ring},\self,m]}\;
+}
+\Upon{\ev{pl}{Deliver}{q,[\textsc{Ring},s,m]}}{
+  \If{$(s,m)\notin\mathit{store}$}{
+    $\mathit{store}\leftarrow\mathit{store}\cup\{(s,m)\}$\;
+    \Trigger \ev{beb}{Deliver}{s,m}\;
+    \If{$\mathit{next}\neq s$}{ \Trigger \ev{pl}{Send}{\mathit{next},[\textsc{Ring},s,m]}\; }
+  }
+}
+\Upon{\ev{o}{NewNext}{q}}{
+  $C\leftarrow\{p_j \mid p_j$ strictly between $\self$ and $q$ going round the ring$\}$\;
+  $\mathit{next}\leftarrow q$\;
+  \ForEach{$(s,m)\in\mathit{store}$ \textbf{with} $s\neq q$}{ \Trigger \ev{pl}{Send}{q,[\textsc{Ring},s,m]}\; }
+  \If{$C\setminus\mathit{crashed}\neq\emptyset$}{ \Trigger \ev{beb}{Broadcast}{[\textsc{Crashed},C]}\; }
+}
+\Upon{\ev{beb}{Deliver}{p,[\textsc{Crashed},C]}}{
+  \ForEach{$x \in C\setminus\mathit{crashed}$}{ $\mathit{crashed}\leftarrow\mathit{crashed}\cup\{x\}$; \Trigger \ev{\mathcal{P}}{Crash}{x}\; }
+}
+\end{algorithm}
+
+\emph{Ring-BEB satisfies BEB1--BEB3.} BEB2: the \textit{store} filter. BEB3: only broadcasts create entries. BEB1: let $s$ be correct and $c$ a correct process; consider the correct processes in ring order starting at $s$: each correct $a$ whose final successor (after all oracle events) is the next correct process $b$ forwards $m$ to $b$ either at first receipt (if $\mathit{next}=b$ already) or in the re-send on the \emph{last} \textsf{NewNext} event; a perfect link between correct processes delivers it, $b$ delivers and forwards it in turn; by induction $c$ delivers $m$. \emph{The detector is perfect}: the oracle reports a new successor only when the previous one crashed (and then everybody strictly between it and the new successor has crashed); the crash of $x$ is eventually seen by the nearest correct predecessor of $x$ (its successor chain leads past $x$), which announces it with ring-BEB, so every correct process outputs \textsf{Crash}$(x)$ (PFD1); only crashed processes are announced (PFD2). \emph{URB} then follows from the proof of \cref{alg:ch08-allack}, whose proof uses only BEB and $\mathcal{P}$. \emph{Cost}: each BEB broadcast costs $\le n$ ring hops; each message is relayed by every process, so $O(n^2)$ BEB hops (about $n^3$ link messages), far from optimal; a token-based variant (the originator circulates the message and then an acknowledgement) reduces it to $O(n)$ hops per message, at the price of a more delicate repair after crashes.
+\end{solution}
+
+\begin{solution}{exe:ch08-transient}
+A transient failure may overwrite \textit{correct}, \textit{from}$[\cdot]$ at the affected process with arbitrary values (also: forget, or add garbage entries).
+
+\textbf{(1) Between $t_0$ and $t_{stab}$:} none of the properties is guaranteed at an affected process. \emph{Validity:} if $m$ appears (by chance, or through garbage) in $\mathit{from}[\self]$, the process never delivers its own $m$. \emph{No duplication:} if \textit{from}$[s]$ is erased, a message already delivered is delivered again when a relay arrives. \emph{No creation:} garbage in $\mathit{from}[p]$ is relayed as $[\textsc{Data},p,m']$ when $p$'s crash is notified (or when late messages arrive), and others rb-deliver $m'$ although $p$ never broadcast it. \emph{Agreement:} loss of $m$ from $\mathit{from}[s]$ before $s$'s crash is notified means no relay: if $s$ crashed after reaching only that process, the other correct processes never deliver $m$; a corrupted \textit{correct} (containing $s$ though $s$ crashed, whose crash notification has been consumed) has the same effect. The non-affected processes keep their guarantees only for what they alone control.
+
+\textbf{(2) After $t_{stab}$} (no more transient failures, but the corrupted states persist): \emph{Validity} for messages broadcast after $t_{stab}$: a fresh unique message identifier cannot be in the (garbage) $\mathit{from}[\self]$, so it is delivered. \emph{No duplication} for fresh messages: they enter $\mathit{from}$ at first delivery. \emph{Agreement} for fresh messages: the algorithm works if the states are consistent \emph{for them}; a stale \textit{correct} set may contain a process that crashed (its crash notification was already consumed before the corruption): messages from it were broadcast before the crash, so only old messages are affected; for fresh messages whose sender crashes after $t_{stab}$ the notification reaches all. \emph{No creation} is \emph{not} eventually guaranteed: garbage entries in $\mathit{from}[p]$ remain in memory and are relayed whenever $p$ crashes after $t_{stab}$ (or sends late messages), creating messages that were never broadcast.
+
+\textbf{(3) Synchronous system.} Make the state \emph{self-stabilising}: (a) attach to each message a timestamp $(s,\mathit{seq},\mathit{ts})$ and discard (do not deliver) messages older than the maximum delay $\delta$ plus the maximum clock skew, so that old garbage cannot be delivered; (b) store $\mathit{from}[\cdot]$ entries for a bounded retention time $W>$ the maximum lifetime of a message and purge older entries: after $t_{stab}+W$ all garbage has been purged, and duplicates of purged messages cannot arrive any more because of (a); (c) recompute $\mathit{correct}$ periodically from the failure detector (which, being synchronous, can re-learn the crashed set by re-running its heartbeats) instead of relying on a once-set variable; (d) retransmission of the relays also for a retention window after the crash notification. With these changes ND, validity and agreement hold eventually after $t_{stab}$ (more precisely after $t_{stab}+W$), whereas no-creation depends on whether garbage was purged before it is relayed, and is also restored after $t_{stab}+W$ for messages not yet relayed.
+\end{solution}
+
+\begin{solution}{exe:ch08-xa4}
+Notation: the topology of \cref{fig:ch08-topo} contains two vertices labelled $G$ in the exam figure; we call the middle one $G$ and the bottom one $G'$. Edges: $A$--$B$, $A$--$C$, $A$--$D$, $B$--$E$, $B$--$G$, $E$--$G$, $E$--$H$, $G$--$C$, $C$--$F$, $F$--$H$, $D$--$F$, $D$--$G'$, $F$--$G'$, $G'$--$H$. Algorithm (\cref{alg:ch08-flood}): a process delivers $m$ at once if it receives it from the \emph{original source $src$ which is its neighbour} (lines 14--20), otherwise it delivers when it has seen $m$ at least $f+1$ times in \textit{pending} (lines 21--26); it relays whenever it delivers.
+
+\textbf{(1) False.} With $f=2$ the second rule needs $f+1=3$ copies; the middle vertex $G$ has only three neighbours $B,C,E$ and is not a neighbour of $A$. If $B$ and $C$ crash (two crashes), $G$ can receive $m$ only from $E$: at most one copy $<3$, so the correct $G$ never delivers. (In fact the statement fails even with no crash at all: with $f=2$ three copies are needed, so only the neighbours $B,C,D$ of $A$ deliver by rule~1, and every other process stays at one or two copies: $G$ sees $B,C$; $F$ sees $C,D$; $E$ and $G'$ see one.)
+
+\textbf{(2) False.} Let $B$ be Byzantine and silent. $C$ and $D$ are neighbours of $A$ and deliver at once and relay; $F$ receives $m$ from $C$ and $D$ ($2\ge f+1=2$) and delivers, then $G'$ (copies from $D,F$) and $H$ (copies from $F,G'$) deliver. But $G$ (neighbours $B,C,E$) has one copy (from $C$) and needs a second from $E$ or $B$; $E$ (neighbours $B,G,H$) has one copy (from $H$) and needs a second from $G$ or $B$: the two wait for each other and $B$ is silent, so neither $E$ nor $G$ ever delivers.
+
+\textbf{(3) True.} With $f=0$ the second rule needs a single copy, the graph is connected, so $m$ reaches every process along any path from $G$ and every process delivers and relays it.
+
+\textbf{(4) True.} Same argument: $f=0$, connected graph; $H$ is reached through $D$--$F$--$H$ or $D$--$G'$--$H$.
+
+\textbf{(5) False.} Let $F$ be Byzantine and silent. $A$ and $G'$ (neighbours of $D$) deliver and relay; $H$ (neighbours $E,F,G'$) gets one copy from $G'$ and needs one more, from $E$ (or $F$, silent). $E$ needs two copies from $B,G,H$; $B$ has only the copy from $A$ (it needs a second from $E$ or $G$); $C$ (neighbours $A,G,F$) has only the copy from $A$, so $G$ gets nothing. No process of the set $\{B,C,E,G,H\}$ ever reaches two copies: $H$ never delivers.
+
+\emph{Byzantine behaviour is treated in depth in \cref{ch:byzantine_broadcast}.}
+\end{solution}
+
+\begin{solution}{exe:ch08-trace}
+(a) \cref{alg:ch08-lazy}: $p_1$ \textit{beb}-broadcasts $[\textsc{Data},p_1,m]$ and delivers it itself (rb-deliver); only $p_2$ receives: $p_2$ rb-delivers $m$, $\mathit{from}_2[p_1]=\{m\}$. At $t_1$ \ev{\mathcal{P}}{Crash}{p_1} at $p_2$: $\mathit{correct}_2=\{p_2,p_3\}$; $p_2$ beb-broadcasts $[\textsc{Data},p_1,m]$ to all. $p_3$ beb-delivers (before or after its own notification $t_2$): rb-delivers $m$; if $p_1\notin\mathit{correct}_3$ yet it relays at once; otherwise at $t_2$ it relays all of $\mathit{from}_3[p_1]=\{m\}$. Both correct processes delivered $m$: RB4.
+(b) \cref{alg:ch08-allack}: $p_2$ beb-delivers $m$ from $p_1$: $\mathit{ack}_2=\{p_1\}$, relays. $p_2$ receives its own relay: $\mathit{ack}_2=\{p_1,p_2\}$; it receives $p_3$'s relay once $p_3$ has relayed: $\mathit{ack}_2=\{p_1,p_2,p_3\}\supseteq\mathit{correct}_2$: delivers (even before $t_1$, if $p_3$'s relay has arrived, since $p_1\in\mathit{ack}$). $p_3$ beb-delivers $p_2$'s relay: $\mathit{ack}_3=\{p_2\}$, relays: $\{p_2,p_3\}$. $\mathit{correct}_3=\Pi$ until $t_2$: blocked, since $p_1\notin\mathit{ack}_3$ ($p_1$ never reached $p_3$). At $t_2$: $\mathit{correct}_3=\{p_2,p_3\}\subseteq\mathit{ack}_3$: delivers. Note: $p_2$ could not deliver before it had the ack of $p_3$ \emph{or} the crash of $p_3$: in the run it delivers only after $p_3$'s relay arrives (or $p_1$'s crash notification and $p_3$'s ack), which implies $p_3$ holds $m$. (c) In the lazy algorithm $p_1$ rb-delivers its own message immediately. In the all-ack algorithm $p_1$ delivers only after the acks of all correct processes: it crashed before, so it does not.
+\end{solution}
+
+\begin{solution}{exe:ch08-majority}
+Take $n=4$, $\Pi=A\cup B$, $A=\{p_1,p_2\}$, $B=\{p_3,p_4\}$, $f=2$. Suppose an algorithm $\mathcal{A}$ exists. \textbf{$R_1$:} $p_3,p_4$ crash at time $0$; $p_1$ broadcasts $m$; $p_1,p_2$ are correct, so by URB1 $p_1$ delivers $m$ at some finite $t_1$. \textbf{$R_2$:} nobody crashes before $t_1$; all messages between $A$ and $B$ are delayed to beyond $t_1$ (asynchrony). Until $t_1$ $p_1$'s local history is the same as in $R_1$, so it delivers $m$ at $t_1$. At $t_1+$ the processes $p_1,p_2$ crash (that is $f=2$ crashes), the pending messages from the crashed senders being lost. The correct processes are $p_3,p_4$, which have no information about $m$. $p_1$ (faulty) delivered $m$, so URB4 demands that $p_3,p_4$ deliver $m$; they cannot (no creation: they have never heard of it; if they deliver anyway they would deliver an unbroadcast message in $R_1$-like continuations). Therefore $\mathcal{A}$ cannot be correct. (In $R_1$ all properties can hold; $R_2$ violates URB4, or URB3 if $p_3,p_4$ delivered nonetheless.) With $f<n/2=2$ the argument fails because $A$ can wait for $>n/2=2$, i.e.\ $3$ acks, hence for at least one process of the other half.
+\end{solution}
+
+\begin{solution}{exe:ch08-gossip}
+(a) Each of the at most $n$ processes gossips at most once to $k$ targets (the \textit{delivered} filter), so at most $n\cdot k=200\cdot4=800$ messages; $R=5$ only limits the depth. (b) $e^{-4}\approx0.0183$, about $1.8\%$. (c) $200\cdot0.0183\approx3.7$ processes expected to miss the message. The probability that \emph{nobody} misses is small (about $e^{-3.7}\approx2.5\%$ under independence), which is why PB1 states $1-\varepsilon$ with $\varepsilon$ non-negligible unless $k$ is larger: for $k=9$ the miss fraction is $e^{-9}\approx1.2\cdot10^{-4}$ and $200\cdot1.2\cdot10^{-4}\approx0.025$ processes are expected to miss it. (Approximate epidemic model.)
+\end{solution}
+
+\begin{solution}{exe:ch08-design}
+Keep \cref{alg:ch08-lazy}, but (i) replace the \textsf{Crash} handler by a \textsf{Suspect} handler that removes $p$ from \textit{correct} and relays $\mathit{from}[p]$, and a \textsf{Restore} handler that adds $p$ back to \textit{correct}. Correctness: RB1--RB3 unchanged. RB4: let a correct $p$ rb-deliver $m$ from $s$. If $s$ is correct, BEB1. If $s$ crashes, by EPFD1 $p$ eventually suspects $s$ \emph{permanently}; either $m\in\mathit{from}_p[s]$ at the first suspicion (relayed by the handler) or it arrives afterwards (relayed by line~\ref{ln:lazy-late}, as $s\notin\mathit{correct}_p$ at that time, or, if the message arrives during a transient restore, relayed at the next suspicion, which occurs eventually for a crashed $s$): in every case $p$ relays, hence all correct processes deliver. A message that arrives while $s$ is (wrongly) restored may need the relay at the \emph{final} suspicion handler, which relays all $\mathit{from}[s]$ again; to make this safe the handler of \textsf{Suspect} must relay the \emph{whole} $\mathit{from}[s]$ each time. \emph{Price}: false suspicions (before stabilisation) cause useless relays: up to $O(n^2)$ messages per false suspicion, and the relays of the entire stored history of a suspected process; the correctness is unchanged. Memory is the same.
+\end{solution}

@@ -1,8 +1,739 @@
 % ============================================================
 % ch02_modelling_distributed_systems.tex  --  Chapter 2: Abstractions and System Models
-% Brief : plan/chapters/02-modelling_distributed_systems.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:modelling_distributed_systems  sec:ch02-*  def:/prop:/thm:/ex:/exe:  fig:ch02-*
+% Brief : plan/chapters/02-modelling_distributed_systems.md
 % ============================================================
 \chapter{Abstractions and System Models}\label{ch:modelling_distributed_systems}
 
-\stubchapter{plan/chapters/02-modelling_distributed_systems.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Explain why distributed systems are built from abstractions (a specification separated from its implementation) and describe the three steps of the road to a distributed abstraction.
+  \item Use the composition model: components, request/confirmation/indication events, event handlers and layering; read and write a module specification and an event-driven algorithm in the course notation.
+  \item Describe processes, messages and distributed algorithms (automata, steps, executions) and state the standing assumptions of the course.
+  \item Define safety and liveness, classify a given property, and know how each kind of property is proved.
+  \item Define crash-stop, crash-recovery, omission and Byzantine failures, the notion of \emph{correct} and \emph{faulty} process, and resilience.
+  \item Define synchronous, asynchronous and partially synchronous systems, say what each one allows an algorithm to do, and be able to ``discuss the system model'' of an algorithm.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:distributed_systems_and_dependability}: what a distributed system is, dependability, fault tolerance as a means.}
+\chaptersources{Lectures 2--3 (modelling distributed systems: composition model, processes, safety and liveness, failure and timing models) and the first slides of the consensus lecture of the blockchain part (graph model of a distributed system, concurrency, failures, message passing).}
+
+\Cref{ch:distributed_systems_and_dependability} established that a distributed system must keep working although parts of it fail, and that the means to achieve this is \emph{fault tolerance} obtained by running a \emph{distributed algorithm}. Before any such algorithm can be designed or proved correct we must fix three things: \emph{what} the algorithm is supposed to provide (a specification), \emph{in which world} it runs (a system model: how processes fail, how fast messages travel), and \emph{how} it is written down (a notation). This chapter fixes all three. It is the grammar of the book: every later chapter states a module, gives an algorithm in the notation introduced here, and proves it under an explicit system model.
+
+%------------------------------------------------------------
+\section{Why abstractions}\label{sec:ch02-abstractions}
+
+This section answers the question: why do we describe distributed systems through abstract specifications rather than through concrete programs?
+
+A distributed system is realised by instantiating software components and placing them on real machines. Many placements are possible, from a \emph{centralised} architecture (everything on one machine, clients only talk to it) to a \emph{fully distributed} one (all machines play symmetric roles). The final instantiation of a software architecture is called the \term{system architecture}. An architectural style is formulated in terms of \emph{components} (a modular unit with well-defined \emph{required and provided interfaces}, replaceable within its environment), the way components are connected, the data they exchange and how the elements are jointly configured. Components can be \term{abstracted} by their \emph{specification} and their \emph{interfaces}: whoever uses a component needs to know what it promises, not how it keeps the promise. The course focuses on \emph{distributed} abstractions and on their algorithmic aspects.
+
+\begin{definition}{Abstraction, specification, implementation}{abstraction}
+A \term{specification} describes a component from the outside: its \emph{interface} (the events it accepts and produces) and its \emph{properties} (what must hold in every execution). An \term{implementation} (an \emph{algorithm}) is a piece of code that makes a component satisfy the specification, possibly using the services of other components, under an explicit \emph{system model}. An \term{abstraction} is a specification that deliberately hides every implementation detail.
+\end{definition}
+
+Abstractions are important for three reasons.
+\begin{enumerate}
+  \item They \emph{capture the properties that are common} to a large and significant range of systems: one specification of ``reliable broadcast'' serves a chat, a replicated database and a blockchain.
+  \item They help to \emph{distinguish the fundamental from the accessory}: a property listed in the specification is fundamental; anything else is an implementation choice that may be changed.
+  \item They \emph{prevent engineers from reinventing}, over and over, the same solution for slight variants of the same problem: variants are different specifications, solutions are reusable algorithms.
+\end{enumerate}
+
+\paragraph{The road to a distributed abstraction.} Three steps lead from a problem to a deployed solution.
+\begin{description}
+  \item[Step 1 -- system model.] Describe the relevant elements in an abstract way, identify their intrinsic properties and characterise their interactions (\cref{sec:ch02-processes,sec:ch02-failures,sec:ch02-timing}).
+  \item[Step 2 -- distributed abstraction.] Specify the recurring interaction pattern as a module and design a protocol that implements it in that model (the topic of the rest of the book).
+  \item[Step 3 -- implementation and deployment.] Code the algorithm, possibly as part of a middleware; choose language, architectural pattern, etc. This step is system dependent and belongs to software-engineering courses; it is not examined here.
+\end{description}
+
+\begin{intuition}
+A specification is a \emph{contract}. The user of a module relies on the contract only; the implementer may do anything that respects it. The system model is the \emph{fine print}: ``the contract holds provided that at most $f$ processes crash and messages are delivered within $\Delta$''. A correct algorithm in the wrong model is a wrong algorithm; a famous way to lose marks is to give the algorithm and forget the model.
+\end{intuition}
+
+%------------------------------------------------------------
+\section{The composition model}\label{sec:ch02-composition}
+
+This section answers the question: how are the pieces of one process organised, and how are they written down?
+
+The protocols of this book are described in pseudo-code that reflects a \term{reactive computing model}: components of the \emph{same process} communicate by exchanging \term{events}; an algorithm is a \emph{set of event handlers}; handlers react to incoming events and possibly \emph{trigger} new events. Components are arranged in a stack (\cref{fig:ch02-eventflow}): a component interacts only with the component directly above and directly below, and with the same component at other processes through the layers below.
+
+\begin{definition}{Event, handler, module}{event-handler}
+An \term{event} is written \ev{co}{Event}{\mathit{att}_1, \mathit{att}_2, \ldots}: the component (instance) $\mathit{co}$ it belongs to, its name and its attributes. An \term{event handler} is a block of code executed when an event occurs; handlers have three forms:
+\begin{itemize}
+  \item \textbf{upon event} \ev{co_1}{Event_1}{\mathit{att}_1, \ldots} \textbf{do} \ldots\ \ --- reacts to an event of another component;
+  \item \textbf{upon} \textit{condition} \textbf{do} \ldots\ \ --- an \emph{internal event}, enabled whenever the condition on local variables becomes true;
+  \item \textbf{upon event} \ev{co}{Event}{\ldots} \textbf{such that} \textit{condition} \textbf{do} \ldots\ \ --- an event handler guarded by a condition.
+\end{itemize}
+A handler may \textbf{trigger} further events (\textbf{trigger} \ev{co_2}{Event_2}{\ldots}). A \term{module} (component) is specified by its \emph{name}, its \emph{instance} name, its \emph{events} and its \emph{properties}; an \emph{algorithm} implements a module by providing its handlers.
+\end{definition}
+
+By convention the handlers of one process are executed one at a time and each runs to completion before the next one starts, so handlers never interleave inside a process; this is the textbook's convention and it is what lets the proofs reason about ``the next step'' of a process. The special event \evn{co}{Init} is delivered to every component when the process starts and is used to initialise local variables.
+
+\subsection{The programming interface}
+
+Components interact through three kinds of events.
+\begin{description}
+  \item[Request events] are used by a component $c_1$ to \emph{request a service} from a component $c_2$ (e.g.\ $c_1$ asks $c_2$ to disseminate a message to a group). They flow \emph{down} the stack (\emph{invoke}/\emph{send}).
+  \item[Confirmation events] are used by a component to \emph{confirm the completion} of a request.
+  \item[Indication events] are used by a component $c_2$ to \emph{deliver information} to a component $c_1$ (e.g.\ the notification that a message was delivered). They flow \emph{up} the stack.
+\end{description}
+In most specifications of this book only requests and indications appear; confirmations are used when the caller must know that a request has been accepted.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small, node distance=6mm]
+  \foreach \x/\n in {0/p, 7/q}{
+    \node[ds box, minimum width=3.6cm] (a\n) at (\x,3.2) {Layer $n{+}1$ (application)};
+    \node[ds box, minimum width=3.6cm] (b\n) at (\x,1.6) {Layer $n$ (module)};
+    \node[ds box, minimum width=3.6cm] (c\n) at (\x,0) {Layer $n{-}1$ (links)};
+    \node[above=1mm of a\n] {process $\n$};
+    \draw[ds darrow] ([xshift=-0.9cm]a\n.south) -- node[left,font=\scriptsize]{request} ([xshift=-0.9cm]b\n.north);
+    \draw[ds darrow] ([xshift=0.9cm]b\n.north) -- node[right,font=\scriptsize]{indication} ([xshift=0.9cm]a\n.south);
+    \draw[ds darrow] ([xshift=-0.9cm]b\n.south) -- node[left,font=\scriptsize]{request} ([xshift=-0.9cm]c\n.north);
+    \draw[ds darrow] ([xshift=0.9cm]c\n.north) -- node[right,font=\scriptsize]{indication} ([xshift=0.9cm]b\n.south);
+  }
+  \draw[ds link, dashed] (cp.east) -- node[above,font=\scriptsize]{network} (cq.west);
+\end{tikzpicture}
+\caption{Event flow in the composition model: requests travel down the stack, indications (and confirmations) travel up; only the lowest layer touches the network, so peer modules at different processes communicate \emph{through} the layers below.}\label{fig:ch02-eventflow}
+\end{figure}
+
+\subsection{Worked example: a job handler}
+
+\begin{module}{Job handler (\textit{jh})}{jh}
+\mhead{Events}
+\mevent{Request}{\ev{jh}{Submit}{\mathit{job}}}{requests a job to be processed.}
+\mevent{Indication}{\ev{jh}{Confirm}{\mathit{job}}}{confirms that the given job has been (or will be) processed.}
+\mhead{Properties}
+\mprop{JH1}{Guaranteed response}{Every submitted job is eventually confirmed.}
+\end{module}
+
+The specification has \emph{one} property, a liveness property. The following two algorithms both implement it; they differ in what \emph{Confirm} promises.
+
+\begin{algorithm}[H]
+\caption{Synchronous Job Handler (implements \textit{jh})}\label{alg:ch02-jh-sync}
+\Implements{JobHandler, \textbf{instance} \textit{jh}}\;
+\Upon{\ev{jh}{Submit}{\mathit{job}}}{
+  $\mathit{process}(\mathit{job})$\;
+  \Trigger \ev{jh}{Confirm}{\mathit{job}}\;
+}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{Asynchronous Job Handler (implements \textit{jh})}\label{alg:ch02-jh-async}
+\Implements{JobHandler, \textbf{instance} \textit{jh}}\;
+\Upon{\evn{jh}{Init}}{ $\mathit{buffer} \leftarrow \emptyset$\; }
+\Upon{\ev{jh}{Submit}{\mathit{job}}}{
+  $\mathit{buffer} \leftarrow \mathit{buffer} \cup \{\mathit{job}\}$\;
+  \Trigger \ev{jh}{Confirm}{\mathit{job}}\;
+}
+\Uponc{$\mathit{buffer} \neq \emptyset$}{
+  $\mathit{job} \leftarrow \mathit{selectjob}(\mathit{buffer})$\;
+  $\mathit{process}(\mathit{job})$\;
+  $\mathit{buffer} \leftarrow \mathit{buffer} \setminus \{\mathit{job}\}$\;
+}
+\end{algorithm}
+
+\Cref{alg:ch02-jh-sync} processes the job \emph{inside} the handler and confirms afterwards: when the application sees \emph{Confirm}, the job \emph{has been} processed; but the handler (hence the whole process) is blocked while the job runs. \Cref{alg:ch02-jh-async} only stores the job in $\mathit{buffer}$ and confirms immediately (the job \emph{will be} processed); the internal event ``$\mathit{buffer}\neq\emptyset$'' fires later and processes one job at a time, chosen by the local function $\mathit{selectjob}$ (e.g.\ FIFO or priority). Correctness of JH1 is immediate for both: \emph{Confirm} is triggered by the very handler that receives \emph{Submit} (after $\mathit{process}$ returns, in the synchronous case).
+
+\begin{example}{Execution of the asynchronous job handler}{ch02-jh-trace}
+The application submits $j_1$, $j_2$ in quick succession; $\mathit{selectjob}$ is FIFO.
+\begin{center}\small\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Step} & \textbf{Event / condition} & \textbf{Effect on $\mathit{buffer}$} & \textbf{Triggered}\\\midrule
+1 & \ev{jh}{Submit}{j_1} & $\{j_1\}$ & \ev{jh}{Confirm}{j_1}\\
+2 & \ev{jh}{Submit}{j_2} & $\{j_1,j_2\}$ & \ev{jh}{Confirm}{j_2}\\
+3 & $\mathit{buffer}\neq\emptyset$ & $j_1$ processed, $\{j_2\}$ & --\\
+4 & $\mathit{buffer}\neq\emptyset$ & $j_2$ processed, $\emptyset$ & --\\\bottomrule
+\end{tabular}\end{center}
+Both confirmations occur \emph{before} either job is processed, which is permitted: JH1 asks for a confirmation, not for completion within a deadline.
+\end{example}
+
+\begin{pitfall}[A weak specification is satisfied by a useless algorithm]
+JH1 does not say that a confirmed job is eventually \emph{processed}. An algorithm that confirms every job and throws it away satisfies the specification exactly like \cref{alg:ch02-jh-async}. When a specification is wrong the algorithm is blamed only if it violates the properties written down: always ask ``which \emph{bad} behaviour does my property exclude?'' and ``which \emph{good} behaviour does it force?''. Adding ``every confirmed job is eventually processed'' would close the gap.
+\end{pitfall}
+
+\subsection{Worked example: layering}
+
+Components are composed by \emph{layering}: an algorithm that implements a module may \emph{use} (via \textbf{Uses}) another module and relies on its properties only. We add a layer \emph{transformation handler} on top of the job handler: it accepts jobs, may fail to accept them, and passes them to $\mathit{jh}$ one at a time.
+
+\begin{module}{Transformation handler (\textit{th})}{th}
+\mhead{Events}
+\mevent{Request}{\ev{th}{Submit}{\mathit{job}}}{submits a job for transformation and for processing.}
+\mevent{Indication}{\ev{th}{Confirm}{\mathit{job}}}{confirms that the given job has been (or will be) transformed and processed.}
+\mevent{Indication}{\ev{th}{Error}{\mathit{job}}}{indicates that the transformation of the given job failed.}
+\mhead{Properties}
+\mprop{TH1}{Guaranteed response}{Every submitted job is eventually confirmed or its transformation fails.}
+\mprop{TH2}{Soundness}{A submitted job whose transformation fails is not processed.}
+\end{module}
+
+\begin{algorithm}[H]
+\caption{Job-Transformation by Buffering (implements \textit{th}; uses \textit{jh})}\label{alg:ch02-th}
+\Implements{TransformationHandler, \textbf{instance} \textit{th}}\;
+\Uses{JobHandler, \textbf{instance} \textit{jh}}\;
+\Upon{\evn{th}{Init}}{
+  $\mathit{top} \leftarrow 1$;\ $\mathit{bottom} \leftarrow 1$;\ $\mathit{handling} \leftarrow \textsc{false}$;\ $\mathit{buffer} \leftarrow [\bot]^{M}$\;
+}
+\Upon{\ev{th}{Submit}{\mathit{job}}}{
+  \eIf{$\mathit{bottom}+M = \mathit{top}$}{
+    \Trigger \ev{th}{Error}{\mathit{job}}\;
+  }{
+    $\mathit{buffer}[\mathit{top} \bmod M + 1] \leftarrow \mathit{job}$\;
+    $\mathit{top} \leftarrow \mathit{top}+1$\;
+    \Trigger \ev{th}{Confirm}{\mathit{job}}\;
+  }
+}
+\Uponc{$\mathit{bottom} < \mathit{top} \wedge \mathit{handling} = \textsc{false}$}{
+  $\mathit{job} \leftarrow \mathit{buffer}[\mathit{bottom} \bmod M + 1]$\;
+  $\mathit{bottom} \leftarrow \mathit{bottom}+1$\;
+  $\mathit{handling} \leftarrow \textsc{true}$\;
+  \Trigger \ev{jh}{Submit}{\mathit{job}}\;
+}
+\Upon{\ev{jh}{Confirm}{\mathit{job}}}{
+  $\mathit{handling} \leftarrow \textsc{false}$\;
+}
+\end{algorithm}
+
+\paragraph{Line by line.} The buffer is a \emph{circular} array of $M$ slots, indexed $1,\dots,M$; $\mathit{top}$ counts the jobs ever accepted plus one, $\mathit{bottom}$ the jobs ever handed to $\mathit{jh}$ plus one, so $\mathit{top}-\mathit{bottom}$ jobs are waiting. The array position of counter value $c$ is $c \bmod M + 1$. A submission finds the buffer full exactly when $\mathit{top}-\mathit{bottom}=M$, i.e.\ $\mathit{bottom}+M=\mathit{top}$: then \emph{Error} is triggered and the job is dropped, never stored. Otherwise it is stored, $\mathit{top}$ advances and \emph{Confirm} is triggered at once (``will be processed''). The internal handler forwards the oldest waiting job to $\mathit{jh}$ when no job is currently being handled; the flag $\mathit{handling}$ is cleared by the \emph{Confirm} of $\mathit{jh}$. Hence $\mathit{jh}$ never has more than one job from $\mathit{th}$ at a time.
+
+\begin{example}{Trace of \cref{alg:ch02-th} with $M=2$}{ch02-th-trace}
+Initially $\mathit{top}=\mathit{bottom}=1$, $\mathit{handling}=\textsc{false}$. Four jobs $j_1,\dots,j_4$ are submitted while $\mathit{jh}$ is slow.
+\begin{center}\footnotesize\begin{tabular}{@{}lp{3.4cm}lp{2.6cm}l@{}}
+\toprule
+\textbf{Event} & \textbf{Test / slot written} & \textbf{(top,bottom,handling)} & \textbf{Triggered} & \textbf{Slots 1,2}\\\midrule
+\ev{th}{Submit}{j_1} & $1+2\ne1$; slot $1\bmod2+1=2$ & (2,1,F) & Confirm $j_1$ & $\bot,j_1$\\
+internal & reads slot 2 ($j_1$) & (2,2,T) & \ev{jh}{Submit}{j_1} & $\bot,j_1$\\
+\ev{th}{Submit}{j_2} & $2+2\ne2$; slot $2\bmod2+1=1$ & (3,2,T) & Confirm $j_2$ & $j_2,j_1$\\
+\ev{th}{Submit}{j_3} & $2+2\ne3$; slot $3\bmod2+1=2$ & (4,2,T) & Confirm $j_3$ & $j_2,j_3$\\
+\ev{th}{Submit}{j_4} & $2+2=4$: full & (4,2,T) & Error $j_4$ & $j_2,j_3$\\
+\ev{jh}{Confirm}{j_1} & -- & (4,2,F) & -- & $j_2,j_3$\\
+internal & reads slot $2\bmod2+1=1$ ($j_2$) & (4,3,T) & \ev{jh}{Submit}{j_2} & $j_2,j_3$\\\bottomrule
+\end{tabular}\end{center}
+Slot 2 was reused by $j_3$ after $j_1$ had already been handed to $\mathit{jh}$. $j_4$ received \emph{Error} and will never reach $\mathit{jh}$ (TH2); every other submitted job received \emph{Confirm} (TH1); the order of forwarding is FIFO ($j_1,j_2,j_3$).
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  \node[ds box, minimum width=4.4cm, minimum height=1cm] (th) at (0,2.2) {\textit{th}: transformation handler};
+  \node[ds box, minimum width=4.4cm, minimum height=1cm] (jh) at (0,0) {\textit{jh}: job handler};
+  \draw[ds darrow] ([xshift=-1.6cm]th.north)++(0,0.9) -- node[left,font=\scriptsize]{Submit} ([xshift=-1.6cm]th.north);
+  \draw[ds darrow] ([xshift=-0.3cm]th.north) -- ++(0,0.9) node[above,font=\scriptsize]{Confirm};
+  \draw[ds darrow] ([xshift=1.4cm]th.north) -- ++(0,0.9) node[above,font=\scriptsize]{Error};
+  \draw[ds darrow] ([xshift=-1.2cm]th.south) -- node[left,font=\scriptsize]{Submit} ([xshift=-1.2cm]jh.north);
+  \draw[ds darrow] ([xshift=1.2cm]jh.north) -- node[right,font=\scriptsize]{Confirm} ([xshift=1.2cm]th.south);
+\end{tikzpicture}
+\caption{Layering of \cref{alg:ch02-th}: \textit{th} offers \emph{Submit} (request) and \emph{Confirm}/\emph{Error} (indications) to the application and uses \textit{jh} through its own \emph{Submit}/\emph{Confirm}. The implementation of \textit{th} knows \textit{jh} only through its specification.}\label{fig:ch02-layering}
+\end{figure}
+
+\begin{examtip}
+When asked to \emph{write an algorithm} in an exam, copy this skeleton: (1) \textbf{Implements}/\textbf{Uses} with instance names; (2) an \evn{co}{Init} handler for every variable; (3) one \textbf{upon event} handler per request and per indication of the used modules; (4) only \textbf{trigger} events defined by the specifications. Then state the system model and argue each property.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Processes, messages and distributed algorithms}\label{sec:ch02-processes}
+
+This section answers the question: what exactly are the entities and the executions an algorithm is reasoned about?
+
+\begin{definition}{Process set}{process}
+$\Pset$ is the set of \term{processes} of the system, $|\Pset| = N$. Unless stated otherwise the set is \emph{static} and every process knows the identities of all processes. Sometimes a function $\mathit{rank}:\Pset\to\{1,\dots,N\}$ gives each process a unique index. In the code of an algorithm, the special name $\self$ denotes the process executing it.
+\end{definition}
+
+\begin{definition}{Messages}{messages}
+Processes in $\Pset$ communicate by exchanging \term{messages} through communication \emph{links}. Messages are \emph{uniquely identified} (e.g.\ by a sequence number or a local clock value together with the sender's identifier); consequently every message ever exchanged by a distributed algorithm is unique.
+\end{definition}
+
+The uniqueness assumption is what makes ``delivered at most once'' meaningful and what lets the algorithms of the following chapters keep sets of delivered messages (\cref{ch:point_to_point_links}). Real systems obtain it by tagging every message.
+
+\begin{definition}{Distributed algorithm, step, execution}{distalg}
+A \term{distributed algorithm} is a distributed collection of \emph{automata}, one per process. The automaton at a process regulates how the process executes its computation steps, i.e.\ how it reacts to an event or message; in the course every process runs the \emph{same} automaton (with $\self$ as the only difference). A \term{step} of a process consists of: receiving an event or message, executing local computation (a handler), and triggering events or sending messages. An \term{execution} is a sequence of steps executed by the processes; it may be finite or infinite.
+\end{definition}
+
+Specifications are statements about \emph{executions}: they say which executions (or runs, \emph{histories}) are acceptable. This is what makes it legitimate to ask, as exams do, ``does this execution satisfy property X?''. Execution histories are drawn as space-time diagrams: one horizontal line per process, time flowing to the right, dots for events and arrows for messages.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9,axis=1]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{1}{send $m$}
+  \dsmsg{1}{1}{2}{3}
+  \dsmsg{1}{1}{3}{4.5}
+  \dsdeliver{2}{3}{$m$}
+  \dsdeliver{3}{4.5}{$m$}
+  \dsbcast{2}{5}{send $m'$}
+  \dsmsg{2}{5}{3}{6}
+  \dsdeliver{3}{6}{$m'$}
+  \dscrash{1}{7}
+\end{dsdiagram}
+\dslegend
+\caption{An execution history: events are points on a process line, messages are arrows; $p_1$ crashes at the cross and executes no more steps. Specifications of the course are statements about such histories.}\label{fig:ch02-history}
+\end{figure}
+
+%------------------------------------------------------------
+\section{Safety and liveness}\label{sec:ch02-safety-liveness}
+
+This section answers the question: what kinds of statements can a specification make, and how are they proved?
+
+Every property of a distributed algorithm is of one of two natures: either it forbids something bad, or it demands that something good happens.
+
+\begin{definition}{Safety}{safety}
+A \term{safety} property states that the algorithm \emph{should not do anything wrong}: ``something bad never happens''. Formally, a property is safety if, whenever it is violated in some execution $E$, there is a finite \emph{partial execution} $E'$ of $E$ (a finite prefix) such that the property is violated in \emph{every} extension of $E'$. Equivalently: a safety property can be violated at some time $t$ and \emph{never be satisfied again} after $t$.
+\end{definition}
+
+\begin{definition}{Liveness}{liveness}
+A \term{liveness} property ensures that \emph{eventually something good happens}. Formally, a property is liveness if, for any finite partial execution (any time $t$), there is some hope that it can be satisfied at some later time $t'\ge t$: \emph{no finite prefix suffices to violate it}.
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small, x=1cm, y=1cm]
+  % safety
+  \node[anchor=east] at (0,1.8) {\textbf{Safety}};
+  \draw[ds process] (0.2,1.8) -- (10,1.8);
+  \node[ds deliver] at (4,1.8) {};
+  \node[above=2pt,font=\scriptsize,align=center] at (4,1.8) {bad event at $t$:\\second delivery of $m$};
+  \draw[ds cut] (4,1.2) -- (4,2.4);
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (0.2,1.5) -- (3.9,1.5) node[midway,below=4pt,font=\scriptsize]{finite prefix $E'$};
+  \node[font=\scriptsize,align=left] at (7.6,1.2) {every extension of $E'$\\violates the property};
+  % liveness
+  \node[anchor=east] at (0,-0.4) {\textbf{Liveness}};
+  \draw[ds process] (0.2,-0.4) -- (10,-0.4);
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (0.2,-0.7) -- (5.4,-0.7) node[midway,below=4pt,font=\scriptsize]{any finite prefix, $m$ still undelivered};
+  \node[ds deliver] at (8,-0.4) {};
+  \node[above=2pt,font=\scriptsize] at (8,-0.4) {delivery at $t'\ge t$};
+  \draw[ds darrow,dashed] (5.4,-0.4) -- (7.85,-0.4);
+\end{tikzpicture}
+\caption{Safety is violated at a definite point of the execution and the damage is irreparable; liveness can never be violated by a finite prefix, because the good event may still come later.}\label{fig:ch02-safety-liveness}
+\end{figure}
+
+\begin{intuition}
+Think of a bank. \emph{Safety}: ``the balance never goes negative'', ``no money is created'': a single bad step ruins the history, and no later step can undo it. \emph{Liveness}: ``every transfer is eventually completed'': at any moment the transfer may still complete, so you can only call it violated after \emph{infinite} time. Safety talks about the past (``so far nothing bad''), liveness about the future (``something good will happen''). A purely safe algorithm can do nothing at all (never delivering is safe); a purely live algorithm can do wrong things (delivering everything twice). We need both.
+\end{intuition}
+
+\begin{example}{Classifying six properties}{ch02-classify}
+Each property is tested by one question: \emph{is there a finite prefix that already proves it violated?}
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}l Y l Y@{}}
+\toprule
+\textbf{Property} & \textbf{Statement} & \textbf{Kind} & \textbf{Why}\\\midrule
+JH1 & every submitted job is eventually confirmed & liveness & violated only after infinite time: the \emph{Confirm} may still come\\
+TH2 & a job whose transformation failed is not processed & safety & violated at the step where such a job is processed; irreparable\\
+PL2 (\cref{ch:point_to_point_links}) & no message is delivered more than once & safety & the second delivery is the finite witness\\
+PL1 (\cref{ch:point_to_point_links}) & correct $p$ sends $m$ to correct $q$, then $q$ eventually delivers $m$ & liveness & undelivered at any finite time does not violate it\\
+``$m$ delivered within $d$ time units after sending'' & -- & safety & violated at the instant $d$ elapses without delivery; a \emph{deadline} is safety, not liveness\\
+``eventually $m$ is delivered, \emph{and then never again}'' & -- & neither & it is the conjunction of a liveness and a safety property (see the decomposition below)\\\bottomrule
+\end{tabularx}\end{center}
+\end{example}
+
+\begin{pitfall}
+Two classic mistakes. (1) Calling a property with a \emph{time bound} liveness because it mentions ``eventually''-like words: if the bound makes a finite prefix a counter-example, it is safety. (2) Calling a property that mentions ``no/never'' safety automatically: ``a message cannot be delivered an \emph{infinite} number of times'' (property FLL2 of \cref{ch:point_to_point_links}) forbids something, but no finite prefix proves the violation, so it is a \emph{liveness}-type property.
+\end{pitfall}
+
+\subsection{How the two kinds are proved}
+
+\begin{description}
+  \item[Safety: invariants.] Find a predicate $I$ on the local states (and on the messages in transit) such that $I$ holds in the initial state and \emph{every step preserves it}, and such that $I$ implies the property. By induction on the length of the prefix, $I$ holds in every prefix, so the bad thing never occurs. The equivalent form is a contradiction: assume a violation, take the \emph{shortest} violating prefix, look at its last step, and show that it could not have been taken because of the earlier steps. Safety proofs therefore never need failure or timing assumptions about the future; they hold in every execution, also of crashed processes (this is why safety properties are often required of \emph{all} processes, see \cref{ch:broadcast_abstractions}).
+  \item[Liveness: progress.] Show that every condition the algorithm waits for \emph{eventually} holds, using (i) the liveness properties of the modules used below (``if $p$ sends $m$ to a correct $q$ then $q$ eventually delivers\ldots''), (ii) fairness of the model (a correct process executes an infinite number of steps, so an enabled handler eventually runs) and (iii) the assumptions about failures and timing. Liveness proofs \emph{need} the hypotheses ``correct'', ``at most $f$ crashed'', ``eventually synchronous'', and break without them.
+\end{description}
+
+\begin{remark}[Beyond the course: the Alpern--Schneider decomposition]
+Alpern and Schneider showed that every property (a set of infinite executions satisfying a natural closure condition) is the \emph{intersection of a safety property and a liveness property}. This justifies the two-class vocabulary: any reasonable specification can be split into a ``nothing bad'' part and a ``something good'' part, and it is good practice to write them as separate labelled properties (BEB1, BEB2, \dots) as the course does.
+\end{remark}
+
+\begin{examtip}
+True/false items on safety/liveness are solved with the \emph{finite-prefix test}: can a finite history already show the property violated? Yes $\Rightarrow$ safety; no, the violation could only be established after infinite time $\Rightarrow$ liveness. Quantify carefully: ``if a correct process\dots'' makes a liveness property conditional on correctness; ``no process delivers\dots twice'' is safety and constrains faulty processes too (unless stated otherwise).
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Failure models}\label{sec:ch02-failures}
+
+This section answers the question: in which ways may a process misbehave, and which of them does an algorithm have to tolerate?
+
+A \term{failure model} states what the processes that fail are allowed to do. The course uses a hierarchy of increasingly harsh (hence increasingly general) models, drawn in \cref{fig:ch02-failure-hierarchy} and summarised in \cref{tab:ch02-failures}.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  \foreach \a/\b/\l in {4.6/2.9/{Arbitrary (Byzantine)},3.9/2.35/{Eavesdropping},3.2/1.8/{Crash \& recovery},2.5/1.25/{Omission},1.8/0.7/{Crash}}{
+    \draw[thick,fill=white!96!black] (0,{\b-2.9}) ellipse ({\a} and {\b});
+    \node at (0,{2*\b-2.9-0.5}) {\l};
+  }
+\end{tikzpicture}
+\caption{Hierarchy of failure models: every behaviour allowed by an inner model is allowed by the outer ones. An algorithm that tolerates the outer model tolerates the inner ones; the converse does not hold.}\label{fig:ch02-failure-hierarchy}
+\end{figure}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Model} & \textbf{What a faulty process may do} & \textbf{Where in the book}\\\midrule
+Crash (crash-stop) & stops executing steps at some time and never recovers & \cref{sec:ch02-crash-stop}; almost all of Parts~II--III\\
+Omission & does not send (or receive) a message that it is supposed to send (or receive) according to its algorithm & links: \cref{ch:point_to_point_links}\\
+Crash and recovery & crashes and later recovers, possibly losing its volatile state & \cref{sec:ch02-crash-recovery}\\
+Eavesdropping & leaks information obtained in an algorithm to an outside entity & confidentiality, \cref{ch:byzantine_broadcast}\\
+Arbitrary (Byzantine) & behaves in any way, including maliciously and in collusion & \cref{ch:byzantine_broadcast,ch:byzantine_consensus}\\\bottomrule
+\end{tabularx}
+\caption{The failure models of the course, from the most benign to the harshest.}\label{tab:ch02-failures}
+\end{table}
+
+\subsection{Crash-stop faults}\label{sec:ch02-crash-stop}
+
+\begin{definition}{Crash-stop process, correct and faulty process}{crash-stop}
+In the \term{crash-stop} model a process \emph{crashes} at some time $t$ and \emph{never recovers} after $t$: from then on it executes no step and sends no message. A process is \term{faulty} in an execution if it crashes at some time during the execution; it is \term{correct} if it \emph{never crashes} and executes an infinite number of steps.
+\end{definition}
+
+\begin{intuition}
+``Correct'' is a property of an \emph{execution}, not of a process in general. The same machine is correct in the run in which it survives and faulty in the run in which it crashes. Since nobody knows in advance which, every liveness property is stated as ``if the processes \emph{involved} are correct, then\dots''. Correctness is also \emph{not} observable at a finite time: a process that has not crashed so far may crash tomorrow.
+\end{intuition}
+
+The crash-stop \emph{abstraction} does not forbid physical recovery, and recovery need not be prevented for an algorithm to behave correctly: it only means that the algorithm does \emph{not rely} on a crashed process coming back to continue its execution. A recovered process is, for the algorithm, no longer part of the system.
+
+\paragraph{Dependability and resilience.} Recall that fault tolerance is one of the main means to achieve dependability (\cref{ch:distributed_systems_and_dependability}). To obtain it we design algorithms that work \emph{despite} faults, assuming that only a limited number $f$ of processes is faulty. The relation between $f$ and the total number $N$ of processes is called \term{resilience}. An upper bound $f$ means that \emph{any number of processes up to $f$} may fail, so an algorithm tolerating $f$ failures also tolerates $f'<f$. Typical resilience conditions of the book are collected in \cref{tab:ch02-resilience} and derived where they are used.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l l Y Y@{}}
+\toprule
+\textbf{Fault model} & \textbf{Condition} & \textbf{Max $f$ for $N$ processes} & \textbf{Intuition}\\\midrule
+Crash, quorum-based algorithms & $N > 2f$ & $f_{\max}=\lceil N/2\rceil-1$ & a majority of correct processes always exists and two majorities intersect\\
+Byzantine, quorum-based algorithms & $N > 3f$ & $f_{\max}=\lceil N/3\rceil-1$ & lying processes must be outvoted twice\\
+Synchronous crash agreement & any $f<N$ & $N-1$ & timing replaces quorums\\\bottomrule
+\end{tabularx}
+\caption{Resilience conditions previewed here and proved in \cref{ch:paxos,ch:byzantine_consensus}. The values are used in the numeric exercises of this chapter.}\label{tab:ch02-resilience}
+\end{table}
+
+\subsection{Crash-recovery faults}\label{sec:ch02-crash-recovery}
+
+\begin{definition}{Crash-recovery process}{crash-recovery}
+In the \term{crash-recovery} model a process may crash and \emph{recover}. A process is \emph{faulty} if (a) it crashes and never recovers, or (b) it keeps crashing and recovering \emph{infinitely often}. A process that is not faulty is \emph{correct}. In particular, a process that crashes and recovers a \emph{finite} number of times is correct in this model.
+\end{definition}
+
+A characteristic of the model is \term{amnesia}: when a process crashes it loses its internal (volatile) state. This complicates algorithm design considerably, because upon recovery the process might send new messages that \emph{contradict} messages sent before the crash. To cope with it we assume that every process has a \term{stable storage} (a \emph{log}) accessed through $\mathit{store}()$ and $\mathit{retrieve}()$ operations, whose content survives crashes. Upon recovery the process is \emph{aware} that it crashed and recovered (an event \evn{co}{Recovery} is delivered, which handlers use to $\mathit{retrieve}$ the saved state).
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10,yu=0.9cm]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dscrash{1}{3}
+  \dsnote{1}{7.5}{crash-stop: faulty}
+  \dscrash{2}{2}\draw[ds process] (3.5,2) -- (\dslen,2);\node[ds deliver] at (3.5,2) {};\dscrash{2}{5}\draw[ds process] (6,2) -- (\dslen,2);\node[ds deliver] at (6,2) {};
+  \dsnote{2}{8.2}{recovers twice, then stays up: correct}
+  \dscrash{3}{1.5}\draw[ds process] (2.5,3) -- (\dslen,3);\node[ds deliver] at (2.5,3) {};\dscrash{3}{4}\draw[ds process] (5,3) -- (\dslen,3);\node[ds deliver] at (5,3) {};\dscrash{3}{6.5}\draw[ds process] (7.5,3) -- (\dslen,3);\node[ds deliver] at (7.5,3) {};
+  \dsnote{3}{9.1}{$\ldots$ crashes infinitely often: faulty}
+  \dsnote{4}{5}{never crashes: correct}
+\end{dsdiagram}
+\caption{Crash and recovery: a cross marks a crash, a square the recovery. In the crash-stop model $p_2$ and $p_3$ would simply be faulty; in the crash-recovery model $p_2$ and $p_4$ are correct, $p_1$ and $p_3$ faulty.}\label{fig:ch02-crash-recovery}
+\end{figure}
+
+\begin{remark}[Beyond the course: four kinds of process]
+Papers on crash-recovery often split processes into \emph{always-up} (never crash), \emph{eventually-up} (crash finitely often, then stay up), \emph{eventually-down} (crash and never recover) and \emph{unstable} (crash and recover infinitely often). With the definition above, always-up and eventually-up processes are \emph{correct}, eventually-down and unstable processes are \emph{faulty}.
+\end{remark}
+
+\begin{example}{Crash-stop versus crash-recovery}{ch02-cs-cr}
+Four processes behave as in \cref{fig:ch02-crash-recovery}. Under crash-stop (treating a recovery as a \emph{new}, uninformed process) the faulty set is $\{p_1,p_2,p_3\}$ and $f=3$. Under crash-recovery the faulty set is $\{p_1,p_3\}$, $f=2$, and $p_2$ \emph{counts as correct}: an algorithm may expect it to take part in the end, provided the algorithm has saved on stable storage what $p_2$ must remember. Correctness of an algorithm for crash-stop does \emph{not} carry over to crash-recovery: $p_2$ may have acknowledged $m$ before crashing and, having lost its memory, may then contradict itself.
+\end{example}
+
+\begin{pitfall}
+Confusing the two models: in crash-stop, ``recovers after a crash'' does not make a process correct; in crash-recovery, ``crashes at least once'' does not make a process faulty. Faultiness depends on whether the process is eventually always up (finitely many crashes) or not.
+\end{pitfall}
+
+\subsection{Omission and Byzantine faults}
+
+An \term{omission} fault means that a process does not send (or receive) a message that it is supposed to send (or receive) according to its algorithm. In this book omissions are mostly attributed to the \emph{links} and repaired by the link abstractions of \cref{ch:point_to_point_links}, so that the process abstraction stays crash-based. An \term{arbitrary} or \term{Byzantine} process may deviate from its algorithm in any way: send contradictory messages to different processes, forge data, or collude; the \emph{eavesdropping} fault (leaking information obtained in an algorithm to an outside entity) is a confidentiality failure included in this class by the hierarchy of \cref{fig:ch02-failure-hierarchy}. Byzantine behaviour is the right model for an \emph{adversarial context} (open networks, blockchains) and is treated from \cref{ch:byzantine_broadcast} onwards; inside a controlled environment such as a company's data centre it is usually considered irrelevant.
+
+\begin{examtip}
+Whenever an exam asks to ``discuss the system model'' of an algorithm, one line per axis is expected: \emph{processes} (static set, identities known, crash-stop/crash-recovery/Byzantine, at most $f$ faulty), \emph{links} (perfect, fair-loss, authenticated), \emph{timing} (synchronous, asynchronous, partially synchronous), \emph{extra oracles} (failure detector, stable storage). See \cref{tab:ch02-model-checklist}.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Timing assumptions}\label{sec:ch02-timing}
+
+This section answers the question: what may an algorithm assume about how long computation and communication take?
+
+Time matters because crashes are discovered through silence: the only evidence that a process is gone is that no message arrives, and silence is meaningful only if we know how long a message may take. Three assumptions are standard (\cref{fig:ch02-timing-tree}).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\footnotesize, every node/.style={ds box, text width=2.0cm}]
+  \node[text width=2.6cm] (root) at (5,3) {Timing assumption};
+  \node (s) at (2.5,1.5) {Synchrony};
+  \node (p) at (7.5,1.5) {Partial synchrony};
+  \node (a) at (10,1.5) {Asynchrony};
+  \node (s1) at (0,0) {known bound on computation time};
+  \node (s2) at (2.5,0) {known bound on communication time};
+  \node (s3) at (5,0) {known bound on clock drift};
+  \node (p1) at (7.5,0) {a time $t$ exists after which the bounds hold};
+  \node (a1) at (10,0) {no known bound};
+  \foreach \x in {s,p,a}{\draw[ds link] (root) -- (\x);}
+  \foreach \x in {s1,s2,s3}{\draw[ds link] (s) -- (\x);}
+  \draw[ds link] (p) -- (p1); \draw[ds link] (a) -- (a1);
+\end{tikzpicture}
+\caption{The three timing assumptions and what each one assumes.}\label{fig:ch02-timing-tree}
+\end{figure}
+
+\begin{definition}{Synchronous system}{synchronous}
+A \term{synchronous} system is characterised by three properties:
+\begin{enumerate}
+  \item \emph{synchronous processing}: a \emph{known} upper bound on the time taken by a process to execute a basic step;
+  \item \emph{synchronous communication}: a \emph{known} upper bound on the time taken by a message to reach its destination;
+  \item \emph{synchronous physical clocks}: a \emph{known} upper bound on the drift of a local clock with respect to real time.
+\end{enumerate}
+\end{definition}
+
+A synchronous system \emph{provides services} that others cannot: \emph{timed failure detection} (a process that does not answer within the bound has crashed), \emph{measure of transit delay}, \emph{coordination based on time} (execution in rounds, leases), \emph{worst-case performance} guarantees (e.g.\ response time of a service in the presence of failures) and \emph{synchronised clocks}. The major problem is the \term{coverage} of the synchrony assumption: it is very difficult to build a system where the bounds hold with high probability; if the assumption is violated (a message is later than the bound), the algorithms that rely on it may violate safety, not only liveness.
+
+\begin{example}{A timeout in a synchronous system}{ch02-timeout}
+Process $q$ sends a heartbeat to $p$ every $T=1\,\si{s}$. Messages take at most $\delta=200\,\si{ms}$ and processing is negligible. If the last heartbeat was sent at time $s$, it arrives by $s+0.2$; the next one is sent at $s+1$ and arrives by $s+1.2$. Hence if no heartbeat has arrived $1.2\,\si{s}$ after the arrival of the previous one \emph{at the latest}, $q$ \emph{has crashed}: the timeout gives \emph{certainty}, not a suspicion. In an asynchronous system the same silence could just as well be a slow message.
+\end{example}
+
+\begin{definition}{Asynchronous system}{asynchronous}
+In an \term{asynchronous} system \emph{no timing assumption} is made on processes and links: there is no bound on process speed, message delay or clock drift. Even without access to physical clocks the passage of time can be measured through the transmission and delivery of messages: time is defined with respect to \emph{communication}. Time measured in this way is called \term{logical time} and the resulting notion of a clock is a \term{logical clock} (\cref{ch:logical_time}).
+\end{definition}
+
+\begin{intuition}
+In an asynchronous system a slow process is indistinguishable from a crashed one: every timeout can be wrong. Algorithms there may never ``give up waiting'', and several problems (e.g.\ consensus with one possible crash, \cref{ch:consensus}) cannot be solved deterministically. What asynchrony buys is \emph{robustness}: an algorithm correct in the asynchronous model is correct however slow the network is.
+\end{intuition}
+
+Real distributed systems are synchronous \emph{most of the time} and then experience \emph{bounded periods of asynchrony}. Neither extreme describes them well; the middle ground is captured by partial synchrony.
+
+\begin{definition}{Partially (eventually) synchronous system}{partial-sync}
+In a \term{partially synchronous} system the system is not always synchronous, but there is an \emph{unknown} time $t$ (often called the \emph{global stabilisation time}, GST) after which the synchrony bounds hold. The system is thus asynchronous in an unbounded initial or intermittent period, and what an algorithm can expect is \emph{a period of synchrony long enough to terminate the distributed algorithm}.
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  % (a) stabilisation once
+  \node[anchor=east] at (0,1.6) {(a) GST};
+  \fill[black!35] (0.2,1.4) rectangle (4.6,1.8); \node[font=\scriptsize] at (2.4,1.6) {asynchronous};
+  \draw[thick] (0.2,1.4) rectangle (10,1.8);
+  \draw[thick] (4.6,1.4) -- (4.6,1.8); \node[font=\scriptsize] at (7.3,1.6) {synchronous};
+  \draw[ds cut] (4.6,1.2) -- (4.6,2.2); \node[above,font=\scriptsize] at (4.6,2.2) {$t$ (unknown)};
+  % (b) intermittent
+  \node[anchor=east] at (0,0) {(b) alternating};
+  \draw[thick] (0.2,-0.2) rectangle (10,0.2);
+  \foreach \a/\b in {0.2/1.4, 3.0/3.6, 5.2/5.5, 8.0/8.4}{\fill[black!35] (\a,-0.2) rectangle (\b,0.2);}
+  \draw[thick] (0.2,-0.2) rectangle (10,0.2);
+  \node[font=\scriptsize] at (2.2,0) {synch}; \node[font=\scriptsize] at (6.8,0) {synch};
+  \node[font=\scriptsize,anchor=north] at (0.8,-0.25) {asynch};
+  \draw[-{Stealth},dsgray] (0.2,-0.7) -- (10.3,-0.7) node[right,font=\scriptsize]{time};
+  \node[draw,fill=black!35,minimum size=2.5mm,inner sep=0pt] at (3,-1.2) {}; \node[right,font=\scriptsize] at (3.15,-1.2) {asynchronous period};
+  \node[draw,minimum size=2.5mm,inner sep=0pt] at (6.5,-1.2) {}; \node[right,font=\scriptsize] at (6.65,-1.2) {synchronous period};
+\end{tikzpicture}
+\caption{Two readings of partial synchrony. (a) The classical \emph{eventual synchrony}: asynchronous until an unknown $t$, synchronous afterwards. (b) The practical reading: synchronous most of the time, interrupted by bounded asynchronous periods, with a synchronous period long enough for the algorithm to terminate.}\label{fig:ch02-timing}
+\end{figure}
+
+\begin{pitfall}[Partial synchrony is not ``synchronous after some time'']
+Assuming partial synchrony does \emph{not} mean that, after $t$, the whole system (hardware, software, network) becomes synchronous \emph{for ever}, nor that the system starts asynchronous and only later becomes synchronous. The model only guarantees a synchronous period \emph{long enough} for the algorithm to finish its job. Moreover $t$ is \emph{unknown}: an algorithm cannot wait for $t$, and cannot use a fixed timeout that is guaranteed to be right; it must adapt (e.g.\ increase its timeouts, \cref{ch:failure_detectors_and_leader_election}). ``Eventually synchronous'' is therefore \emph{not} the same as ``synchronous''.
+\end{pitfall}
+
+\begin{remark}[Beyond the course: variants of partial synchrony]
+The classical formulation distinguishes systems in which the bounds exist but are unknown from systems in which they are known but hold only after an unknown time $t$. The textbook's \emph{eventually synchronous} model assumes that, from $t$ on, the bounds hold for ever, as in \cref{fig:ch02-timing}(a). The professors' practical reading (b) is weaker for the environment, so algorithms designed for it must make progress whenever a long enough synchronous period occurs.
+\end{remark}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Synchronous} & \textbf{Partially synchronous} & \textbf{Asynchronous}\\\midrule
+Assumed bounds & computation, communication, drift: all known & exist after an unknown time $t$ & none\\
+Timeouts & exact: expiry $\Rightarrow$ crash & can only \emph{suspect}; may be wrong before $t$ & meaningless\\
+Failure detection & perfect (timed) & eventually accurate (\cref{ch:failure_detectors_and_leader_election}) & impossible\\
+Consensus & solvable, any number of crashes & solvable with a majority of correct processes (\cref{ch:paxos}) & impossible if one process may crash (\cref{ch:consensus})\\
+Main risk & coverage of the assumption & unknown stabilisation time & slow $\equiv$ crashed\\\bottomrule
+\end{tabularx}
+\caption{What each timing model gives: the weaker the timing assumption, the safer the algorithm and the fewer the problems that can be solved.}\label{tab:ch02-timing}
+\end{table}
+
+\begin{examtip}
+``Which timing model is needed for\dots?'' is answered by asking whether the algorithm \emph{uses a timeout to conclude something}. If the conclusion must be certain (a crash), synchrony is needed; if it may be revised (a suspicion) but must be right eventually, partial synchrony suffices; if the algorithm only waits for messages (e.g.\ a reliable broadcast that never decides anything about crashes), asynchrony suffices.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{The network as a graph of message-passing nodes}\label{sec:ch02-graph}
+
+This section answers the question: how do the pieces above fit together in the elementary picture of a distributed system?
+
+The simplest model of a distributed system is a \emph{graph}: the \emph{nodes} are processes, the \emph{edges} are links, and nodes \emph{process messages} exchanged over the edges. Two systems may both be ``distributed'' and yet be very different (a data centre of a cloud provider versus thousands of volunteer machines on the Internet). The differences are captured by a few \emph{questions}, each of which is an axis of the system model, as listed in \cref{tab:ch02-model-checklist}.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}Y l Y@{}}
+\toprule
+\textbf{Question} & \textbf{Model axis} & \textbf{Treated in}\\\midrule
+Are nodes known in advance? & static membership, identities known (\cref{def:process}) & this chapter\\
+Are nodes always active? & crash-stop vs crash-recovery & \cref{sec:ch02-failures}\\
+Can I guarantee that messages arrive? After how much time? & link abstraction; timing model & \cref{ch:point_to_point_links}; \cref{sec:ch02-timing}\\
+Can I guarantee message integrity and the origin of a message? & authenticated links, signatures & \cref{ch:byzantine_broadcast}\\
+Can I order messages? & ordered broadcast, logical clocks & \cref{ch:logical_time,ch:ordered_broadcast}\\
+Can I expect malicious behaviour? & Byzantine failures & \cref{ch:byzantine_broadcast}\\\bottomrule
+\end{tabularx}
+\caption{Checklist of the questions that define a system model. Every algorithm of the book is stated with an answer to each of them.}\label{tab:ch02-model-checklist}
+\end{table}
+
+\paragraph{Concurrency and the lack of a global clock.} Nodes are spatially separated, execute concurrently and share no clock: time and the \emph{order of events} are fundamental obstacles in a system of distributed computers (Lamport, 1978). Two events at different nodes have no inherent order; they are ordered only when linked by a chain of messages. This is why the notion of time (\cref{ch:physical_time_and_clock_synchronisation}) and of logical time (\cref{ch:logical_time}) needs a chapter each.
+
+\paragraph{Failures.} In the elementary model the \emph{links are assumed reliable} (e.g.\ TCP is fairly reliable): if messages could be lost for ever, even simple agreement would be unachievable (\cref{ch:byzantine_consensus}). The \emph{nodes} are not reliable: they may \emph{crash} (stop working without warning, such as a computer crash) or be \emph{Byzantine} (behave arbitrarily). Byzantine failures are considered irrelevant in controlled environments, but occur in an \emph{adversarial context}, when a decentralised set of independent actors act as nodes and may maliciously alter, block or not send messages. In this book the reliable link is not a free assumption: \cref{ch:point_to_point_links} \emph{builds} it from lossy links.
+
+\paragraph{Message passing: synchronous and asynchronous.} \emph{Synchronous} message passing means that messages are delivered within a fixed, known amount of time: the protocol knows an upper bound on how long a message takes, and protocols can be organised in \emph{rounds}. Real systems, however, can crash or go offline, and messages can be dropped, duplicated, delayed or received out of order. In the \emph{asynchronous} model there is no upper bound on the time nodes may take to receive, process and respond to a message.
+
+\paragraph{In its essence.} The aim of coordination is that, although we do not know whether some components behave correctly, the correct ones reach \emph{consensus} (a common view of what to do). The problem is specified by \emph{agreement} (all non-faulty nodes decide the same value), \emph{termination} (all non-faulty nodes eventually decide) and \emph{validity} (the decided value was proposed by some node), and studied in \cref{ch:consensus}. The system model of this chapter is precisely what decides whether and how this can be solved.
+
+\begin{keyidea}
+A distributed algorithm is a triple: a \emph{specification} (safety and liveness properties), a \emph{system model} (processes, failures, links, timing, oracles) and an \emph{implementation} (handlers). Correctness means: in \emph{every} execution allowed by the model, the properties hold.
+\end{keyidea}
+
+The next chapter applies the whole machinery to the first and most important module: the communication link, specified at three strengths and implemented under the crash-stop, partially unreliable model fixed here.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item A \emph{specification} (events plus labelled safety and liveness properties) is separated from its \emph{implementation} and from the \emph{system model} in which the implementation is proved correct; the road is model $\to$ abstraction $\to$ deployment.
+  \item The \emph{composition model}: components of a process exchange events (requests down, confirmations/indications up); an algorithm is a set of event handlers (\textbf{upon event}, \textbf{upon} condition, \textbf{trigger}) with \evn{co}{Init} for initialisation; modules are stacked by layering.
+  \item $\Pset$ is a static set of $N$ processes with known identities, $\self$ is the running process, messages are unique and travel over links; an execution is a sequence of steps.
+  \item \emph{Safety} = nothing bad, violated by a finite prefix and irreparable (proved by invariants); \emph{liveness} = something good eventually, never violated by a finite prefix (proved by progress arguments under fairness and model assumptions); deadlines are safety.
+  \item Failure models: crash-stop (correct = never crashes), crash-recovery (faulty = never recovers or crashes infinitely often; needs stable storage), omission, Byzantine; resilience bounds $f$ vs $N$ ($N>2f$ for crashes with quorums, $N>3f$ for Byzantine).
+  \item Timing: synchronous (known bounds: certain timeouts), asynchronous (no bounds: logical time, slow $\equiv$ crashed), partially synchronous (unknown $t$ after which bounds hold, long enough).
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Give three reasons why abstractions are important in distributed computing.
+  \item What are the three steps of the road to a distributed abstraction?
+  \item Which three forms of event handler exist in the course notation, and what do \emph{request}, \emph{confirmation} and \emph{indication} events mean?
+  \item What does a module specification consist of? Write the specification of the job handler.
+  \item Define safety and liveness; give one example of each from the link or job-handler modules.
+  \item Why is a deadline (``delivered within $d$'') a safety property?
+  \item Define correct and faulty process in the crash-stop and in the crash-recovery model. What is amnesia and how is it countered?
+  \item State the three properties of a synchronous system and name three services it enables.
+  \item Why can a failure detector not be perfect in an asynchronous system?
+  \item What does partial synchrony assume, and what does it \emph{not} assume?
+  \item What is resilience? Why does an algorithm tolerating $f$ failures also tolerate fewer?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item The property ``every submitted job is eventually confirmed'' is a safety property. \hfill\emph{(T/F)}
+  \item An algorithm in which no process ever delivers any message satisfies every safety property of a broadcast specification. \hfill\emph{(T/F)}
+  \item In the crash-stop model, a process that crashes and later restarts becomes correct again. \hfill\emph{(T/F)}
+  \item In the crash-recovery model, a process that crashes and recovers exactly three times and then stays up is correct. \hfill\emph{(T/F)}
+  \item In the crash-recovery model, a process that crashes and recovers infinitely often is faulty. \hfill\emph{(T/F)}
+  \item In a partially synchronous system the time $t$ after which the bounds hold is known to the algorithm. \hfill\emph{(T/F)}
+  \item In an asynchronous system no notion of time can be defined. \hfill\emph{(T/F)}
+  \item In a synchronous system, a missing heartbeat after the known bound proves that the sender crashed. \hfill\emph{(T/F)}
+  \item A liveness property can be violated by a finite prefix of an execution. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Classify the properties}{ch02-classify}
+\exmeta{1}{Typical exam item}
+Classify each property as safety, liveness or neither/both, and justify with the finite-prefix test: (a) ``no process delivers a message that was not sent''; (b) ``every correct process eventually decides''; (c) ``at most one process is in the critical section at any time''; (d) ``every request is answered within $5\,\si{s}$''; (e) ``a message sent infinitely often by a correct process to a correct process is delivered infinitely often''; (f) ``the buffer never holds more than $M$ jobs''.
+\end{exercise}
+
+\begin{exercise}{Which timing model?}{ch02-timing}
+\exmeta{2}{Design}
+Name the weakest timing model (synchronous, partially synchronous, asynchronous) in which each of the following can be done, and explain: (a) a process concludes with certainty that another has crashed; (b) a process eventually stops suspecting every correct process; (c) several processes agree on one of the values they proposed while a minority may crash (assuming no extra oracle); (d) a message is forwarded along a line of processes with no bound on delays; (e) clocks of two machines are kept within a known precision.
+\end{exercise}
+
+\begin{exercise}{Specify a ticket dispenser}{ch02-ticket}
+\exmeta{2}{Design}
+Write the module specification of a \emph{ticket dispenser} $\mathit{td}$ used by processes to obtain numbers: a request \ev{td}{Take}{} and an indication \ev{td}{Ticket}{n}. Require (i) every request eventually gets a ticket, (ii) no two tickets are equal, (iii) tickets are issued in increasing order of the requests' completion. Label the properties, classify each as safety or liveness, and give a \emph{trivially useless} implementation that satisfies only the safety ones.
+\end{exercise}
+
+\begin{exercise}{Trace the transformation handler}{ch02-trace}
+\exmeta{2}{Trace}
+Execute \cref{alg:ch02-th} with $M=3$ on this sequence: $\textsf{Submit}(a)$, $\textsf{Submit}(b)$, $\textsf{Submit}(c)$, $\textsf{Submit}(d)$, $\textsf{Submit}(e)$, then \ev{jh}{Confirm}{a}, then $\textsf{Submit}(f)$, \ev{jh}{Confirm}{b}. (The internal handler runs as soon as it is enabled.) Give $\mathit{top}$, $\mathit{bottom}$, $\mathit{handling}$, the buffer, and the triggered events at every step. Which jobs get \emph{Error}?
+\end{exercise}
+
+\begin{exercise}{Faulty or correct?}{ch02-faulty}
+\exmeta{1}{Typical exam item}
+In an execution, $p_1$ never crashes; $p_2$ crashes at time 10 and never recovers; $p_3$ crashes at times $10,20,30$ and recovers at $15,25,35$, then stays up; $p_4$ crashes and recovers every 100 time units for ever. Which processes are correct/faulty in (a) the crash-stop model (treating recovery as impossible, so a recovery is a new process) and (b) the crash-recovery model? What is $f$ in each case?
+\end{exercise}
+
+\begin{exercise}{Properties of properties}{ch02-proofs}
+\exmeta{3}{Proof}
+(a) Show that the conjunction of two safety properties is a safety property. (b) Show that ``a message is delivered at most once \emph{and} at least once'' is the conjunction of a safety and a liveness property. (c) Show that property FLL2 of \cref{ch:point_to_point_links} (``if a correct $p$ sends $m$ a finite number of times to $q$, then $m$ cannot be delivered an infinite number of times by $q$'') is not a safety property.
+\end{exercise}
+
+\begin{exercise}{Resilience numbers}{ch02-numeric}
+\exmeta{1}{Numeric}
+Using \cref{tab:ch02-resilience}: (a) the maximum $f$ for $N=7$ crash-stop processes with a majority-based algorithm; (b) the minimum $N$ to tolerate $f=3$ crash failures with a majority-based algorithm; (c) the minimum $N$ for $f=2$ Byzantine failures; (d) the largest $f$ for $N=10$ in the Byzantine case; (e) the size of the smallest majority for $N=9$.
+\end{exercise}
+
+\begin{exercise}{Discuss the system model}{ch02-discuss}
+\exmeta{2}{Exam B, Ex.\,1 (style)}
+An algorithm elects a leader: every process periodically sends a heartbeat to all others; a process declares ``$q$ is suspected'' when no heartbeat from $q$ arrived within a timeout $\tau$, doubles $\tau$ for $q$ when it receives a heartbeat from a suspected $q$, and trusts the process of smallest rank among the unsuspected. Discuss the system model needed for it to work: processes, links, timing, failure model. What fails if the system is fully asynchronous?
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item They capture common properties of many systems; they separate the fundamental from the accessory; they avoid reinventing solutions for variants of the same problem.
+  \item (1) Define the system model (elements, intrinsic properties, interactions); (2) build the distributed abstraction (a protocol for the recurring interaction pattern); (3) implement and deploy (system dependent, e.g.\ in a middleware).
+  \item \textbf{upon event} (reaction to an event of another component), \textbf{upon} condition (internal event), \textbf{upon event \ldots such that} condition. A request asks another component for a service (downwards), a confirmation signals completion of a request, an indication delivers information to the component above (upwards).
+  \item Name and instance, events (requests/indications), properties with labels. Job handler: request \ev{jh}{Submit}{job}, indication \ev{jh}{Confirm}{job}; JH1: every submitted job is eventually confirmed (see \cref{mod:jh}).
+  \item Safety: something bad never happens (e.g.\ PL2 no duplication); liveness: something good eventually happens (e.g.\ JH1, PL1). Safety violations occur at a finite prefix and are irreparable; liveness is never violated by a finite prefix.
+  \item Because a violation is detected at a finite instant (the moment $d$ elapses without delivery) and cannot be repaired by later events, which is the finite-prefix criterion.
+  \item Crash-stop: correct = never crashes (and executes infinitely many steps), faulty = crashes at some time. Crash-recovery: faulty = crashes and never recovers, or crashes and recovers infinitely often; correct otherwise. Amnesia = loss of internal state at crash; countered by stable storage ($\mathit{store}$/$\mathit{retrieve}$).
+  \item Known bound on processing step time, on message delay, on clock drift. Services: timed failure detection, delay measurement, coordination based on time (rounds), worst-case performance, synchronised clocks.
+  \item Because silence cannot be told apart from slowness: any timeout may expire for a slow but correct process, so a detector is either incomplete or inaccurate.
+  \item It assumes that an \emph{unknown} time $t$ exists after which the synchrony bounds hold, long enough for the algorithm to terminate; it does not assume that the system is synchronous for ever after $t$, that $t$ is known, or that the system starts asynchronous and then stays synchronous.
+  \item The relation between the maximum number $f$ of faulty processes and $N$; an upper bound $f$ means any number up to $f$ may fail, so fewer failures are covered too.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} It is liveness: no finite prefix proves it violated, because the confirmation may still come later.
+  \item \textbf{True.} Safety forbids bad events; an algorithm that does nothing never produces one (e.g.\ no duplication, no creation hold trivially). It would violate the liveness (validity) properties.
+  \item \textbf{False.} In crash-stop a crashed process never recovers by definition; it is faulty, and a restarted instance is not counted as the same process.
+  \item \textbf{True.} In crash-recovery a process crashing a finite number of times is correct.
+  \item \textbf{True.} Crashing and recovering infinitely often makes the process faulty (unstable).
+  \item \textbf{False.} $t$ exists but is unknown; an algorithm cannot wait for it.
+  \item \textbf{False.} Logical time (and logical clocks) is defined through message transmission and delivery without physical clocks.
+  \item \textbf{True.} With a known bound on delay and processing, silence beyond the bound is proof of a crash; this is timed failure detection.
+  \item \textbf{False.} That is the definition of safety; a liveness property cannot be violated by a finite prefix.
+\end{enumerate}
+
+\begin{solution}{exe:ch02-classify}
+(a) \emph{Safety}: the finite prefix ending with the delivery of a message never sent is irreparable. (b) \emph{Liveness}: at any finite time the process may still decide later. (c) \emph{Safety}: two processes in the critical section at one instant is a finite witness. (d) \emph{Safety}: the violation happens at the instant the 5 s elapse without answer; it is a deadline, so it is safety although it asks for something good. (e) \emph{Liveness} (it is FLL1): no finite prefix shows infinitely many deliveries missing. (f) \emph{Safety}: the first instant at which $M{+}1$ jobs are held is a finite witness.
+\end{solution}
+
+\begin{solution}{exe:ch02-timing}
+(a) \emph{Synchronous}: only known bounds turn silence into proof. (b) \emph{Partially synchronous}: after the unknown time $t$ the (adaptive) timeout exceeds the real delay, and then it stops expiring wrongly; in an asynchronous system no timeout is ever safe, and in a synchronous system the property is trivially achieved by exact timeouts, so partial synchrony is the \emph{weakest} that makes it solvable. (c) \emph{Partially synchronous} (with a majority correct): consensus is impossible in the purely asynchronous model with one possible crash (\cref{ch:consensus}) and solvable with eventual synchrony (\cref{ch:paxos}). (d) \emph{Asynchronous}: forwarding only waits for messages; reliable forwarding over perfect links needs no timing (\cref{ch:point_to_point_links}). (e) \emph{Synchronous}: a known bound on the clock drift and on message delay is exactly what bounds synchronisation precision (\cref{ch:physical_time_and_clock_synchronisation}).
+\end{solution}
+
+\begin{solution}{exe:ch02-ticket}
+\begin{module}{Ticket dispenser (\textit{td})}{ch02-td}
+\mhead{Events}
+\mevent{Request}{\ev{td}{Take}{}}{requests a ticket.}
+\mevent{Indication}{\ev{td}{Ticket}{n}}{delivers ticket number $n \in \mathbb{N}$.}
+\mhead{Properties}
+\mprop{TD1}{Guaranteed response}{Every \textsf{Take} request is eventually followed by a \textsf{Ticket} indication.}
+\mprop{TD2}{Uniqueness}{No two \textsf{Ticket} indications carry the same number.}
+\mprop{TD3}{Monotonicity}{If \ev{td}{Ticket}{n} is issued before \ev{td}{Ticket}{n'} (in the order of the indications), then $n<n'$.}
+\end{module}
+TD1 is \emph{liveness} (the answer may always still come); TD2 and TD3 are \emph{safety} (a repeated or decreasing number is a finite witness). TD3 implies TD2. A useless implementation satisfying TD2 and TD3 but not TD1 is one that never triggers any \textsf{Ticket}; the liveness property is what rules it out. A correct single-process implementation keeps a counter $c\leftarrow0$ and, \textbf{upon} \ev{td}{Take}{}, sets $c\leftarrow c+1$ and triggers \ev{td}{Ticket}{c}. (For several processes a distributed implementation is required, \cref{ch:distributed_mutual_exclusion}.)
+\end{solution}
+
+\begin{solution}{exe:ch02-trace}
+$M=3$, start $\mathit{top}=\mathit{bottom}=1$, $\mathit{handling}=F$. Slot of counter $c$ is $c\bmod3+1$.
+\begin{center}\footnotesize\begin{tabular}{@{}lp{5.6cm}p{4.4cm}@{}}
+\toprule
+\textbf{Event} & \textbf{(top, bottom, handling) after} & \textbf{Triggered; slots 1,2,3}\\\midrule
+Submit $a$ & test $1+3=4\ne1$; slot 2 written; (2,1,F) $\to$ internal: (2,2,T) & Confirm $a$; \ev{jh}{Submit}{a}; $\bot,a,\bot$\\
+Submit $b$ & test $2+3=5\ne2$; slot 3; (3,2,T) & Confirm $b$; $\bot,a,b$\\
+Submit $c$ & $5\ne3$; slot $3\bmod3+1=1$; (4,2,T) & Confirm $c$; $c,a,b$\\
+Submit $d$ & $5\ne4$; slot $4\bmod3+1=2$; (5,2,T) & Confirm $d$; $c,d,b$\\
+Submit $e$ & $5=5$: full; (5,2,T) & Error $e$\\
+\ev{jh}{Confirm}{a} & (5,2,F) $\to$ internal reads slot $2\bmod3+1=3$ ($b$): (5,3,T) & \ev{jh}{Submit}{b}\\
+Submit $f$ & $\mathit{bottom}+M=6\ne5$; slot $5\bmod3+1=3$; (6,3,T) & Confirm $f$; $c,d,f$\\
+\ev{jh}{Confirm}{b} & (6,3,F) $\to$ reads slot $3\bmod3+1=1$ ($c$): (6,4,T) & \ev{jh}{Submit}{c}\\\bottomrule
+\end{tabular}\end{center}
+Only $e$ receives \emph{Error}. Forwarding order to $\mathit{jh}$: $a,b,c$ (then $d,f$), FIFO; after the first step $a$ has left the buffer, so slot 2 is free again and is reused by $d$. Check of the fullness test at the fifth step: waiting jobs are $b,c,d$ ($\mathit{top}-\mathit{bottom}=5-2=3=M$), so the buffer is full.
+\end{solution}
+
+\begin{solution}{exe:ch02-faulty}
+(a) Crash-stop: $p_1$ correct; $p_2$ faulty; $p_3$ faulty (it crashes, a later ``recovery'' does not make it correct, since crashed processes never recover in this model); $p_4$ faulty. $f=3$. (b) Crash-recovery: $p_1$ correct; $p_2$ faulty (never recovers); $p_3$ correct (three crashes, all recovered, stays up: finitely many); $p_4$ faulty (infinitely many crashes). $f=2$.
+\end{solution}
+
+\begin{solution}{exe:ch02-proofs}
+(a) Let $S_1,S_2$ be safety and $E$ an execution violating $S_1\wedge S_2$; then $E$ violates $S_1$ or $S_2$, say $S_i$. Since $S_i$ is safety there is a finite prefix $E'$ all of whose extensions violate $S_i$, hence violate the conjunction. So the conjunction is safety. (b) ``At most once'' is safety (the second delivery is the finite witness); ``at least once'' is liveness (undelivered at any finite time can be repaired later); the conjunction is ``exactly once''. (c) Take an execution in which $p$ sends $m$ once and $q$ delivers $m$ infinitely often; FLL2 is violated. For every finite prefix $E'$ of it there is an extension in which $q$ stops delivering $m$ after $E'$, which satisfies FLL2. Hence no finite prefix has only violating extensions: FLL2 is not safety (it is a liveness-type property, as any finite prefix can be extended to satisfy it).
+\end{solution}
+
+\begin{solution}{exe:ch02-numeric}
+(a) $N>2f\Rightarrow f<3.5$, so $f_{\max}=3$. (b) $N>6\Rightarrow N=7$. (c) $N>3\cdot2=6\Rightarrow N=7$. (d) $N=10>3f\Rightarrow f<3.33$, so $f=3$. (e) $\lfloor 9/2\rfloor+1=5$.
+\end{solution}
+
+\begin{solution}{exe:ch02-discuss}
+\emph{Processes}: static set $\Pset$, known identities and ranks, crash-stop with at most $f<N$ crashes (a correct process always exists); heartbeats and the smallest-rank rule need the ranks. \emph{Links}: perfect point-to-point links between all pairs (no loss, no duplication, no creation), since heartbeats must not be invented and lost heartbeats would cause endless suspicions. \emph{Timing}: partial (eventual) synchrony: after an unknown time the delays are bounded by an unknown bound, and doubling $\tau$ eventually exceeds it, so correct processes stop being suspected; crashed processes are suspected for ever since their heartbeats stop. Then all correct processes eventually trust the same leader (the smallest-rank correct process). \emph{Failure model}: crash; no Byzantine (a liar could claim to be alive or impersonate others). In a fully \emph{asynchronous} system a timeout is meaningless: a correct process may be suspected for ever, or a crashed process confused with a slow one, so the leader may never stabilise.
+\end{solution}

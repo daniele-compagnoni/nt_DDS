@@ -6,4 +6,57 @@
 \addcontentsline{toc}{chapter}{Notation and Conventions}
 \markboth{Notation and Conventions}{Notation and Conventions}
 
-\stubchapter{plan/PLAN.md (Notation section)}
+This page fixes the symbols, the pseudo-code notation and the naming conventions used throughout the book. The notation is that of the course textbook (Cachin, Guerraoui and Rodrigues), as used by the professors; the conventions are introduced with examples in \cref{ch:modelling_distributed_systems} and \cref{ch:point_to_point_links}.
+
+\section*{Processes, messages, sets}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning}\\\midrule
+$\Pset$, $N=|\Pset|$ & set of processes and its size (static, identities known)\\
+$p_i,\ p,\ q,\ s$ & processes; $p$ usually the sender, $q$ the receiver\\
+$\self$ & the process executing the code\\
+$\mathit{rank}:\Pset\to\{1,\dots,N\}$ & unique index of each process\\
+$f$ & maximum number of faulty processes (resilience bound)\\
+$m,\ m'$ & messages; always uniquely identified\\
+$t,\ \Delta,\ \delta$ & time instants, timer period, bound on message delay\\
+$\emptyset,\ \cup,\ \setminus,\ \in,\ \notin$ & usual set operations, used for local variables such as $\mathit{delivered}$\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{Pseudo-code}
+Algorithms are event-driven. The keywords are \textbf{Implements}, \textbf{Uses}, \textbf{upon event} \ev{co}{Event}{\mathit{att}} \textbf{do}, \textbf{upon} \textit{condition} \textbf{do} (internal event), \textbf{trigger}, \textbf{wait until}, \textbf{foreach}, \textbf{if/else}, \textbf{while}; \textbf{starttimer}$(\Delta)$ arms a timer that raises $\langle\mathit{Timeout}\rangle$; $\mathit{store}()$ and $\mathit{retrieve}()$ access stable storage. The assignment is $\leftarrow$ and the comment sign $\triangleright$. Local variables are lower-case italic and are initialised in the handler of \evn{co}{Init}. A handler runs to completion before the next one starts.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Notation} & \textbf{Meaning}\\\midrule
+\ev{co}{Event}{a,b} & event named \textsf{Event} of module instance \textit{co} with attributes $a,b$\\
+\evn{co}{Init} & initialisation event, delivered when the process starts\\
+\textit{co} (italic, lower case) & module instance: \textit{pl}, \textit{sl}, \textit{fll}, \textit{beb}, \textit{rb}, \textit{urb}, \textit{co}, \textit{uc}, \textit{to}, \dots\\
+Request / Indication / Confirmation & event going down / up the stack / confirming a request\\
+$[\textsc{Tag},x,y]$ & message with a type tag and fields\\
+$[\bot]^{M}$ & array of $M$ undefined slots\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{Specifications}
+A module box lists its \emph{events} and its \emph{properties}. Property labels keep the course's names and numbers (FLL1--3, SL1--2, PL1--3, BEB1--3, RB1--4, \dots); the label prefix identifies the module. Properties are \emph{safety} (``nothing bad happens'', violated by a finite prefix) or \emph{liveness} (``something good eventually happens''). Correctness statements quantify over \emph{correct} processes: ``if a correct $p$ sends $m$ to a correct $q$, then\dots''.
+
+\section*{Failure and timing models}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Term} & \textbf{Meaning}\\\midrule
+crash-stop & a faulty process stops for ever; correct = never crashes\\
+crash-recovery & process may recover (amnesia, stable storage); faulty = never recovers or crashes infinitely often\\
+omission / Byzantine & process (or link) loses messages / behaves arbitrarily\\
+synchronous & known bounds on processing, communication and clock drift\\
+asynchronous & no timing assumption\\
+partially synchronous & bounds hold after an unknown time\\
+$N>2f$, $N>3f$ & resilience conditions for crash and Byzantine faults\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{Cross-references and execution histories}
+Labels have a fixed prefix: \texttt{ch:} chapter, \texttt{sec:} section, \texttt{def:}, \texttt{prop:}, \texttt{thm:}, \texttt{lem:} definitions and results, \texttt{ex:} worked example, \texttt{exe:} exercise, \texttt{mod:} module, \texttt{alg:} algorithm, \texttt{fig:}, \texttt{tab:}. In execution histories (space-time diagrams) a horizontal line is a process, time flows to the right, a filled dot is a send or broadcast event, a square is a delivery, an arrow a message and a cross a crash.

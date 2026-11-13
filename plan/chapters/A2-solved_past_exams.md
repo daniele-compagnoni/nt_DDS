@@ -1,6 +1,6 @@
 # Appendix B — Past Exams and Exercise Sheets: Complete Solutions
 
-- **Status:** not-started   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** written   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `appendices/appB_solved_past_exams.tex`
 - **Target size:** 12-30 pages
 
@@ -27,4 +27,4 @@ Write this appendix **last**, after all chapters it refers to are `written`. It 
 
 ## Writer's log (decisions, slide ambiguities/errors found, things to ask the professor)
 
-- (empty)
+- Written. Appendix B gives short exam-style answers (verdict tables with decisive reasons, outlines for essays and pseudocode) for Exams A and B and an index with headline answers of every exercise-sheet item (EX1-EX4) plus 3 lecture exercises, each pointing to the full solution via \cref/\pageref of exe: labels. Verdicts re-derived from the page images of XA/XB (Ex2, Ex3 delivery and register tables). No separate performance exams exist: Compito A/B (XA, XB) are the DS exams. Doubts: XB Ex4 item 1 (initial subscription never sent to brokers in the literal code; intended reading True, flagged in a remark); EX1 Ex1 bounds (2 ms / 4 ms vs 1 / 1.5 ms); EX3 Ex5 lsn off-by-one; XA Ex4 duplicate node name G. Items depend on ch11/12/17/18 labels (exe:ch11-xa, ch11-xb, ch12-xb5, ch18-xa5, ch18-xb4, ch11-ex3-*, ch11-ex4-*, ch11-l14-33): re-check if those chapters rename them. Private build only (build_apB).

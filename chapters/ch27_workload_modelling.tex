@@ -1,8 +1,640 @@
 % ============================================================
 % ch27_workload_modelling.tex  --  Chapter 27: Workload Characterisation and Modelling
-% Brief : plan/chapters/27-workload_modelling.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:workload_modelling  sec:ch27-*  def:/prop:/thm:/ex:/exe:  fig:ch27-*
+% Brief : plan/chapters/27-workload_modelling.md
 % ============================================================
 \chapter{Workload Characterisation and Modelling}\label{ch:workload_modelling}
 
-\stubchapter{plan/chapters/27-workload_modelling.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Explain why performance depends on the workload (arrival pattern and service demands) and list the steps to build a workload model.
+  \item Characterise a workload: points of view, components, service demands and parameters; collect measures with active and passive monitoring and reduce them by sampling.
+  \item Analyse measurements with descriptive statistics and plots, treat outliers, and identify workload classes by clustering (run $k$-means by hand; outline hierarchical clustering).
+  \item Model an arrival process by a random variable: inter-arrival time, rate, regularity, correlation; know the exponential distribution (pdf, cdf, mean, memorylessness, link with the Poisson process) and the other common distributions.
+  \item Fit a distribution to data, and describe validation, calibration, forecasting and benchmarks of a workload model.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:slas_and_capacity_planning}: capacity-planning methodology and the role of the workload model.}
+\chaptersources{Lecture on modelling the workload of a system: workload characterisation, measures, analysis and clustering, arrival patterns, random variables and distribution fitting, validation, forecasting, benchmarks.}
+
+A server does not slow down because it is old, but because of what it is asked to do. The same web server that answers in a few milliseconds at ten requests per second may collapse at a thousand, or at ten requests that each need a heavy database join. The performance of a system therefore depends heavily on the characteristics of its \emph{load}, and more precisely on two things: the \emph{arrival pattern} (when and how often requests come) and the \emph{service demands} (how much work each request needs from each resource).
+
+To predict performance (\cref{ch:performance_models_and_queueing}) or to plan capacity (\cref{ch:slas_and_capacity_planning}) the real load must be turned into something a model can use: a \emph{workload model}. This chapter shows how. \Cref{sec:ch27-intro} defines the workload and the steps of model construction, \cref{sec:ch27-char} the characterisation of what the load is made of, \cref{sec:ch27-meas} how to measure and analyse it (with clustering), \cref{sec:ch27-arrivals} the arrival pattern, \cref{sec:ch27-rv} the random variables and distributions used to describe it, and \cref{sec:ch27-valid} validation, forecasting and benchmarks.
+
+%------------------------------------------------------------
+\section{Performance and workload}\label{sec:ch27-intro}
+
+\emph{What is a workload, and why must it be modelled?}
+
+\begin{definition}{Workload}{workload}
+The \term{workload} of a system is the set of all inputs that the system receives from its environment during a given period of time.
+\end{definition}
+
+A real-user environment is in general \emph{not repeatable}: tomorrow's users will not do exactly what today's did. To evaluate and compare systems we therefore study the real environment, observe its key characteristics and build a \term{workload model} that can be used repeatedly: as the input of analytical and simulation models (\cref{ch:performance_models_and_queueing,ch:simulation}) and for the definition of benchmarking experiments.
+
+\begin{intuition}
+A workload model is to the load what a map is to a territory: it keeps what matters for the question asked and drops the rest. A model of the arrival times of requests is useless to size a disk; a model of bytes per request is useless to study queueing at the front end. This is why the \emph{purpose of the study} comes first.
+\end{intuition}
+
+A model is an abstraction of a real system; its level of detail, and the aspects of the system it keeps, depend on its purpose, and it should \emph{not be more complex than necessary} to reach its goal. When building workload models particular attention has to be paid to \emph{accuracy} and \emph{representativeness} (validation and calibration, \cref{sec:ch27-valid}): the model must capture and reproduce the most relevant characteristics of the workload and of how users behave.
+
+\subsection{Building a workload model: the common steps}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[st/.style={ds box, minimum width=9.2cm, fill=dsgreen!8, align=left}, node distance=3.5mm]
+  \node[st] (s1) {1.\ Choose the \textbf{point of view} (inside or outside the system?)};
+  \node[st, below=of s1] (s2) {2.\ Choose the \textbf{parameters} that capture the most relevant characteristics};
+  \node[st, below=of s2] (s3) {3.\ \textbf{Monitor} the system to obtain raw performance data};
+  \node[st, below=of s3] (s4) {4.\ \textbf{Analyse and reduce} the data (statistics, clustering)};
+  \node[st, below=of s4] (s5) {5.\ \textbf{Construct} the workload model};
+  \node[st, below=of s5] (s6) {6.\ \textbf{Validate} that it captures the important performance information};
+  \foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6}{\draw[ds darrow] (\a) -- (\b);}
+  \draw[ds darrow, dashed] (s6.east) -- ++(0.6,0) |- node[pos=0.25, right, font=\scriptsize]{not acceptable: calibrate} (s2.east);
+\end{tikzpicture}
+\caption{Construction of a workload model. The loop on the right reflects that validation may send the modeller back to revise parameters or data reduction.}\label{fig:ch27-steps}
+\end{figure}
+
+The six steps of \cref{fig:ch27-steps} form the checklist for the whole chapter:
+\begin{enumerate}
+  \item \emph{Point of view.} Specify from where the workload is analysed: from outside the system (the requests users submit), or from inside (the demands requests put on internal resources).
+  \item \emph{Parameters.} Choose the set of parameters that capture the most relevant characteristics of the workload for the purpose of the study.
+  \item \emph{Monitoring.} Observe the system and collect raw performance data (\cref{sec:ch27-meas}).
+  \item \emph{Analysis and reduction} of the data (\cref{sec:ch27-meas}).
+  \item \emph{Construction} of the workload model (\cref{sec:ch27-char,sec:ch27-arrivals,sec:ch27-rv}).
+  \item \emph{Validation} that the characterisation captures all the important performance information (\cref{sec:ch27-valid}).
+\end{enumerate}
+
+\begin{examtip}
+``Describe the steps to build a workload model'' is answered with the six steps above, in order, adding for each one \emph{what it produces} and one example for a concrete service (a web shop: point of view = HTTP requests seen at the load balancer; parameters = request type, arrival time, CPU time, bytes; monitoring = access logs; reduction = sampling and clustering; model = classes with demands and arrival process; validation = compare predicted and measured response time).
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Workload characterisation}\label{sec:ch27-char}
+
+\emph{What is a workload made of, and which numbers describe it?}
+
+Workload characterisation relies on \emph{experimental} approaches: it analyses measurements collected on the technological infrastructure while it operates, i.e.\ under its real workload. For every request the characterisation records a set of information (arrival time, request parameters, \dots); \emph{which} information depends on the purpose of the study.
+
+\subsection{Service demands}
+
+Each request (arrival) is handled by one or more system resources, called \emph{stations}, and it has certain \term{service demands} on them: an access to a database, a function call, CPU time, memory usage, bytes transferred. Depending on the kind of system and the purpose of the study, different demands are relevant. It must be understood \emph{which system components are involved by a request, and how}: a web-service call may require an access to a database, a remote connection to another server, a lookup in a cache.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[ds box] (cl) at (0,0) {Client};
+  \node[ds box] (in) at (2.3,0) {Internet};
+  \node[ds box] (lb) at (4.8,0) {Load\\balancer};
+  \node[ds box] (sv) at (7.3,0) {Server};
+  \node[ds box, fill=dslight] (ca) at (7.3,1.8) {Cache};
+  \node[ds box] (db) at (10.0,0) {Main\\database};
+  \node[ds box, fill=dslight] (bk) at (10.0,-1.8) {Backup};
+  \node[ds box, fill=dslight] (cdn) at (2.3,-1.8) {CDN};
+  \draw[ds darrow] (cl) -- (in);
+  \draw[ds darrow] (in) -- (lb);
+  \draw[ds darrow] (lb) -- (sv);
+  \draw[ds darrow] (sv) -- (db);
+  \draw[ds darrow,<->] (sv) -- (ca);
+  \draw[ds darrow,<->] (db) -- (bk);
+  \draw[ds darrow] (in) -- (cdn);
+\end{tikzpicture}
+\caption{A client-server architecture. A single request may touch several stations (CDN for static content, cache, application server, database); the service demand of the request is the work it imposes on \emph{each} of them.}\label{fig:ch27-arch}
+\end{figure}
+
+\subsection{Workload components}
+
+The requests arriving at a system are usually \emph{heterogeneous}: reads and writes, searches and checkouts, small and large files. Averaging all of them into one ``typical request'' hides exactly what drives performance.
+
+\begin{definition}{Workload component}{wl-component}
+A \term{workload component} is a different and relevant unit of work that arrives at the system from external sources (for example read requests, transactions, a type of page). The requests of one component \emph{share the same system demands}. Each component is characterised by a set of \term{parameters}, whose nature depends strongly on the kind of service.
+\end{definition}
+
+Parameters are of two kinds: \emph{workload intensity} (how much arrives: number of requests, number of clients, arrival rate, burstiness) and \emph{service demands} (how much each request costs: CPU time, disk usage, bytes). \Cref{tab:ch27-params} gives examples for common service types.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Service} & \textbf{Typical parameter families}\\\midrule
+Web & page properties, traffic properties, access patterns, user behaviour\\
+Shopping & business level, session level, function level, protocol level\\
+Online social network & user behaviour, network structure and evolution, content propagation\\
+Video & media properties, traffic properties, user behaviour, social sharing properties\\
+Mobile devices & traffic volume, access time, unique subscribers, locations\\\bottomrule
+\end{tabularx}
+\caption{Parameter families for specific workloads. Dedicated literature exists for each of these areas; the choice among them follows the purpose of the study.}\label{tab:ch27-params}
+\end{table}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[ds box, minimum width=2.4cm, minimum height=1.6cm] (sys) at (0,0) {System};
+  \node[ds box, fill=dslight, minimum width=2.6cm] (wl) at (4.0,1.4) {Workload};
+  \node[ds box, minimum width=2.6cm] (c1) at (8.0,2.3) {Component 1};
+  \node[ds box, minimum width=2.6cm] (c2) at (8.0,0.8) {Component 2};
+  \node[ds box, minimum width=2.6cm] (cn) at (8.0,-0.7) {Component $n$};
+  \node[ds box, minimum width=3.4cm, fill=dsgreen!8] (ap) at (11.8,2.3) {Arrival pattern};
+  \node[ds box, minimum width=3.4cm, fill=dsgreen!8] (par) at (11.8,0.8) {Arrival / demand parameters};
+  \node[ds box, minimum width=2.6cm, fill=dslight] (pm) at (4.0,-1.4) {Performance measurements};
+  \draw[ds darrow] (sys) -- node[left, font=\scriptsize]{receives} (wl);
+  \foreach \c in {c1,c2,cn}{\draw[ds link] (wl.east) -- (\c.west);}
+  \draw[ds darrow] (c1) -- (ap);
+  \draw[ds darrow] (c2) -- (par);
+  \draw[ds darrow] (sys) -- node[left, font=\scriptsize]{observed} (pm);
+\end{tikzpicture}
+\caption{Overview of characterisation. A system receives a workload that is split into components; each component is described by an arrival pattern and by parameters; the system is monitored to obtain the performance measurements from which all of this is derived.}\label{fig:ch27-recap}
+\end{figure}
+
+\begin{example}{Workload components of a web shop}{ch27-components}
+A web shop receives (1) \emph{catalogue browsing} requests: many, light, served mostly from a cache (low CPU, no disk); (2) \emph{search} requests: moderate number, CPU-heavy index lookups; (3) \emph{checkout} transactions: few, but each touches the database with writes and calls an external payment service. Each component has its own arrival rate and its own demands on CPU, disk, database and network. Treating the three as one average request would underestimate the load on the database (dominated by checkouts) and the load on the CPU (dominated by searches) at the same time.
+\end{example}
+
+\begin{pitfall}
+``Workload'' is not just ``number of requests per second''. Two workloads with the same arrival rate but different mixes of components (or burstiness) can load the resources very differently. A complete characterisation always gives the arrival pattern \emph{and} the service demands, per component.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Collecting and analysing measures}\label{sec:ch27-meas}
+
+\emph{How is the raw data obtained, how is it reduced, and how are the components found?}
+
+\subsection{Collecting measures}
+
+Two monitoring strategies are used. \term{Active} techniques generate \emph{artificial}, controlled workloads on a real infrastructure with the sole objective of monitoring (probe requests, synthetic users). \term{Passive} techniques collect measurements on an infrastructure while it is operating, i.e.\ under its actual workload (logs, packet traces, resource counters).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Active monitoring} & \textbf{Passive monitoring}\\\midrule
+Load observed & artificial, controlled & the real, actual load\\
+Typical tools & probes, synthetic transactions & logs, traces, counters\\
+Strength & repeatable; can exercise rare cases & shows what users really do\\
+Weakness & may not resemble real use; adds load & cannot choose what happens; volume of data\\\bottomrule
+\end{tabularx}
+\caption{Active and passive monitoring. In both cases the monitor itself may introduce overhead and perturb what it measures.}\label{tab:ch27-active-passive}
+\end{table}
+
+\paragraph{Too much data?} The amount of collected data can become large and sometimes intractable. Typical remedies: identify the \emph{time window} that is relevant to the study (a peak hour, a week with a campaign), and apply appropriate \emph{sampling} techniques. Sampling carries a danger: ignoring events that refer to \emph{rare but significant} workload components (the few huge transactions that dominate the load). It is therefore essential to ensure the \emph{representativeness} of the sample.
+
+\subsection{Analysis of the data}
+
+\paragraph{Descriptive statistics.} Each attribute is summarised by statistics and measures of dispersion: mean, range, variance, \term{coefficient of variation} (standard deviation divided by mean, $\mathrm{CV}=\sigma/\mu$), skewness, median and percentiles. The mean alone is dangerous for skewed data: a median far below the mean signals a heavy tail.
+
+\paragraph{Plots.} Histograms, scatter plots and box plots give first hints: scatter plots highlight the \emph{correlation} between attributes (for example bytes transferred against number of HTTP requests), box plots summarise a \emph{distribution} (for example number of changes per hour, hour by hour, showing the daily cycle).
+
+\paragraph{Outliers.} An \term{outlier} is a workload component characterised by an atypical behaviour of one or more attributes. Treating outliers correctly is critical because of their effect on the model. They may signal phenomena or properties not known before and worth exploring (a new kind of heavy user); on the contrary, they may correspond to anomalous operating conditions of the infrastructure, or even to measurement errors, and should then be discarded.
+
+\paragraph{Partitioning.} The real workload is a collection of heterogeneous components. For analysis it is useful to \emph{partition} it into a small number of classes (clusters) such that the components within a class are very similar, so that each class is homogeneous and can be described by one representative.
+
+\subsection{Identifying components by clustering}
+
+\begin{definition}{Clustering}{clustering}
+\term{Clustering} is an \emph{unsupervised} process that subdivides a set of observations (here, workload components) into homogeneous groups (clusters): components of the same cluster are very similar, components across clusters are quite distinct. The \term{centroid} (geometric centre) of a cluster is often used as its representative.
+\end{definition}
+
+Distance-based clustering techniques differ in the algorithm (hierarchical, iterative, centroid-based) and in the similarity measure, for example the \term{Euclidean distance} $d_2(p,q)=\sqrt{\sum_j (p_j-q_j)^2}$ or the \term{Manhattan distance} $d_1(p,q)=\sum_j |p_j-q_j|$. Attributes with very different scales (bytes versus milliseconds) should first be normalised, otherwise the largest-scale attribute decides everything.
+
+\subsubsection{$k$-means (centroid-based)}
+
+$k$-means takes the number of clusters $k$ in advance and alternates two steps: assign each point to the nearest centroid, and recompute each centroid as the mean of its cluster.
+
+\begin{algorithm}[H]
+\caption{$k$-means clustering ($k$ given, Euclidean distance)}\label{alg:kmeans}
+\KwIn{points $x_1,\dots,x_n\in\mathbb{R}^m$, number of clusters $k$}\;
+choose $k$ initial centroids $c_1,\dots,c_k$ (for example $k$ of the points)\;
+\Repeat{the centroids no longer change}{
+  \tcp{assignment step}
+  \ForEach{point $x_i$}{ assign $x_i$ to the cluster $j$ minimising $d_2(x_i,c_j)$ (ties: lowest $j$)\; }
+  \tcp{update step}
+  \ForEach{cluster $j$}{ $c_j\leftarrow$ mean of the points assigned to $j$\; }
+}
+\end{algorithm}
+
+Line by line: line~1 fixes the input; line~2 picks starting centroids; the loop alternates the assignment step (each point goes to its nearest centroid) and the update step (each centroid moves to the mean of its points) until a fixed point is reached. The algorithm terminates: each step does not increase the \term{sum of squared errors} $\mathrm{SSE}=\sum_j\sum_{x\in C_j}d_2(x,c_j)^2$ (assigning to the nearest centroid cannot increase it, and the mean minimises it for a fixed cluster), there are finitely many partitions, and ties are broken by a fixed rule. It converges to a \emph{local} optimum of the SSE, which depends on the initial centroids.
+
+\begin{example}{$k$-means on six requests, $k=2$}{ch27-kmeans}
+Six requests are described by two attributes: CPU time (ms) and data transferred (KB), $p_1=(1,1)$, $p_2=(2,1)$, $p_3=(4,3)$, $p_4=(5,4)$, $p_5=(6,5)$, $p_6=(7,5)$. Start with $c_1=p_1=(1,1)$ and $c_2=p_2=(2,1)$.
+
+\smallskip\noindent\emph{Iteration 1, assignment.} Distances to $(c_1,c_2)$: $p_1$: $(0,\,1)$ $\to$ 1; $p_2$: $(1,\,0)$ $\to$ 2; $p_3$: $(3.61,\,2.83)$ $\to$ 2; $p_4$: $(5.00,\,4.24)$ $\to$ 2; $p_5$: $(6.40,\,5.66)$ $\to$ 2; $p_6$: $(7.21,\,6.40)$ $\to$ 2. Clusters $\{p_1\}$ and $\{p_2,\dots,p_6\}$. \emph{Update:} $c_1=(1,1)$, $c_2=\bigl(\tfrac{2+4+5+6+7}{5},\tfrac{1+3+4+5+5}{5}\bigr)=(4.8,\,3.6)$. $\mathrm{SSE}=26$.
+
+\smallskip\noindent\emph{Iteration 2, assignment.} Distances to $((1,1),(4.8,3.6))$: $p_1$: $(0,\,4.60)\to 1$; $p_2$: $(1.00,\,3.82)\to 1$; $p_3$: $(3.61,\,1.00)\to 2$; $p_4$: $(5.00,\,0.45)\to 2$; $p_5$: $(6.40,\,1.84)\to 2$; $p_6$: $(7.21,\,2.61)\to 2$. Clusters $\{p_1,p_2\}$ and $\{p_3,p_4,p_5,p_6\}$. \emph{Update:} $c_1=(1.5,\,1)$, $c_2=(5.5,\,4.25)$. $\mathrm{SSE}=0.5+7.75=8.25$.
+
+\smallskip\noindent\emph{Iteration 3, assignment.} Distances to $((1.5,1),(5.5,4.25))$: $p_1,p_2$: $(0.5,\,5.55)$ and $(0.5,\,4.78)$ $\to 1$; $p_3$: $(3.20,\,1.95)\to 2$; $p_4$: $(4.61,\,0.56)\to 2$; $p_5$: $(6.02,\,0.90)\to 2$; $p_6$: $(6.80,\,1.68)\to 2$. No change: the algorithm stops with the \emph{light} class $\{p_1,p_2\}$ (centroid $(1.5,1)$) and the \emph{heavy} class $\{p_3,\dots,p_6\}$ (centroid $(5.5,4.25)$), $\mathrm{SSE}=8.25$.
+\end{example}
+
+\begin{pitfall}[The result depends on the start]
+Run again with $c_1=p_1$ and $c_2=p_6$. Now $p_3=(4,3)$ is at distance $\sqrt{13}$ from both centroids; breaking the tie towards $c_1$ yields the clusters $\{p_1,p_2,p_3\}$ and $\{p_4,p_5,p_6\}$, which is also a fixed point, with $\mathrm{SSE}=10>8.25$. The algorithm never leaves a fixed point, so it can end in a worse local optimum. In practice one runs it from several starting points and keeps the best SSE; $k$ itself must also be chosen.
+\end{pitfall}
+
+\subsubsection{Hierarchical clustering}
+
+\term{Hierarchical} (agglomerative) clustering does not need $k$ in advance. It starts with every point as its own cluster and repeatedly merges the two closest clusters, until one cluster remains; the sequence of merges is drawn as a \emph{dendrogram}, and cutting it at a chosen height gives a partition. The distance between clusters is defined by a \emph{linkage} rule (single linkage: distance of the closest pair of points; complete linkage: of the farthest pair).
+
+\begin{example}{Single-linkage clustering of the same six requests}{ch27-hier}
+Pairwise Euclidean distances that matter: $d(p_1,p_2)=1$, $d(p_5,p_6)=1$, $d(p_3,p_4)=\sqrt2=1.41$, $d(p_4,p_5)=\sqrt2=1.41$, $d(p_2,p_3)=\sqrt8=2.83$. Merges: $\{p_1,p_2\}$ at 1; $\{p_5,p_6\}$ at 1; $\{p_3,p_4\}$ at 1.41; then $\{p_3,p_4\}$ and $\{p_5,p_6\}$ join at 1.41 (closest pair $p_4,p_5$); finally $\{p_1,p_2\}$ joins the rest at 2.83. Cutting the dendrogram at height $2$ gives the two clusters $\{p_1,p_2\}$ and $\{p_3,\dots,p_6\}$, the same as $k$-means here.
+\end{example}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{$k$-means (centroid-based)} & \textbf{Hierarchical (agglomerative)}\\\midrule
+Needs $k$ in advance & yes & no (choose the cut afterwards)\\
+Output & $k$ clusters with centroids & dendrogram of nested clusters\\
+Result depends on & initial centroids (local optimum) & distance and linkage rule\\
+Cost & light: $O(nkm)$ per iteration & heavier: all pairwise distances, at least $O(n^2)$\\
+Typical use & many points, quick classes & few points, explore structure\\\bottomrule
+\end{tabularx}
+\caption{Two clustering families for finding workload classes.}\label{tab:ch27-clustering}
+\end{table}
+
+\begin{examtip}
+Clustering questions give a handful of points and ask to cluster them: write the distance table for every iteration, state the assignment, recompute the centroids as coordinate means, and stop when assignments repeat. State the metric used. A check: every centroid must be the mean of \emph{its} points (\cref{exe:ch27-kmeans}).
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Characterising the arrival pattern of a component}\label{sec:ch27-arrivals}
+
+\emph{How do requests of one component arrive over time?}
+
+Consider one component feeding a system: requests \emph{arrive}, are served, and \emph{complete}. The \term{inter-arrival time} is the time that passes between an arrival and the following one. Three aspects describe the pattern:
+\begin{itemize}
+  \item the \term{rate}: how fast requests arrive (arrivals per unit time, $\lambda=A/T$ for $A$ arrivals in an observation interval $T$);
+  \item the \term{regularity}: how much the time between two occurrences varies;
+  \item the \term{correlation}: informally, whether consecutive inter-arrival times are independent or influence each other.
+\end{itemize}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=0.7cm]
+  \draw[->, thick] (0,1.6) -- (13.3,1.6) node[right,font=\scriptsize]{$t$};
+  \draw[->, thick] (0,0) -- (13.3,0) node[right,font=\scriptsize]{$t$};
+  \node[left,font=\scriptsize] at (0,1.6) {deterministic};
+  \node[left,font=\scriptsize] at (0,0) {random};
+  \foreach \x in {1,3,5,7,9,11,13}{\draw[ds darrow] (\x,1.6) -- (\x,2.3);}
+  \foreach \x in {0.6,1.3,3.7,4.1,4.6,8.2,8.8,10.9,12.4}{\draw[ds darrow] (\x,0) -- (\x,0.7);}
+  \draw[<->] (1,1.3) -- node[below,font=\scriptsize]{$2$} (3,1.3);
+  \draw[<->] (4.1,-0.3) -- node[below,font=\scriptsize]{small} (4.6,-0.3);
+  \draw[<->] (4.6,-0.3) -- node[below,font=\scriptsize]{large} (8.2,-0.3);
+\end{tikzpicture}
+\caption{Arrival patterns with the same mean rate. Top: deterministic, constant inter-arrival time. Bottom: random, inter-arrival times vary, with bursts (several arrivals close together) and idle periods. The second pattern causes queueing even when the server is fast enough on average.}\label{fig:ch27-arrivals}
+\end{figure}
+
+Most of the time arrivals are \emph{not deterministic}: they do not occur with exactly the same pattern every time. We cannot know when users of a newly deployed e-commerce site will search, add to cart or pay. But by looking at the log of previous requests (or asking an expert) we can predict their \emph{statistical} behaviour: the mean inter-arrival time, whether there are bursts at specific hours. So we \emph{model the arrivals of the system through a random variable}, the inter-arrival time, and choose its distribution from data (\cref{sec:ch27-rv}).
+
+\begin{definition}{Coefficient of variation of the inter-arrival time}{cv}
+For inter-arrival times with mean $m$ and standard deviation $\sigma$, $\mathrm{CV}=\sigma/m$. Constant inter-arrivals have $\mathrm{CV}=0$; the exponential distribution has $\mathrm{CV}=1$; values above $1$ indicate bursty arrivals.
+\end{definition}
+
+\begin{example}{Estimating the arrival rate from timestamps}{ch27-rate}
+Twelve requests arrive at the times (s) $0.0,\ 0.4,\ 0.9,\ 1.1,\ 1.8,\ 2.0,\ 2.7,\ 3.1,\ 3.3,\ 4.0,\ 4.4,\ 5.0$. The $11$ inter-arrival times are $0.4,0.5,0.2,0.7,0.2,0.7,0.4,0.2,0.7,0.4,0.6$, with sum $5.0$ s. Mean inter-arrival time $m=5.0/11=0.4545$ s, hence rate $\hat\lambda=1/m=11/5.0=2.2$ req/s. Consistency check with $\lambda=A/T$: $11$ intervals in $5$ s give the same number. If the arrivals are Poisson (\cref{sec:ch27-rv}), the probability that a gap exceeds one second is $e^{-2.2\times1}=0.111$; in this sample no gap exceeds $0.7$ s, a sign that the arrivals are more regular than Poisson (here $\mathrm{CV}=0.44$).
+\end{example}
+
+\begin{pitfall}
+A rate is \emph{not} a time. $\lambda=10$ requests/s means a mean inter-arrival time of $1/\lambda=0.1$ s; confusing the two (using $10$ as a time, or $0.1$ as a rate) is the most frequent numeric slip in this part of the book.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Random variables in a nutshell}\label{sec:ch27-rv}
+
+\emph{Which mathematical objects describe an uncertain inter-arrival time?}
+
+A variable is a \term{random variable} if it takes one of a specified set of values with specified probabilities. It is \emph{discrete} (finitely or countably many values: number of requests per second) or \emph{continuous} (inter-arrival time). How likely each value is, is described by its \term{probability distribution}.
+
+For a continuous variable $X$ the distribution is given by its \term{probability density function} (pdf) $f(x)\ge0$, with $\int_{-\infty}^{\infty}f=1$; the probability of falling in a range is $P(a\le X\le b)=\int_a^b f(x)\,dx$. The probability of any \emph{single value} is $0$, since $X$ takes uncountably many values; only ranges have probability. The \term{cumulative distribution function} (cdf) is $F(x)=P(X\le x)=\int_{-\infty}^x f(y)\,dy$, and its complement $\bar F(x)=1-F(x)=P(X>x)$. Mean and variance are $E[X]=\int xf(x)\,dx$ and $\mathrm{Var}[X]=E[X^2]-E[X]^2$.
+
+\subsection{From data to a random variable}
+
+The simplified recipe is: take the measures (e.g.\ inter-arrival times); order them; partition the range in $k$ adjacent intervals (\emph{bins}) of the same size; count the occurrences in each bin; plot a \term{histogram}, scaled so that its total area is $1$ (height $=\text{count}/(n\cdot\text{bin width})$). The histogram is a graphical estimate of the pdf, which can then be compared with candidate shapes (\cref{fig:ch27-hist}).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.78\linewidth, height=5.4cm, xlabel={inter-arrival time (s)}, ylabel={density (1/s)}, xmin=0, xmax=2.0, ymin=0, ymax=2.2,
+  legend style={at={(0.98,0.95)},anchor=north east,font=\scriptsize}, label style={font=\small}, tick label style={font=\scriptsize}]
+  \addplot[ybar interval, fill=gray!35, draw=black] coordinates {(0,1.82)(0.25,0.86)(0.5,0.44)(0.75,0.40)(1.0,0.18)(1.25,0.06)(1.5,0.10)(1.75,0.06)(2.0,0.06)};
+  \addlegendentry{histogram ($n=200$)}
+  \addplot[thick, domain=0:2, samples=80] {2.15*exp(-2.15*x)};
+  \addlegendentry{fitted $\hat\lambda e^{-\hat\lambda x}$, $\hat\lambda=2.15$}
+\end{axis}
+\end{tikzpicture}
+\caption{Histogram of a synthetic sample of $n=200$ inter-arrival times (generated for illustration from an exponential law) with bin width $0.25$ s, against the exponential density fitted by $\hat\lambda=1/\bar x=2.15$ req/s. The decreasing, long-tailed shape suggests an exponential model.}\label{fig:ch27-hist}
+\end{figure}
+
+\subsection{The exponential distribution}
+
+The most important distribution for arrivals is the exponential one.
+
+\begin{definition}{Exponential distribution}{exponential}
+A random variable $X$ is \term{exponentially distributed} with rate $\lambda>0$, written $X\sim\mathrm{Exp}(\lambda)$, if it has the pdf
+\[
+f(x)=\begin{cases}\lambda e^{-\lambda x}& x\ge 0,\\ 0 & x<0,\end{cases}
+\qquad
+F(x)=P(X\le x)=\begin{cases}1-e^{-\lambda x}& x\ge0,\\ 0& x<0,\end{cases}
+\qquad \bar F(x)=e^{-\lambda x}.
+\]
+Its mean is $E[X]=1/\lambda$ and its variance $\mathrm{Var}[X]=1/\lambda^2$, so $\mathrm{CV}=1$.
+\end{definition}
+
+\begin{proof}[Mean and variance]
+$E[X]=\int_0^\infty x\lambda e^{-\lambda x}dx=\bigl[-xe^{-\lambda x}\bigr]_0^\infty+\int_0^\infty e^{-\lambda x}dx=1/\lambda$ (integration by parts). Similarly $E[X^2]=\int_0^\infty x^2\lambda e^{-\lambda x}dx=\tfrac{2}{\lambda}E[X]=2/\lambda^2$, so $\mathrm{Var}[X]=2/\lambda^2-1/\lambda^2=1/\lambda^2$.
+\end{proof}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{axis}[name=pdf, width=0.47\linewidth, height=4.6cm, xlabel={$x$}, ylabel={$f(x)$}, xmin=0, xmax=5, ymin=0, ymax=1.6,
+  legend style={font=\tiny, at={(0.98,0.98)}, anchor=north east}, label style={font=\small}, tick label style={font=\scriptsize}]
+  \addplot[thick, solid, domain=0:5, samples=80] {0.5*exp(-0.5*x)}; \addlegendentry{$\lambda=0.5$}
+  \addplot[thick, dashed, domain=0:5, samples=80] {1*exp(-1*x)}; \addlegendentry{$\lambda=1$}
+  \addplot[thick, dotted, domain=0:5, samples=80] {1.5*exp(-1.5*x)}; \addlegendentry{$\lambda=1.5$}
+\end{axis}
+\begin{axis}[at={(pdf.east)}, anchor=west, xshift=1.3cm, width=0.47\linewidth, height=4.6cm, xlabel={$x$}, ylabel={$F(x)$}, xmin=0, xmax=5, ymin=0, ymax=1.05,
+  legend style={font=\tiny, at={(0.98,0.02)}, anchor=south east}, label style={font=\small}, tick label style={font=\scriptsize}]
+  \addplot[thick, solid, domain=0:5, samples=80] {1-exp(-0.5*x)}; \addlegendentry{$\lambda=0.5$}
+  \addplot[thick, dashed, domain=0:5, samples=80] {1-exp(-1*x)}; \addlegendentry{$\lambda=1$}
+  \addplot[thick, dotted, domain=0:5, samples=80] {1-exp(-1.5*x)}; \addlegendentry{$\lambda=1.5$}
+\end{axis}
+\end{tikzpicture}
+\caption{Density (left) and distribution function (right) of $\mathrm{Exp}(\lambda)$ for $\lambda=0.5,1,1.5$. A larger rate concentrates the mass near $0$: shorter gaps, mean $1/\lambda$. The density at $0$ equals $\lambda$.}\label{fig:ch27-exp}
+\end{figure}
+
+\begin{theorem}{Memorylessness}{memoryless}
+If $X\sim\mathrm{Exp}(\lambda)$ then for all $s,t\ge0$: $P(X>s+t\mid X>s)=P(X>t)$.
+\end{theorem}
+\begin{proof}
+$P(X>s+t\mid X>s)=\dfrac{P(X>s+t)}{P(X>s)}=\dfrac{e^{-\lambda(s+t)}}{e^{-\lambda s}}=e^{-\lambda t}=P(X>t)$.
+\end{proof}
+
+\begin{intuition}
+Memorylessness says that having already waited $s$ seconds for the next request tells nothing about how much longer to wait: the arrival process has no ``memory'' and no schedule. This is exactly what independent users making requests at random moments produce, and it is also why exponential service times (the next chapter's M/M models) are mathematically convenient: the remaining service time does not depend on how long the job has been served.
+\end{intuition}
+
+\subsubsection{Poisson process and exponential inter-arrivals}
+
+\begin{remark}[Beyond the course: Poisson process $\Leftrightarrow$ exponential gaps]
+A \term{Poisson process} of rate $\lambda$ is a process in which events occur continuously and independently at constant average rate $\lambda$: in a short interval of length $h$ one event occurs with probability $\approx\lambda h$, none with probability $\approx1-\lambda h$, independently of the past. Let $P_0(t)$ be the probability of no event in $(0,t]$. Then $P_0(t+h)=P_0(t)(1-\lambda h)$, so $P_0'(t)=-\lambda P_0(t)$ and $P_0(t)=e^{-\lambda t}$. But ``no event in $(0,t]$'' is exactly ``the first inter-arrival time exceeds $t$'', hence $P(X>t)=e^{-\lambda t}$: the gaps are $\mathrm{Exp}(\lambda)$, and by independence all gaps are independent copies. Conversely, a sequence of independent $\mathrm{Exp}(\lambda)$ gaps generates a Poisson process, whose number of events in an interval of length $t$ is Poisson-distributed, $P(N(t)=n)=e^{-\lambda t}(\lambda t)^n/n!$ with mean $\lambda t$. Hence ``Poisson arrivals'' and ``exponential inter-arrival times'' are two descriptions of the same assumption (the letter M, Markov, of Kendall's notation in \cref{ch:performance_models_and_queueing}).
+\end{remark}
+
+\begin{example}{Using the exponential model}{ch27-exp-use}
+Requests arrive as a Poisson process with $\lambda=10$ req/s (mean gap $0.1$ s). (a) $P(\text{gap}>0.3\text{ s})=e^{-3}=0.0498$. (b) $P(\text{gap}\le0.05\text{ s})=1-e^{-0.5}=0.3935$: about $39\,\%$ of the gaps are shorter than half the mean, which is why random arrivals come in bursts. (c) Expected number of arrivals in $2$ s: $\lambda t=20$. (d) Having already waited $0.2$ s, $P(\text{wait}>0.3\text{ s more})$ is still $e^{-3}=0.0498$ (memorylessness).
+\end{example}
+
+\subsection{Some common distributions}
+
+Other quantities of the workload (service times, sizes, think times) have other shapes. \Cref{tab:ch27-dist} collects the most used distributions; the pdfs are drawn in \cref{fig:ch27-dists}.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y c c Y@{}}
+\toprule
+\textbf{Distribution} & \textbf{pdf} (for the support shown) & \textbf{Mean} & \textbf{Variance} & \textbf{Typical use}\\\midrule
+Uniform$(a,b)$ & $\dfrac1{b-a}$, $a\le x\le b$ & $\dfrac{a+b}2$ & $\dfrac{(b-a)^2}{12}$ & first model of a quantity varying between $a$ and $b$ when little else is known\\[2ex]
+Exponential$(\lambda)$ & $\lambda e^{-\lambda x}$, $x\ge0$ & $\dfrac1\lambda$ & $\dfrac1{\lambda^2}$ & inter-arrival times of customers arriving at constant rate; time to failure\\[2ex]
+Gamma$(\alpha,\beta)$ & $\dfrac{\beta^\alpha x^{\alpha-1}e^{-\beta x}}{\Gamma(\alpha)}$, $x>0$ & $\dfrac\alpha\beta$ & $\dfrac\alpha{\beta^2}$ & time to complete a task (customer service, machine repair)\\[2ex]
+Normal$(\mu,\sigma^2)$ & $\dfrac1{\sigma\sqrt{2\pi}}e^{-\frac{(x-\mu)^2}{2\sigma^2}}$ & $\mu$ & $\sigma^2$ & errors of various types\\[2ex]
+Weibull$(\alpha,\beta)$ & $\dfrac\alpha\beta\Bigl(\dfrac x\beta\Bigr)^{\alpha-1}e^{-(x/\beta)^\alpha}$, $x>0$ & $\beta\Gamma\!\bigl(1+\tfrac1\alpha\bigr)$ & $\beta^2\bigl[\Gamma(1+\tfrac2\alpha)-\Gamma(1+\tfrac1\alpha)^2\bigr]$ & time to complete a task or to failure of equipment; rough model in the absence of data\\[2ex]
+Lognormal$(\mu,\sigma^2)$ & $\dfrac1{x\sigma\sqrt{2\pi}}e^{-\frac{(\ln x-\mu)^2}{2\sigma^2}}$, $x>0$ & $e^{\mu+\sigma^2/2}$ & $(e^{\sigma^2}-1)e^{2\mu+\sigma^2}$ & time to perform some task; sizes ($\ln X$ is normal)\\\bottomrule
+\end{tabularx}
+\caption{Common distributions. For Gamma, $\alpha$ is the shape and $\beta$ the rate; for Weibull, $\alpha$ is the shape and $\beta$ the scale; for lognormal, $\mu,\sigma^2$ are the mean and variance of $\ln X$. $\Gamma$ is the gamma function ($\Gamma(n)=(n-1)!$). Gamma with $\alpha=1$ and Weibull with $\alpha=1$ reduce to the exponential.}\label{tab:ch27-dist}
+\end{table}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.9\linewidth, height=5.6cm, xlabel={$x$}, ylabel={$f(x)$}, xmin=0, xmax=5, ymin=0, ymax=1.3,
+  legend style={font=\tiny, at={(0.98,0.98)}, anchor=north east}, label style={font=\small}, tick label style={font=\scriptsize}]
+  \addplot[thick, solid, domain=1:4, samples=2] {1/3}; \addlegendentry{uniform$(1,4)$}
+  \addplot[thick, dashed, domain=0:5, samples=80] {1*exp(-1*x)}; \addlegendentry{exponential, $\lambda=1$}
+  \addplot[thick, dotted, domain=0:5, samples=80] {x*exp(-x)}; \addlegendentry{gamma, $\alpha=2$, $\beta=1$}
+  \addplot[thick, dashdotted, domain=0:5, samples=80] {1/(1.5*sqrt(2*pi))*exp(-(x-2.5)^2/(2*1.5*1.5))}; \addlegendentry{normal, $\mu=2.5$, $\sigma=1.5$}
+  \addplot[thick, densely dashed, domain=0.01:5, samples=80] {2*x*exp(-x^2)}; \addlegendentry{Weibull, $\alpha=2$, $\beta=1$}
+  \addplot[thick, loosely dotted, very thick, domain=0.02:5, samples=100] {1/(x*0.5*sqrt(2*pi))*exp(-(ln(x))^2/(2*0.25))}; \addlegendentry{lognormal, $\mu=0$, $\sigma=0.5$}
+\end{axis}
+\end{tikzpicture}
+\caption{Densities of the distributions of \cref{tab:ch27-dist}. Uniform: flat. Exponential: monotonically decreasing. Gamma, Weibull, lognormal: unimodal and right-skewed (a mode and a long tail). Normal: symmetric bell.}\label{fig:ch27-dists}
+\end{figure}
+
+\subsection{Distribution fitting}
+
+\term{Distribution fitting} consists in (i) choosing a probability distribution to model the random variable and (ii) finding parameter estimates for it. In practice:
+\begin{enumerate}
+  \item \emph{Look at the data}: histogram, summary statistics (mean, median, CV, skewness). Positive, decreasing histogram with $\mathrm{CV}\approx1$ $\Rightarrow$ exponential; positive, unimodal, right-skewed $\Rightarrow$ gamma, Weibull or lognormal; symmetric $\Rightarrow$ normal; flat between two bounds $\Rightarrow$ uniform.
+  \item \emph{Estimate the parameters}: for the exponential, $\hat\lambda=1/\bar x=n/\sum x_i$ (this is also the maximum-likelihood estimate); for the normal, sample mean and variance; for the others, tools such as dedicated fitting libraries estimate them numerically.
+  \item \emph{Check the fit}: overlay the fitted pdf on the histogram, compare empirical and fitted cdf, quantiles or tail probabilities.
+\end{enumerate}
+
+\begin{remark}[Beyond the course: goodness-of-fit tests]
+Formal checks include the chi-square test (compares histogram counts with those expected under the fitted law) and the Kolmogorov--Smirnov test (largest gap between empirical and fitted cdf). Both are used with caution when the parameters are estimated from the same data.
+\end{remark}
+
+\begin{example}{Fitting an exponential to ten gaps}{ch27-fit}
+Ten measured inter-arrival times (s): $0.2,0.5,0.1,0.9,0.3,0.4,1.2,0.2,0.6,0.6$. Sum $=5.0$, mean $\bar x=0.5$ s, so $\hat\lambda=1/0.5=2$ req/s. Sample standard deviation $\approx0.343$, $\mathrm{CV}=0.69$: lower than $1$, so the fit is only rough. Compare fitted and empirical cdf: at $t=0.25$ the model gives $1-e^{-0.5}=0.393$ against $3/10=0.30$ observed; at $t=0.5$, $0.632$ against $0.60$; at $t=1.0$, $0.865$ against $0.90$. The deviations are small for such a small sample; with $n=10$ one cannot reject the exponential, but a larger sample should be used before relying on it.
+\end{example}
+
+\begin{pitfall}
+Choosing the distribution by the \emph{name} of the application (``web traffic is Poisson'') instead of by the data. Check the histogram and the CV: heavy tails and bursts, common in real traffic, cannot be represented by an exponential and make queueing models optimistic. Also never fit by eye on a few bins: the histogram changes with the bin width.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Validation, forecasting and benchmarks}\label{sec:ch27-valid}
+
+\emph{How do we know that the model is good, and how do we use it for the future?}
+
+\paragraph{Validation and calibration.} A workload model is \term{validated} by comparing the system's behaviour under the \emph{actual} workload with its behaviour under a \emph{synthetic} workload generated from the model (\cref{fig:ch27-validation}): both run on the system and the measured response time, throughput and other indices are compared. If the difference is acceptable, the model is accepted; if not, the model is \term{calibrated} (parameters, classes or distributions are revised) and the comparison repeated.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[ellipse, draw, thick, fill=dsgreen!25, minimum width=2.4cm] (aw) at (0,3) {Actual workload};
+  \node[ellipse, draw, thick, fill=dsgreen!25, minimum width=2.4cm] (sw) at (5.5,3) {Synthetic workload};
+  \node[ds box] (s1) at (0,1.6) {System};
+  \node[ds box] (s2) at (5.5,1.6) {System};
+  \node[ds box, fill=dslight] (m1) at (0,0.3) {measured RT, throughput, \dots};
+  \node[ds box, fill=dslight] (m2) at (5.5,0.3) {measured RT, throughput, \dots};
+  \node[diamond, draw, thick, aspect=2.4, fill=dsamber!15, inner sep=1pt] (ok) at (2.75,-1.5) {\small Acceptable?};
+  \node[ds box] (cal) at (7.5,-1.5) {Model calibration};
+  \draw[ds darrow] (aw) -- (s1); \draw[ds darrow] (s1) -- (m1); \draw[ds darrow] (sw) -- (s2); \draw[ds darrow] (s2) -- (m2);
+  \draw[ds darrow] (m1.south) -- (ok.north west); \draw[ds darrow] (m2.south) -- (ok.north east);
+  \draw[ds darrow] (ok.east) -- node[above,font=\scriptsize]{no} (cal.west);
+  \draw[ds darrow] (cal.north) -- ++(0,0.55) -| ([xshift=1cm]sw.north east);
+  \draw[ds darrow] (ok.south) -- ++(0,-0.5) node[below,font=\scriptsize]{yes: model validated};
+\end{tikzpicture}
+\caption{Validation and calibration of a workload model: the same system is driven by the actual and by the synthetic workload; if the measured indices differ too much, the model is calibrated and the loop repeats.}\label{fig:ch27-validation}
+\end{figure}
+
+\paragraph{Forecasting.} \term{Forecasting} is the art and science of predicting future events: here, how the system workload will vary in the future. It rests on a set of scenarios and assumptions and uses: evaluating the organisation's workload trends; analysing historical usage data; analysing business or strategic plans; mapping plans into business processes. The output is a \emph{future workload model} that feeds the performance prediction of the capacity-planning methodology (\cref{sec:ch26-cp}); the numeric consequence of a growth forecast is worked out in \cref{ex:ch26-growth}.
+
+\paragraph{Benchmarks.} A \term{benchmark} is the act of running a program, a set of programs or other operations to assess the \emph{relative} performance of an object, normally by running a number of standard tests and trials against it. Benchmarks are designed to \emph{mimic a particular type of workload} on a component or system; a workload model provides the specification of what the benchmark should reproduce (mix of components, arrival process, demands).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Question answered} & \textbf{Input / output}\\\midrule
+Characterisation & what is the load made of? & measurements $\to$ components, parameters\\
+Validation & does the model reproduce reality? & actual vs synthetic workload $\to$ accept or calibrate\\
+Forecasting & how will the load evolve? & history, business plans $\to$ future workload model\\
+Benchmark & how do systems compare under a given load? & standard workload $\to$ comparable measures\\\bottomrule
+\end{tabularx}
+\caption{The four activities around a workload model.}\label{tab:ch27-activities}
+\end{table}
+
+\begin{remark}
+The material on this topic points to further readings on workload characterisation of specific services (web, shopping, social, video, mobile) and on fitting libraries; those are tools and surveys rather than concepts, and are not reproduced here.
+\end{remark}
+
+The workload model is now an input; \cref{ch:performance_models_and_queueing} builds the other half of the prediction, the performance model that turns arrival rates and service demands into response times, utilisations and queue lengths.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Performance depends on the workload: its arrival pattern and its service demands. The workload is the set of all inputs received in a period; a model makes the non-repeatable real load repeatable.
+  \item Six steps: point of view, parameters, monitoring, analysis and reduction, construction, validation. Characterise by components (requests with the same demands), each with intensity and service-demand parameters.
+  \item Measures come from active or passive monitoring (overhead!); reduce by time window and representative sampling; analyse with statistics, plots and outlier treatment; find classes by clustering ($k$-means: assign to nearest centroid, recompute means, repeat; hierarchical: merge closest clusters).
+  \item Arrivals are characterised by rate, regularity and correlation and modelled by a random variable; the exponential distribution ($f=\lambda e^{-\lambda x}$, mean $1/\lambda$, memoryless) corresponds to Poisson arrivals; other common laws are uniform, gamma, normal, Weibull, lognormal.
+  \item Fitting = choose a family from the shape of the data and estimate parameters ($\hat\lambda=1/\bar x$), then check the fit.
+  \item Validate by comparing actual and synthetic workload and calibrate; forecast future workload from history and business plans; benchmarks mimic a workload to compare systems.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Define workload and explain why a workload model is needed.
+  \item List the common steps of workload model construction.
+  \item What is a workload component and what do its requests have in common?
+  \item Distinguish workload-intensity parameters from service-demand parameters, with examples.
+  \item Explain active and passive monitoring and a risk common to both.
+  \item Why can sampling be dangerous, and how is it kept safe?
+  \item What is an outlier and what are the two ways of treating it?
+  \item Define clustering and centroid; name two similarity measures and two algorithm families.
+  \item Describe the two steps repeated by $k$-means and its stopping condition.
+  \item Which three aspects describe the arrival pattern of a component?
+  \item State pdf, cdf, mean and variance of the exponential distribution, and the memoryless property.
+  \item Give one typical use for each of the uniform, gamma, normal, Weibull and lognormal distributions.
+  \item What does distribution fitting consist of, and how is $\lambda$ estimated for an exponential?
+  \item How are a workload model validated and calibrated, and what is forecasting used for?
+  \item What is a benchmark?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item The performance of a system depends only on the average number of requests per second. \hfill\emph{(T/F)}
+  \item Requests of the same workload component share the same system demands. \hfill\emph{(T/F)}
+  \item Passive monitoring generates artificial controlled workloads. \hfill\emph{(T/F)}
+  \item Outliers must always be discarded. \hfill\emph{(T/F)}
+  \item The $k$-means algorithm always returns the clustering with the minimum SSE, whatever the initial centroids. \hfill\emph{(T/F)}
+  \item If inter-arrival times are $\mathrm{Exp}(\lambda)$, the mean inter-arrival time is $\lambda$. \hfill\emph{(T/F)}
+  \item For a continuous random variable the probability of any single value is $0$. \hfill\emph{(T/F)}
+  \item If an exponential gap has already lasted $5$ s, it is more likely to end soon than a fresh gap. \hfill\emph{(T/F)}
+  \item Poisson arrivals at rate $\lambda$ are equivalent to independent $\mathrm{Exp}(\lambda)$ inter-arrival times. \hfill\emph{(T/F)}
+  \item A synthetic workload is validated by comparing the measures it produces on the system with those of the actual workload. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{$k$-means with $k=2$ on six points}{ch27-kmeans}
+\exmeta{2}{Brief seed: run $k$-means on 6 points}
+Six requests are described by (CPU time in ms, KB transferred): $q_1=(1,2)$, $q_2=(2,1)$, $q_3=(2,4)$, $q_4=(7,8)$, $q_5=(8,6)$, $q_6=(9,8)$. Run $k$-means with $k=2$ and Euclidean distance, starting from the centroids $q_3$ and $q_5$. Give the clusters and centroids at every iteration and the final SSE, and interpret the two classes.
+\end{exercise}
+
+\begin{exercise}{Estimate the arrival rate}{ch27-rate-ex}
+\exmeta{1}{Brief seed: estimate arrival rate from inter-arrival times}
+Inter-arrival times (ms) measured at a gateway: $120,\,80,\,200,\,40,\,160,\,100,\,60,\,240$. (a) Estimate the arrival rate in requests per second. (b) Estimate the CV. (c) If the arrivals are Poisson with the estimated rate, what is the probability that a gap exceeds $200$ ms? (d) How many arrivals are expected in one minute?
+\end{exercise}
+
+\begin{exercise}{Choose a distribution}{ch27-choose}
+\exmeta{2}{Brief seed: choose a distribution and justify}
+Suggest and justify a distribution for each quantity, naming the evidence you would check in the data: (a) time between two successive disk failures in a large data centre, mean $200$ h, CV close to $1$; (b) file sizes of uploaded documents: positive, strongly right-skewed with a few very large files; (c) the error of a clock-synchronisation estimate, symmetric around $0$; (d) a random back-off delay known only to lie between $10$ ms and $50$ ms; (e) time to repair a machine: positive, unimodal, moderately skewed.
+\end{exercise}
+
+\begin{exercise}{Workload components of a web service}{ch27-components-ex}
+\exmeta{1}{Brief seed: list workload components for a web service}
+A video-on-demand web service offers browsing, search, playback and account management. List the workload components, and for each give two intensity parameters and two service-demand parameters. Which component would you expect to dominate (a) network demand, (b) database demand?
+\end{exercise}
+
+\begin{exercise}{Sampling and representativeness}{ch27-sampling}
+\exmeta{2}{Reasoning}
+A log has $10^8$ requests; $99.9\,\%$ are cheap reads (about $2$ ms CPU) and $0.1\,\%$ are reports (about $2$ s CPU). A $0.01\,\%$ random sample is taken. (a) Expected number of reports in the sample. (b) Compare the CPU time contributed by reads and by reports in the full log. (c) Why can naive sampling be dangerous, and what would you do?
+\end{exercise}
+
+\begin{exercise}{Memorylessness and the exponential}{ch27-exp-ex}
+\exmeta{2}{Proof and numeric}
+Requests arrive as a Poisson process with rate $\lambda=4$ req/s. (a) Prove that $P(X>s+t\mid X>s)=P(X>t)$ for $X\sim\mathrm{Exp}(\lambda)$. (b) Mean and standard deviation of the gap. (c) $P(\text{gap}<0.1\text{ s})$. (d) The last request arrived $0.5$ s ago; what is the probability that no request arrives in the next $0.5$ s?
+\end{exercise}
+
+\begin{exercise}{Design the characterisation}{ch27-design}
+\exmeta{3}{Design}
+You must build a workload model for the API of a ride-sharing application, to size the servers for next year. Write the six construction steps instantiated for this case, saying what data you collect, how you reduce it, how you find classes, how the arrival process is modelled and how you validate and forecast.
+\end{exercise}
+
+\begin{exercise}{Hierarchical clustering by hand}{ch27-hier-ex}
+\exmeta{2}{Trace}
+Apply single-linkage agglomerative clustering to the five one-dimensional points $x=\{1,2,4,11,13\}$ (distance $|x-y|$). Give the merge sequence with heights and the partition obtained by cutting at height $3$.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item The workload is the set of all inputs received from the environment in a period. Real environments are not repeatable, so a model capturing the key characteristics is built and reused (as input of analytic/simulation models and benchmarks).
+  \item Point of view; choice of parameters; monitoring; analysis and reduction of the data; construction of the model; validation.
+  \item A different, relevant unit of work arriving from external sources (reads, transactions, \dots); its requests share the same system demands and are described by one set of parameters.
+  \item Intensity: number of requests, number of clients, arrival rate, burstiness. Service demand: CPU time per request, disk usage per request.
+  \item Active: generate artificial controlled workloads on the real system for monitoring. Passive: measure the system under its actual workload. Both: the monitor may add overhead.
+  \item It may drop rare but significant components. Keep it safe by ensuring representativeness (stratify so that rare classes are kept) and choosing the time window carefully.
+  \item A component with atypical attribute values. If it reveals an unknown phenomenon, study it; if it comes from anomalous operation or measurement error, discard it.
+  \item Clustering: unsupervised grouping into similar components; centroid: geometric centre of a cluster. Similarity: Euclidean, Manhattan. Families: centroid-based ($k$-means), hierarchical.
+  \item Assign every point to the nearest centroid; recompute each centroid as the mean of its points. Stop when the centroids (equivalently the assignments) no longer change.
+  \item Rate (how fast), regularity (variability of the inter-arrival time), correlation (are inter-arrivals independent).
+  \item $f(x)=\lambda e^{-\lambda x}$, $F(x)=1-e^{-\lambda x}$ ($x\ge0$), mean $1/\lambda$, variance $1/\lambda^2$; $P(X>s+t\mid X>s)=P(X>t)$.
+  \item Uniform: first model between $a$ and $b$; gamma: task completion times; normal: errors; Weibull: task or failure times, rough model without data; lognormal: task times (log-normal sizes).
+  \item Choosing a distribution family and estimating its parameters; for exponential $\hat\lambda=1/\bar x$ ($n/\sum x_i$).
+  \item Compare measures from the actual workload with those of the synthetic workload on the system; calibrate if not acceptable. Forecasting predicts how the workload will vary, from history and business plans, as input to capacity planning.
+  \item Running programs or operations (standard tests) to assess relative performance of an object, designed to mimic a particular type of workload.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} Performance depends on both the arrival pattern (rate, regularity, burstiness) and the service demands.
+  \item \textbf{True.} That is the defining property of a component.
+  \item \textbf{False.} Active monitoring does that; passive monitoring observes the actual workload.
+  \item \textbf{False.} They may reveal unknown phenomena worth exploring; only anomalous conditions and errors are discarded.
+  \item \textbf{False.} It reaches a local optimum that depends on the initial centroids (e.g.\ SSE $10$ versus $8.25$ in \cref{ex:ch27-kmeans} and the pitfall).
+  \item \textbf{False.} The mean is $1/\lambda$; $\lambda$ is the rate.
+  \item \textbf{True.} Only ranges of values have positive probability.
+  \item \textbf{False.} Memorylessness: the remaining wait has the same distribution regardless of the time already waited.
+  \item \textbf{True.} Both describe a process with independent events at constant average rate; the gaps of a Poisson process are i.i.d.\ exponential.
+  \item \textbf{True.} That is the validation procedure; if the difference is not acceptable the model is calibrated.
+\end{enumerate}
+
+\begin{solution}{exe:ch27-kmeans}
+Start $c_1=q_3=(2,4)$, $c_2=q_5=(8,6)$.
+
+\emph{Iteration 1.} Distances to $(c_1,c_2)$: $q_1$: $(2.24,\,8.06)\to1$; $q_2$: $(3.00,\,7.81)\to1$; $q_3$: $(0,\,6.32)\to1$; $q_4$: $(6.40,\,2.24)\to2$; $q_5$: $(6.32,\,0)\to2$; $q_6$: $(8.06,\,2.24)\to2$. Clusters $\{q_1,q_2,q_3\}$, $\{q_4,q_5,q_6\}$. Centroids: $c_1=\bigl(\tfrac{1+2+2}3,\tfrac{2+1+4}3\bigr)=(1.67,\,2.33)$; $c_2=\bigl(\tfrac{7+8+9}3,\tfrac{8+6+8}3\bigr)=(8,\,7.33)$.
+
+\emph{Iteration 2.} Distances to the new centroids: $q_1$: $(0.75,\,8.80)\to1$; $q_2$: $(1.37,\,8.72)\to1$; $q_3$: $(1.70,\,6.86)\to1$; $q_4$: $(7.78,\,1.20)\to2$; $q_5$: $(7.32,\,1.33)\to2$; $q_6$: $(9.27,\,1.20)\to2$. Assignments unchanged: stop.
+
+SSE: cluster 1: $\tfrac59+\tfrac{17}9+\tfrac{26}9=\tfrac{48}9=5.33$; cluster 2: $\tfrac{13}9+\tfrac{16}9+\tfrac{13}9=\tfrac{42}9=4.67$; total $10$. Interpretation: a \emph{light} class (small CPU and transfer: $q_1,q_2,q_3$, representative $(1.7,2.3)$) and a \emph{heavy} class ($q_4,q_5,q_6$, representative $(8,7.3)$); each class can then be given its own arrival rate and its own demands in the model.
+\end{solution}
+
+\begin{solution}{exe:ch27-rate-ex}
+(a) Sum $=120+80+200+40+160+100+60+240=1000$ ms for $8$ gaps: mean $125$ ms, $\hat\lambda=1/0.125=8$ req/s. (b) Deviations from $125$: $-5,-45,75,-85,35,-25,-65,115$; squares: $25,2025,5625,7225,1225,625,4225,13225$, sum $34\,200$; sample variance $34\,200/7=4885.7$, $\sigma=69.9$ ms; $\mathrm{CV}=69.9/125=0.56$ (less bursty than Poisson). (c) $e^{-8\times0.2}=e^{-1.6}=0.202$. (d) $\lambda t=8\times60=480$ arrivals. Unit check: $125$ ms $=0.125$ s, rate in $1/\mathrm{s}$.
+\end{solution}
+
+\begin{solution}{exe:ch27-choose}
+(a) \emph{Exponential}, $\lambda=1/200$ per hour: time to failure at a constant rate, histogram decreasing, CV $\approx1$ (the evidence to check). (b) \emph{Lognormal} (or Weibull/gamma with small shape): positive, right-skewed heavy tail; check that $\ln(\text{size})$ looks normal. (c) \emph{Normal} $(0,\sigma^2)$: errors, symmetric histogram around $0$, bell shape. (d) \emph{Uniform}$(10,50)$ ms: nothing else is known, flat between the bounds (mean $30$ ms, variance $(40)^2/12=133$ ms$^2$). (e) \emph{Gamma} (or Weibull/lognormal): time to complete a task, unimodal and moderately right-skewed; the fit is chosen by comparing the histogram, CV and the fitted pdf.
+\end{solution}
+
+\begin{solution}{exe:ch27-components-ex}
+Components: \emph{browsing} (intensity: sessions/s, pages per session; demand: cache lookups, a few KB of metadata), \emph{search} (queries/s, concurrent users; CPU time for index lookup, memory), \emph{playback} (concurrent streams, session length; bytes per second and bitrate, CDN/disk throughput), \emph{account management} (requests/s, burstiness at billing time; database reads/writes, CPU for authentication). (a) Playback dominates network demand (continuous streaming). (b) Account management (and search metadata) dominates database demand: it is write-heavy and transactional, while playback is served from CDN/storage. Justification: components are separated because their demands on resources differ.
+\end{solution}
+
+\begin{solution}{exe:ch27-sampling}
+(a) Sample size $10^8\times10^{-4}=10^4$ requests; reports $=0.1\,\%$ of them: $10$ reports expected (but with large variance: the count is about Poisson, $10\pm3$). (b) Reads: $0.999\times10^8\times2$ ms $=1.998\times10^{8}$ ms; reports: $0.001\times10^8\times2000$ ms $=2\times10^{8}$ ms. The $0.1\,\%$ of reports consumes as much CPU as all the reads: $50\,\%$ of the load. (c) With only about $10$ reports in the sample their share, hence the CPU estimate, is very noisy (and with a smaller sample the reports could vanish entirely, halving the estimated load). Remedy: \emph{stratified} sampling (keep all, or a much larger fraction of, the rare expensive component, and re-weight), restrict to a time window, and verify representativeness against totals from aggregate counters.
+\end{solution}
+
+\begin{solution}{exe:ch27-exp-ex}
+(a) $P(X>s+t\mid X>s)=P(X>s+t)/P(X>s)=e^{-\lambda(s+t)}/e^{-\lambda s}=e^{-\lambda t}=P(X>t)$. (b) Mean $1/\lambda=0.25$ s; standard deviation $1/\lambda=0.25$ s. (c) $1-e^{-0.4}=0.3297$. (d) By memorylessness the elapsed $0.5$ s is irrelevant: $P(\text{no arrival in }0.5\text{ s})=e^{-4\times0.5}=e^{-2}=0.1353$. Common error: answering $e^{-4\times1}$ (conditioning on elapsed time) or $e^{-4\times0.5\times0.5}$.
+\end{solution}
+
+\begin{solution}{exe:ch27-design}
+(1) \emph{Point of view}: outside the system, requests at the API gateway (plus per-service demands inside, for sizing). (2) \emph{Parameters}: request type, arrival timestamp, user/city, CPU time, DB reads/writes, payload bytes, session length. (3) \emph{Monitoring}: passive (gateway logs, resource counters); active probes for rare paths; account for monitor overhead. (4) \emph{Reduction}: choose representative windows (weekday peaks, a holiday, an event), stratified sampling that keeps rare expensive calls, drop measurement errors, inspect outliers (an automated client may be real heavy use). Analyse with histograms and CV, scatter plots of CPU against payload. (5) \emph{Model}: cluster calls into classes (e.g.\ location updates, ride requests, payment), each with arrival process (rate by hour; inter-arrival law fitted, e.g.\ exponential if CV$\approx1$) and demands per resource; use class centroids as representatives. (6) \emph{Validation}: replay the synthetic workload on a test system and compare response time and throughput with the real ones; calibrate if the error is above the accepted tolerance. \emph{Forecast}: take historical growth and the business plan (new cities, marketing campaigns) to scale the class rates for next year, producing the input of the performance model and capacity plan.
+\end{solution}
+
+\begin{solution}{exe:ch27-hier-ex}
+Gaps: $d(1,2)=1$, $d(2,4)=2$, $d(4,11)=7$, $d(11,13)=2$. Single linkage merges the closest clusters: $\{1,2\}$ at height $1$; then $\{4\}$ with $\{1,2\}$ at $2$ (distance of closest pair $2$--$4$) and $\{11,13\}$ at $2$ (the tie is resolved in any order, same outcome); finally $\{1,2,4\}$ and $\{11,13\}$ at $7$ (closest pair $4$--$11$). Cut at height $3$: the merges at heights $\le3$ are kept, the merge at $7$ is not: clusters $\{1,2,4\}$ and $\{11,13\}$. Sanity check: the two clusters are the two visually separated groups.
+\end{solution}

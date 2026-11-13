@@ -1,8 +1,734 @@
 % ============================================================
 % ch22_proof_of_stake_and_modern_ledgers.tex  --  Chapter 22: Proof of Stake, Algorand and DAG-Based Ledgers
-% Brief : plan/chapters/22-proof_of_stake_and_modern_ledgers.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:proof_of_stake_and_modern_ledgers  sec:ch22-*  def:/prop:/thm:/ex:/exe:  fig:ch22-*
+% Brief : plan/chapters/22-proof_of_stake_and_modern_ledgers.md
 % ============================================================
 \chapter{Proof of Stake, Algorand and DAG-Based Ledgers}\label{ch:proof_of_stake_and_modern_ledgers}
 
-\stubchapter{plan/chapters/22-proof_of_stake_and_modern_ledgers.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Explain proof of stake (PoS): the role of stake, validators, slots, epochs, committees and randomness in the Ethereum beacon chain, and how it replaces the miners of proof of work.
+  \item Derive a PoS block-production lottery step by step from the PoW puzzle (remove the nonce, remove the Merkle root, add a timestamp), and say what each step fixes and what new problem it creates.
+  \item Define a verifiable random function (VRF) and use it to explain why leaders must not be known in advance; explain the nothing-at-stake attack and the $1/(1+e)$ threshold.
+  \item Describe Algorand: how a permissioned BFT protocol is made permissionless with VRF-selected committees, the binary Byzantine agreement with the common coin, its analysis and its network architecture.
+  \item Describe the IOTA Tangle: DAG, approvals, tips, cumulative weight, tip selection (random, unweighted and weighted random walk, bias $\alpha$), double spending, confirmation confidence and the role of the coordinator.
+  \item Argue which ledger technology fits which need (permissioned or permissionless, consensus or not), using the trilemma.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:proof_of_work_and_nakamoto_consensus} (PoW lottery, longest chain, forks, $51\%$ attack), \Cref{ch:byzantine_consensus} (Byzantine agreement, $n\ge3t+1$, quorums of $2t+1$) and \Cref{ch:blockchain_building_blocks} (hash pointers, digital signatures, Merkle trees).}
+\chaptersources{Lecture on blockchain consensus, second half: proof of stake and the Ethereum beacon chain, the transformation from PoW to PoS, verifiable random functions, Algorand, the IOTA Tangle, and the closing discussion on blockchain technologies.}
+
+Proof of work secures a ledger by burning energy: the right to append a block goes to whoever finds a hash below a target first, so influence is proportional to computing power (\cref{ch:proof_of_work_and_nakamoto_consensus}). Two weaknesses follow. The energy bill is enormous and is the very source of security, and finality is only probabilistic: a block is ``final'' once it is buried deeply enough. This chapter studies three families of answers. \emph{Proof of stake} replaces computing power with ownership of the coin itself. \emph{Algorand} goes further and recovers the deterministic finality of classical Byzantine agreement even though nobody knows in advance who participates. The \emph{Tangle} abandons the chain altogether and organises transactions in a directed acyclic graph.
+
+\Cref{sec:ch22-pos} introduces PoS and the Ethereum beacon chain. \Cref{sec:ch22-pow2pos} derives a PoS lottery from the PoW puzzle, and \cref{sec:ch22-vrf} fixes its weaknesses with VRFs and quantifies the nothing-at-stake attack. \Cref{sec:ch22-algorand} presents Algorand, \cref{sec:ch22-tangle} the Tangle, and \cref{sec:ch22-choice} closes with the question every designer must ask first: which technology do I actually need?
+
+%------------------------------------------------------------
+\section{Proof of stake}\label{sec:ch22-pos}
+
+\emph{What replaces mining when influence is bought with coins and not with electricity?}
+
+\begin{definition}{Stake and proof of stake}{pos}
+The \term{stake} of a participant is the amount of the ledger's native asset (the token) that the participant owns and has locked up as a guarantee of good behaviour. In a \term{proof-of-stake} (PoS) protocol the right to propose and to vote on blocks is granted with a probability proportional to the stake. The participants who do so are called \term{validators}. Ownership of a token is proved cryptographically: a signature with the secret key that controls it.
+\end{definition}
+
+The key arguments in favour of PoS are economic. Accumulating stake is difficult, much as accumulating computational power is difficult. Owning a \emph{majority} of the stake is harder still, since the stake has to be bought at market price. Finally, a participant who has invested in a system has a rational interest that the system works properly: an attack that destroys confidence in the token destroys the value of the attacker's own holdings. In PoS the misbehaving validator can additionally be punished directly: the staked amount is \emph{slashed} (partially destroyed) if the block it validated is illegitimate, and returned with a reward otherwise.
+
+\begin{remark}[Beyond the course]
+Slashing is the usual name for the penalty applied to a validator that signs two conflicting blocks or votes, or otherwise breaks the protocol rules. The precise conditions and amounts depend on the protocol and are not needed here. Its role is to give the \emph{nothing-at-stake} problem of \cref{sec:ch22-vrf} an economic answer: signing everywhere is no longer free.
+\end{remark}
+
+\subsection{The Ethereum beacon chain: slots, epochs, roles}
+
+Ethereum moved from PoW to PoS in the event called \emph{the Merge}. Its PoS consensus layer is the \term{beacon chain}, which divides time into fixed periods.
+
+\begin{definition}{Slot and epoch}{slot-epoch}
+A \term{slot} is a period of $12$ seconds in which \emph{one} randomly chosen validator, the \term{proposer}, may propose a block. An \term{epoch} is a sequence of $32$ consecutive slots, that is $32\times12=384$ seconds $=6.4$ minutes. A slot in which the proposer is offline or out of sync contains no block: slots may be \emph{empty}. At regime there is therefore at most one block every $12$ seconds.
+\end{definition}
+
+\begin{definition}{Validators, attestations, committees}{validators}
+Each validator holds a balance of at most $32$ ETH: for every $32$ ETH staked, one validator is activated, so a large staker runs many validators. In every slot a \term{committee} of at least $128$ validators is assigned to the slot; its members must \term{attest}, i.e.\ vote for the block proposed in the slot (or for the empty slot). An attestation is a validator's vote, weighted by the validator's balance. A proposer receives its reward if other validators vote for its block; a validator that misses its duty misses the reward.
+\end{definition}
+
+Compared with PoW the roles are the following. The miner that wins the race (one per block, chosen by computing power) becomes the proposer chosen by lottery for the slot; the ``longest chain accumulates hash power'' idea of PoW becomes ``the chain supported by the attestations of the committees''. Two things are \emph{not} done by miners any more: nobody burns energy to propose, and the vote of a quorum of validators is explicit, which is what allows finality to be added on top of the chain (the timeline of the Merge lists ``finality enabled'').
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=0.38cm,y=1cm,font=\small]
+  % epoch bar
+  \foreach \i in {0,...,31}{
+    \draw[thick] (\i,0) rectangle (\i+1,0.55);
+    \node[font=\tiny] at (\i+0.5,0.275) {\i};
+  }
+  \draw[decorate,decoration={brace,amplitude=4pt}] (0,0.75) -- (32,0.75) node[midway,above=5pt]{epoch: 32 slots $=6.4$ min};
+  \draw[<->] (22,-0.3) -- (23,-0.3) node[below=1pt,font=\scriptsize]{slot: 12 s};
+  % one slot expanded
+  \draw[ds darrow,dashed] (22.5,0) -- (19,-1.8);
+  \node[ds box,minimum width=2.6cm] (pr) at (4,-2.4) {proposer\\(1 validator)};
+  \node[ds box,minimum width=3.4cm,fill=dslight] (co) at (19,-2.4) {committee\\($\ge128$ validators)};
+  \node[ds box,minimum width=3.2cm] (ra) at (11.5,-4.7) {RANDAO\\(randomness)};
+  \node[ds box,minimum width=4.2cm] (va) at (11.5,-6.5) {all active validators (stake)};
+  \draw[ds darrow] (va) -- (ra);
+  \draw[ds darrow] (ra.north west) -- node[left,font=\scriptsize,pos=.4]{samples} (pr.south);
+  \draw[ds darrow] (ra.north east) -- node[right,font=\scriptsize,pos=.4]{samples} (co.south);
+  \draw[ds darrow] (co) -- node[above,font=\scriptsize]{attest (vote)} (pr);
+\end{tikzpicture}
+\caption{Time on the beacon chain. An epoch contains 32 slots of 12 seconds. For each slot the randomness (RANDAO) combined with the validators' balances selects one proposer and a committee of at least 128 validators that votes on the proposed block.}\label{fig:ch22-slots}
+\end{figure}
+
+\subsection{Why committees, and where the randomness comes from}
+
+A single validator cannot be trusted with the verdict on a block, and having \emph{all} validators vote on every block would be too expensive, since there are thousands of them. Sampling a small random committee per slot is the compromise. Its security rests on statistics: if less than a third of the total stake is adversarial, the chance that an adversary controls $2/3$ of the stake of a randomly drawn committee is negligible. The lecture quotes, for committees of at least $128$ validators, a probability below one in a trillion. The sampling must be unpredictable and unbiasable, hence the importance of the randomness source.
+
+\term{RANDAO} is a mechanism that generates ``reasonably random'' numbers in a decentralised way. Instead of trusting one party, a large group of participants each contributes a random value ($\mathit{RND}_1,\dots,\mathit{RND}_n$) and the result is a mix of them, $\mathrm{mix}(\mathit{RND}_1,\dots,\mathit{RND}_n)$. Intuitively, the output is unpredictable as long as at least one contributor is honest and secret. The RANDAO output, combined with the effective balance of the validators, is used to sample the proposers and the committees (\cref{fig:ch22-slots}).
+
+\begin{example}{Counting the beacon-chain time scales}{pos-time}
+How many slots and how many blocks are there in one day, at most? One day has $86\,400$ seconds, hence $86\,400/12=7\,200$ slots, i.e.\ $7\,200/32=225$ epochs. Since a slot has at most one block, at most $7\,200$ blocks are produced per day; the actual number is smaller whenever a slot is empty. A validator with a $32$ ETH stake is expected to be the proposer of a slot only rarely, but attests once per epoch (it belongs to exactly one committee per epoch, so $225$ attestations per day).
+\end{example}
+
+\begin{pitfall}
+Do not say that PoS has ``no randomness'' or that ``the richest validator always proposes''. The proposer is chosen by a pseudo-random process \emph{weighted} by stake: more stake means more lottery tickets, not a guaranteed win. Likewise, ``stake'' in the Ethereum case is bounded per validator ($32$ ETH), and a rich staker simply runs more validators.
+\end{pitfall}
+
+\begin{examtip}
+``Compare PoW and PoS'' is answered along fixed axes: \emph{who proposes} (hash power vs.\ stake-weighted lottery), \emph{what is scarce} (energy vs.\ locked coins), \emph{punishment} (none beyond lost electricity vs.\ slashing), \emph{finality} and \emph{fault bound}. The full comparison is \cref{tab:ch22-compare}.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{From proof of work to proof of stake}\label{sec:ch22-pow2pos}
+
+\emph{Can a PoS protocol be obtained by modifying the PoW puzzle one ingredient at a time?}
+
+This section follows a stepwise derivation (the final part of the construction, ``dynamic stake'', is outside the course). Each step removes an ingredient of the PoW puzzle and creates a problem that the next step solves.
+
+\subsection{The essence of PoW}
+
+A PoW miner wins the right to append the next block if
+\begin{equation}\label{eq:ch22-pow}
+  H(\mathit{prev\_hash},\ \mathit{merkle\_root},\ \mathit{nonce}) < T.
+\end{equation}
+The hash of the previous block links the new block to the chain, the Merkle root commits to the transactions, the nonce is the free variable the miner varies, and $T$ is the \emph{target}: the smaller $T$, the harder the puzzle. If the hash has $\ell$ bits, one attempt succeeds with probability $T/2^\ell$ independently of anything else, so the winner is the one who makes more attempts per second.
+
+\subsection{Step 1: eliminate the nonce}
+
+Each node $n$ owns a coin of stake $\mathit{stake}_n$ and a key pair $(\mathit{pk}_n,\mathit{sk}_n)$ for signatures. Replace the nonce by the node's public key and scale the target by the stake:
+\begin{equation}\label{eq:ch22-step1}
+  H(\mathit{prev\_hash},\ \mathit{merkle\_root},\ \mathit{pk}_n) < T\cdot\mathit{stake}_n.
+\end{equation}
+Now node $n$ has exactly \emph{one} fixed input and a fixed hash value: there is nothing to grind with the nonce, and the probability of winning is $T\cdot\mathit{stake}_n/2^\ell$, i.e.\ proportional to the stake. This is the central idea: the target is a \emph{stake-weighted} threshold.
+
+\begin{pitfall}[A loophole: grinding]
+The Merkle root is still in the hash. A validator can reorder or select the transactions of the block so that the Merkle root changes, and try many roots until it ``wins'' the lottery. This is a \term{grinding attack}: the validator uses computation to improve its odds, and whoever has more computational power wins, exactly what PoS wanted to avoid.
+\end{pitfall}
+
+\subsection{Step 2: eliminate the Merkle root}
+
+Remove the Merkle root from the puzzle:
+\begin{equation}\label{eq:ch22-step2}
+  H(\mathit{prev\_hash},\ \mathit{pk}_n) < T\cdot\mathit{stake}_n.
+\end{equation}
+Now every input is fixed by the chain: no node can influence its own result. But there is a new problem. For a given $T$ there is always a non-zero probability that \emph{nobody} satisfies the inequality, and since the inputs never change the protocol then stalls for ever.
+
+\subsection{Step 3: add a timestamp}
+
+Give everyone a second chance by adding one variable, the timestamp $\mathit{ts}$, with discretised time (for example every node makes one attempt per second):
+\begin{equation}\label{eq:ch22-step3}
+  H(\mathit{prev\_hash},\ \mathit{ts},\ \mathit{pk}_n) < T\cdot\mathit{stake}_n.
+\end{equation}
+Since time keeps progressing for the honest nodes, a node that fails now will get a fresh, independent attempt at the next tick, and the stalling disappears. A node makes one attempt per tick, so the attempts per second are bounded by the clock rather than by computing power.
+
+\begin{example}{Winning probability and stalls}{ch22-lottery}
+Ten nodes have equal stake and a per-tick winning probability $p=0.05$ each. The probability that nobody wins a given tick is $0.95^{10}\approx0.599$, so the protocol stalls for a tick about $60\%$ of the time, and it takes on average $1/(1-0.599)\approx2.5$ ticks to obtain a winner. With a node of stake $2\times$ larger, its $p$ doubles to $0.10$. The probability that the chain stalls forever is $\lim_{k\to\infty}0.599^k=0$, which is why the timestamp solves the problem of Step 2.
+\end{example}
+
+\subsection{Consequences of having no Merkle root}
+
+The block \emph{header} no longer contains the Merkle root of the transactions. Therefore the transactions can be added (or altered) \emph{after} the node has won the lottery. The protocol is made tamper-resistant as follows (\cref{fig:ch22-blockstruct}).
+
+\begin{enumerate}
+  \item First, the header $\langle\mathit{prev\_hash},\mathit{ts},\mathit{pk}_n\rangle$ wins the lottery. With no Merkle root in it there is nothing to grind.
+  \item Only after winning can the validator add the transactions to the block \emph{content} and sign them.
+  \item To prevent tampering, the content is linked back to the header and to the previous block's content with hash pointers.
+\end{enumerate}
+With this structure an adversary cannot modify the whole chain as long as some of the blocks are owned by honest nodes: rewriting an honest block's content would break the hash pointers of everything after it.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  \foreach \i/\x in {1/0,2/7.2}{
+    \node[ds box,minimum width=4.6cm] (h\i) at (\x,0) {header$_\i$: $\langle$prev\_hash, $\mathit{ts}$, $\mathit{pk}_n\rangle$};
+    \node[ds box,minimum width=4.6cm,fill=dslight] (c\i) at (\x,-1.7) {content$_\i$: transactions\\+ signature of $n$};
+    \draw[ds darrow] (c\i) -- node[right,font=\scriptsize]{hash ptr} (h\i);
+  }
+  \draw[ds darrow] (h2.west) -- node[above,font=\scriptsize]{prev\_hash} (h1.east);
+  \draw[ds darrow] (c2.west) -- node[above,font=\scriptsize]{hash} (c1.east);
+\end{tikzpicture}
+\caption{Block structure of the PoS construction without Merkle root. The header wins the lottery first; the content is added and signed afterwards, and is bound to its own header and to the previous content by hash pointers.}\label{fig:ch22-blockstruct}
+\end{figure}
+
+\subsection{Corrupting all the honest nodes: key-evolving signatures}
+
+What if an adversary \emph{later} corrupts all the nodes that once won a lottery (stealing their keys), and uses those keys to forge an alternative history? A \term{key-evolving signature} (KES) scheme counters this. The private key used to sign blocks is rotated at regular intervals: each key version signs only for a specific time period (or block height), and \emph{old keys are deleted after use}. Even the original validator then cannot re-sign a modified block of the past, because it no longer owns the key: modifying past content is cryptographically impossible even for those who once had the right to produce it.
+
+\subsection{Winners are known in advance}
+
+Look at \cref{eq:ch22-step3}. All its inputs are public: $\mathit{prev\_hash}$, $\mathit{ts}$, $\mathit{pk}_n$, and the stakes. Everyone can therefore compute, for every future tick, \emph{who} will win the lottery. An \emph{adaptive adversary} can corrupt or bribe an honest node that is going to win at a known time in the future. The next section removes this publicity.
+
+%------------------------------------------------------------
+\section{Verifiable random functions and nothing at stake}\label{sec:ch22-vrf}
+
+\emph{How can a participant win a lottery in private, yet convince everybody afterwards?}
+
+\begin{definition}{Verifiable random function (VRF)}{vrf}
+A \term{verifiable random function} is a cryptographic function $\mathrm{VRF}_{\mathit{sk}}(x)$ that, given a secret key $\mathit{sk}$ and an input $x$, produces a pair $(y,\pi)$ where $y$ is a pseudorandom output and $\pi$ is a \emph{proof}. Anyone who knows the corresponding public key $\mathit{pk}$ can verify, with $\mathrm{Verify}_{\mathit{pk}}(x,y,\pi)$, that $y$ was produced from $x$ with the secret key matching $\mathit{pk}$. Without $\mathit{sk}$ the output $y$ is unpredictable, and for a given $(\mathit{sk},x)$ it is unique.
+\end{definition}
+
+The lottery is run with the \emph{secret} key and verified with the \emph{public} key:
+\begin{equation}\label{eq:ch22-vrf}
+  \mathrm{VRF}(\mathit{prev\_hash},\ \mathit{ts},\ \mathit{sk}_n) < T\cdot\mathit{stake}_n.
+\end{equation}
+Compare with \cref{eq:ch22-step3}: the public key $\mathit{pk}_n$ has been replaced by the secret key $\mathit{sk}_n$.
+
+\begin{intuition}
+A VRF is a ``private lottery ticket with a public receipt''. Only the owner of $\mathit{sk}_n$ can compute whether it won, so the adversary cannot know the next winners and cannot corrupt them in advance. When the winner publishes the block together with the proof $\pi$, everybody can verify that the ticket was genuine. Winning is revealed only at the moment of acting, when it is too late to attack: the adversary learns who the proposer is only when the block is already out.
+\end{intuition}
+
+\begin{example}{Public hash lottery versus VRF lottery}{vrf-example}
+Assume $1000$ nodes and a lottery in which a single winner is expected per tick. With the public lottery of \cref{eq:ch22-step3}, the adversary computes in advance that node $17$ will win at tick $9\,000$, and bribes it before. With the VRF lottery, the output $y_{17}$ is computable only by node $17$. At tick $9\,000$ the node publishes $(y_{17},\pi_{17})$ and the block; verifiers check $\pi_{17}$ against $\mathit{pk}_{17}$. The adversary has no time to react, and it cannot find the winners ahead of time because it does not know the secret keys of honest nodes.
+\end{example}
+
+\begin{pitfall}
+A VRF is not the same as a hash or a signature. A hash has no secret, so everybody can compute it (the winner is public). A plain signature is not required to be unique and pseudo-random. The VRF combines the two properties that the lottery needs: \emph{unpredictability} for outsiders and \emph{verifiability} by everybody.
+\end{pitfall}
+
+\subsection{Nothing at stake}
+
+With signatures (cheap) instead of hashing (costly), a new danger appears.
+
+\begin{definition}{Nothing-at-stake attack}{nas}
+In the \term{nothing-at-stake} (NaS) attack, an adversary uses the \emph{same stake} to produce blocks at many positions of the block tree. Honest nodes extend only the tip of the longest chain, while the adversary mines on every branch and tries to overtake the honest chain. In PoW this is prevented because each attempt costs hash power that cannot be spent twice; in PoS a block costs only a signature, so extending many forks costs essentially nothing.
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,
+  hb/.style={ds box,minimum width=6mm,minimum height=5mm,inner sep=1pt,fill=dslight},
+  ab/.style={ds box,minimum width=6mm,minimum height=5mm,inner sep=1pt,ds byz}]
+  \node[ds box,minimum width=6mm,minimum height=5mm,inner sep=1pt] (g) at (3,0.8) {G};
+  % honest chain
+  \node[hb] (h1) at (0,0) {}; \node[hb] (h2) at (0,-0.9) {}; \node[hb] (h3) at (0,-1.8) {}; \node[hb] (h4) at (0,-2.7) {};
+  \draw[ds darrow] (h1)--(g); \draw[ds darrow] (h2)--(h1); \draw[ds darrow] (h3)--(h2); \draw[ds darrow] (h4)--(h3);
+  \node[left=4mm,align=right,font=\footnotesize] at (h3.west) {honest chain\\depth $(1-\beta)\lambda T$};
+  % adversarial tree
+  \node[ab] (a1) at (3,0) {}; \draw[ds darrow] (a1)--(g);
+  \node[ab] (b1) at (2.1,-0.9) {}; \node[ab] (b2) at (3,-0.9) {}; \node[ab] (b3) at (4.2,-0.9) {};
+  \foreach \b in {b1,b2,b3}{\draw[ds darrow] (\b)--(a1);}
+  \node[ab] (c1) at (1.8,-1.8) {}; \node[ab] (c2) at (2.6,-1.8) {}; \node[ab] (c3) at (4.2,-1.8) {};
+  \draw[ds darrow] (c1)--(b1); \draw[ds darrow] (c2)--(b1); \draw[ds darrow] (c3)--(b3);
+  \node[ab] (d1) at (2.2,-2.7) {}; \node[ab] (d2) at (4.2,-2.7) {}; \node[ab] (d3) at (5.0,-2.7) {};
+  \draw[ds darrow] (d1)--(c2); \draw[ds darrow] (d2)--(c3); \draw[ds darrow] (d3)--(c3);
+  \node[ab] (e1) at (2.2,-3.6) {}; \draw[ds darrow] (e1)--(d1);
+  \node[right=4mm,align=left,font=\footnotesize] at (d3.east) {adversarial NaS tree\\depth $e\beta\lambda T$};
+\end{tikzpicture}
+\caption{The nothing-at-stake attack. Honest nodes (light boxes) extend one chain at rate $(1-\beta)\lambda$; the adversary (shaded boxes), holding a fraction $\beta$ of the stake, extends \emph{every} block of its tree at rate $\beta\lambda$. The number of adversarial blocks explodes exponentially, but what matters for beating the longest chain is the depth of the tree, which grows linearly at speed $e\beta\lambda$.}\label{fig:ch22-nas}
+\end{figure}
+
+\paragraph{Two-fork illustration.} Let a fork produce two sibling blocks $B$ and $B'$ at the same height. A rational honest validator should vote for one of them. An adversarial validator signs \emph{both}, since signing twice costs nothing: whichever branch ends up winning, it collects the reward. The adversary therefore never ``bets'' on a branch, and the network cannot resolve the fork by the validators' incentives alone. Scaled up, this means the adversary effectively ``mines'' every branch of the tree simultaneously.
+
+\paragraph{Threshold.} Let $\lambda$ be the rate at which the whole network produces blocks (a fraction $\beta$ of the stake produces them at rate $\beta\lambda$), $\beta$ the adversarial fraction of the stake and $T$ the elapsed time. Honest nodes build a single chain whose depth after time $T$ is about $(1-\beta)\lambda T$. Since every adversarial block gets its own lottery for every child, the adversarial blocks form a branching process: the number of adversarial blocks grows exponentially, but the \emph{depth} of the tree grows only \emph{linearly}, at speed $e\beta\lambda$. The attack succeeds if the adversarial tree becomes deeper than the honest chain:
+\[
+  e\beta\lambda T > (1-\beta)\lambda T
+  \iff \beta(e+1) > 1
+  \iff \beta > \frac{1}{1+e}\approx 26.89\%.
+\]
+
+\begin{remark}[Beyond the course]
+The factor $e$ is the known speed of the deepest particle in a branching process in which every particle spawns children at a constant rate after its birth: in continuous time the depth of such a tree grows as $e$ times the rate. The lecture states the result; the derivation of $e$ is a result about random trees and is not needed for the exam.
+\end{remark}
+
+Could a different attack succeed with an even smaller adversarial fraction? The \emph{private attack} (the adversary secretly builds a chain and releases it later) is again the worst case, also in the PoS setting, and it is possible to prove that the protocol is safe and live against \emph{all} attacks as long as $\beta<1/(1+e)$. Hence the security threshold of this PoS longest-chain protocol is exactly $1/(1+e)\approx0.2689$, about half of the $50\%$ threshold of the corresponding PoW longest-chain protocol.
+
+\begin{pitfall}
+The threshold $26.89\%$ is the threshold of the \emph{longest-chain PoS lottery of this section}, not a universal constant of PoS. Protocols with explicit voting and finality, such as the BFT-style protocols of \cref{sec:ch22-algorand}, tolerate up to (just below) one third of Byzantine stake and deliver deterministic finality.
+\end{pitfall}
+
+\begin{examtip}
+For ``why are winners known in advance a problem and how do VRFs help?'' write the three-part answer: (1) all inputs of \cref{eq:ch22-step3} are public, so the future winners can be computed by anybody; (2) an adaptive adversary can therefore corrupt, bribe or attack them in advance; (3) with \cref{eq:ch22-vrf} only the owner of $\mathit{sk}_n$ can evaluate the lottery, and the proof $\pi$ lets others verify it a posteriori.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Algorand}\label{sec:ch22-algorand}
+
+\emph{Can the deterministic finality of a BFT protocol be obtained without a fixed, known set of participants?}
+
+\subsection{Key idea: from permissioned BFT to permissionless}
+
+\begin{recall}[Recall: BFT consensus]
+A Byzantine fault-tolerant protocol (\cref{ch:byzantine_consensus}) provides \emph{deterministic safety}, i.e.\ consensus with finality: once a value is decided it is never revoked. It works with a \emph{fixed number of participants, known in advance}, of which at most $t$ out of $n\ge3t+1$ are Byzantine; a quorum of $2t+1$ participants (more than two thirds) is enough for safety and liveness. Such protocols are communication-intensive, so they are practical only for a small group.
+\end{recall}
+
+The key observation is that BFT-like algorithms can be used if we select a \emph{fixed, small} committee. A simple way to convert a permissioned BFT protocol to a permissionless one is therefore: select a committee of fixed size $N$ at random from the whole population and run a BFT protocol in it to agree on the new block. As long as a supermajority of this random committee is online and honest, the BFT protocol is safe and live.
+
+\subsection{Selecting a committee of fixed size is hard}
+
+Suppose that a fraction $h=0.7$ of the whole population is honest and that the committee needs a $2/3$ honest supermajority. If $N$ nodes are drawn, the number of honest members is a random variable $X\sim\mathrm{Binomial}(N,0.7)$, and the committee is good iff $X>2N/3$. The probability
+\[
+  \Pr[X>2N/3]=\sum_{k>2N/3}\binom{N}{k}\,0.7^k\,0.3^{N-k}
+\]
+increases with $N$ (with small oscillations, due to the integer rounding of $2N/3$):
+
+\begin{table}[ht]\centering\small
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+Committee size $N$ & $20$ & $100$ & $1000$ \\\midrule
+$\Pr[X>2N/3]$ & $0.608$ & $0.779$ & $0.989$ \\\bottomrule
+\end{tabular}
+\caption{Probability that a random committee of $N$ nodes has a two-thirds honest supermajority when $70\%$ of the population is honest (computed from the binomial distribution).}\label{tab:ch22-binomial}
+\end{table}
+
+The values show that committees must be large (hundreds or thousands of members) to be safe. The deeper problem is different: \emph{it is difficult to elect a committee of a fixed size in a distributed, verifiable manner} (``randomness implies random size''). It is, however, easy to elect a committee of \emph{random} size, with a VRF: every node privately evaluates its lottery as in \cref{eq:ch22-vrf} and is in the committee iff it wins. With total population $n=10^6$ and a small selection probability per node, the size $N$ of the committee is approximately Poisson with the expected size $\mathbb{E}[N]$ as parameter: in a population in which $70\%$ of the nodes are honest, the honest members $X\sim\mathrm{Poisson}(0.7\,\mathbb{E}[N])$ and the adversarial members $Y\sim\mathrm{Poisson}(0.3\,\mathbb{E}[N])$.
+
+With a random committee two properties are required.
+\begin{description}
+  \item[Liveness:] $X>\tfrac23\mathbb{E}[N]$: the honest members alone reach the quorum, which is two thirds of the expected committee size.
+  \item[Security (derived here from the axis label of the lecture's plot):] $X+2Y<\tfrac43\mathbb{E}[N]$. Two conflicting quorums of size $\frac23\mathbb{E}[N]$ would need $\frac43\mathbb{E}[N]$ votes altogether; an honest member votes once, a Byzantine member can vote for both sides, hence counts twice ($X+2Y$ votes at most are available). If $X+2Y<\frac43\mathbb{E}[N]$, two conflicting quorums are impossible.
+\end{description}
+For $\mathbb{E}[N]=100,\ 500,\ 1000,\ 2000,\ 4500,\ 8800$ the probability that both hold is, with the Poisson model above, approximately $0.31,\ 0.53,\ 0.68,\ 0.82,\ 0.94,\ 0.99$. It increases with the expected size, so the committee size has to be large enough to make both conditions overwhelmingly likely; the lecture plots the same curve.
+
+\begin{intuition}
+Random size is the price of permissionless selection. Nobody can decide who exactly is in the committee, because the selection is a local, private coin flip made by each node; but the \emph{expected} size is controlled by the threshold, and statistics ensures that the actual size and the fraction of honest members concentrate around their means.
+\end{intuition}
+
+\subsection{Simple committee selection and why it is not enough}
+
+A first protocol is: each round $r$ begins with the previous block $B_{r-1}$; extract randomness from it; use it (e.g.\ in a hash lottery) to elect \emph{one} committee; that committee runs a standard BFT protocol to agree on the next block $B_r$; the block is added to the chain. This has two problems.
+\begin{itemize}
+  \item The committee is \emph{known in advance}, since the randomness is public (the same weakness as the public hash lottery of \cref{sec:ch22-pow2pos}).
+  \item The committee is \emph{fixed for the entire round}, although BFT needs several steps. An adaptive adversary can corrupt its members during the protocol.
+\end{itemize}
+
+\subsection{Algorand committee selection}
+
+Algorand answers both problems with the VRF: \emph{membership is decided privately with each node's secret key}, so it is not known in advance, and \emph{a new committee is drawn for each phase (step) of the BFT protocol}, so that the adversary, even if it learns a member after the member has spoken, finds that the member has no further role in the round. This is enough to resist an adaptive adversary: after a node sends its message, its own influence is over. \Cref{fig:ch22-algo-pipeline} summarises the pipeline.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,node distance=7mm and 7mm,ds box/.append style={text width=3.1cm,font=\footnotesize}]
+  \node[ds box,fill=dslight] (s) {previous block $B_{r-1}$\\$\Rightarrow$ public seed};
+  \node[ds box,right=of s] (v) {each node $i$ computes privately VRF$(\mathit{sk}_i,\text{seed},\text{step})$};
+  \node[ds box,right=of v] (c) {$\mathrm{VRF}<T\cdot\mathit{stake}_i$?\\ $\Rightarrow$ in committee};
+  \node[ds box,below=of c] (m) {member broadcasts\\ message $+$ VRF proof};
+  \node[ds box,left=of m] (ver) {others verify proof\\ with $\mathit{pk}_i$};
+  \node[ds box,left=of ver] (n) {next step: \emph{new}\\ committee (fresh seed)};
+  \draw[ds darrow] (s)--(v); \draw[ds darrow] (v)--(c); \draw[ds darrow] (c)--(m); \draw[ds darrow] (m)--(ver); \draw[ds darrow] (ver)--(n);
+\end{tikzpicture}
+\caption{The Algorand committee-selection pipeline. A public seed derived from the chain feeds a private VRF evaluation at every node; winners speak once, with a verifiable proof; the next BFT step is run by a freshly drawn, previously unknown committee.}\label{fig:ch22-algo-pipeline}
+\end{figure}
+
+\begin{remark}[Beyond the course]
+In the published protocol each unit of the currency acts as a separate ``sub-user'', and the number of times a node is selected follows a binomial distribution with the node's stake as the number of trials, so that a node with more stake can have several votes in the committee. The lecture's simplified rule ``selected iff $\mathrm{VRF}<T\cdot\mathit{stake}$'' keeps only the proportionality to the stake.
+\end{remark}
+
+\subsection{The protocol in one round}
+
+For each round, Algorand runs the following (the ``concept'' of the protocol).
+\begin{enumerate}
+  \item \textbf{Proposal.} The members of committee~1 each make a proposal for a new block. Several proposals are possible; the proposal with the \emph{smallest hash of its credentials} (the VRF output that proves the proposer's membership) is the \emph{leader}'s.
+  \item \textbf{Certification.} The members of committee~2 vote on the leader's block: \textsf{ok} or $\lnot$\textsf{ok}.
+  \item \textbf{Binary agreement.} The outcome is agreed with a \emph{binary} Byzantine agreement on these votes: if the decision is \textsf{ok} ($0$), the block proposal is finalised; if it is $\lnot$\textsf{ok} ($1$), an \emph{empty block} is finalised.
+\end{enumerate}
+Choosing the bit ``empty block'' as the fallback is what guarantees that a round always terminates with a block, even if the leader is malicious or the network is slow. We now describe the binary agreement.
+
+\subsection{Byzantine agreement on a bit}
+
+\begin{definition}{Setting of the binary agreement}{ba-setting}
+There are $3t+1$ nodes, of which at most $t$ are Byzantine; the quorum is $2t+1$, more than two thirds of the nodes. Every honest player $i$ has an input bit $b_i$. Communication proceeds in \emph{steps}: in each step every player broadcasts its current bit and then updates it based on the votes it received. $\#_i(v)$ denotes the number of votes for $v\in\{0,1\}$ received by player $i$ in the step. Honest players vote once, whereas a Byzantine player may send different votes to different players.
+\end{definition}
+
+The \emph{core step} of the update, run by player $i$, is:
+\begin{enumerate}
+  \item if $\#_i(0)\ge2t+1$, then $b_i\leftarrow0$;
+  \item else, if $\#_i(1)\ge2t+1$, then $b_i\leftarrow1$;
+  \item else $b_i\leftarrow c$, where $c$ is a \emph{shared random bit} (the common coin).
+\end{enumerate}
+
+\begin{lemma}{Analysis of the core step (A, B)}{ba-ab}
+\begin{description}
+  \item[(A)] If, at the start of a step, the honest players are in agreement on a bit $b$, then they remain in agreement on $b$ at the end of the step.
+  \item[(B)] If the honest players are not in agreement at the start of a step, then with probability $1/2$ they will be in agreement (on some bit) at the end.
+\end{description}
+\end{lemma}
+\begin{proof}
+(A) There are at least $2t+1$ honest players, all voting $b$, so every honest player sees $\#(b)\ge2t+1$. The votes for the other bit can come only from the $\le t$ Byzantine players, so $\#(1-b)\le t<2t+1$; the rule for $b$ is the only one that fires.
+
+(B) Suppose some honest player $i$ sets $b_i=0$ by rule~1, i.e.\ it received $\ge2t+1$ zeros. At most $t$ of those votes are Byzantine, hence at least $t+1$ honest players voted $0$. An honest player votes only once, so those $t+1$ players did not vote $1$: the honest votes for $1$ number at most $(2t+1)-(t+1)=t$, and adding the $t$ Byzantine votes the total for~$1$ at any player is at most $2t<2t+1$. Therefore \emph{no} honest player can apply rule~2. Every honest player ends the step with $0$ (rule~1) or with $c$ (rule~3). The symmetric argument holds if the first rule applied is for~$1$ (rule~2). If nobody applies rule~1 or~2, everybody takes $c$. In every case honest players end with either one fixed bit $b$ or with $c$, and the coin is equal to $b$ with probability $1/2$. Thus with probability $1/2$ all honest players agree. By running the step $m$ times, the honest players reach agreement with probability $1-(1/2)^m$.
+\end{proof}
+
+\subsection{Termination}
+
+Agreement is not yet a \emph{decision}: players must also know when to stop. The loop of the protocol consists of three steps, differing only in the default of the third rule and in who may output:
+
+\begin{algorithm}[H]
+\caption{Binary Byzantine agreement, one iteration (three steps) at honest player $i$}\label{alg:ch22-ba}
+\Uses{broadcast of $b_i$ to all players; common coin $c$ (\cref{sec:ch22-coin}); $\#_i(v)$ = votes for $v$ received in the step}\;
+\textbf{loop until termination}\;
+\Indp
+\textbf{Step 1:} broadcast $b_i$; collect votes\;
+\lIf{$\#_i(0)\ge2t+1$}{$b_i\leftarrow0$; \textbf{output} $0$ and \textbf{terminate}}
+\lElseIf{$\#_i(1)\ge2t+1$}{$b_i\leftarrow1$}
+\lElse{$b_i\leftarrow0$}
+\textbf{Step 2:} broadcast $b_i$; collect votes\;
+\lIf{$\#_i(0)\ge2t+1$}{$b_i\leftarrow0$}
+\lElseIf{$\#_i(1)\ge2t+1$}{$b_i\leftarrow1$; \textbf{output} $1$ and \textbf{terminate}}
+\lElse{$b_i\leftarrow1$}
+\textbf{Step 3:} broadcast $b_i$; collect votes\;
+\lIf{$\#_i(0)\ge2t+1$}{$b_i\leftarrow0$}
+\lElseIf{$\#_i(1)\ge2t+1$}{$b_i\leftarrow1$}
+\lElse{$b_i\leftarrow c$ \Comment*[r]{common coin}}
+\Indm
+\end{algorithm}
+
+Walk-through. In step~1 a player may \emph{output $0$} (if it sees a quorum of zeros) and otherwise defaults to $0$; in step~2 a player may \emph{output $1$} and otherwise defaults to $1$; step~3 is the only step that uses the coin. The two asymmetric defaults are what makes outputting safe:
+
+\begin{lemma}{Safe output (C)}{ba-c}
+If, in the first or second step, an honest player $i$ outputs, then agreement holds at the end of the step.
+\end{lemma}
+\begin{proof}
+Suppose $i$ outputs $0$ in step~1. As in the proof of (B), no honest player can apply rule ``$\#(1)\ge2t+1$'' in that step. Every other honest player either applies the zero rule or falls to the default of step~1, which is also $0$. So all honest players hold $0$. If $i$ outputs $1$ in step~2, symmetrically no honest player sees a quorum of zeros, and the others either apply the one rule or take the default of step~2, which is $1$.
+\end{proof}
+
+Once the honest players agree on $b$ at the end of any step, (A) keeps them in agreement; in the next iteration they all output in step~1 (if $b=0$) or in step~2 (if $b=1$), because every honest player then sees $\ge2t+1$ votes for $b$. So the protocol terminates one iteration after the first agreement.
+
+\begin{remark}[A subtlety]
+A player that has output and terminated stops broadcasting. The remaining honest players still need its votes to reach the $2t+1$ threshold, so a terminated player must keep voting for the value it output for the next steps; the full protocol handles this. The abstract analysis above assumes that all $n-t=2t+1$ honest votes are delivered in each step.
+\end{remark}
+
+\subsection{Implementing the common coin}\label{sec:ch22-coin}
+
+The coin is produced in the third step in a separate step where each player receives messages from many players, a set $SV$ of players from whom it has received a valid message. Let $\sigma_j$ be the credential of player $j$ and $s$ the step counter. Player $i$ picks the player with the smallest credential hash and uses the least significant bit of that player's hash with $s$:
+\[
+  \ell=\operatorname*{arg\,min}_{j\in SV}H(\sigma_j),\qquad c=\mathrm{lsb}\bigl(H(\sigma_\ell,s)\bigr),
+\]
+where $H$ is a hash function and $\mathrm{lsb}$ the least significant bit. If the player $\ell$ with the smallest credential hash is \emph{honest}, all honest players see (essentially) the same $\ell$ and obtain the same pseudo-random bit: the coin is common. Credentials are VRF outputs, so the minimum is distributed like a random player; with $2/3$ of the stake honest, $\ell$ is honest with probability $2/3$. Hence the procedure generates a correct common coin for all players with probability $2/3$, and the coin is $0$ or $1$ with probability $1/2$ each. Property (B) becomes: with probability $\frac23\cdot\frac12=\frac13$ (rather than $\frac12$) the honest players are in agreement at the end of the step. The probability of \emph{not} having terminated after $m$ iterations is at most $(2/3)^m$, and the protocol terminates \emph{within a constant number of steps in expectation}: the number of iterations until the first agreement is stochastically dominated by a geometric random variable of success probability $1/3$, with mean $3$.
+
+\begin{example}{A run of the binary agreement}{ba-run}
+Let $t=2$, so $n=7$ and the quorum is $2t+1=5$. Honest players $h_1,\dots,h_5$ have inputs $0,0,0,1,1$; the two Byzantine players $z_1,z_2$ vote $0$ to $h_1$ and $1$ to the others. \textbf{Step 1.} $h_1$ receives zeros from $h_1,h_2,h_3,z_1,z_2$: $\#_1(0)=5\ge5$, it sets $b=0$ and \emph{outputs $0$}. $h_2,h_3$ receive three zeros and four ones ($h_4,h_5,z_1,z_2$): neither count reaches $5$, so they take the default $0$; $h_4$ and $h_5$ also see $\#(0)=3$, $\#(1)=4$ and take the default $0$. All honest players hold $0$, as property (C) predicts. \textbf{Step 2.} The five honest players (including $h_1$, which keeps voting) vote $0$: every one of them sees $\#(0)\ge5$ and keeps $0$ (property (A)); the Byzantine players may vote $1$ but there are only $2<5$ of them. \textbf{Step 3} is the same, the coin is not used. In the next iteration step~1, all honest players output $0$.
+\end{example}
+
+\subsection{Network architecture and specifications}
+
+Algorand's peer-to-peer network has two kinds of node. \textbf{Participation nodes} ($P$) vote on new blocks and validate transactions: they hold the participation keys of the account and support the consensus mechanism (PPoS). Anyone can run one. \textbf{Relay nodes} ($R$) are communication hubs: they are connected to many nodes, have high-bandwidth connections and are often located at Internet exchange points; they perform duplicate and signature checks on blocks and, when valid, re-propagate them to their connected nodes, which reduces the number of hops and the propagation time. Participation nodes are connected to fewer nodes, mostly relay nodes. The lecture reports roughly $120$ relay nodes (and more than $1\,600$ non-relay nodes in the topology figure). According to the project's FAQ the list of relay nodes is currently managed by the Algorand Foundation to bootstrap a scalable infrastructure, but the security of the protocol \emph{holds even if all the relays behave maliciously}: as long as sufficiently many participation nodes, in terms of stake, behave honestly, the blockchain cannot fork.
+
+The specifications state the network model: liveness is guaranteed under the assumption of a \emph{maximum propagation delay} of messages; safety (``no forks'') holds even in the case of network partitions; after a partition heals, liveness is recovered, in linear time against an adversary capable of dynamic corruptions and in constant time otherwise. (This is exactly the combination one expects from a quorum-based BFT protocol: safety without timing assumptions, liveness with them; cf.\ \cref{ch:byzantine_consensus}.)
+
+\begin{pitfall}
+Do not describe Algorand as ``PoS with a longest chain''. A round of Algorand ends with a block that is \emph{final} (no fork, no waiting for confirmations); the stake only determines \emph{who is likely to be in the committees}. The fixed point is that a committee is small, random, private, and replaced at every step.
+\end{pitfall}
+
+\begin{examtip}
+``Explain how Algorand obtains BFT without fixed membership'': (1) BFT needs a small known committee with $>2/3$ honest; (2) a committee of random size can be drawn by each node privately with a stake-weighted VRF lottery, so no one has to agree on the membership in advance; (3) a new committee for each step defeats the adaptive adversary; (4) a proposal by the smallest credential, then binary Byzantine agreement with common coin gives finality in an expected constant number of steps.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{DAG ledgers: the IOTA Tangle}\label{sec:ch22-tangle}
+
+\emph{Must a ledger be a chain of blocks?} The IOTA Tangle is a distributed ledger that uses a \term{directed acyclic graph} (DAG) of transactions instead of a blockchain. The benefit is twofold: greater scalability (transactions do not wait for a block and many are attached in parallel) and no transaction fees paid to miners.
+
+\subsection{Approvals and tips}
+
+\begin{definition}{Tangle}{tangle}
+The \term{Tangle} is a DAG whose vertices are transactions and whose edges are \emph{approvals}. When a new transaction joins the Tangle it chooses \emph{two} previous transactions to approve (directly) and verifies them. A \term{tip} is a transaction that has not been approved yet. A transaction $y$ \emph{indirectly approves} $x$ if there is a path of approvals from $y$ to $x$. The \term{cumulative weight} of a transaction is one plus the number of transactions that approve it, directly or indirectly.
+\end{definition}
+
+A transaction \emph{votes} on the validity of the transactions it is attached to, and adds to the validity of the preceding ones: approving $x$ also endorses everything $x$ approves. There is always at least one tip. In \cref{fig:ch22-tangle} (a Tangle of our own) the arrows point from the approving transaction to the approved one: transaction~5 approves $3$ and $4$, and the tips are $8$ and $9$.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.15cm,y=0.9cm,font=\small,
+  tx/.style={ds node,minimum size=6.5mm,inner sep=0.5pt},
+  tip/.style={ds node,minimum size=6.5mm,inner sep=0.5pt,double,double distance=1pt},
+  wl/.style={font=\scriptsize,gray!70!black}]
+  \node[tx] (n0) at (0,0) {0};
+  \node[tx] (n1) at (1,0) {1};
+  \node[tx] (n2) at (2,1) {2};
+  \node[tx] (n3) at (3,-1) {3};
+  \node[tx] (n4) at (4,1) {4};
+  \node[tx] (n5) at (5,-1) {5};
+  \node[tx] (n6) at (6,1) {6};
+  \node[tx] (n7) at (7,-1) {7};
+  \node[tip] (n8) at (3.4,2.7) {8};
+  \node[tip] (n9) at (8.4,0) {9};
+  \foreach \a/\b in {1/0,2/0,2/1,3/1,3/2,4/2,4/3,5/3,5/4,6/4,6/5,7/5,7/6,8/1,8/2,9/6,9/7}{
+    \draw[ds darrow,shorten >=1pt] (n\a) -- (n\b);}
+  \foreach \i/\w/\dx/\dy in {0/10/0/-0.65,1/9/0/-0.65,2/8/0/0.65,3/6/0/-0.65,4/5/0/0.65,5/4/0/-0.65,6/3/0/0.65,7/2/0/-0.65,8/1/0.7/0,9/1/0.7/0}{
+    \node[wl] at ($(n\i)+(\dx,\dy)$) {$w{=}\w$};}
+\end{tikzpicture}
+\caption{A small Tangle. Arrows go from a transaction to the two transactions it approves (transaction 1 approves only the genesis 0). Tips (double circles) are 8 and 9; the grey labels give the cumulative weights. Transaction 8 approves the old transactions 1 and 2 although recent ones exist: it is a \emph{lazy} tip.}\label{fig:ch22-tangle}
+\end{figure}
+
+\subsection{Tip selection and lazy tips}
+
+The \emph{strategy for choosing the two tips} to approve is the heart of the design. The simplest is \textbf{uniform random selection}: every new transaction looks at all current tips and picks two at random.
+
+\begin{definition}{Lazy tip}{lazy}
+A \term{lazy tip} is a transaction that approves old transactions rather than recent ones. It does not help the network, because it contributes nothing to the confirmation of new transactions.
+\end{definition}
+
+Random selection does nothing against lazy tips, and forcing participants to approve only recent transactions would clash with decentralisation. A better strategy is a \textbf{random walk}: a walker starts at the genesis and walks \emph{towards the tips}, moving at each step to one of the transactions that approve the current one, until it reaches a tip, which is then selected (two independent walks give the two tips). Very recent transactions, not yet approved by anyone, are ``invisible'' to the current walk. The transaction arrival is modelled as a Poisson process of rate $\lambda$: the number $N$ of new transactions during a delay window is $\Pr[N=n]=\frac{\Lambda^n}{n!}e^{-\Lambda}$ with $\Lambda=\lambda h$; for very small $\lambda$ the Tangle is a chain, for very large $\lambda$ it is a tree of depth~$1$ (all attach to the same ones).
+
+\paragraph{Biasing the walk.} Walking uniformly gives a lazy tip the same chance as any other approver. To be \emph{less} likely to choose lazy tips we bias the walk towards heavy transactions.
+
+\begin{example}{Unweighted versus weighted walk on the example Tangle}{walks}
+The cumulative weights of the figure are $w_0,\dots,w_9=10,9,8,6,5,4,3,2,1,1$ (for instance $w_3=6$: transaction $3$ plus its approvers $4,5,6,7,9$). The lazy tip $8$ approves $1$ and $2$. Starting from $0$, whose approvers are $\{1,2\}$, the walk can reach $8$ only through $1$ (approvers $\{2,3,8\}$) or $2$ (approvers $\{3,4,8\}$).
+\emph{Unweighted walk.} Each choice is uniform: $\Pr[\text{at }1]=\tfrac12$ and $\Pr[\text{at }2]=\tfrac12+\tfrac12\cdot\tfrac13=\tfrac23$. Hence $\Pr[\text{select }8]=\tfrac12\cdot\tfrac13+\tfrac23\cdot\tfrac13=\tfrac7{18}\approx38.9\%$.
+\emph{Weighted walk} (probability proportional to the cumulative weight): $\Pr[0\to1]=\frac9{17}$, $\Pr[0\to2]=\frac8{17}$; from $1$ the move to $8$ has probability $\frac1{8+6+1}=\frac1{15}$, and from $2$ it is $\frac1{6+5+1}=\frac1{12}$; $\Pr[\text{at }2]=\frac8{17}+\frac9{17}\cdot\frac8{15}=\frac{64}{85}$. So $\Pr[\text{select }8]=\frac9{17}\cdot\frac1{15}+\frac{64}{85}\cdot\frac1{12}=\frac5{51}\approx9.8\%$. The weighted walk selects the lazy tip about four times less often, and the tip $9$ is selected with probability $\frac{46}{51}\approx90.2\%$.
+\end{example}
+
+The lecture gives the same intuition on a bigger Tangle: tip~$16$ is lazy, because it approves the old transaction~$7$; for the walker to select it, it must reach $7$ and then choose $16$ over $9$, but $16$ has cumulative weight $1$ and $9$ has $7$, so this is unlikely.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Tip selection} & \textbf{Behaviour} & \textbf{Weakness}\\\midrule
+Uniform random & each tip equally likely & lazy tips are as likely as honest ones\\
+Unweighted random walk ($\alpha=0$) & walk from genesis to a tip, uniform choice at each junction & lazy tips still reachable\\
+Weighted random walk (bias $\alpha$) & more likely towards heavy transactions & too strong a bias leaves tips behind\\
+Super-weighted walk ($\alpha\to\infty$) & always the heaviest approver, no randomness & many tips are never approved\\\bottomrule
+\end{tabularx}
+\caption{Tip-selection strategies and their trade-offs.}\label{tab:ch22-tips}
+\end{table}
+
+\paragraph{Do we need randomness?} A \emph{super-weighted walk} always picks the heaviest approver. Lazy tips then have no chance, but there is a risk: a large fraction of the tips are never approved. They remain on the sides of the timeline, ``forgotten'', and only a central corridor of transactions is approved. The remedy is a parameter $\alpha$ that controls how important the cumulative weight is: $\alpha=0$ gives the unweighted walk, a very high $\alpha$ the super-weighted walk, and in between there is a balance between punishing lazy behaviour and not leaving too many tips behind. Finding the best $\alpha$ is an active research topic. The exact formula does not matter as long as heavier transactions are favoured and $\alpha$ tunes the strength.
+
+\begin{remark}[Beyond the course]
+In the original IOTA white paper the walk goes from $x$ to an approver $y$ with probability proportional to $\exp\bigl(-\alpha(w_x-w_y)\bigr)$, where $w$ is the cumulative weight; with $\alpha=0$ it is uniform and for large $\alpha$ it follows the heaviest path. This is one concrete choice of the ``formula'' that the lecture leaves open.
+\end{remark}
+
+\subsection{Double spending and confirmation confidence}
+
+Alice has $5$ tokens from the genesis. She can issue two \emph{conflicting} transactions (``Alice gives Bob $5$'' and ``Alice gives Charlie $5$'') that approve the same history and cannot be reconciled: two branches of the Tangle. Honest nodes must choose which one to approve. The solution is, again, the weighted walk: eventually one branch becomes heavier than the other and the lighter one is abandoned (as with the longest chain of \cref{ch:proof_of_work_and_nakamoto_consensus}). A transaction therefore cannot be considered confirmed immediately, even if it has approvers, because it may belong to a branch that will be abandoned.
+
+\begin{definition}{Confirmation confidence}{confidence}
+The \term{confirmation confidence} of a transaction is estimated as follows: run the tip-selection algorithm $100$ times; count the number $A$ of selected tips that approve the transaction (directly or indirectly); the confidence is $A$ percent.
+\end{definition}
+
+\begin{example}{Confirmation confidence}{confidence-ex}
+Tangle of \cref{fig:ch22-tangle}. Both tips $8$ and $9$ approve transaction~$2$, so with any selection strategy its confidence is $100\%$. Transaction $5$ is approved only by $9$ (via $6,7$). With the weighted walk of \cref{ex:walks} the walk ends in $9$ in $90.2\%$ of the cases, so the confidence of $5$ is about $90\%$; with the uniform choice between the two tips it would be exactly $50\%$. In the lecture's example, a transaction approved by two of four tips has confidence exactly $50\%$ under uniform selection; under the weighted walk the figure is $54\%$, since the tips that approve it are more likely to be reached.
+\end{example}
+
+Once Alice's transaction reaches a high confidence threshold (say $95\%$) it is very unlikely, but not impossible, that it is pushed out of the consensus. To \emph{attack}, Alice issues a transaction paying Charlie, approves two \emph{old} transactions with it (which do not reference her payment to Bob), and then issues as many transactions as she can to raise the cumulative weight of her new branch. If she has enough computational power, she can make the network follow the new branch, rewrite history and double-spend; the confidence of her payment to Bob falls from $95\%$ towards zero. This is the same structure as the longest-chain private attack: the attacker must out-produce the rest of the network.
+
+\subsection{Proof of work as anti-spam, and the coordinator}
+
+IOTA still uses PoW, but for a different purpose from Bitcoin: there is no race for a block, and each transaction carries a small PoW, so that issuing a very large number of transactions has a cost. The parameter \texttt{minWeightMagnitude} (MWM) is the minimum number of zeros that the PoW output (hash) of a transaction must end with for it to be considered valid by full nodes. PoW here acts as \emph{anti-spam} and not as the means to decide which transactions count.
+
+The attack above is a risk if Alice can send more transactions than all others together, or nearly so. In a mature and active network this is not a major risk, but it is a real problem while the network is small. As a temporary protection, IOTA introduced the \term{coordinator}: every two minutes a \emph{milestone} transaction is issued by the IOTA Foundation, and all the transactions it approves are considered to have a confirmation confidence of $100\%$ immediately. The plan was to shut down the coordinator when the network is active enough for the full Tangle consensus to be secure on its own. The coordinator is obviously a centralised element. It is replaced, in a first step, by a \emph{validator committee} (a temporary measure, not planned to be extended with further members). The announced next step, IOTA~2.0, makes committee formation permissionless and based on token stake, and replaces the committee's BFT algorithm with the Tangle's own \emph{on-Tangle voting}, which also removes the need for milestones.
+
+\begin{pitfall}
+Tangle confirmation is \emph{probabilistic} and depends on tip selection: a transaction with approvers is not yet confirmed. Also, ``DAG'' does not mean ``no consensus'': the weighted walk (and, until now, the coordinator) is how the participants converge on one of two conflicting branches.
+\end{pitfall}
+
+\begin{examtip}
+Tangle questions ask: draw/label a Tangle, list tips, compute cumulative weights (count the transaction itself plus all direct and indirect approvers), say which tips are lazy (a tip whose two approved transactions are old compared with the other tips), and explain why uniform selection allows lazy tips while a biased walk discourages them. In every case, show the approval arrows explicitly.
+\end{examtip}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y Y@{}}
+\toprule
+ & \textbf{PoW (Nakamoto)} & \textbf{PoS (longest chain, VRF)} & \textbf{Algorand} & \textbf{Tangle}\\\midrule
+Leader selection & hash race & stake-weighted lottery (VRF) & VRF committees, smallest credential & none: every transaction attaches itself\\
+Data structure & chain & chain (block tree) & chain & DAG\\
+Finality & probabilistic ($k$ blocks) & probabilistic (longest chain); explicit finality can be added by committee votes & deterministic: a block is final, no forks & probabilistic: confirmation confidence\\
+Energy & very high & low (no race) & low & low (PoW only as anti-spam)\\
+Fault bound & $<50\%$ hash power & $<1/(1+e)\approx27\%$ of stake (analysed protocol) & $<1/3$ of stake (Byzantine) & attacker must out-weigh all others\\
+Attack surface & $51\%$ attack, forks & nothing at stake, bribery of known winners & adaptive corruption (countered by private selection) & double spending, lazy tips; coordinator is a central point\\\bottomrule
+\end{tabularx}
+\caption{PoW, PoS, Algorand and Tangle at a glance. The first rows follow from the lottery used to decide who may extend the ledger; the last two summarise what each design tolerates and what threatens it.}\label{tab:ch22-compare}
+\end{table}
+
+%------------------------------------------------------------
+\section{Choosing a technology}\label{sec:ch22-choice}
+
+\emph{Given so many options, which one is right for a given application?}
+
+\paragraph{Public/private and permissioned/permissionless.} Two independent axes classify ledgers. \emph{Transactability and visibility}: in a \emph{public} ledger every node can transact and view; in a \emph{private} one only selected nodes can. \emph{Consensus}: in a \emph{permissionless} ledger every node can participate in consensus; in a \emph{permissioned} one only selected nodes can. The four combinations are: public permissionless (Bitcoin, Ethereum: everybody transacts, views and participates in consensus), public permissioned (every node can transact and view, selected nodes participate in consensus), private permissioned (selected nodes can transact and view, or participate in consensus), and private permissionless (selected nodes can transact and view; all nodes can participate in consensus).
+
+\paragraph{Permissioned blockchains versus distributed databases.} They are two ways of storing and managing data in a distributed system, and the choice depends on:
+\begin{itemize}
+  \item \emph{Model of trust.} A distributed database can have a client/server architecture; if a \emph{single organisation} runs it and no conflict of interest exists, the level of decentralisation required is low (privacy issues). Do you need consensus, and under which assumptions?
+  \item \emph{Properties.} Immutability: a database offers CRUD (create, read, update, delete), a ledger CRAB-like operations (create, retrieve, append, burn: no in-place update). Permissioned solutions can rely on distributed-ledger technologies that are not necessarily a blockchain. Privacy versus data utility; programming in an adversarial setting.
+\end{itemize}
+
+\paragraph{Do you need consensus?} The decision depends on who participates. If only selected, well-known nodes take part in consensus, the failure model may be mild. In a ``protected'' environment, \emph{crash} failures might be sufficient, and Raft or Paxos (\cref{ch:paxos}) do the job. In a ``public'' environment \emph{Byzantine} failures must be assumed (an attacker may impersonate or corrupt a legitimate node), calling for PBFT-like protocols, as in Hyperledger Fabric (\cref{ch:byzantine_consensus}), or for the permissionless mechanisms of this chapter and the previous one.
+
+\paragraph{The trilemma.} The \term{blockchain trilemma} states that a ledger can hardly obtain all three of \emph{decentralisation}, \emph{security} and \emph{scalability} at once; typically one is sacrificed. In the diagram of the lecture Bitcoin and Ethereum sit on the decentralisation--security side, projects such as Ripple or Stellar on the security--scalability side, and others (e.g.\ Dash, NEM) near decentralisation--scalability. The designs of this chapter are attempts to improve the position in the triangle: PoS reduces cost, Algorand increases throughput and finality with committees, the Tangle removes the chain bottleneck.
+
+\paragraph{Strategic plan.} Blockchain is chosen to provide the highest security guarantees to the end-users: integrity, immutability, confidentiality, non-repudiation, authentication, authorisation, availability. But all of these are already guaranteed, more effectively and efficiently, in centralised architectures. The case for a blockchain therefore rests on what a centralised system cannot give: decentralised governance (which autonomous entities, with which accountability?), a shift from privacy to transparency (law and regulations such as GDPR, protection of assets, zero-knowledge proofs), a shift from trust in individuals to consensus of the society (identity and pseudonymity, self-sovereign identity), and algorithmic governance (smart contracts, tokenisation of physical assets), all under the trilemma. The ecosystem is rich and still growing towards scalability, resource-constrained devices and interoperability between chains (``inter-blockchain'' communication, as happened for the Internet).
+
+\begin{keyidea}
+Choose the weakest mechanism that matches the trust model: a single trusted organisation needs a database; known participants who trust one another not to be malicious need crash-fault-tolerant consensus; known but mutually distrusting participants need permissioned BFT; unknown participants need a permissionless mechanism (PoW, PoS, Algorand-like committees, DAG ledgers) and pay for it in cost, throughput or finality.
+\end{keyidea}
+
+The next chapter turns from \emph{how a ledger agrees} to \emph{what it computes}: Ethereum's accounts, state and virtual machine (\cref{ch:smart_contracts_and_ethereum}).
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item PoS gives the right to propose and vote with a probability proportional to the \emph{stake}; Ethereum's beacon chain uses $12$ s slots, $32$-slot epochs ($6.4$ min), one proposer and a committee of at least $128$ validators per slot, and RANDAO for the randomness.
+  \item The PoS lottery is derived from PoW: remove the nonce ($H(\cdot,\mathit{pk}_n)<T\cdot\mathit{stake}_n$), remove the Merkle root (grinding), add a timestamp (no stalls); the header wins first, the content is added afterwards and bound by hash pointers, and key-evolving signatures protect the past.
+  \item Winners that are known in advance can be attacked; a VRF ($\mathrm{VRF}(\cdot,\mathit{sk}_n)<T\cdot\mathit{stake}_n$) makes the lottery private and publicly verifiable. Nothing at stake lets an adversary build trees at no cost; the longest-chain PoS threshold is $\beta<1/(1+e)\approx26.9\%$.
+  \item Algorand converts permissioned BFT into permissionless by drawing, with a VRF, a \emph{random-size}, private, not-known-in-advance committee for \emph{each step}; a leader with the smallest credential proposes, and a binary agreement with a common coin ($2t+1$ of $3t+1$) decides block or empty block with deterministic finality.
+  \item The binary agreement satisfies (A) persistence, (B) agreement with prob.\ $1/2$ (prob.\ $1/3$ with the VRF-based coin), (C) safe output in steps 1--2, and terminates in a constant expected number of steps.
+  \item The Tangle is a DAG: each transaction approves two tips; cumulative weight, weighted random walk with bias $\alpha$ discourage lazy tips; confirmation confidence $=A\%$ of walks; PoW is only anti-spam; the coordinator (milestones) is a temporary centralised protection.
+  \item Choose technology by trust model: database, crash-fault-tolerant consensus, permissioned BFT or permissionless ledger; the trilemma (decentralisation, security, scalability) frames the trade-offs.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Define stake and proof of stake. Why does the stake give a rational interest in the correctness of the system?
+  \item Define slot, epoch, proposer, committee and attestation in the beacon chain, with the numbers.
+  \item What is RANDAO and what is it used for?
+  \item Starting from $H(\mathit{prev},\mathit{merkle},\mathit{nonce})<T$, derive the PoS lottery in three steps and state the problem fixed by each step.
+  \item What is a grinding attack, and which ingredient of the puzzle enables it?
+  \item Why can the transactions be added after the lottery is won, and how is the block still tamper-resistant? What does a key-evolving signature add?
+  \item Define a VRF and explain how it solves the problem of winners known in advance.
+  \item Explain the nothing-at-stake attack and where the threshold $1/(1+e)$ comes from.
+  \item Why is it hard to elect a committee of fixed size in a permissionless system, and what does Algorand do instead?
+  \item List the three rules of the core step of the binary agreement and state properties (A), (B), (C).
+  \item How is the common coin implemented, and why does the probability in (B) drop from $1/2$ to $1/3$?
+  \item Describe the Algorand network (participation and relay nodes) and what is guaranteed if all relays are malicious.
+  \item What is a tip? What is a lazy tip? How does a weighted random walk with bias $\alpha$ treat it?
+  \item Define cumulative weight and confirmation confidence.
+  \item Why is a Tangle transaction not confirmed immediately? Describe the double-spending attack.
+  \item What are PoW and the coordinator used for in IOTA, and how is the coordinator being replaced?
+  \item State the blockchain trilemma. When is a permissioned blockchain better than a distributed database, and vice versa?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item In the PoS lottery $H(\mathit{prev\_hash},\mathit{ts},\mathit{pk}_n)<T\cdot\mathit{stake}_n$, a node with twice the stake of another has twice the probability of winning at each tick. \hfill\emph{(T/F)}
+  \item Removing the Merkle root from the lottery eliminates the grinding attack but may cause the protocol to stall if nobody wins; adding the timestamp removes this problem. \hfill\emph{(T/F)}
+  \item With a VRF-based lottery, an adaptive adversary can still compute in advance which node will win a future slot, since the public key is known. \hfill\emph{(T/F)}
+  \item In the nothing-at-stake attack the adversary needs more than $50\%$ of the stake to overtake the honest chain. \hfill\emph{(T/F)}
+  \item An Ethereum slot may contain no block. \hfill\emph{(T/F)}
+  \item In Algorand a new committee is selected for each step of the BFT protocol. \hfill\emph{(T/F)}
+  \item In the binary agreement with $3t+1$ players, an honest player that receives $2t+1$ votes for $0$ is guaranteed that no honest player applies the rule for $1$ in the same step. \hfill\emph{(T/F)}
+  \item If $\ell$ (the player with the smallest credential hash) is Byzantine, the common coin can differ among honest players, but safety of the agreement is still preserved. \hfill\emph{(T/F)}
+  \item In the Tangle, a tip is a transaction with cumulative weight greater than $1$. \hfill\emph{(T/F)}
+  \item A super-weighted random walk eliminates lazy tips and has no drawbacks. \hfill\emph{(T/F)}
+  \item A Tangle transaction with confirmation confidence $95\%$ can never be reverted. \hfill\emph{(T/F)}
+  \item In a private permissioned setting with a single trusted organisation and no conflict of interest, a distributed database may be sufficient. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Compare PoW and PoS}{ch22-compare}
+\exmeta{1}{Exercise seed (comparison)}
+Compare proof of work and proof of stake with respect to (a) energy, (b) who may propose a block, (c) finality, (d) the main attacks and the fault threshold of the longest-chain variants.
+\end{exercise}
+
+\begin{exercise}{Winners known in advance}{ch22-advance}
+\exmeta{2}{Exercise seed}
+Why is it a problem that the winner of the PoS lottery $H(\mathit{prev\_hash},\mathit{ts},\mathit{pk}_n)<T\cdot\mathit{stake}_n$ is known in advance, and how does the use of a VRF help? Which new problem does the cheap signing introduce, and what is the resulting threshold?
+\end{exercise}
+
+\begin{exercise}{Algorand without fixed membership}{ch22-alg}
+\exmeta{2}{Exercise seed}
+Explain how Algorand obtains Byzantine fault tolerance although the set of participants is neither fixed nor known in advance. Why does a ``simple committee selection'' (one committee per round, drawn from the public randomness of the previous block) not suffice?
+\end{exercise}
+
+\begin{exercise}{Lazy tips}{ch22-lazy}
+\exmeta{2}{Exercise seed (Tangle)}
+In the Tangle of \cref{fig:ch22-tangle}: (a) list all tips; (b) compute the cumulative weight of every transaction; (c) which tips are lazy, and why? (d) Compute the probability that a weighted random walk (probability proportional to cumulative weight at each junction) selects the tip $8$ and the tip $9$.
+\end{exercise}
+
+\begin{exercise}{Trace the binary agreement}{ch22-trace}
+\exmeta{2}{Trace}
+Let $t=1$ ($n=4$, quorum $2t+1=3$). The honest players $h_1,h_2,h_3$ have inputs $0,1,1$ and the Byzantine player $z$ sends $0$ to everybody in step~1. (a) Compute $b_{h_i}$ after step~1 and say whether somebody outputs. (b) Repeat with $z$ sending $1$ to $h_1$ and $0$ to $h_2$ and $h_3$. (c) Check property (C) in both cases.
+\end{exercise}
+
+\begin{exercise}{Iterations of the common coin}{ch22-coin}
+\exmeta{2}{Numeric}
+In each iteration the honest players reach agreement with probability at least $1/3$ (coin correct with probability $2/3$ and equal to the favoured bit with probability $1/2$). How many iterations are enough so that the probability of not having reached agreement is below $2^{-40}$? What would the answer be with an ideal common coin (probability $1/2$ per iteration)? What is the expected number of iterations until agreement?
+\end{exercise}
+
+\begin{exercise}{Committee probabilities}{ch22-committee}
+\exmeta{3}{Proof/derivation}
+(a) A committee has $N=3$ members chosen from a population in which each member is honest independently with probability $0.7$. Compute $\Pr[X>2N/3]$. (b) Show the derivation of the safety condition $X+2Y<\tfrac43\mathbb{E}[N]$ used for Poisson-sized committees. (c) Why is a committee of random size acceptable for Algorand, but not for a classical BFT protocol?
+\end{exercise}
+
+\begin{exercise}{Nothing at stake and the threshold}{ch22-nas}
+\exmeta{3}{Derivation}
+A PoS longest-chain protocol with block rate $\lambda$ is attacked by an adversary with a fraction $\beta$ of the stake that mines on every branch. (a) Derive the threshold $\beta^*$ above which the nothing-at-stake attack succeeds. (b) For $\beta=0.25$ and $\beta=0.30$, compare the two depth speeds. (c) Explain why this is roughly half of the PoW threshold.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Stake is the amount of the native token a participant owns and locks; PoS grants proposals and votes with probability proportional to it. A participant who holds stake loses value if the system fails and can be slashed, so correct behaviour is in its interest.
+  \item Slot: $12$ s with one proposer; epoch: $32$ slots $=6.4$ min; proposer: the random validator allowed to propose in the slot; committee: at least $128$ validators assigned to a slot; attestation: a committee member's vote, weighted by its balance.
+  \item A decentralised ``reasonably random'' generator: many participants contribute values that are mixed. It samples proposers and committees.
+  \item (1) Nonce $\to$ $\mathit{pk}_n$ with threshold $T\cdot\mathit{stake}_n$ (stake-proportional, no nonce grinding); (2) drop the Merkle root (stops grinding, but may stall); (3) add $\mathit{ts}$ (fresh attempt per tick, no stall).
+  \item Trying many transaction orders to change the Merkle root and so improve the lottery odds; enabled by the Merkle root in the hashed header.
+  \item The header, which contains no Merkle root, wins first; the content is added and signed later and linked to header and previous content by hash pointers. A KES deletes old signing keys, so even corrupted past winners cannot re-sign modified blocks.
+  \item A function giving pseudorandom output plus a proof, verifiable with the public key; only the key holder can evaluate the lottery, so winners are secret until they act and then verifiable.
+  \item Signing is free, so the adversary extends all branches; adversarial depth grows at $e\beta\lambda$ vs honest $(1-\beta)\lambda$; equal at $\beta=1/(1+e)$.
+  \item Randomness implies random size, and a verifiable selection of exactly $N$ nodes is hard; Algorand lets each node privately draw its own membership with a VRF and works with the expected size and statistical guarantees, with a new committee at each step.
+  \item $\#(0)\ge2t+1\Rightarrow0$; else $\#(1)\ge2t+1\Rightarrow1$; else the coin $c$. (A) agreement persists; (B) disagreement becomes agreement with probability $1/2$; (C) output in step~1 or~2 implies agreement at the end of that step.
+  \item The smallest credential hash among received valid messages gives $\ell$; $c=\mathrm{lsb}(H(\sigma_\ell,s))$. It is common only if $\ell$ is honest (probability $2/3$), so the agreement probability is $\frac23\cdot\frac12=\frac13$.
+  \item $P$: participation nodes vote and validate; $R$: relay nodes route, deduplicate and check signatures. If all relays are malicious the protocol remains safe (no fork) as long as enough stake in participation nodes is honest.
+  \item A tip is an unapproved transaction; a lazy tip approves old transactions; a biased walk reaches it with low probability since its cumulative weight is small, and $\alpha$ tunes the bias.
+  \item Cumulative weight: $1$ plus the number of direct and indirect approvers. Confidence: percentage of $100$ tip-selection runs whose tip approves the transaction.
+  \item It may be on a branch that will be abandoned. Alice issues two conflicting transactions (or re-attaches to old transactions) and then adds weight to the branch of the second; if she out-produces the others, the first loses confidence.
+  \item PoW is an anti-spam (MWM zeros) and the coordinator issues milestones every two minutes whose approved transactions are $100\%$ confirmed; it is replaced by a validator committee, then by IOTA 2.0 stake-based on-Tangle voting.
+  \item The trilemma: decentralisation, security and scalability cannot all be maximised. A permissioned ledger is better when there are several mutually distrusting writers and a need for immutability; a database is enough when one trusted organisation controls the data.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{True.} The winning probability per attempt is $T\cdot\mathit{stake}_n/2^\ell$, linear in the stake.
+  \item \textbf{True.} Without the Merkle root nobody can grind, but if no node satisfies the inequality the (fixed) inputs never change; $\mathit{ts}$ gives a new attempt at each tick.
+  \item \textbf{False.} With a VRF the lottery uses the \emph{secret} key; only the owner can evaluate it. The public key only verifies the proof.
+  \item \textbf{False.} The attack succeeds above $1/(1+e)\approx26.9\%$ of the stake.
+  \item \textbf{True.} If the assigned proposer is offline or out of sync, the slot stays empty.
+  \item \textbf{True.} A fresh, private committee per step prevents the adversary from learning and corrupting members before they speak.
+  \item \textbf{True.} At least $t+1$ honest players voted $0$, so at most $t$ honest plus $t$ Byzantine $=2t<2t+1$ votes for $1$ are possible.
+  \item \textbf{True.} The coin is used only when neither quorum rule applies; properties (A) and (C) do not rely on it, and a bad coin only delays agreement (a failed iteration costs time, not safety).
+  \item \textbf{False.} A tip is a transaction with no approvers, i.e.\ cumulative weight exactly $1$.
+  \item \textbf{False.} It eliminates lazy tips but leaves many ordinary tips unapproved on the sides of the Tangle.
+  \item \textbf{False.} $95\%$ makes reversal very unlikely, not impossible: an attacker with enough weight can lower the confidence to zero.
+  \item \textbf{True.} If one organisation controls the data and there is no conflict of interest, decentralised consensus brings little.
+\end{enumerate}
+
+\begin{solution}{exe:ch22-compare}
+See \cref{tab:ch22-compare}. (a) PoW burns energy in the hash race, PoS only needs signatures, so energy is orders of magnitude lower (the Merge reports a $99.95\%$ reduction). (b) PoW: whoever finds a hash below the target, i.e.\ proportionally to hash power; PoS: a stake-proportional lottery, with a VRF. (c) PoW: probabilistic, wait for $k$ confirmations; PoS: probabilistic for the longest-chain protocol, with explicit finality when the votes of committees are added (Ethereum) and deterministic when a BFT protocol is used (Algorand). (d) PoW: $51\%$ attacks and forks, threshold $50\%$ of the hash power; PoS: nothing at stake, bribery of predictable winners, long-range attacks on old keys (countered by KES), threshold $1/(1+e)\approx26.9\%$ for the analysed longest-chain protocol, about half of PoW's.
+\end{solution}
+
+\begin{solution}{exe:ch22-advance}
+All inputs of the lottery are public, so everybody can compute the future winners; an adaptive adversary can then corrupt, bribe or attack them before they produce their block. With $\mathrm{VRF}(\mathit{prev},\mathit{ts},\mathit{sk}_n)<T\cdot\mathit{stake}_n$ only the key owner can evaluate its ticket; it reveals the output and the proof $\pi$ only when producing the block, and everybody verifies $\pi$ with $\mathit{pk}_n$. The cost of signing is negligible, so the adversary can sign blocks on all branches (nothing at stake); its tree has depth $e\beta\lambda T$ against $(1-\beta)\lambda T$ for the honest chain, so the attack succeeds for $\beta>1/(1+e)\approx26.9\%$.
+\end{solution}
+
+\begin{solution}{exe:ch22-alg}
+BFT is safe and live if $>2/3$ of the (small, fixed) set of participants is honest. Algorand makes the set \emph{random}: each node evaluates a stake-weighted VRF lottery with its secret key and, if it wins, is in the committee, proving it with the VRF proof; nobody has to agree in advance on the membership and the expected size is controlled by the threshold. A single committee per round drawn from public randomness is known in advance (the randomness is public, so everybody can compute the members) and fixed during the multi-step BFT protocol, so an adaptive adversary corrupts it. Algorand's private selection plus a new committee at every step means that members are unknown until they speak and, once they have spoken, they have no further role. The round then agrees on the proposal of the smallest credential by binary agreement with a common coin, with an empty block as the fallback.
+\end{solution}
+
+\begin{solution}{exe:ch22-lazy}
+(a) Tips: $8$ and $9$ (no approvers). (b) $w_0,\dots,w_9=10,9,8,6,5,4,3,2,1,1$: e.g.\ $w_2=1+|\{3,4,5,6,7,8,9\}|=8$, $w_3=1+|\{4,5,6,7,9\}|=6$, $w_5=1+|\{6,7,9\}|=4$, $w_7=1+|\{9\}|=2$. (c) Tip $8$ is lazy: it approves $1$ and $2$ although the other tip $9$ approves the much more recent $6$ and $7$; approving $8$ confirms nothing new. (d) $\Pr[\text{at }1]=\frac9{17}$ and $\Pr[\text{at }2]=\frac8{17}+\frac9{17}\cdot\frac8{15}=\frac{64}{85}$ (from $1$ the approvers $2,3,8$ have weights $8,6,1$). $\Pr[8]=\frac9{17}\cdot\frac1{15}+\frac{64}{85}\cdot\frac1{12}=\frac{3}{85}+\frac{16}{255}=\frac{9+16}{255}=\frac5{51}\approx9.8\%$, and $\Pr[9]=1-\frac5{51}=\frac{46}{51}\approx90.2\%$ since $8$ and $9$ are the only tips. (With the unweighted walk, $\Pr[8]=\frac7{18}\approx38.9\%$.)
+\end{solution}
+
+\begin{solution}{exe:ch22-trace}
+(a) Step~1, quorum $3$. $h_1$ (input $0$) receives votes $0$ ($h_1$), $1,1$ ($h_2,h_3$), $0$ ($z$): $\#(0)=2$, $\#(1)=2$, no quorum, default $0$. Same for $h_2,h_3$: they all see $\#(0)=2$ ($h_1,z$) and $\#(1)=2$: default $0$. Nobody outputs; all honest players hold $0$, so they are in agreement (the default of step~1 gave agreement). (b) $z$ sends $1$ to $h_1$: $h_1$ sees $\#(0)=1$, $\#(1)=3\ge3$: rule~2, $b=1$. $h_2$ and $h_3$ (with $z$ sending $0$): $\#(0)=2$, $\#(1)=2$, default $0$. So $h_1=1$, $h_2=h_3=0$: no agreement, nobody outputs. Step~2 then starts from a disagreement (two zeros, one one) and the iteration goes on, possibly to the coin of step~3. (c) In neither case did anybody output in step~1, so (C) holds vacuously. In (a) the honest players happen to agree after the step; in (b) they do not, which is allowed, since nobody output and (B) only promises agreement with probability $1/2$ at the end of the third step.
+\end{solution}
+
+\begin{solution}{exe:ch22-coin}
+We need $(2/3)^m<2^{-40}$, i.e.\ $m>40/\log_2(3/2)=40/0.585=68.4$, so $m=69$ iterations. With an ideal coin, $(1/2)^m<2^{-40}$ needs $m=41$ (strictly below, $(1/2)^{40}=2^{-40}$ is not smaller). The expected number of iterations until the first agreement is at most $1/(1/3)=3$ (geometric distribution), followed by one more iteration to output: constant in expectation. (A bound; iterations may succeed with higher probability thanks to the first two steps.)
+\end{solution}
+
+\begin{solution}{exe:ch22-committee}
+(a) $X>2$ means $X=3$: $0.7^3=0.343$. (b) Quorum size $q=\frac23\mathbb{E}[N]$. Two conflicting certificates need $2q=\frac43\mathbb{E}[N]$ votes in total; honest members vote once, so they contribute $X$ votes in total; a Byzantine member can support both, contributing $2$ per member, i.e.\ $2Y$. At most $X+2Y$ votes are available. If $X+2Y<\frac43\mathbb{E}[N]$, two conflicting quorums cannot both be formed. Liveness: $X>q$ lets the honest members reach a quorum alone. (c) The thresholds are expressed relative to the \emph{expected} size, which is fixed by the lottery threshold; since the realised size and honest fraction concentrate around their means, large expected sizes make both inequalities hold with overwhelming probability. A classical protocol needs a known fixed $n$ in advance.
+\end{solution}
+
+\begin{solution}{exe:ch22-nas}
+(a) Honest depth $(1-\beta)\lambda T$, adversarial depth $e\beta\lambda T$; the attack wins iff $e\beta>1-\beta$, i.e.\ $\beta>\beta^*=\frac1{1+e}\approx0.2689$. (b) $\beta=0.25$: honest speed $0.75\lambda$, adversarial $e\cdot0.25\lambda=0.680\lambda$: the honest chain wins. $\beta=0.30$: honest $0.70\lambda$, adversarial $0.815\lambda$: the attack wins. (c) The PoW longest-chain protocol is secure up to $\beta<1/2$ (the private chain needs more than the honest hash rate); $0.2689$ is roughly half of it, because in PoS the adversary can in addition build the whole tree at no cost.
+\end{solution}
+

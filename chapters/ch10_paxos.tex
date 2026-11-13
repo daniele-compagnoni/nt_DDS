@@ -1,8 +1,637 @@
 % ============================================================
 % ch10_paxos.tex  --  Chapter 10: Paxos
-% Brief : plan/chapters/10-paxos.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:paxos  sec:ch10-*  def:/prop:/thm:/ex:/exe:  fig:ch10-*
 % ============================================================
 \chapter{Paxos}\label{ch:paxos}
 
-\stubchapter{plan/chapters/10-paxos.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Describe the roles (proposer, acceptor, learner), the system model and the safety and liveness properties of Paxos.
+  \item Derive the protocol from the requirement ``at most one value is chosen'' through the invariants P1, P2, P2a, P2b and P2c, and prove that P2c implies P2b by quorum intersection.
+  \item Execute Phase~1 (prepare/promise) and Phase~2 (accept/accepted) on scenarios, including competing proposers, a crashed proposer and the value constraint imposed by earlier accepted proposals.
+  \item Prove safety (one value chosen, only proposed values, learners learn only chosen values) and explain why liveness needs a stable leader (Omega).
+  \item Explain why two phases and stable storage are necessary, with counterexamples when either is dropped.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:consensus}: the consensus problem and the FLP impossibility. \Cref{ch:failure_detectors_and_leader_election}: the leader-election abstraction $\Omega$.}
+\chaptersources{Lecture 12 (consensus, Paxos): roles, choosing a value, the two phases, learning, liveness, and the references to Lamport's papers.}
+
+\Cref{ch:consensus} ended with a dilemma: in a purely asynchronous system no deterministic algorithm can guarantee both safety and termination of consensus. Paxos resolves it by a clear priority. \emph{Safety is always guaranteed}, whatever the delays, losses, duplications and crashes; \emph{progress is made only when the network behaves reasonably for long enough}, i.e.\ when the system is, for a while, partially synchronous. The Paxos family of algorithms was introduced in 1999 to give a viable solution to consensus in asynchronous settings, and it is the ancestor of the consensus cores of many practical replicated systems.
+
+Paxos is famously subtle, but its subtlety disappears if the protocol is \emph{derived} rather than memorised. \Cref{sec:ch10-setting} fixes the model and the properties. \Cref{sec:ch10-derivation} derives the protocol from one requirement, ``only one value is chosen'', through a chain of ever stronger invariants. \Cref{sec:ch10-learning,sec:ch10-protocol} describe how a chosen value is learned and give the full pseudocode. \Cref{sec:ch10-executions} runs it on scenarios, \cref{sec:ch10-safety} proves it safe, \cref{sec:ch10-liveness} discusses liveness, and \cref{sec:ch10-multi} points to what real systems build from it.
+
+%------------------------------------------------------------
+\section{Setting and properties}\label{sec:ch10-setting}
+
+\emph{What does Paxos assume, who takes part, and what must it guarantee?}
+
+\paragraph{System model.}
+\begin{itemize}
+  \item \emph{Agents} operate at arbitrary speed, may fail by stopping, and \emph{may restart}. This is the \emph{crash-recovery} model: contrary to \cref{ch:consensus}, a crashed agent can come back.
+  \item \emph{Messages} can take arbitrarily long to be delivered, can be duplicated and can be lost, but are never corrupted. There is no assumption on the order of messages.
+  \item The system is asynchronous. No failure detector is needed for \emph{safety}.
+\end{itemize}
+Because \emph{all} agents may fail after a value has been chosen and then restart, a solution is impossible unless some information survives crashes. Hence every acceptor keeps part of its state in \term{stable storage} (\cref{sec:ch10-protocol}); we show in \cref{exe:ch10-forget} what breaks otherwise.
+
+\paragraph{Actors.} The protocol has three roles; one process may play several of them.
+\begin{itemize}
+  \item \term{Proposers} propose values.
+  \item \term{Acceptors} are the processes that must commit on a final value; there are $|A|=2f+1$ of them when up to $f$ may be faulty.
+  \item \term{Learners} passively assist to the decision and obtain the final value.
+\end{itemize}
+
+\begin{module}{Paxos (single-decree consensus)}{paxos}
+\mhead{Events}
+\mevent{Request}{\ev{px}{Propose}{v}}{a proposer proposes value $v$.}
+\mevent{Indication}{\ev{px}{Learn}{v}}{a learner learns that $v$ was chosen.}
+\mhead{Properties}
+\mprop{S1}{Non-triviality}{Only a value that has been proposed may be chosen.}
+\mprop{S2}{Consistency}{Only a single value is chosen.}
+\mprop{S3}{Learner safety}{A process never learns that a value has been chosen unless it actually has been.}
+\mprop{L1}{Liveness}{If enough processes (a majority of acceptors, a proposer, a learner) are alive and can communicate for long enough, some proposed value is eventually chosen, and a learner eventually learns it.}
+\end{module}
+
+\noindent S1--S3 are \emph{safety} properties and hold in every run; L1 is the \emph{liveness} property and holds only under the conditions stated. The vague ``long enough'' is exactly the partial-synchrony assumption of \cref{sec:ch09-circumvent}; it cannot be removed, by FLP. A value is \emph{chosen} in a sense that is made precise in \cref{def:ch10-chosen}.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Consensus} (\cref{mod:consensus}) & \textbf{Paxos}\\\midrule
+Validity & C2: decided value was proposed & S1: chosen value was proposed\\
+Agreement & C4 / C4$'$ & S2 (one value chosen, hence also uniform for learners)\\
+Integrity & C3: decide at most once & S3 (learners learn only chosen values)\\
+Termination & C1 always (given the model) & L1 only when the system is stable\\
+Failure model & crash-stop & crash-recovery, message loss/duplication\\\bottomrule
+\end{tabularx}
+\caption{Paxos properties compared with those of the consensus module. The cost of working in an asynchronous model is the conditional liveness.}\label{tab:ch10-spec}
+\end{table}
+
+%------------------------------------------------------------
+\section{Choosing a value: derivation of the protocol}\label{sec:ch10-derivation}
+
+\emph{How can a set of acceptors choose exactly one value when proposals arrive concurrently and acceptors may fail?} We start with the simplest design and fix its defects one by one.
+
+\subsection{From one acceptor to majorities}
+
+With a \emph{single} acceptor the problem is trivial: proposers send their values; the acceptor chooses the first it receives and tells everybody. But if that acceptor fails, nothing can ever be chosen: we need more than one acceptor.
+
+With several acceptors, each proposer sends its proposal to a set of acceptors, and each acceptor may receive a different set of proposals, in a different order. In the situation of \cref{ex:ch10-split}, $a_1$ has seen $v_1$, $v_2$, $v_3$, $a_2$ has seen $v_2$ and $v_1$, $a_3$ has seen only $v_3$. How can we guarantee that acceptors do not choose different values?
+
+A first idea: \emph{an acceptor may accept at most one value, and a value is chosen when a majority of acceptors accept it}. A majority is needed because two different majorities intersect, so two different values cannot both be accepted by a majority.
+
+\begin{theorem}{Quorum intersection}{ch10-qi}
+Any two majorities of a set $A$ of acceptors have at least one acceptor in common.
+\end{theorem}
+\begin{proof}
+Let $Q_1,Q_2$ be majorities, $|Q_i|>|A|/2$. If they were disjoint, $|Q_1\cup Q_2|=|Q_1|+|Q_2|>|A|$, which is impossible as $Q_1\cup Q_2\subseteq A$.
+\end{proof}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  \foreach \i in {1,...,5}{ \node[ds node] (a\i) at (1.6*\i,0) {$a_\i$}; }
+  \node[draw,thick,rounded corners=10pt,fit=(a1)(a3),inner sep=7pt,label={[font=\scriptsize]above:$Q_1$: majority that accepted $(m,v)$}] (q1) {};
+  \node[draw,thick,dashed,rounded corners=10pt,fit=(a3)(a5),inner sep=11pt,label={[font=\scriptsize]below:$Q_2$: majority that answers the prepare of $n>m$}] (q2) {};
+  \node[ds node, fill=dsgreen!20] at (a3) {$a_3$};
+  \draw[ds darrow] ($(a3)+(0,1.7)$) node[above,font=\scriptsize]{the common acceptor reports $(m,v)$} -- ($(a3)+(0,0.5)$);
+\end{tikzpicture}
+\caption{Quorum intersection for $|A|=5$. Any majority $Q_2$ queried by a new proposal contains at least one acceptor of the majority $Q_1$ that accepted an earlier proposal, so the new proposer cannot miss it.}\label{fig:ch10-venn}
+\end{figure}
+
+\subsection{Accept the first proposal? No: P1}
+
+How should an acceptor decide which value to accept? The natural rule is:
+
+\begin{property}{P1}{p1}
+An acceptor must accept the first proposal it receives.
+\end{property}
+
+
+\noindent P1 is necessary: if only one proposer acts and an acceptor ignores it, a value might never be chosen even though no other proposal exists. Alone it is not enough, because of concurrent proposals.
+
+\begin{example}{Split votes}{ch10-split}
+Three acceptors and three proposers proposing $v_1,v_2,v_3$ concurrently. By P1 each acceptor accepts the first proposal it sees: $a_1$ accepts $v_1$, $a_2$ accepts $v_2$, $a_3$ accepts $v_3$. Each value has one vote out of three: \emph{no value is chosen}, and since each acceptor accepts at most one value, nothing can ever change: a sort of deadlock. An acceptor should therefore be allowed to accept \emph{multiple} proposals.
+\end{example}
+
+\subsection{Proposal numbers and P2}
+
+To allow several acceptances without losing consistency, proposals are distinguished by a \emph{proposal number}.
+
+\begin{definition}{Proposal and chosen value}{ch10-chosen}
+A \term{proposal} is a pair $(n,v)$ of a \emph{proposal number} $n$ and a value $v$. Proposal numbers are unique (no two proposals share a number) and totally ordered. A proposal is \term{chosen} when it has been accepted by a majority of acceptors; a value is chosen if it is the value of a chosen proposal.
+\end{definition}
+
+\noindent Uniqueness is obtained by making numbers pairs $(k,i)$ ordered lexicographically, where $k$ is a local counter and $i$ the proposer's identifier; a proposer always picks $k$ larger than any number it has seen. Several proposals may now be accepted, even chosen; consistency is preserved if they all carry the same value:
+
+\begin{property}{P2}{p2}
+If a proposal with value $v$ is chosen, then every higher-numbered proposal that is chosen has value $v$.
+\end{property}
+
+\noindent Since a proposal can be chosen only if it is accepted by at least one acceptor, P2 can be guaranteed by strengthening it:
+
+\begin{property}{P2a}{p2a}
+If a proposal with value $v$ is chosen, then every higher-numbered proposal \emph{accepted} by any acceptor has value $v$.
+\end{property}
+
+\noindent P2a is still not enough with P1: suppose $(m,v)$ is chosen while an acceptor $c$ has never seen it. A new proposer could wake up and propose $(n,v')$ with $n>m$, $v'\neq v$, to $c$, which \emph{must} accept it by P1; P2a would be violated. The constraint must therefore be placed on the \emph{proposers}:
+
+\begin{property}{P2b}{p2b}
+If a proposal with value $v$ is chosen, then every higher-numbered proposal \emph{issued} by any proposer has value $v$.
+\end{property}
+
+\noindent P2b implies P2a (an accepted proposal was issued) and P2a implies P2. The remaining question is how a proposer can \emph{know} which value to use.
+
+\subsection{P2c: the invariant a proposer can maintain}
+
+Assume proposal $m$ with value $v$ has been chosen, so some majority $C$ has accepted it. We want to show that any proposal $n>m$ issued has value $v$, by induction on $n$, assuming that every proposal numbered in $[m,n-1]$ has value $v$. For $m$ to be chosen, every acceptor in $C$ accepted a proposal with number in $[m,n-1]$ (it accepted $m$ itself) and, by the induction hypothesis, every proposal in that range accepted by an acceptor has value $v$. Given quorum intersection, this leads to an invariant that a proposer can \emph{establish before issuing} a proposal.
+
+\begin{property}{P2c}{p2c}
+For any $v$ and $n$, if a proposal with value $v$ and number $n$ is issued, then there is a set $S$ consisting of a majority of acceptors such that either
+(a) no acceptor in $S$ has accepted any proposal numbered less than $n$, or
+(b) $v$ is the value of the highest-numbered proposal among all proposals numbered less than $n$ accepted by the acceptors in $S$.
+\end{property}
+
+\begin{theorem}{P2c implies P2b}{ch10-p2c-p2b}
+If P2c holds for every issued proposal, then P2b holds.
+\end{theorem}
+\begin{proof}
+Let $(m,v)$ be chosen and let $C$ be a majority that accepted it. We show by strong induction on $n>m$ that every issued proposal $(n,v')$ has $v'=v$. Assume it for all issued proposals with numbers in $[m,n-1]$ (for $n=m+1$ the range is $\{m\}$, which has value $v$ by assumption, and numbers are unique).
+Let $(n,v')$ be issued. By P2c there is a majority $S$ for which (a) or (b) holds. By \cref{thm:ch10-qi}, $S\cap C\neq\emptyset$: some acceptor $c\in S$ accepted $(m,v)$ with $m<n$. So (a) is false and (b) holds: $v'$ is the value of the highest-numbered proposal $(k,v'')$ with $k<n$ accepted by an acceptor of $S$. Since $c$ accepted $m$, we have $m\le k<n$. An accepted proposal was issued, so by the induction hypothesis $v''=v$. Hence $v'=v''=v$.
+\end{proof}
+
+\begin{keyidea}
+Invariant chain: \textbf{P2c} $\Rightarrow$ \textbf{P2b} $\Rightarrow$ \textbf{P2a} $\Rightarrow$ \textbf{P2} $\Rightarrow$ consistency. P2c is the one that can be \emph{enforced}: a proposer must consult a majority and adopt the value of the highest-numbered proposal accepted there.
+\end{keyidea}
+
+\subsection{Maintaining P2c: the need for a prepare phase}
+
+To maintain P2c a proposer wanting to issue number $n$ must learn the highest-numbered proposal with number below $n$ that has been accepted \emph{or will be accepted} by a majority. Learning accepted proposals is easy: ask. Predicting the future is impossible: instead the proposer \emph{asks acceptors to promise not to accept proposals numbered below $n$}. After the promise, the information the acceptor returned cannot become stale. This yields two phases:
+\begin{itemize}
+  \item \textbf{Phase 1}: prepare request, promise response;
+  \item \textbf{Phase 2}: accept request, accepted response.
+\end{itemize}
+
+\begin{intuition}
+Think of the two phases as ``ask, then tell''. Phase~1 \emph{closes the past}: after a majority has promised, nothing numbered below $n$ can still be accepted there, so what the proposer has been told about the past is final. Phase~2 \emph{writes the future}: the proposer proposes a value that is consistent with that closed past. A proposal is thus never created in ignorance of what a majority has already accepted.
+\end{intuition}
+
+\begin{pitfall}[A single phase is not safe]
+Suppose acceptors simply accept $(n,v)$ if $n$ is at least as large as any number seen, with no prepare phase (and proposers pick their own value). Three acceptors: $p_1$ sends $(1,x)$ and $a_1,a_2$ accept it: $x$ is chosen. Then $p_2$, unaware, sends $(2,y)$; $a_2$ and $a_3$ accept it ($2\ge1$): $y$ is chosen as well. Two values are chosen. Without a prepare phase $p_2$ cannot learn that $(1,x)$ already exists, and without a promise it could not prevent a lower-numbered acceptance racing with it. Both functions of phase~1 are needed. See \cref{exe:ch10-onephase}.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Learning the chosen value}\label{sec:ch10-learning}
+
+\emph{Acceptors decide when a value is chosen but nobody has told the processes that need to know.} Learners must find out.
+
+\begin{itemize}
+  \item Whenever an acceptor accepts a proposal, it informs \emph{all learners}: it sends them $(n,v)$. We write \textsc{Accepted}$(n,v)$; the lecture reuses the name \textsc{Accept} for this message.
+  \item A learner that receives \textsc{Accepted}$(n,v)$ from a \emph{majority} of acceptors (for the same $n$) knows the proposal is chosen, learns (decides) $v$, and sends \textsc{Decide}$(v)$ to all the other learners.
+  \item A learner that receives \textsc{Decide}$(v)$ learns $v$.
+\end{itemize}
+The cost of informing all learners directly is $|A|\cdot|L|$ messages; the alternative is to inform one \emph{distinguished learner} (or a small set) that then informs the others, which saves messages and costs one more step, at the price of an extra point of failure. The \textsc{Decide} relay among learners is what lets a learner that missed some \textsc{Accepted} messages (they can be lost) still learn.
+
+%------------------------------------------------------------
+\section{The protocol}\label{sec:ch10-protocol}
+
+\emph{What exactly do proposers, acceptors and learners do?}
+
+\paragraph{Phase~1.}
+\begin{description}
+  \item[1a, prepare.] A proposer chooses a new proposal number $n$ and sends $(\textsc{Prepare},n)$ to (a majority of) the acceptors. Meaning: ``can I make a proposal with number $n$?'' and ``do you suggest a value for it?''
+  \item[1b, promise.] An acceptor receiving $(\textsc{Prepare},n)$ with $n$ higher than any prepare number it has already answered, \emph{promises} not to accept any proposal numbered below $n$ any more, and replies $(\textsc{Ack},n,n',v')$ where $(n',v')$ is the highest-numbered proposal it has accepted, or $(\textsc{Ack},n,\bot,\bot)$ if it has accepted none. If $n$ is lower than a number $n''$ it has already answered, it replies $(\textsc{Nack},n'')$: ``the proposal is too old''.
+\end{description}
+\paragraph{Phase~2.}
+\begin{description}
+  \item[2a, accept.] If the proposer receives \textsc{Ack}s from a majority of acceptors, it issues $(\textsc{Accept},n,v)$ where $n$ is the number of its prepare and $v$ is the value of the highest-numbered proposal reported in the responses, or its \emph{own} value if none was reported.
+  \item[2b, accepted.] An acceptor receiving $(\textsc{Accept},n,v)$ accepts the proposal, \emph{unless it has already responded to a prepare with number greater than $n$}; in that case it ignores the request (or sends a \textsc{Nack}). On acceptance it informs the learners.
+\end{description}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+\textbf{Message} & \textbf{From $\to$ to} & \textbf{Content and meaning}\\\midrule
+$(\textsc{Prepare},n)$ & proposer $\to$ acceptors & can I make proposal $n$? what have you accepted?\\
+$(\textsc{Ack},n,n',v')$ & acceptor $\to$ proposer & promise: no more proposals $<n$; I accepted $(n',v')$ ($\bot,\bot$ if none)\\
+$(\textsc{Nack},n'')$ & acceptor $\to$ proposer & refusal: I already promised $n''>n$\\
+$(\textsc{Accept},n,v)$ & proposer $\to$ acceptors & please accept proposal $(n,v)$\\
+$(\textsc{Accepted},n,v)$ & acceptor $\to$ learners & I accepted $(n,v)$\\
+$(\textsc{Decide},v)$ & learner $\to$ learners & $v$ was chosen\\\bottomrule
+\end{tabularx}
+\caption{The messages of Paxos. In the lecture, \textsc{Accepted} is written \textsc{Accept} as well.}\label{tab:ch10-messages}
+\end{table}
+
+\paragraph{State of an acceptor.} Each acceptor keeps three variables, \emph{in stable storage}, written \emph{before} replying:
+\begin{itemize}
+  \item $\mathit{promised}$: the highest prepare number it has answered ($\bot$, smaller than every number, initially);
+  \item $\mathit{accN},\ \mathit{accV}$: the number and value of the highest-numbered proposal it has accepted ($\bot,\bot$ initially).
+\end{itemize}
+Acceptors are the only agents whose state is critical for safety. Proposers and learners may lose all their state on a crash: a proposer simply starts again with a larger number.
+
+\begin{algorithm}[H]
+\caption{Paxos --- proposer $p$ (uses perfect links \texttt{pl}; $A$ is the set of acceptors, $L$ the set of learners)}\label{alg:paxos-proposer}
+\Upon{\evn{px}{Init}}{ $\mathit{n} \leftarrow 0$;\quad $\mathit{myvalue} \leftarrow \bot$;\quad $\mathit{maxseen} \leftarrow 0$;\quad $\mathit{replies} \leftarrow \emptyset$;\quad $\mathit{phase} \leftarrow 0$\; }
+\Upon{\ev{px}{Propose}{v}}{
+  $\mathit{myvalue} \leftarrow v$\;
+  \Trigger \textbf{start-round}\;\label{ln:pp-propose}
+}
+\Uponc{\textbf{start-round} (on propose, or on timeout without decision)}{
+  $n \leftarrow$ a number unique to $p$ and larger than $\mathit{maxseen}$\;\label{ln:pp-newn}
+  $\mathit{replies} \leftarrow \emptyset$;\quad $\mathit{phase} \leftarrow 1$\;
+  \ForEach{$a\in A$}{ \Trigger \ev{pl}{Send}{a,[\textsc{Prepare},n]}\;\label{ln:pp-prepare} }
+}
+\Upon{\ev{pl}{Deliver}{a,[\textsc{Ack},m,n',v']} \textbf{ such that } $\mathit{phase}=1 \wedge m=n$}{
+  $\mathit{replies} \leftarrow \mathit{replies} \cup \{(a,n',v')\}$\;\label{ln:pp-ack}
+  \If{$|\mathit{replies}| > |A|/2$}{\label{ln:pp-maj}
+    \eIf{some reply has $n'\neq\bot$}{
+      $v \leftarrow v'$ of the reply with the highest $n'$\;\label{ln:pp-hv}
+    }{ $v \leftarrow \mathit{myvalue}$\;\label{ln:pp-own} }
+    $\mathit{phase} \leftarrow 2$\;
+    \ForEach{$a\in A$}{ \Trigger \ev{pl}{Send}{a,[\textsc{Accept},n,v]}\;\label{ln:pp-accept} }
+  }
+}
+\Upon{\ev{pl}{Deliver}{a,[\textsc{Nack},n'']}}{ $\mathit{maxseen} \leftarrow \max(\mathit{maxseen},n'')$\;\label{ln:pp-nack} }
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{Paxos --- acceptor $a$ (state in stable storage)}\label{alg:paxos-acceptor}
+\Upon{\evn{px}{Init}}{ $\mathit{promised} \leftarrow \bot$;\quad $\mathit{accN} \leftarrow \bot$;\quad $\mathit{accV} \leftarrow \bot$\; }
+\Upon{\ev{pl}{Deliver}{p,[\textsc{Prepare},n]}}{
+  \eIf{$\mathit{promised}=\bot \vee n>\mathit{promised}$}{\label{ln:pa-test1}
+    $\mathit{promised} \leftarrow n$\; \textbf{store} $\mathit{promised}$\;\label{ln:pa-promise}
+    \Trigger \ev{pl}{Send}{p,[\textsc{Ack},n,\mathit{accN},\mathit{accV}]}\;\label{ln:pa-ack}
+  }{
+    \Trigger \ev{pl}{Send}{p,[\textsc{Nack},\mathit{promised}]}\;\label{ln:pa-nack}
+  }
+}
+\Upon{\ev{pl}{Deliver}{p,[\textsc{Accept},n,v]}}{
+  \eIf{$\mathit{promised}=\bot \vee n\ge\mathit{promised}$}{\label{ln:pa-test2}
+    $\mathit{promised} \leftarrow n$;\quad $\mathit{accN} \leftarrow n$;\quad $\mathit{accV} \leftarrow v$\; \textbf{store} $\mathit{promised},\mathit{accN},\mathit{accV}$\;\label{ln:pa-accept}
+    \ForEach{$l\in L$}{ \Trigger \ev{pl}{Send}{l,[\textsc{Accepted},n,v]}\;\label{ln:pa-accepted} }
+  }{ \Trigger \ev{pl}{Send}{p,[\textsc{Nack},\mathit{promised}]}\; }
+}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{Paxos --- learner $l$}\label{alg:paxos-learner}
+\Upon{\evn{px}{Init}}{ $\mathit{accepted} \leftarrow \emptyset$;\quad $\mathit{decided} \leftarrow \textbf{false}$\; }
+\Upon{\ev{pl}{Deliver}{a,[\textsc{Accepted},n,v]}}{
+  $\mathit{accepted} \leftarrow \mathit{accepted} \cup \{(a,n,v)\}$\;
+  \If{$\neg\mathit{decided} \wedge |\{a' : (a',n,v)\in\mathit{accepted}\}| > |A|/2$}{\label{ln:pl-maj}
+    $\mathit{decided} \leftarrow \textbf{true}$\;
+    \ForEach{$l'\in L$}{ \Trigger \ev{pl}{Send}{l',[\textsc{Decide},v]}\; }
+    \Trigger \ev{px}{Learn}{v}\;
+  }
+}
+\Upon{\ev{pl}{Deliver}{l',[\textsc{Decide},v]} \textbf{ such that } $\neg\mathit{decided}$}{
+  $\mathit{decided} \leftarrow \textbf{true}$;\quad \Trigger \ev{px}{Learn}{v}\;
+}
+\end{algorithm}
+
+\paragraph{Line-by-line.}
+\begin{itemize}
+  \item \emph{Proposer, new number} (line~\ref{ln:pp-newn}): the number is unique to $p$ (for instance $(k,i)$ lexicographic) and above everything seen in \textsc{Nack}s (line~\ref{ln:pp-nack}); this lets a proposer that was rejected retry with a number that can win.
+  \item \emph{Prepare} (line~\ref{ln:pp-prepare}): sending to all acceptors rather than to some majority is allowed and more robust; only a majority of answers is awaited.
+  \item \emph{Majority of acks} (line~\ref{ln:pp-maj}): $|A|/2<|\mathit{replies}|$. The value constraint is on lines~\ref{ln:pp-hv}--\ref{ln:pp-own}: adopt the value with the \emph{highest} proposal number among the replies, not the most frequent one, and use the own value only if nobody reported anything.
+  \item \emph{Acceptor, promise} (lines~\ref{ln:pa-test1}--\ref{ln:pa-ack}): answer a prepare only if its number is higher than every number already answered; remember it in stable storage before replying. $\mathit{accN},\mathit{accV}$ are returned: because $\mathit{accN}\le\mathit{promised}<n$, the reported proposal is automatically the highest accepted proposal numbered below $n$, as P2c requires. Otherwise a \textsc{Nack} carries the number that blocks the proposer.
+  \item \emph{Acceptor, accept} (lines~\ref{ln:pa-test2}--\ref{ln:pa-accepted}): accept unless a higher prepare was answered. The test uses $\ge$: the acceptor promised $n$ exactly for this proposal. Accepting raises $\mathit{promised}$ to $n$ too (accepting $n$ implies it will not accept anything lower). Learners are then informed.
+  \item \emph{Learner} (line~\ref{ln:pl-maj}): a majority of acceptors reporting the \emph{same proposal} $(n,v)$.
+\end{itemize}
+
+\begin{examtip}
+In exam traces keep a table with one row per acceptor and columns $\mathit{promised}$, $\mathit{accepted}$ after each message; and for each proposer the replies collected. Apply the two tests mechanically: Prepare accepted iff $n>\mathit{promised}$; Accept accepted iff $n\ge\mathit{promised}$. The value of an Accept is \emph{decided by the highest $n'$ among the acks}, never by the proposer's own preference when some ack carries a value.
+\end{examtip}
+
+\paragraph{Cost.} In a failure-free run with one proposer and $|A|$ acceptors: $|A|$ \textsc{Prepare}, $|A|$ \textsc{Ack}, $|A|$ \textsc{Accept} and $|A|\cdot|L|$ \textsc{Accepted} messages (plus $|L|^2$ \textsc{Decide} if the relay is used). The learners learn after \emph{four} message delays from the proposal (prepare, ack, accept, accepted). Messages are $O(|A|)$ per phase; compare with the $O(N^2)$ messages per round of flooding.
+
+%------------------------------------------------------------
+\section{Worked executions}\label{sec:ch10-executions}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5]{$p_1$,$a_1$,$a_2$,$a_3$,$l$}
+  \dsbcast{1}{0.4}{\scriptsize $x$}
+  \foreach \r in {2,3,4}{ \dsmsg{1}{0.5}{\r}{1.8}\dsmsg{\r}{1.9}{1}{3.2} }
+  \dsnote{1}{1.4}{\scriptsize Prepare(1)}\dsnote{1}{2.6}{\scriptsize Ack}
+  \dsvline{3.4}{maj.\ of acks}
+  \foreach \r in {2,3,4}{ \dsmsg{1}{3.5}{\r}{5.0}\dsmsg{\r}{5.1}{5}{7.2} }
+  \dsnote{1}{4.6}{\scriptsize Accept(1,$x$)}\dsnote{4}{6.6}{\scriptsize Accepted(1,$x$)}
+  \dsdeliver{5}{7.5}{learn($x$)}
+\end{dsdiagram}
+\dslegend
+\caption{Failure-free Paxos with one proposer ($p_1$), three acceptors and one learner: Phase~1 (prepare/ack), Phase~2 (accept/accepted); the learner learns after receiving \textsc{Accepted}$(1,x)$ from a majority.}\label{fig:ch10-happy}
+\end{figure}
+
+\begin{example}{Happy path}{ch10-happy}
+$p_1$ proposes $x$ to $A=\{a_1,a_2,a_3\}$. It picks $n=1$ and sends \textsc{Prepare}$(1)$; each acceptor has $\mathit{promised}=\bot$, so it sets $\mathit{promised}=1$ and answers \textsc{Ack}$(1,\bot,\bot)$. With two acks ($2>3/2$) $p_1$ finds no reported value and sends \textsc{Accept}$(1,x)$ (its own value). Each acceptor has $1\ge\mathit{promised}=1$, so it accepts, $\mathit{accN}=1,\mathit{accV}=x$, and informs the learner, which sees three (at least two) \textsc{Accepted}$(1,x)$ and learns $x$ (\cref{fig:ch10-happy}).
+\end{example}
+
+\begin{example}{A chosen value constrains the next proposer}{ch10-constraint}
+Five acceptors $a_1,\dots,a_5$, proposers $p_1$ (value $x$) and $p_2$ (value $y$). Majority $=3$.
+\begin{center}\footnotesize
+\begin{tabular}{@{}p{4.6cm} l l l l l@{}}
+\toprule
+step & $a_1$ & $a_2$ & $a_3$ & $a_4$ & $a_5$\\
+ & \multicolumn{5}{c}{$(\mathit{promised};\ \mathit{accepted})$}\\\midrule
+start & $\bot;\bot$ & $\bot;\bot$ & $\bot;\bot$ & $\bot;\bot$ & $\bot;\bot$\\
+$p_1$: Prepare(1) to $a_1,a_2,a_3$, all ack $(\bot,\bot)$ & $1;\bot$ & $1;\bot$ & $1;\bot$ & $\bot;\bot$ & $\bot;\bot$\\
+$p_1$: Accept(1,$x$) to $a_1,a_2,a_3$: \mbox{\textbf{$x$ chosen}} & $1;(1,x)$ & $1;(1,x)$ & $1;(1,x)$ & $\bot;\bot$ & $\bot;\bot$\\
+$p_2$: Prepare(2) to $a_3,a_4,a_5$; acks $(1,x),\bot,\bot$ & $1;(1,x)$ & $1;(1,x)$ & $2;(1,x)$ & $2;\bot$ & $2;\bot$\\
+$p_2$: Accept(2,$x$) to $a_3,a_4,a_5$ & $1;(1,x)$ & $1;(1,x)$ & $2;(2,x)$ & $2;(2,x)$ & $2;(2,x)$\\\bottomrule
+\end{tabular}
+\end{center}
+$p_2$ wanted $y$, but its quorum $\{a_3,a_4,a_5\}$ intersects the quorum $\{a_1,a_2,a_3\}$ that accepted $(1,x)$ in $a_3$, which reports $(1,x)$. P2c(b) forces $p_2$ to propose $x$. Safety: $x$ remains the only value that can ever be chosen.
+\end{example}
+
+\begin{example}{A value that was \emph{not} chosen can be overridden}{ch10-override}
+Same setting, but $p_1$ crashes after \textsc{Accept}$(1,x)$ has reached only $a_1$: $a_1$ has $(1,x)$, $a_2,a_3$ have $\mathit{promised}=1$, no value. $x$ is \emph{not} chosen (one acceptor out of five). $p_2$ sends \textsc{Prepare}$(2)$ to $a_2,a_3,a_4$: all reply $(\bot,\bot)$, so $p_2$ is free and sends \textsc{Accept}$(2,y)$, accepted by all three: $y$ is chosen. Later $p_3$ prepares with $n=3$ on the quorum $\{a_1,a_4,a_5\}$ and receives $(1,x)$ from $a_1$, $(2,y)$ from $a_4$ and $\bot$ from $a_5$. The highest number is $2$, so $p_3$ proposes $y$: the old value $x$, held by $a_1$, loses although it was accepted. The rule is ``highest proposal number'', not ``first accepted'' or ``most frequent''.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=11]{$p_1$,$p_2$,$a_1$,$a_2$,$a_3$,$a_4$,$a_5$}
+  \dsnote{1}{0.4}{\scriptsize Accept(1,$x$)}
+  \dsmsg{1}{0.5}{3}{2.0}
+  \dscrash{1}{2.4}
+  \dsvline{3.0}{$p_1$ crashed}
+  \dsnote{2}{3.4}{\scriptsize Prepare(2)}
+  \dsmsg{2}{3.5}{4}{4.5}\dsmsg{2}{3.5}{5}{4.8}\dsmsg{2}{3.5}{6}{5.1}
+  \dsmsg{4}{4.6}{2}{6.0}\dsmsg{5}{4.9}{2}{6.2}\dsmsg{6}{5.2}{2}{6.4}
+  \dsnote{2}{7.2}{\scriptsize Accept(2,$y$)}
+  \dsmsg{2}{7.3}{4}{8.4}\dsmsg{2}{7.3}{5}{8.7}\dsmsg{2}{7.3}{6}{9.0}
+  \dsnote{3}{2.3}{\scriptsize $(1,x)$}
+  \dsnote{4}{8.6}{\scriptsize $(2,y)$}\dsnote{5}{8.9}{\scriptsize $(2,y)$}\dsnote{6}{9.2}{\scriptsize $(2,y)$}
+\end{dsdiagram}
+\dslegend
+\caption{\Cref{ex:ch10-override}: $p_1$ crashes after \textsc{Accept}$(1,x)$ reached only $a_1$. $p_2$'s prepare quorum $\{a_2,a_3,a_4\}$ reports nothing, so $p_2$ may propose its own value $y$, which becomes chosen. $x$, accepted by $a_1$ alone, was never chosen.}\label{fig:ch10-override}
+\end{figure}
+
+\begin{example}{Many acks with different numbers}{ch10-many-acks}
+A proposer with number $n=10$ receives four acks: $(\bot,\bot)$, $(3,v_1)$, $(7,v_2)$, $(5,v_3)$. The highest accepted proposal number is $7$, so it sends \textsc{Accept}$(10,v_2)$. Had all four acks been $(\bot,\bot)$ it would have used its own value. This is the situation of the run diagram with seven processes where a proposer collects acks carrying different $(n_i,v_i)$ and issues \textsc{Accept}$(n,v_3)$ for the ack with the largest $n_i$.
+\end{example}
+
+\begin{example}{Proposer failures}{ch10-prop-fail}
+(i) $p$ crashes after Phase~1: acceptors have promised $n$ but accepted nothing. A later proposer with a number above $n$ goes on normally; a later proposer with a lower number is refused. (ii) $p$ crashes during Phase~2, after \textsc{Accept}$(n,v)$ reached only a \emph{minority}: $v$ is not chosen yet, but a later proposer may find it in its quorum and then must adopt it (if it is the highest) or may ignore it (if its quorum does not contain it). Either outcome is safe, as shown in \cref{sec:ch10-safety}. (iii) $p$ crashes after a majority accepted: $v$ is chosen, and every later proposer will propose $v$.
+\end{example}
+
+%------------------------------------------------------------
+\section{Safety}\label{sec:ch10-safety}
+
+\emph{Why can the protocol never choose two values, whatever the schedule?}
+
+\begin{lemma}{Acceptor monotonicity}{ch10-mono}
+At every acceptor $\mathit{promised}$ never decreases; it accepts a proposal $(n,v)$ only if $n\ge\mathit{promised}$ at that moment; and $\mathit{accN}\le\mathit{promised}$ always. Hence once an acceptor has answered \textsc{Ack}$(n,\cdot,\cdot)$ it accepts no proposal numbered below $n$ afterwards.
+\end{lemma}
+\begin{proof}
+Immediate from the two tests (lines~\ref{ln:pa-test1} and~\ref{ln:pa-test2}) and from the assignments, since the stable state is also restored after a restart.
+\end{proof}
+
+\begin{lemma}{Proposers maintain P2c}{ch10-p2c-maintained}
+Every \textsc{Accept}$(n,v)$ issued by a proposer satisfies P2c.
+\end{lemma}
+\begin{proof}
+The proposer issues \textsc{Accept}$(n,v)$ only after a majority $S$ answered its \textsc{Prepare}$(n)$ with \textsc{Ack}. By \cref{lem:ch10-mono}, no acceptor of $S$ accepts any proposal numbered below $n$ after its ack, so the set of proposals numbered below $n$ accepted by acceptors of $S$ \emph{ever} equals the set reported in the acks. \emph{Case~(a)}: all acks are $(\bot,\bot)$: no acceptor of $S$ has accepted, or will accept, a proposal below $n$ (line~\ref{ln:pp-own}); P2c(a). \emph{Case~(b)}: some ack reports a proposal; the proposer takes the value of the highest reported number (line~\ref{ln:pp-hv}), which is the highest-numbered proposal below $n$ accepted by $S$: P2c(b).
+\end{proof}
+
+\begin{theorem}{Safety of Paxos}{ch10-safety}
+In the crash-recovery asynchronous model, with stable acceptor state, Paxos satisfies S1, S2 and S3, regardless of message delays, losses, duplications, crashes and restarts, and regardless of the number of proposers.
+\end{theorem}
+\begin{proof}
+\emph{S2 (consistency).} Suppose $(m,v)$ and $(m',v')$ are both chosen; w.l.o.g.\ $m\le m'$. If $m=m'$ the proposals coincide, because numbers are unique and a proposer sends one value for each of its numbers. If $m<m'$: by \cref{lem:ch10-p2c-maintained} every issued proposal satisfies P2c, so by \cref{thm:ch10-p2c-p2b} P2b holds, hence the issued proposal $(m',v')$ has value $v$. So $v'=v$.
+\emph{S1 (non-triviality).} By induction on issued proposals: a proposal value is either the proposer's own (a proposed value) or the value of an accepted, hence issued, proposal. Chosen values are values of issued proposals.
+\emph{S3 (learner safety).} A learner learns $v$ either after receiving $(n,v)$ accepted from a majority, i.e.\ when $(n,v)$ is chosen, or from a \textsc{Decide}$(v)$ sent by a learner that did. Messages are not corrupted and never invented.
+\end{proof}
+
+\begin{remark}[Where each ingredient is used]
+The quorum intersection gives P2b; the promise (\cref{lem:ch10-mono}) makes the acks reliable; the unique numbers give S2 for equal numbers; the stable storage makes \cref{lem:ch10-mono} true across restarts. Remove one, and a counterexample exists (\cref{exe:ch10-onephase,exe:ch10-forget}). Note also that safety does \emph{not} depend on the number of proposers, on how many acks arrive, on timeouts, or on who is the leader.
+\end{remark}
+
+\begin{pitfall}[Crash-recovery without stable storage]
+If an acceptor forgets $\mathit{promised}$, $\mathit{accN}$, $\mathit{accV}$ on a restart, it may answer \textsc{Ack}$(\bot,\bot)$ to a proposer although it had accepted a chosen proposal: the two majorities then \emph{no longer intersect in a reliable witness}, and two values can be chosen (\cref{exe:ch10-forget}). Proposers and learners, instead, need no stable storage.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Liveness}\label{sec:ch10-liveness}
+
+\emph{Safety holds always; when does Paxos make progress?} Not always: competing proposers may prevent Paxos from terminating.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=11.5]{$p_1$,$p_2$,$a_1$,$a_2$,$a_3$}
+  \dsnote{1}{0.4}{\scriptsize Prep(1)}\dsmsg{1}{0.5}{3}{1.2}\dsmsg{1}{0.5}{4}{1.5}
+  \dsnote{2}{1.7}{\scriptsize Prep(2)}\dsmsg{2}{1.8}{4}{2.4}\dsmsg{2}{1.8}{5}{2.7}
+  \dsnote{1}{3.1}{\scriptsize Acc(1,$v_1$)}\dsmsg{1}{3.2}{3}{3.9}\dsmsg{1}{3.2}{4}{4.2}
+  \node[sapienzared] at (4.2,3.9) {\scriptsize $\times$};
+  \dsnote{1}{4.8}{\scriptsize Prep(3)}\dsmsg{1}{4.9}{3}{5.4}\dsmsg{1}{4.9}{5}{5.9}
+  \dsnote{2}{6.1}{\scriptsize Acc(2,$v_2$)}\dsmsg{2}{6.2}{4}{6.8}\dsmsg{2}{6.2}{5}{7.1}
+  \node[sapienzared] at (7.1,3.95) {\scriptsize $\times$};
+  \dsnote{2}{8.0}{\scriptsize Prep(4)}\dsmsg{2}{8.1}{4}{8.7}\dsmsg{2}{8.1}{5}{9.0}
+  \dsnote{1}{9.4}{\scriptsize Acc(3,$v_1$)}\dsmsg{1}{9.5}{3}{10.2}\dsmsg{1}{9.5}{5}{10.5}
+  \node[sapienzared] at (10.5,4.1) {\scriptsize $\times$};
+\end{dsdiagram}
+\caption{Livelock of two dueling proposers (compare \cref{tab:ch10-livelock}): each prepare invalidates the other proposer's pending accept ($\times$: refused by an acceptor that has promised a higher number). Acceptors never reach a majority for any proposal.}\label{fig:ch10-livelock}
+\end{figure}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y l@{}}
+\toprule
+step & event & acceptor state $(\mathit{promised})$ $a_1,a_2,a_3$\\\midrule
+1 & $p_1$: Prepare(1) reaches $a_1,a_2$; both ack & $1,1,\bot$\\
+2 & $p_2$: Prepare(2) reaches $a_2,a_3$; both ack (majority) & $1,2,2$\\
+3 & $p_1$: Accept(1,$v_1$): $a_1$ accepts; $a_2$ refuses ($1<2$) & $1,2,2$ ($a_1$ has $(1,v_1)$)\\
+4 & $p_1$ receives a \textsc{Nack} from $a_2$, retries: Prepare(3) reaches $a_1,a_3$; both ack & $3,2,3$\\
+5 & $p_2$: Accept(2,$\cdot$): $a_2$ accepts, $a_3$ refuses ($2<3$) & $3,2,3$\\
+6 & $p_2$ gets the \textsc{Nack}, retries with Prepare(4) reaching $a_2,a_3$ & $3,4,4$\\
+7 & $p_1$: Accept(3,$\cdot$): $a_1$ accepts, $a_3$ refuses & $3,4,4$\ \ldots and so on\\\bottomrule
+\end{tabularx}
+\caption{A livelock. Each proposer's accept request arrives after the other's higher prepare. (In step~6 and later the proposers must respect the value constraint, since $a_1$ and $a_2$ hold accepted proposals; the argument is unaffected.)}\label{tab:ch10-livelock}
+\end{table}
+
+This behaviour is expected from FLP: one must give up guaranteed termination. The cure is to \emph{avoid concurrent proposers}: the proposer role is given to a single \term{distinguished proposer} (the \emph{leader}), elected by a leader-election protocol, i.e.\ by a failure detector $\Omega$ (\cref{ch:failure_detectors_and_leader_election}). While the leader is stable, its proposals are not preempted.
+
+\begin{theorem}{Paxos liveness under a stable leader}{ch10-liveness}
+Suppose that from some time on: a majority of acceptors and a learner are alive and the links among them and the leader are timely, and exactly one proposer, $p$, believes it is the leader and keeps proposing. Then some value is chosen and every correct learner learns it.
+\end{theorem}
+\begin{proof}[Proof sketch]
+$p$ picks a number $n$ greater than every number it has seen; if some acceptor answers \textsc{Nack}$(n'')$ with $n''>n$, $p$ learns $n''$ (line~\ref{ln:pp-nack}) and retries with a number larger than $n''$. Only finitely many numbers were used before the stable period, and no other proposer sends \textsc{Prepare}, so after finitely many retries $n$ exceeds all promises. Then a majority of acceptors answers \textsc{Ack}; $p$ sends \textsc{Accept}$(n,v)$; no acceptor has promised a higher number, so a majority accepts it and informs the learners, which receive a majority of \textsc{Accepted} and learn $v$ (retransmission over perfect links covers message loss).
+\end{proof}
+
+\begin{keyidea}
+Paxos is \emph{indulgent}: a bad failure detector, with several simultaneous leaders, can delay a decision for ever but can never cause two decisions. A good failure detector ($\Omega$ stable) gives termination. This is exactly the pattern ``timeouts + simple majority'' of \cref{sec:ch09-circumvent}.
+\end{keyidea}
+
+\begin{remark}
+The lecture summarises the leader-based protocol as a two-phase commit that turns into a three-phase one when the leader fails: with a stable leader the normal case is the two phases above; when the leader changes, the new leader performs an additional prepare phase to learn what the old leader may have got accepted. This is an informal analogy; it is not meant literally as atomic commit.
+\end{remark}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Safety} & \textbf{Liveness}\\\midrule
+Needs & stable acceptor state, unique increasing numbers, majority intersection & a majority of acceptors alive, a unique stable leader, timely communication for long enough\\
+Fails if & stable storage lost; quorums that do not intersect & dueling proposers; leader changes for ever; no majority\\
+Number of proposers & any & one (eventually)\\\bottomrule
+\end{tabularx}
+\caption{What Paxos needs for safety and for liveness.}\label{tab:ch10-needs}
+\end{table}
+
+%------------------------------------------------------------
+\section{From Paxos to Multi-Paxos}\label{sec:ch10-multi}
+
+\begin{remark}[Beyond the course]
+The protocol above decides \emph{one} value (\emph{single-decree} Paxos). A replicated service needs an unbounded \emph{sequence} of decisions, one per command slot, so that all replicas execute the same commands in the same order (state-machine replication, \cref{ch:replication}; total-order broadcast, \cref{ch:ordered_broadcast}). The usual extension runs one Paxos instance per slot; a stable leader can run Phase~1 \emph{once} for all future slots and then needs only Phase~2 (two message delays) per command. Paxos is used in practice (the lecture mentions Google's lock server and, for the same family, ZooKeeper); the difficulties it faces are the complexity of \emph{reconfiguring} the set of nodes running it, and the availability of more scalable alternatives. The references are Lamport's \emph{Paxos Made Simple} \cite{lamport2001paxos} and the original \emph{The Part-Time Parliament} \cite{lamport1998parttime}.
+\end{remark}
+
+Paxos tolerates crashes of up to $f<|A|/2$ acceptors and no Byzantine behaviour. The next part of the book moves from deciding \emph{one} value to keeping replicated data consistent over time: first through ordered broadcast (\cref{ch:ordered_broadcast}) and replication (\cref{ch:replication}), whose agreement step is a consensus instance as above.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Paxos solves consensus in an asynchronous crash-recovery system with message loss and duplication: safety always, liveness only when the system is stable for long enough (partial synchrony).
+  \item Roles: proposers, acceptors ($2f+1$ for $f$ faults), learners. Acceptors keep $(\mathit{promised},\mathit{accN},\mathit{accV})$ in stable storage.
+  \item Derivation: majorities (quorum intersection) $\Rightarrow$ proposal numbers $\Rightarrow$ P2 $\Leftarrow$ P2a $\Leftarrow$ P2b $\Leftarrow$ P2c; P2c is maintained by consulting a majority and adopting the value of the highest-numbered accepted proposal.
+  \item Phase~1: Prepare($n$) / Ack($n,n',v'$) or Nack; Phase~2: Accept($n,v$) / Accepted; learners learn on a majority of identical Accepted messages.
+  \item Safety proof: promise $+$ intersection $\Rightarrow$ P2c $\Rightarrow$ P2b $\Rightarrow$ one value chosen. Two phases and stable storage are both necessary.
+  \item Liveness: dueling proposers can livelock; electing a single stable leader ($\Omega$) with timeouts gives progress.
+  \item Multi-Paxos repeats the protocol per command slot (beyond the course); Paxos tolerates crashes, not Byzantine faults.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Which safety and which liveness properties must Paxos guarantee, and under what conditions does it guarantee each?
+  \item What are the three roles of Paxos? How many acceptors are needed to tolerate $f$ crashes?
+  \item Why is a single acceptor not enough, and why is ``accept the first proposal'' (P1) not enough with several acceptors?
+  \item When is a proposal chosen? When is a value chosen?
+  \item State P2, P2a, P2b and P2c and explain how each follows from the next.
+  \item Prove that two majorities of the same set of acceptors intersect, and show where intersection is used in the safety proof.
+  \item What does an acceptor promise in Phase~1b, and what does it report?
+  \item How does a proposer choose the value of its \textsc{Accept}? Why the \emph{highest} proposal number?
+  \item When does an acceptor accept an \textsc{Accept}$(n,v)$ request?
+  \item Why must acceptors write their state to stable storage?
+  \item Explain the livelock of dueling proposers and how a leader election solves it.
+  \item How does a learner learn the chosen value, and what is the role of the \textsc{Decide} message?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item Paxos may choose two different values if the network is very slow. \hfill\emph{(T/F)}
+  \item In Paxos a value is chosen as soon as a proposer sends \textsc{Accept}$(n,v)$ to all acceptors. \hfill\emph{(T/F)}
+  \item If, in the acks of a majority, one reports $(1,x)$ and all others report $\bot$, the proposer must propose $x$. \hfill\emph{(T/F)}
+  \item If the quorum of a proposer returns acks $(\bot,\bot)$, $(2,y)$ and $(4,z)$, it proposes $y$ because it is the first value reported. \hfill\emph{(T/F)}
+  \item An acceptor that has answered \textsc{Prepare}$(5)$ may later accept \textsc{Accept}$(3,v)$. \hfill\emph{(T/F)}
+  \item With five acceptors, Paxos is safe even if three of them crash and restart losing their state. \hfill\emph{(T/F)}
+  \item Paxos guarantees termination if at most a minority of acceptors crash. \hfill\emph{(T/F)}
+  \item With a single proposer that never fails and a majority of acceptors alive and reachable, Paxos eventually chooses a value. \hfill\emph{(T/F)}
+  \item Paxos tolerates the loss and duplication of messages. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Two proposers, five acceptors}{ch10-trace}
+\exmeta{2}{Exercise seed: trace}
+Five acceptors $a_1,\dots,a_5$ (initially empty), proposers $p_1$ (value $A$) and $p_2$ (value $B$). Messages are delivered in the following order, all others are lost: (1) $p_1$: Prepare(1) reaches $a_1,a_2,a_3$; (2) $p_1$: Accept(1,$A$) reaches $a_1,a_2$ only; (3) $p_2$: Prepare(2) reaches $a_2,a_4,a_5$; (4) $p_2$: Accept(2,$\cdot$) reaches $a_2,a_4,a_5$; (5) $p_1$: Accept(1,$A$) then reaches $a_3$. Give the acceptor states after each step, the value of $p_2$'s Accept, and the chosen value, if any.
+\end{exercise}
+
+\begin{exercise}{Which value is chosen?}{ch10-which}
+\exmeta{2}{Exercise seed: which value is chosen if\ldots?}
+Seven acceptors. A proposer with number $9$ and own value $w$ receives acks from acceptors $a_1,a_3,a_4,a_6$: $a_1{:}(4,u)$, $a_3{:}\bot$, $a_4{:}(6,v)$, $a_6{:}(2,u)$. (a) Which value does it propose? (b) The proposals $(6,v)$ and $(4,u)$ were issued by correct proposers following the protocol. Can $(2,u)$ have been chosen (accepted by a majority) before $(6,v)$ was issued? What can you say about the number of acceptors that accepted $(2,u)$? (c) If the acks had been $a_2{:}(2,u)$, $a_3{:}\bot$, $a_5{:}(2,u)$, $a_7{:}\bot$, what would the proposer propose?
+\end{exercise}
+
+\begin{exercise}{Acceptor forgets its state}{ch10-forget}
+\exmeta{3}{Exercise seed: crash-recovery}
+Three acceptors $a_1,a_2,a_3$. $x$ is chosen by $a_1,a_2$ with proposal $(1,x)$. Then $a_2$ crashes and restarts having lost its state ($\mathit{promised},\mathit{accN},\mathit{accV}$ reset). Show a continuation in which a second value is chosen. Which acceptor property is violated, and how does stable storage repair it?
+\end{exercise}
+
+\begin{exercise}{Two different values cannot both be chosen}{ch10-prove}
+\exmeta{3}{Exercise seed: proof}
+Prove that in Paxos two different values cannot both be chosen. Structure your proof as: (i) invariants of the acceptors, (ii) the property enforced by a proposer after a majority of acks, (iii) the induction on proposal numbers.
+\end{exercise}
+
+\begin{exercise}{Why prepare is necessary}{ch10-onephase}
+\exmeta{2}{Design / counterexample}
+Consider a variant without Phase~1: a proposer sends \textsc{Accept}$(n,v)$ with its own value to all acceptors; an acceptor accepts iff $n\ge$ the highest number it has accepted. Give a run with three acceptors in which two values are chosen. Then say which of the two jobs of Phase~1 (learning earlier accepted values, preventing lower-numbered acceptances) is violated in your run.
+\end{exercise}
+
+\begin{exercise}{Livelock and its cure}{ch10-livelock}
+\exmeta{2}{Liveness}
+(a) Describe a schedule of two proposers and three acceptors in which no value is ever chosen, and state which assumption makes this compatible with the safety of Paxos. (b) Explain precisely how an $\Omega$ failure detector and the \textsc{Nack} messages let the protocol terminate. (c) Is an eventually perfect failure detector $\mdlgwhtdiamond\mathcal P$ sufficient? What if $\Omega$ elects two leaders forever?
+\end{exercise}
+
+\begin{exercise}{Quorum sizes}{ch10-quorum}
+\exmeta{1}{Numeric}
+(a) How many acceptors are needed to tolerate $f=1,2,3$ crashes, and what is the majority size? (b) With $|A|=6$, how many crashes can be tolerated, and why is a 6th acceptor not useful compared with 5? (c) Could the protocol use quorums of size $\lceil |A|/2\rceil$ when $|A|$ is even? Give a counterexample for $|A|=4$ to the intersection property.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Safety (always): only proposed values are chosen, only one value is chosen, learners learn only chosen values. Liveness: if a majority of acceptors, a proposer and a learner are alive and communicate timely for long enough (a stable leader), a value is chosen and learned.
+  \item Proposers, acceptors, learners; $2f+1$ acceptors, so that a majority of $f+1$ survives $f$ crashes.
+  \item With one acceptor a crash blocks everything. With P1 and several acceptors concurrent proposals can split the votes so that no value gets a majority and acceptors accept only one value: deadlock.
+  \item A proposal $(n,v)$ is chosen when accepted by a majority of acceptors; a value is chosen when it is the value of a chosen proposal.
+  \item P2: chosen higher-numbered proposals have the same value. P2a: accepted higher-numbered proposals have that value (implies P2). P2b: issued higher-numbered proposals have it (implies P2a). P2c: the condition on a quorum that proposers can enforce (implies P2b).
+  \item Two disjoint majorities would exceed $|A|$ in size. Intersection is used to show that a proposer's quorum contains an acceptor of any earlier chosen majority (P2c $\Rightarrow$ P2b).
+  \item It promises not to accept proposals numbered below $n$ and reports the highest-numbered proposal it has accepted ($n',v'$) or $\bot$.
+  \item From the acks of a majority: the value with the highest $n'$, own value if none. Highest because any chosen proposal is reported by an acceptor in the quorum and later proposals carry the same value by induction, so the highest accepted is either the chosen value or a proposal that carries it.
+  \item If $n\ge\mathit{promised}$, i.e.\ it has not answered a prepare with a higher number.
+  \item So that promises and accepted proposals survive restarts; otherwise it may forget a chosen proposal and the intersection argument fails.
+  \item Two proposers keep preempting each other's prepare so that no accept reaches a majority. A single stable leader ($\Omega$) removes the competition, and \textsc{Nack}s let it pick a high enough number.
+  \item It learns after receiving \textsc{Accepted}$(n,v)$ from a majority; it then informs the other learners with \textsc{Decide}$(v)$, so that learners that lost some \textsc{Accepted} messages still learn.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} Safety holds in every asynchronous run; slowness can only delay progress.
+  \item \textbf{False.} Chosen means accepted by a majority; the \textsc{Accept} messages may be lost or reach only a minority (\cref{ex:ch10-override}).
+  \item \textbf{True.} $(1,x)$ is the highest (and only) reported proposal, so P2c(b) forces $x$.
+  \item \textbf{False.} It proposes $z$: the highest number is $4$.
+  \item \textbf{False.} $3<5=\mathit{promised}$; the accept is refused.
+  \item \textbf{False.} Three acceptors forgetting state can break the intersection witness: a chosen value may be forgotten and another chosen. Safety assumes stable storage.
+  \item \textbf{False.} Termination is not guaranteed; dueling proposers may livelock. A majority alive is necessary but not sufficient.
+  \item \textbf{True.} With one proposer there is no competition; it retries with higher numbers after \textsc{Nack}s and with a majority reachable it completes both phases.
+  \item \textbf{True.} Duplicates are idempotent for acceptors (tests on numbers) and learners (sets of acceptors), losses are covered by retries with higher numbers.
+\end{enumerate}
+
+\begin{solution}{exe:ch10-trace}
+State as $(\mathit{promised},\mathit{acc})$ per acceptor.
+\begin{center}\small
+\begin{tabular}{@{}l l l l l l@{}}
+\toprule
+after & $a_1$ & $a_2$ & $a_3$ & $a_4$ & $a_5$\\\midrule
+(1) & $1,\bot$ & $1,\bot$ & $1,\bot$ & $\bot,\bot$ & $\bot,\bot$\\
+(2) & $1,(1,A)$ & $1,(1,A)$ & $1,\bot$ & $\bot,\bot$ & $\bot,\bot$\\
+(3) & $1,(1,A)$ & $2,(1,A)$ & $1,\bot$ & $2,\bot$ & $2,\bot$\\
+(4) & $1,(1,A)$ & $2,(2,\cdot)$ & $1,\bot$ & $2,(2,\cdot)$ & $2,(2,\cdot)$\\
+(5) & $1,(1,A)$ & $2,(2,\cdot)$ & $1,(1,A)$ & $2,(2,\cdot)$ & $2,(2,\cdot)$\\\bottomrule
+\end{tabular}
+\end{center}
+In step (1), all three ack $(\bot,\bot)$; $p_1$'s majority is $\{a_1,a_2,a_3\}$. In step (2) only $a_1,a_2$ accept $(1,A)$: two of five, not chosen. In step (3), $p_2$ collects acks $a_2{:}(1,A)$, $a_4{:}\bot$, $a_5{:}\bot$ (a majority of three); the highest reported proposal is $(1,A)$, so $p_2$ must propose \emph{$A$}, not $B$: its Accept is $(2,A)$. Step (4): $a_2,a_4,a_5$ accept $(2,A)$: three of five, $A$ is chosen. Step (5): $a_3$ still has $\mathit{promised}=1$, so $1\ge1$ and it accepts the late $(1,A)$: harmless, same value (which is no accident: P2b). The chosen value is $A$ and it is unique. Had $p_2$'s quorum avoided $a_2$ (e.g.\ $a_3,a_4,a_5$), it would have seen nothing, proposed $B$, and then step~(5)'s Accept$(1,A)$ at $a_3$ would have been refused ($1<2$): $B$ chosen, $A$ never. Quorum intersection with the quorum that accepted decides.
+\end{solution}
+
+\begin{solution}{exe:ch10-which}
+(a) The reported proposals are $(4,u)$, $(6,v)$, $(2,u)$; the highest number is $6$, so the proposer proposes \textsc{Accept}$(9,v)$, \emph{not} $u$ (which is more frequent) and not $w$. (b) No. If $(2,u)$ had been chosen, P2b would force every proposal issued afterwards to carry $u$; but $(6,v)$ with $v\ne u$ was issued. Concretely, the quorum used by the issuer of $(6,v)$ would intersect the majority that accepted $(2,u)$ and would have reported a proposal numbered at least $2$ with value $u$ (by induction), forcing $u$. Hence $(2,u)$ was accepted by a \emph{minority} (at most $3$ of the seven acceptors) at that time. In the acks above $a_1$ and $a_6$ report $u$-proposals and $a_4$ reports $v$: consistent with a minority having accepted $(2,u)$. Note that $u$ can \emph{still} be overridden: the proposal $(9,v)$ is issued next. (c) The highest reported proposal is $(2,u)$ (reported twice, but the count does not matter): the proposer sends \textsc{Accept}$(9,u)$.
+\end{solution}
+
+\begin{solution}{exe:ch10-forget}
+$a_1,a_2$ hold $(1,x)$; $a_3$ is empty. $a_2$ restarts blank: $(\bot,\bot,\bot)$. A proposer $p_2$ sends \textsc{Prepare}$(2)$ to $a_2,a_3$: both answer $(\bot,\bot)$ ($a_2$ has forgotten, $a_3$ never knew). With two acks (majority of three) $p_2$ is free and sends \textsc{Accept}$(2,y)$; $a_2,a_3$ accept: $y$ is chosen, while $x$ was already chosen. The violated property is the one underlying \cref{lem:ch10-mono}: an acceptor's accepted proposal must persist; the quorums $\{a_1,a_2\}$ and $\{a_2,a_3\}$ intersect in $a_2$, but $a_2$ no longer reports its acceptance, so intersection is useless. With stable storage the restarted $a_2$ answers \textsc{Ack}$(2,1,x)$ and $p_2$ is forced to propose $x$.
+\end{solution}
+
+\begin{solution}{exe:ch10-prove}
+\emph{(i) Acceptor invariants} (\cref{lem:ch10-mono}): $\mathit{promised}$ is non-decreasing (including across restarts); an acceptor accepts $(n,v)$ only if $n\ge\mathit{promised}$ and sets $\mathit{promised}\ge n$; hence after acking prepare $n$ it never accepts a number below $n$.
+\emph{(ii) Proposer property}: after a majority $S$ of acks to $n$, the proposer sends value $v$ = value of the highest-numbered proposal reported by $S$, or its own if none; by (i) no acceptor in $S$ accepts below $n$ later, so the reports are complete: P2c holds for the issued $(n,v)$.
+\emph{(iii) Induction}: let $(m,v)$ be chosen by majority $C$. Show by strong induction on $n>m$ that every issued $(n,v')$ has $v'=v$. Take the quorum $S$ of $(n,v')$. $S\cap C\ne\emptyset$ (quorum intersection). The acceptor in the intersection accepted $(m,v)$ with $m<n$ so $S$ reported something; the highest reported proposal $(k,v')$ has $m\le k<n$ and, by the induction hypothesis, $v'=v$. So two chosen proposals $(m,v),(n,v')$ with $m<n$ have $v=v'$; with $m=n$ they are the same proposal. Hence only one value is chosen.
+\end{solution}
+
+\begin{solution}{exe:ch10-onephase}
+Three acceptors. $p_1$ sends \textsc{Accept}$(1,x)$ and $a_1,a_2$ accept: $x$ is chosen. $p_2$ sends \textsc{Accept}$(2,y)$ (its own value) and $a_2,a_3$ accept ($2\ge1$ and $2\ge$ nothing): $y$ is chosen. Two values chosen. The failing job is \emph{learning earlier accepted values}: $p_2$ never asks and cannot learn $(1,x)$ (and it thus violates P2c, the value constraint). The second job, the promise, would be needed in a different run: $p_1$ computes its value from replies and an acceptor then accepts a lower-numbered proposal that was delayed, silently invalidating the replies.
+\end{solution}
+
+\begin{solution}{exe:ch10-livelock}
+(a) See \cref{tab:ch10-livelock}: $p_1$ prepares $1$, $p_2$ prepares $2$ before $p_1$'s Accept($1$) arrives, which is refused; $p_1$ then prepares $3$ before $p_2$'s Accept($2$) arrives, and so on with ever higher numbers. Every proposal gets at most a minority of acceptances, so none is chosen. Safety is unaffected (nothing is chosen), consistent with Paxos guaranteeing liveness only under stability; by FLP no deterministic algorithm can avoid such schedules in all runs. (b) With $\Omega$ the processes eventually agree on one correct leader and only it proposes. If it was refused with \textsc{Nack}$(n'')$ it learns $n''$ and retries with a larger number; since only finitely many numbers were used by earlier leaders it eventually exceeds all promises, completes Phase~1 with a majority and Phase~2 is not preempted. (c) $\mdlgwhtdiamond\mathcal P$ is sufficient: it allows to elect a leader (e.g.\ the correct process of smallest id), i.e.\ it implements $\Omega$. If $\Omega$ elects two leaders for ever, the livelock can persist.
+\end{solution}
+
+\begin{solution}{exe:ch10-quorum}
+(a) $|A|=2f+1$: $f=1\Rightarrow3$ acceptors, majority $2$; $f=2\Rightarrow5$, majority $3$; $f=3\Rightarrow7$, majority $4$. (b) With $|A|=6$ the majority is $4$, so $6-4=2$ crashes are tolerated, as with $5$ acceptors (majority 3, 2 crashes); the sixth acceptor adds cost and no fault tolerance. (c) No: with $|A|=4$, quorums of size $2$ such as $\{a_1,a_2\}$ and $\{a_3,a_4\}$ are disjoint, so a proposal accepted by $a_1,a_2$ can be missed by a proposer querying $a_3,a_4$. Quorums must have more than $|A|/2$ members (\cref{thm:ch10-qi}).
+\end{solution}

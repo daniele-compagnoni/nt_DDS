@@ -1,8 +1,798 @@
 % ============================================================
 % ch28_performance_models_and_queueing.tex  --  Chapter 28: Performance Models: Operational Laws and Queueing Theory
-% Brief : plan/chapters/28-performance_models_and_queueing.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:performance_models_and_queueing  sec:ch28-*  def:/prop:/thm:/ex:/exe:  fig:ch28-*
+% Brief : plan/chapters/28-performance_models_and_queueing.md
 % ============================================================
 \chapter{Performance Models: Operational Laws and Queueing Theory}\label{ch:performance_models_and_queueing}
 
-\stubchapter{plan/chapters/28-performance_models_and_queueing.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Define the measurable quantities of a system (arrivals, completions, busy time, accumulated time) and derive the Utilisation Law, Little's Law and the stability condition, valid for every performance model.
+  \item Compare measurement, analytical modelling and simulation, and explain what a performance model takes as input and returns as output.
+  \item Derive and apply the M/M/1 formulas (utilisation, number of requests, response time) and read Kendall's notation; compute M/M/$k$ performance and compare server organisations.
+  \item Analyse an open Jackson network: visits, service demand, residence versus response time, laws with visits, per-station and network indices, bottleneck and saturation throughput; outline multiple classes and closed networks.
+  \item Explain validation and calibration of a performance model.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:slas_and_capacity_planning}: evaluation techniques, capacity-planning methodology. \Cref{ch:workload_modelling}: arrival rate, service demand, the exponential distribution.}
+\chaptersources{Lecture on building a performance model: operational laws and queueing theory (Little, utilisation, M/M/1, Kendall's notation, M/M/$k$, open Jackson networks, closed networks), with the recap of the evaluation techniques and the validation loop.}
+
+A capacity plan must answer questions such as: how long will users wait if the load doubles? Which resource saturates first? Does one fast server beat two slow ones? The workload model of \cref{ch:workload_modelling} says what arrives; the \emph{performance model} of this chapter says what happens next. Its three layers are of increasing power and decreasing generality: \emph{operational laws}, which hold for every system because they only count events; \emph{queueing models} of a single station, which add probabilistic assumptions and give closed formulas; and \emph{queueing networks}, which compose stations. All numeric exercises of the exam on this part are solved with the formulas collected here, summarised in \cref{tab:ch28-formulas} and in the methods boxes.
+
+\Cref{sec:ch28-approaches} recalls the evaluation approaches, \cref{sec:ch28-oplaws} derives the operational laws, \cref{sec:ch28-arrivals} separates deterministic from random arrivals, \cref{sec:ch28-queue} treats single queues, \cref{sec:ch28-networks} networks, and \cref{sec:ch28-valid} validation.
+
+%------------------------------------------------------------
+\section{Performance evaluation approaches}\label{sec:ch28-approaches}
+
+\emph{Why and how do we model performance?}
+
+Performance evaluation is needed at every stage of the life cycle of a system: in \emph{design}, to compare alternatives and find the best; in \emph{operation}, to determine how well the system performs and whether improvements are needed; in \emph{maintenance}, to compare systems and decide which suits a given set of applications. The applications of computers are so numerous that there is no standard measure of performance, no standard measurement environment and no single technique for all cases. To measure performance one needs at least two tools: a \emph{load generator} (to load the system) and a \emph{monitor} (to measure the results).
+
+\begin{recall}[Recall: ways to evaluate a system (\cref{sec:ch26-eval})]
+Experiments with the actual system (measurement, benchmarking), or with a model of it: analytical modelling or simulation. Measurement is possible only if the system already exists; for a new concept only analytical models and simulation are available, and they are more convincing when based on previous measurements.
+\end{recall}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Measurement} & \textbf{Analytical model} & \textbf{Simulation model}\\\midrule
+What it is & run the real system under load & set of formulas / algorithms & program that simulates resources and data flow\\
+Detail & real & lower & higher\\
+Accuracy & varies & lower, but efficient & higher, but costly to run, develop, validate\\
+Needs existing system & yes & no & no\\
+Blind spots & expensive, hard to vary & some behaviours not captured (or captured poorly) & effort and runtime\\\bottomrule
+\end{tabularx}
+\caption{Approaches to performance evaluation (see \cref{tab:ch26-eval-criteria} for the full criteria and \cref{ch:simulation} for simulation).}\label{tab:ch28-approaches}
+\end{table}
+
+A \term{model} is an abstraction of a real system; its level of detail depends on its purpose and it should not be more complex than needed. A \term{performance model} is used to predict performance as a function of the system description and the workload parameters. \emph{Inputs}: system parameters, resource parameters, workload parameters (service demands, workload intensity, burstiness; \cref{tab:ch26-params}). \emph{Outputs}: response time, throughput, utilisation, queue length, \dots{} The performance of a system that gives services can be seen from two viewpoints: the \emph{user} (time to obtain a service, waiting time) and the \emph{system} (number of users served per unit time, resource utilisation level).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[ds box, align=left] (in) at (0,0) {System description:\\ -- system parameters\\ -- resource parameters\\ -- workload parameters\\\hspace{1em}(demands, intensity, burstiness)};
+  \node[ds box, fill=dsteal!15, minimum width=3cm, minimum height=1.6cm] (pm) at (5.6,0) {Performance\\model};
+  \node[ds box, align=left] (out) at (10.2,0) {Performance measures:\\ -- response time\\ -- throughput\\ -- utilisation\\ -- queue length};
+  \draw[ds darrow] (in) -- (pm); \draw[ds darrow] (pm) -- (out);
+\end{tikzpicture}
+\caption{A performance model maps a description of system and workload to performance measures.}\label{fig:ch28-model}
+\end{figure}
+
+%------------------------------------------------------------
+\section{Measurable quantities and operational laws}\label{sec:ch28-oplaws}
+
+\emph{What can be derived by counting alone, for any system?}
+
+Observe a system or component for an interval of time $T$, and count the jobs that enter and leave. Simply from these counts the main parameters and performance indices can be determined. The laws derived are \term{operational laws}: they hold for \emph{every} performance model, because they are identities on measured quantities, not assumptions on distributions.
+
+\begin{definition}{Measurable quantities}{measurable}
+For an observation interval $T$ of a system (or component, or station):
+\begin{itemize}
+  \item $A$: number of \emph{arrivals} in $T$; $\ \lambda=A/T$ the \term{arrival rate};
+  \item $C$: number of \emph{completions} in $T$; $\ X=C/T$ the \term{throughput};
+  \item $B$: \emph{busy time}, the time within $T$ during which the system is serving at least one request; $\ U=B/T$ the \term{utilisation};
+  \item $S=B/C$: the average \term{service time} per completion;
+  \item $W$: the accumulated time, the \emph{sum of the amounts of time spent in the system by all requests} during $T$; $\ N=W/T$ the average \term{number of requests in the system};
+  \item $R=W/C$: the average \term{response time} (residence time): waiting time plus service time.
+\end{itemize}
+\end{definition}
+
+If $A=C$, i.e.\ the system serves all requests during the interval with no losses (the \term{stable} case, with the convention that the work in progress at the ends of $T$ is negligible), then $\lambda=X$.
+
+\begin{pitfall}
+$W$ is \emph{not} $B$. $B$ counts the time during which the server is busy, so two requests being served or waiting at the same time contribute once to $B$ if the server is busy, but \emph{both} contribute to $W$: $W$ sums the individual stays. For a single server with a queue, $W\ge B$, with equality only if no request ever waits.
+\end{pitfall}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=0.9cm,y=0.55cm]
+  \draw[->] (0,0) -- (10.6,0) node[right,font=\scriptsize]{$t$ (s)};
+  \foreach \t in {0,1,...,10}{\draw (\t,0.1) -- (\t,-0.1) node[below,font=\tiny]{\t};}
+  % residence intervals r1..r5
+  \foreach \i/\a/\d in {1/0/2,2/1/3,3/3/5,4/4/7,5/8/9}{
+    \draw[fill=gray!25] (\a,{\i*0.9}) rectangle (\d,{\i*0.9+0.6});
+    \node[font=\scriptsize,left] at (0,{\i*0.9+0.3}) {$r_\i$};}
+  % service intervals
+  \foreach \i/\a/\d in {1/0/2,2/2/3,3/3/5,4/5/7,5/8/9}{
+    \draw[fill=black!70] (\a,{\i*0.9+0.18}) rectangle (\d,{\i*0.9+0.42});}
+  % n(t): baseline at y=-3, one request = 0.6
+  \draw[thick] (0,-2.4) -- (1,-2.4) -- (1,-1.8) -- (2,-1.8) -- (2,-2.4) -- (4,-2.4) -- (4,-1.8) -- (5,-1.8) -- (5,-2.4) -- (7,-2.4) -- (7,-3) -- (8,-3) -- (8,-2.4) -- (9,-2.4) -- (9,-3) -- (10,-3);
+  \draw[dashed,gray] (0,-3) -- (10,-3);
+  \node[font=\scriptsize,left] at (0,-2.4) {$n(t)$};
+\end{tikzpicture}
+\caption{The five requests of \cref{ex:ch28-oplaws}. Light bars: time in the system ($r_i$); dark bars: service. Below, the number of requests in the system $n(t)$: its integral over $T=10$ is $W$. The server is busy except in $(7,8)$ and $(9,10)$.}\label{fig:ch28-ops}
+\end{figure}
+
+\subsection{Utilisation Law}
+
+\begin{theorem}{Utilisation Law}{utilisation}
+For every system, $U=S\cdot X$. In a stable system, $U=S\cdot\lambda$.
+\end{theorem}
+\begin{proof}
+$U=\dfrac BT=\dfrac{B/C}{T/C}=\dfrac{S}{1/X}=S\cdot X$, since $B/C=S$ and $T/C=1/X$. If $A=C$, $X=\lambda$.
+\end{proof}
+
+\begin{intuition}
+A server that completes $X$ requests per second, each keeping it busy for $S$ seconds, is busy for $XS$ seconds out of every second. Utilisation is a \emph{fraction} of time, so it cannot exceed $1$: this is the origin of the stability condition below.
+\end{intuition}
+
+\subsection{Little's Law}
+
+\begin{theorem}{Little's Law}{little}
+For every system, $N=R\cdot X$; in a stable system $N=R\cdot\lambda$.
+\end{theorem}
+\begin{proof}
+$N=\dfrac WT=\dfrac{W/C}{T/C}=\dfrac{R}{1/X}=R\cdot X$.
+\end{proof}
+
+The accumulated time $W$ has a geometric meaning: it is the area under the curve $n(t)$ (the number of requests in the system at time $t$), \emph{and also} the sum of the stays of the individual requests; counting the same area by rows (per request) or by columns (per instant) gives the same number, which is all the proof needs.
+
+\begin{intuition}
+If $X$ requests per second enter a system and each stays $R$ seconds, then at any moment about $XR$ of them are inside. A shop where $10$ customers per minute arrive and each stays $3$ minutes holds $30$ customers on average, whatever the arrival pattern or the service order.
+\end{intuition}
+
+\begin{example}{Operational quantities on a measured trace}{ch28-oplaws}
+A single server is observed for $T=10$ s. Five requests arrive at $t=0,1,3,4,8$ with service times $2,1,2,2,1$ s and are served FIFO; they complete at $t=2,3,5,7,9$ (\cref{fig:ch28-ops}).
+\begin{itemize}
+  \item $A=C=5$; $\lambda=X=5/10=0.5$ req/s.
+  \item Busy time $B=2+1+2+2+1=8$ s; $U=8/10=0.8$; $S=B/C=8/5=1.6$ s.
+  \item Stays: $2,2,2,3,1$ s, so $W=10$ s; $N=W/T=1.0$; $R=W/C=2.0$ s.
+\end{itemize}
+\emph{Laws.} Utilisation: $S\cdot X=1.6\times0.5=0.8=U$. Little: $R\cdot X=2.0\times0.5=1.0=N$. Check by integrating $n(t)$: $1\cdot1+2\cdot1+1\cdot1+1\cdot1+2\cdot1+1\cdot2+0+1\cdot1=10$. Note $W=10>B=8$ because during $(1,2)$ and $(4,5)$ two requests were present.
+\end{example}
+
+\subsection{Common measures, stability and the recap}
+
+If the system performs the service correctly, its performance is mainly measured by the \emph{time} taken to perform it, the \emph{rate} at which it is performed and the \emph{resources} consumed. Utilisation indicates the percentage of time a resource is busy for the given workload; the resource with the \emph{highest utilisation} is the \term{bottleneck}.
+
+\begin{theorem}{Stability condition}{stability}
+Since $B\le T$, $U\le1$. If all requests are served ($A=C$, $\lambda=X$), then $X\cdot S=\lambda\cdot S\le1$, i.e.
+\[
+\lambda\le\frac1S\qquad\text{or equivalently}\qquad S\le\frac1\lambda .
+\]
+\end{theorem}
+
+The maximum rate $1/S$ is the \emph{service capacity}: if requests arrive faster than the server can complete them, the queue grows without bound and the system is unstable.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+\textbf{Quantity} & \textbf{Formula} & \textbf{Meaning}\\\midrule
+Arrival rate & $\lambda=A/T$ & arrivals per unit time\\
+Throughput & $X=C/T$; $X=\lambda$ if stable & completions per unit time\\
+Utilisation & $U=B/T=S\cdot X$ & fraction of time busy (Utilisation Law)\\
+Service time & $S=B/C$ & average busy time per completion\\
+Number in system & $N=W/T=R\cdot X$ & Little's Law\\
+Response time & $R=W/C=N/X$ & waiting plus service\\
+Stability & $\lambda\le1/S$ (i.e.\ $U\le1$) & no unbounded queue\\\bottomrule
+\end{tabularx}
+\caption{Operational laws, valid for all performance models.}\label{tab:ch28-formulas}
+\end{table}
+
+\begin{examtip}
+\textbf{Method (operational laws).} (1) Write down what is given among $T,A,C,B,W$ or $\lambda,X,S,U,N,R$. (2) Convert units (ms $\to$ s, minutes $\to$ s). (3) Get $X=C/T$ or $\lambda$; then $U=SX$ and $N=RX$; invert as needed ($S=U/X$, $R=N/X$). (4) Check $U\le1$ (stability) and that results are plausible ($R\ge S$, $N\ge U$). Never use Little's law with a rate in req/min and a time in seconds (\cref{exe:ch28-ops}).
+\end{examtip}
+
+\begin{pitfall}
+The utilisation law needs the \emph{service time} $S$, not the response time $R$. If a server shows $R=0.5$ s and $X=1$ req/s, $U\neq0.5$ in general: $R$ includes waiting, and the server is busy only while serving.
+\end{pitfall}
+
+\begin{example}{Little's law applied}{ch28-little}
+A database server is observed to hold on average $N=24$ queries (waiting and in service) and completes $X=8$ queries/s. By Little, $R=N/X=24/8=3$ s per query. If a tuning cuts the response time to $1.5$ s at the same throughput, the average number in the system falls to $N=1.5\times8=12$. Reverse use: a web tier must complete $X=400$ req/s with $R\le0.05$ s; then at most $N=400\times0.05=20$ requests are inside on average, and a connection pool sized well above that is not needed on average.
+\end{example}
+
+%------------------------------------------------------------
+\section{Arrivals and service}\label{sec:ch28-arrivals}
+
+\emph{How does the arrival pattern change the picture?}
+
+The operational laws do not depend on how arrivals are spread in time, but the \emph{waiting} does. Compare two arrival patterns with the same mean rate and the same constant service time.
+
+\paragraph{Deterministic inter-arrival.} If arrivals are evenly spaced and the service time is constant and shorter than the gap, a request is completed before the next arrives: \emph{jobs never queue}. Then $U=\lambda S$, $N=\lambda S$, $X=\lambda$, $R=S$. All the response time is service.
+
+\paragraph{Random inter-arrival.} If arrivals are random (\cref{fig:ch27-arrivals}), two requests sometimes arrive closer than $S$: the second finds the server busy and waits. \emph{Non-determinism in the arrivals creates queueing}, even when $\lambda S<1$. Then $R>S$ and $N>U$.
+
+The same holds for the service: the three features of arrivals (rate, regularity, correlation) apply to service times as well: their rate (how fast requests are served), regularity (the time between two served requests) and correlation (whether subsequent service times are correlated). Variability in either arrivals or service produces waiting; this is why queueing models need distributions, not just means.
+
+\begin{keyidea}
+Operational laws relate \emph{averages} and ignore variability. Queueing theory explains \emph{why waiting exists}: random arrivals and random service make the server idle while work is waiting elsewhere in time.
+\end{keyidea}
+
+\paragraph{Note for capacity planning: nominal and usable capacity.} The maximum achievable throughput under ideal workload conditions is the \term{nominal capacity}. The response time at maximum throughput is often too high to be acceptable; then it is more interesting to know the maximum throughput achievable \emph{without exceeding a prespecified response-time limit}, the \term{usable capacity}. In many applications the \term{knee} of the throughput curve or of the response-time curve is considered the optimal operating point: beyond it the response time increases rapidly with the load while the gain in throughput is small (\cref{fig:ch28-knee}).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{axis}[name=tp, width=0.46\linewidth, height=4.6cm, xlabel={load}, ylabel={throughput}, ticks=none, axis lines=left, xmin=0, xmax=10, ymin=0, ymax=6.5, label style={font=\small}]
+  \addplot[thick, dashed, domain=0:3] {1.8*x};
+  \addplot[thick, dashed, domain=3:8] {5.4+0.08*(x-3)};
+  \addplot[thick, domain=0:8, samples=60] {5.9*(1-exp(-0.55*x))};
+  \addplot[thick, domain=8:9.5, samples=20] {5.9*(1-exp(-0.55*8))-0.45*(x-8)^2};
+  \draw[dotted] (axis cs:3,0) -- (axis cs:3,5.2); \node[font=\tiny, anchor=south] at (axis cs:3,0.1) {knee};
+  \draw[dotted] (axis cs:8,0) -- (axis cs:8,5.8); \node[font=\tiny, anchor=south] at (axis cs:8,0.1) {usable};
+  \draw[dotted] (axis cs:0,5.9) -- (axis cs:9.8,5.9); \node[font=\tiny, anchor=south east] at (axis cs:9.8,5.9) {nominal capacity};
+\end{axis}
+\begin{axis}[at={(tp.east)}, anchor=west, xshift=1.2cm, width=0.46\linewidth, height=4.6cm, xlabel={load}, ylabel={response time}, ticks=none, axis lines=left, xmin=0, xmax=10, ymin=0, ymax=8, label style={font=\small}]
+  \addplot[thick, domain=0:9, samples=60] {0.5+0.03*x^2+4/(10-x)};
+  \draw[dotted] (axis cs:3,0) -- (axis cs:3,2); \draw[dotted] (axis cs:8,0) -- (axis cs:8,6);
+\end{axis}
+\end{tikzpicture}
+\caption{Qualitative throughput (left) and response time (right) against load. Solid: real system; dashed: ideal. At the knee the response time starts growing quickly; the usable capacity is the highest load that keeps the response time within its limit, below the nominal capacity.}\label{fig:ch28-knee}
+\end{figure}
+
+%------------------------------------------------------------
+\section{Queueing models of a single station}\label{sec:ch28-queue}
+
+\emph{How long do requests wait at a resource shared by many?}
+
+Computer systems are collections of resources (processors, disks, links, threads, locks) shared by many requests (transactions, web requests, batch jobs). Many requests run concurrently and may want the same resource at the same time. Since resources have finite capacity, \emph{waiting lines build up in front of them}. A \term{queueing model} represents each resource as a \term{station}: a queue plus one or more servers; a computer system is then a \emph{network of queues}.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[ds darrow] (0,0) -- node[above,font=\small]{arrivals $\lambda$} (2.2,0);
+  \foreach \i in {0,1,2,3}{\draw[thick] (2.2+0.45*\i,-0.45) rectangle (2.65+0.45*\i,0.45);}
+  \draw[thick] (2.2,-0.45) -- (4.0,-0.45); \draw[thick] (2.2,0.45) -- (4.0,0.45);
+  \draw[thick] (4.65,0) circle (0.6); \node at (4.65,0) {$\mu$};
+  \draw[ds darrow] (5.25,0) -- node[above,font=\small]{departures $X$} (7.5,0);
+  \node[font=\scriptsize] at (3.1,-0.9) {queue (waiting)}; \node[font=\scriptsize] at (4.65,-1.1) {server (service)};
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (2.2,-1.25) -- (5.3,-1.25) node[midway,below=4pt,font=\scriptsize]{system: response time $R$, number $N$};
+\end{tikzpicture}
+\caption{A single station: requests arrive at rate $\lambda$, wait in the queue, are served at rate $\mu$ and depart at throughput $X$. The response time covers queue and server together.}\label{fig:ch28-queue}
+\end{figure}
+
+\subsection{The M/M/1 queue}
+
+The simplest analytical model of a resource is the \term{single open queue M/M/1}:
+\begin{itemize}
+  \item arrivals form a \emph{Poisson process} of rate $\lambda$: exponentially distributed inter-arrival times with mean $1/\lambda$ (the first M, \emph{Markov}); events occur continuously and independently at constant average rate;
+  \item service times are exponentially distributed with mean $S=1/\mu$ (the second M), independent of the load;
+  \item \emph{one} server;
+  \item the requests are statistically indistinguishable: one class, a homogeneous workload, a single workload component;
+  \item the server never refuses a request: the queue is infinite.
+\end{itemize}
+
+\begin{remark}
+$\lambda$ and $\mu$ are \emph{rates} (arrivals and services per unit time); mean inter-arrival time and mean service time are their reciprocals. With $\lambda=10$ req/s: mean inter-arrival time $0.1$ s; with $\mu=15$ req/s: mean service time $1/15=0.0667$ s.
+\end{remark}
+
+Define the \term{utilisation} (load) $\rho=\lambda/\mu=\lambda S$. By the stability condition $\rho<1$ (for M/M/1 the strict inequality is required to have a stationary regime). In a stable system $X=\lambda$ and, by the Utilisation Law, $U=\rho$.
+
+\subsubsection{Derivation of the number of requests in the system}
+
+Let $P_n$ be the stationary probability that there are $n$ requests in the system. The number of requests moves as a \emph{birth--death chain}: from state $n$ it goes to $n+1$ at rate $\lambda$ (an arrival) and, for $n\ge1$, to $n-1$ at rate $\mu$ (a departure).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.55cm,y=1cm]
+  \foreach \i/\l in {0/0,1/1,2/2,3/3}{\node[ds node] (s\i) at (\i*1.55,0) {\l};}
+  \node (dots) at (4.6,0) {$\cdots$};
+  \foreach \a/\b in {0/1,1/2,2/3}{
+    \draw[ds darrow] (s\a) to[bend left=30] node[above,font=\scriptsize]{$\lambda$} (s\b);
+    \draw[ds darrow] (s\b) to[bend left=30] node[below,font=\scriptsize]{$\mu$} (s\a);}
+  \draw[ds darrow] (s3) to[bend left=30] node[above,font=\scriptsize]{$\lambda$} (dots);
+  \draw[ds darrow] (dots) to[bend left=30] node[below,font=\scriptsize]{$\mu$} (s3);
+\end{tikzpicture}
+\caption{The M/M/1 queue as a birth--death chain: state $n$ is the number of requests in the system.}\label{fig:ch28-bd}
+\end{figure}
+
+\begin{theorem}{Steady state of the M/M/1 queue}{mm1}
+If $\rho=\lambda/\mu<1$, then
+\[
+P_n=(1-\rho)\rho^n\ (n\ge0),\qquad
+N=\frac{\rho}{1-\rho}=\frac{\lambda}{\mu-\lambda},\qquad
+R=\frac{N}{X}=\frac{1}{\mu-\lambda}=\frac{S}{1-\rho}.
+\]
+\end{theorem}
+\begin{proof}
+\emph{Balance.} In steady state, the flow into a set of states equals the flow out of it. Cut between state $n$ and $n+1$: the flow $n\to n+1$ is $\lambda P_n$ and the flow $n+1\to n$ is $\mu P_{n+1}$, so $\lambda P_n=\mu P_{n+1}$ for $n\ge0$, i.e.\ $P_{n+1}=\rho P_n$, and iterating $P_n=\rho^nP_0$. \emph{Normalisation.} $\sum_{n\ge0}P_n=P_0\sum\rho^n=P_0/(1-\rho)=1$ (the series converges because $\rho<1$), hence $P_0=1-\rho$ and $P_n=(1-\rho)\rho^n$. \emph{Mean.} $N=\sum nP_n=(1-\rho)\sum n\rho^n=(1-\rho)\dfrac{\rho}{(1-\rho)^2}=\dfrac\rho{1-\rho}$, using $\sum_{n\ge0}n\rho^n=\rho/(1-\rho)^2$. Replacing $\rho=\lambda/\mu$: $N=\dfrac{\lambda/\mu}{1-\lambda/\mu}=\dfrac\lambda{\mu-\lambda}$. \emph{Response time.} By Little with $X=\lambda$: $R=N/\lambda=\dfrac1{\mu-\lambda}=\dfrac1{\mu(1-\lambda/\mu)}=\dfrac{S}{1-\rho}$.
+\end{proof}
+
+\begin{keyidea}
+Two consistency checks. (i) $P_0=1-\rho$ is the probability that the server is idle, so the utilisation is $1-P_0=\rho$, in agreement with the Utilisation Law $U=\lambda S$. (ii) $R=N/\lambda$ is Little's Law: the M/M/1 formulas are consistent with the operational ones.
+\end{keyidea}
+
+Derived measures follow: the average number \emph{waiting} (excluding the one in service) is $N_q=N-\rho=\dfrac{\rho^2}{1-\rho}$, the average waiting time $W_q=R-S=\dfrac{\rho}{\mu-\lambda}=\dfrac{\rho S}{1-\rho}$, and $P(N\ge n)=\rho^n$.
+
+\begin{example}{M/M/1 with $\lambda=10$, $\mu=15$}{ch28-mm1}
+$\lambda=10$ req/s, $\mu=15$ req/s ($S=1/15=0.0667$ s). Stability: $\lambda<\mu$. Then $\rho=10/15=0.667$; $N=\rho/(1-\rho)=0.667/0.333=2.0$; $R=1/(\mu-\lambda)=1/5=0.2$ s ($=S/(1-\rho)=0.0667/0.333=0.2$); check Little $N=\lambda R=10\times0.2=2$ \yes{}. Waiting: $N_q=\rho^2/(1-\rho)=0.444/0.333=1.33$; $W_q=R-S=0.133$ s. $P_0=1/3$; $P(N\ge3)=\rho^3=0.296$. Throughput $X=\lambda=10$ req/s.
+
+\emph{Sensitivity.} With $\lambda=12$: $\rho=0.8$, $N=4$, $R=1/3=0.333$ s. With $\lambda=14$: $\rho=0.933$, $N=14$, $R=1$ s. With $\lambda=14.5$: $\rho=0.967$, $N=29$, $R=2$ s. Raising the load by $45\,\%$ (10$\to$14.5) multiplies the response time by $10$: the effect of the denominator $1-\rho$.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.8\linewidth, height=5.6cm, xlabel={utilisation $\rho$}, ylabel={$R/S$ \quad and \quad $N$}, xmin=0, xmax=0.96, ymin=0, ymax=25,
+  legend style={font=\scriptsize, at={(0.03,0.97)}, anchor=north west}, label style={font=\small}, tick label style={font=\scriptsize}, grid=major, grid style={dotted,gray!50}]
+  \addplot[thick, solid, domain=0:0.96, samples=100] {1/(1-x)}; \addlegendentry{$R/S=1/(1-\rho)$}
+  \addplot[thick, dashed, domain=0:0.96, samples=100] {x/(1-x)}; \addlegendentry{$N=\rho/(1-\rho)$}
+\end{axis}
+\end{tikzpicture}
+\caption{M/M/1: normalised response time and number of requests against the utilisation. Both stay modest up to about $\rho=0.7$ and then explode (the ``hockey stick''): $R/S=2$ at $\rho=0.5$, $5$ at $0.8$, $10$ at $0.9$, $20$ at $0.95$.}\label{fig:ch28-hockey}
+\end{figure}
+
+\begin{pitfall}
+\emph{Utilisation is not linear in anything the user feels.} Going from $50\,\%$ to $90\,\%$ utilisation does not make the system ``$1.8\times$ slower'': $R$ grows from $2S$ to $10S$ ($5\times$). Capacity planning therefore keeps bottleneck utilisation well below $100\,\%$. Also never apply the formulas with $\rho\ge1$: there is no steady state.
+\end{pitfall}
+
+\begin{examtip}
+\textbf{Method (M/M/1).} (1) Identify $\lambda$ and $\mu$ (or $S=1/\mu$) in the same time unit. (2) Check $\rho=\lambda/\mu<1$; if the question asks for the saturating rate, it is $\lambda=\mu=1/S$. (3) $N=\rho/(1-\rho)$, $R=1/(\mu-\lambda)$, cross-check with $N=\lambda R$. (4) Waiting part $W_q=R-S$. To reach a target $R_{\max}$: $1/(\mu-\lambda)\le R_{\max}\iff\lambda\le\mu-1/R_{\max}$ (\cref{exe:ch28-mm1}).
+\end{examtip}
+
+\subsection{Kendall's notation}
+
+A single queue is identified by a notation with three to six terms:
+\[
+A\,/\,S\,/\,c\,\bigl[\,/\,k\,[\,/\,p\,]\bigr]\,[\,/\,Q\,].
+\]
+$A$ is the \emph{arrival process} (distribution of the inter-arrival time); $S$ the \emph{service-time distribution}; $c$ the \emph{number of servers}; $k$ the maximum \emph{capacity} of the station (queue plus servers); $p$ the \emph{population} of the jobs that enter the system, if finite; $Q$ the \emph{service discipline} (order in which jobs are served). Defaults: $k=\infty$, $p=\infty$, $Q=$ FIFO. Common acronyms for the two distributions: \textbf{M} exponential/Poisson (Markov), \textbf{D} deterministic, $\mathbf{E_k}$ Erlang with $k$ stages, \textbf{G} general. Disciplines: FIFO or FCFS, LIFO or LCFS, SIRO (service in random order), PS (processor sharing).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Notation} & \textbf{Meaning}\\\midrule
+M/M/1 & Poisson arrivals, exponential service, one server, infinite queue, FIFO\\
+M/M/$k$ & as above with $k$ identical servers sharing one queue\\
+M/D/1 & Poisson arrivals, deterministic (constant) service time, one server\\
+M/G/1 & Poisson arrivals, general service-time distribution, one server\\
+G/G/1 & general arrivals and service: the most general single-server queue\\
+D/D/1 & deterministic arrivals and service (no queue if $S<1/\lambda$)\\
+M/M/1/$K$ & as M/M/1 but at most $K$ requests in the station: arrivals finding it full are lost\\
+M/M/1/$\infty$/$p$ & as M/M/1 but a finite population of $p$ jobs\\
+M/M/1/$\infty$/$\infty$/PS & M/M/1 with processor-sharing discipline\\\bottomrule
+\end{tabularx}
+\caption{Examples of Kendall's notation. The first two fields are the distributions, the third the number of servers; unspecified optional fields take the defaults.}\label{tab:ch28-kendall}
+\end{table}
+
+\begin{remark}[Textbook order]
+Some textbooks write the six fields as $A/S/c/K/N/D$ (arrivals, service, servers, capacity, population, discipline). The course uses the order above, with the discipline last; the information carried is the same.
+\end{remark}
+
+\subsection{M/M/$k$ and the comparison of server organisations}
+
+An \term{M/M/$k$} station has one queue feeding $k$ identical servers, each with service rate $\mu$. Its utilisation (load per server) is $\rho=\dfrac{\lambda}{k\mu}$ and the stability condition $\rho<1$, i.e.\ $\lambda<k\mu$. A request that finds a free server is served at once; otherwise ``there is no free server for you: you must join the line and wait for someone else to finish'' before its processing starts. The expected response time is
+\[
+E[T]^{\mathrm{M/M/}k}=\frac1\lambda\cdot P_Q\cdot\frac{\rho}{1-\rho}+\frac1\mu,
+\]
+where the first term is the waiting time in the queue and $1/\mu$ the service time, and $P_Q$ is the probability that an arriving request is forced to queue (all servers busy). The queue term equals $P_Q/(k\mu-\lambda)$, because $\tfrac{\rho}{\lambda(1-\rho)}=\tfrac{1}{k\mu(1-\rho)}=\tfrac1{k\mu-\lambda}$. For $k=1$, $P_Q=\rho$ and the formula returns $\tfrac{\rho}{\mu-\lambda}+\tfrac1\mu=\tfrac1{\mu-\lambda}$, the M/M/1 result.
+
+\begin{remark}[Beyond the course: the Erlang C formula]
+The queueing probability is given by the Erlang C formula. With offered load $a=\lambda/\mu$ and $\rho=a/k$,
+\[
+P_Q=\frac{\dfrac{a^k}{k!}\cdot\dfrac1{1-\rho}}{\displaystyle\sum_{n=0}^{k-1}\frac{a^n}{n!}+\frac{a^k}{k!}\cdot\frac1{1-\rho}} .
+\]
+For $k=2$ it simplifies to $P_Q=\dfrac{2\rho^2}{1+\rho}$ and $E[T]=\dfrac1{\mu(1-\rho^2)}$. This formula is not needed to apply the approximation below.
+\end{remark}
+
+\subsubsection{Approximation of M/M/$k$}
+
+Let $D=1/\mu$ be the service time of one server. An M/M/$k$ station is approximated by an \emph{M/M/1 queue that is $k$ times faster} (service time $D/k$, no waiting for a server), followed by a \emph{constant delay} $D\frac{k-1}{k}$ that restores the fact that a request alone in the system is still served by a single, slow server:
+\[
+D=\frac Dk+D\,\frac{k-1}{k}\quad\Longrightarrow\quad
+E[T]^{\mathrm{M/M/}k}\approx\frac{D/k}{1-\rho}+D\,\frac{k-1}{k},\qquad \rho=\frac{\lambda}{k\mu},
+\]
+where the first term is the response time of an M/M/1 queue with service rate $k\mu$.
+(Check: $\dfrac{D/k}{1-\rho}=\dfrac1{k\mu-\lambda}$.)
+
+\paragraph{Three server organisations.} Given the same total load $\lambda$ and $k$ servers of rate $\mu$ each, three organisations are compared (\cref{fig:ch28-orgs}):
+\begin{itemize}
+  \item \textbf{FDM} (frequency-division multiplexing): $k$ separate M/M/1 queues, each receiving $\lambda/k$ (traffic split statically); $E[T]^{\mathrm{FDM}}=\dfrac{1}{\mu-\lambda/k}=\dfrac{k}{k\mu-\lambda}$;
+  \item \textbf{one fast server}: a single M/M/1 with rate $k\mu$ (the same total capacity); $E[T]^{\mathrm{M/M/1}}=\dfrac1{k\mu-\lambda}$;
+  \item \textbf{M/M/$k$}: one shared queue, $k$ servers of rate $\mu$.
+\end{itemize}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm, srv/.style={circle,draw,thick,minimum size=0.55cm,inner sep=0pt,font=\scriptsize}, q/.style={draw,thick,minimum width=0.9cm,minimum height=0.45cm}]
+  % FDM
+  \node[font=\scriptsize\bfseries] at (1.2,2.2) {FDM};
+  \foreach \y in {1.4,0.5,-0.6}{\draw[ds darrow] (-0.4,\y) -- node[above,font=\tiny]{$\lambda/k$} (0.3,\y); \node[q] at (0.75,\y) {}; \node[srv] at (1.7,\y) {$\mu$}; \draw[ds darrow] (2.0,\y) -- (2.5,\y);}
+  \node at (1.2,-0.05) {$\vdots$};
+  % one fast
+  \node[font=\scriptsize\bfseries] at (5.6,2.2) {M/M/1 (fast)};
+  \draw[ds darrow] (3.9,0.5) -- node[above,font=\tiny]{$\lambda$} (4.6,0.5); \node[q] at (5.05,0.5) {}; \node[srv] at (6.0,0.5) {$k\mu$}; \draw[ds darrow] (6.3,0.5) -- (6.8,0.5);
+  % M/M/k
+  \node[font=\scriptsize\bfseries] at (9.9,2.2) {M/M/$k$};
+  \draw[ds darrow] (8.3,0.5) -- node[above,font=\tiny]{$\lambda$} (9.0,0.5); \node[q] at (9.45,0.5) {};
+  \foreach \y in {1.4,0.5,-0.6}{\node[srv] at (10.8,\y) {$\mu$}; \draw[ds darrow] (11.1,\y) -- (11.6,\y); \draw[ds link] (9.9,0.5) -- (10.5,\y);}
+  \node at (10.8,-0.05) {$\vdots$};
+\end{tikzpicture}
+\caption{Three ways of using $k$ servers of rate $\mu$: statically split traffic (FDM), one server $k$ times faster, one shared queue (M/M/$k$).}\label{fig:ch28-orgs}
+\end{figure}
+
+\begin{example}{FDM, one fast server and M/M/4: $\mu=10$, $\lambda=30$, $k=4$}{ch28-orgs}
+$D=1/\mu=0.1$ s; $\rho=\lambda/(k\mu)=30/40=0.75$.
+\begin{itemize}
+  \item FDM: $E[T]=\dfrac{k}{k\mu-\lambda}=\dfrac4{40-30}=0.4$ s (each of the four M/M/1 has $\lambda/k=7.5$, $\rho=0.75$, $R=1/(10-7.5)=0.4$ s).
+  \item One fast server: $E[T]=\dfrac1{k\mu-\lambda}=\dfrac1{40-30}=0.1$ s.
+  \item M/M/4, approximation: $\dfrac1{40-30}+D\dfrac{k-1}k=0.1+0.1\cdot\dfrac34=0.1+0.075=0.175$ s.
+  \item M/M/4, exact (Erlang C, $a=3$): $P_Q=0.509$, $E[T]=\dfrac1\mu+\dfrac{P_Q}{k\mu-\lambda}=0.1+\dfrac{0.509}{10}=0.151$ s.
+\end{itemize}
+Ordering: one fast server $(0.1)<$ M/M/4 $(0.151)<$ approximation $(0.175)<$ FDM $(0.4)$. The approximation is conservative here (overestimates by $16\,\%$).
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\linewidth, height=6cm, xlabel={utilisation $\rho=\lambda/(k\mu)$}, ylabel={$E[T]\cdot\mu$}, xmin=0, xmax=0.95, ymin=0, ymax=12,
+  legend style={font=\scriptsize, at={(0.03,0.97)}, anchor=north west}, label style={font=\small}, tick label style={font=\scriptsize}, grid=major, grid style={dotted,gray!50}]
+  \addplot[thick, solid, domain=0.02:0.95, samples=80] {4/(4-4*x)}; \addlegendentry{FDM}
+  \addplot[thick, dashed, mark=none, domain=0.02:0.95, samples=80] {1/(4-4*x)}; \addlegendentry{M/M/1, $k\mu$}
+  \addplot[thick, dotted, very thick] coordinates {(0.05,1.0)(0.1,1.0002)(0.2,1.003)(0.3,1.0132)(0.4,1.0378)(0.5,1.087)(0.6,1.1794)(0.7,1.3572)(0.8,1.7455)(0.85,2.1489)(0.9,2.9694)(0.95,5.4571)}; \addlegendentry{M/M/4 (exact)}
+\end{axis}
+\end{tikzpicture}
+\caption{Normalised response time $E[T]\mu$ for $k=4$ (values computed from the formulas above). FDM is always $k=4$ times the fast server. At low load M/M/4 stays near $1/\mu$ (processing dominates) while the fast server is about $k$ times better; at high load M/M/4 and the fast server converge (queueing dominates).}\label{fig:ch28-compare}
+\end{figure}
+
+\begin{keyidea}
+\emph{FDM is worst}: one server may be idle while another has a long line. \emph{Low load}: the single fast server is about $k$ times better than M/M/$k$ (a lone request is served $k$ times faster), because processing time dominates. \emph{High load}: M/M/1 (fast) $\approx$ M/M/$k$ because queueing dominates. The shared queue (M/M/$k$) removes the FDM inefficiency but is costlier to implement (a dispatcher, shared state) than static splitting: equal performance formulas do not mean equal cost.
+\end{keyidea}
+
+\begin{examtip}
+Typical question: ``compare one server of rate $k\mu$, $k$ servers of rate $\mu$ with a shared queue, and $k$ servers with split traffic''. Answer with the three formulas for the given numbers (\cref{ex:ch28-orgs}), state the ordering and the reason (idle server while another has a queue; processing versus queueing dominance), and note that M/M/$k$ needs a shared queue/dispatcher (\cref{exe:ch28-mmk}).
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Queueing networks}\label{sec:ch28-networks}
+
+\emph{How is a system of several resources analysed?}
+
+A real system has several resources: CPU, disks, network. A \term{queueing network} connects stations; a request moves from station to station. In an \term{open} network requests arrive from outside at rate $\lambda$ and eventually leave; in a \term{closed} network a finite population circulates forever (\cref{fig:ch28-open-closed}).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm, st/.style={draw,thick,minimum width=1.2cm,minimum height=0.6cm,font=\scriptsize}]
+  \node[font=\small\bfseries] at (0.2,2.0) {Open};
+  \node[st] (c) at (2.6,1.3) {CPU}; \node[st] (d) at (5.6,1.9) {Disk}; \node[st] (e) at (5.6,0.7) {CD};
+  \draw[ds darrow] (0.4,1.3) -- node[above,font=\tiny]{incoming} (c);
+  \draw[ds darrow] (c.east) -- (d.west); \draw[ds darrow] (c.east) -- (e.west);
+  \draw[ds darrow] (d.east) -- ++(0.5,0) |- (3.8,0.0) -| (c.south);
+  \draw[ds darrow] (e.east) -- ++(0.5,0);
+  \draw[ds darrow] (c.north) -- ++(0,0.5) -- ++(6.2,0) node[right,font=\tiny]{outgoing};
+  \node[font=\small\bfseries] at (0.2,-1.0) {Closed};
+  \node[st] (cl) at (1.0,-2.2) {$M$ clients}; \node[st] (c2) at (3.6,-2.2) {CPU}; \node[st] (d2) at (6.4,-1.6) {Disk}; \node[st] (e2) at (6.4,-2.8) {Tape};
+  \draw[ds darrow] (cl) -- (c2); \draw[ds darrow] (c2.east) -- (d2.west); \draw[ds darrow] (c2.east) -- (e2.west);
+  \draw[ds darrow] (d2.east) -- ++(0.5,0) |- (5.0,-3.6) -| (c2.south);
+  \draw[ds darrow] (c2.north) -- ++(0,0.5) -| (cl.north);
+\end{tikzpicture}
+\caption{Open network (arrivals from outside, departures to outside) and closed network ($M$ clients that submit a request, wait for the response, think, and submit again).}\label{fig:ch28-open-closed}
+\end{figure}
+
+\subsection{Open Jackson networks (simplified)}
+
+An open network of M/M/$k$ queues can be analysed \emph{piecewise}: the performance indices of each station are computed independently and the indices of the network are obtained by composition. Requests may pass through a station several times, and routing probabilities may be attached to the arrows connecting stations. All stations then receive arrivals at rates proportional to the external rate $\lambda$.
+
+\subsubsection{Visits and service demand}
+
+\begin{definition}{Visits, service demand}{visits}
+Let $C_i$ be the number of completions at station $i$ and $C$ the number of completions of the whole system (requests that leave it). The \term{visits} $V_i=C_i/C$ are the average number of times a request passes through station $i$ from the moment it enters the system to the moment it leaves. The \term{service demand} of station $i$ is
+\[
+D_i=\frac{B_i}{C}=\frac{B_i}{C_i}\cdot\frac{C_i}{C}=S_i\cdot V_i ,
+\]
+the average total time a request spends being \emph{served} at station $i$ during its stay in the system, over all its visits.
+\end{definition}
+
+$V_i$ can be less than $1$ if some paths skip station $i$, and can exceed $1$ if the request re-enters it (loops). $V_i=1$ means that the station is visited \emph{on average once} per request: this does not exclude that the station can be skipped, or re-entered, by individual requests. The service time $S_i$ is the time spent \emph{per visit} when served; the service demand $D_i$ is the time \emph{per request}, over all visits.
+
+\begin{remark}[Beyond the course: computing visits from routing probabilities]
+If a request enters at station $0$ and, after station $j$, goes to station $i$ with probability $p_{ji}$ (and leaves with the remaining probability), the visit ratios satisfy the traffic equations $V_i=p_{0i}+\sum_jV_jp_{ji}$. In a loop where station $i$ is re-entered with probability $p$ after each service, $V_i=1/(1-p)$ (geometric number of visits). The visit ratios, not the routing probabilities themselves, enter all formulas below.
+\end{remark}
+
+\subsubsection{Response time versus residence time}
+
+Two different times are attached to a station $i$:
+\begin{itemize}
+  \item $R_i$: average \term{response time}, the time spent at station $i$ (queue plus service) \emph{each time} a request enters the station;
+  \item $R_i'$: average \term{residence time}, the total time spent at station $i$ during one stay of the request in the system, over all visits; it may be larger or smaller than $R_i$ depending on the number of visits.
+\end{itemize}
+The relation is the same as that between service time and demand:
+\[
+D_i=V_i\cdot S_i,\qquad R_i'=V_i\cdot R_i .
+\]
+For a network with a single station $V_i=1$: service time equals demand and response time equals residence time, and the two names are synonyms.
+
+\subsubsection{Laws with visits}
+
+\begin{theorem}{Laws with visits (open network)}{laws-visits}
+For station $i$, with $X_i=V_iX$ the throughput of the station (the \emph{forced flow} law),
+\[
+U_i=X\cdot D_i=X\cdot V_i\cdot S_i=X_i\cdot S_i,\qquad
+N_i=X\cdot R_i'=X\cdot V_i\cdot R_i=X_i\cdot R_i .
+\]
+\end{theorem}
+\begin{proof}
+The Utilisation Law at station $i$ gives $U_i=S_iX_i$, and $X_i=C_i/T=(C_i/C)(C/T)=V_iX$. Little's law at station $i$ gives $N_i=R_iX_i=R_iV_iX=R_i'X$.
+\end{proof}
+
+\subsubsection{Network performance indices}
+
+For an open network the workload is characterised by the arrival rate $\lambda$; if the network is stable, the arrival rate equals the system throughput, $X=\lambda$. The \emph{total} number of requests in the system is the sum over the stations, $N=\sum_iN_i$. The \emph{system response time} is the sum of the \emph{residence times}, not of the response times:
+\[
+R=\sum_iR_i' .
+\]
+(The system response time sums residence times because $R_i'$ already accounts for all visits; summing the per-visit $R_i$ would count each station once and ignore the loops.) Little's law is valid system-wise:
+\[
+N=\sum_iN_i=\sum_iX R_i'=X\sum_iR_i'=X\cdot R .
+\]
+
+\subsubsection{Single-queue analysis and bottleneck}
+
+When every station is an M/M/1 queue, the formulas of \cref{thm:mm1} are applied per station with the utilisation $U_i=\lambda V_iS_i=\lambda D_i$ in place of $\rho$:
+\[
+R_i=\frac{S_i}{1-U_i},\qquad N_i=\frac{U_i}{1-U_i},\qquad U_i=\lambda V_iS_i,\qquad R_i'=V_iR_i=\frac{D_i}{1-U_i},\qquad R=\sum_iR_i'.
+\]
+(If all $V_i=1$ the formulas of M/M/$k$ can be used with the right number of servers; otherwise they are the ones above, valid for every $V_i$.)
+
+\paragraph{Bottleneck identification.} In an open network the average frequency of arrivals is fixed; if $\lambda$ is too large the network becomes unstable. Stability requires $U_i\le1$ at every station, i.e.\ $\lambda D_i\le1$, hence
+\[
+\lambda\;\le\;\lambda_{\max}=\frac1{D_{\max}},\qquad D_{\max}=\max_iD_i .
+\]
+The \term{bottleneck} is the station with the greatest utilisation, which is the one with the \emph{greatest service demand} $D_i$ (utilisations are $U_i=\lambda D_i$ with the same $\lambda$). It is the first to reach $U_i=1$ and it limits the throughput of the whole system.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm, st/.style={draw,thick,minimum width=1.5cm,minimum height=0.8cm,align=center,font=\small}]
+  \node[st] (cpu) at (3,0) {CPU\\$S{=}5$ ms};
+  \node[st] (d1) at (7,1.2) {Disk 1\\$S{=}20$ ms};
+  \node[st] (d2) at (7,-1.2) {Disk 2\\$S{=}10$ ms};
+  \draw[ds darrow] (0.2,0) -- node[above,font=\scriptsize]{$\lambda$} (cpu.west);
+  \draw[ds darrow] (cpu.east) -- node[above,sloped,font=\scriptsize]{$0.4$} (d1.west);
+  \draw[ds darrow] (cpu.east) -- node[below,sloped,font=\scriptsize]{$0.5$} (d2.west);
+  \draw[ds darrow] (d1.east) -- ++(0.7,0) |- (3,2.4) -- (cpu.north);
+  \draw[ds darrow] (d2.east) -- ++(0.7,0) |- (3,-2.4) -- (cpu.south);
+  \draw[ds darrow] (cpu.north west) -- ++(-1.0,0.9) node[left,font=\scriptsize]{exit $0.1$};
+\end{tikzpicture}
+\caption{Open Jackson network of \cref{ex:ch28-jackson}: requests enter at the CPU, which routes them to disk~1 (probability $0.4$), disk~2 ($0.5$) or out of the system ($0.1$); both disks return to the CPU.}\label{fig:ch28-jackson}
+\end{figure}
+
+\begin{example}{Open network with three stations: visits, demands, bottleneck}{ch28-jackson}
+Network of \cref{fig:ch28-jackson}. \emph{Visits} (traffic equations): $V_{\mathrm{CPU}}=1+0.9\,V_{\mathrm{CPU}}$ (one external entry plus return of every disk visit, and $0.4+0.5=0.9$ of CPU completions go to a disk), hence $V_{\mathrm{CPU}}=1/(1-0.9)=10$; $V_{D1}=0.4\times10=4$; $V_{D2}=0.5\times10=5$. \emph{Demands:} $D_{\mathrm{CPU}}=10\times5=50$ ms, $D_{D1}=4\times20=80$ ms, $D_{D2}=5\times10=50$ ms. \emph{Bottleneck:} disk~1 ($D_{\max}=80$ ms): $\lambda_{\max}=1/0.080=12.5$ req/s.
+
+\emph{Analysis at $\lambda=10$ req/s.} $U_{\mathrm{CPU}}=10\times0.050=0.5$, $U_{D1}=0.8$, $U_{D2}=0.5$ (all $<1$). Response times per visit $R_i=S_i/(1-U_i)$: CPU $5/0.5=10$ ms, D1 $20/0.2=100$ ms, D2 $10/0.5=20$ ms. Residence times $R_i'=V_iR_i=D_i/(1-U_i)$: CPU $10\times10=100$ ms $(=50/0.5)$, D1 $4\times100=400$ ms $(=80/0.2)$, D2 $5\times20=100$ ms. Network response time $R=100+400+100=600$ ms. Requests per station $N_i=U_i/(1-U_i)$: $1,\ 4,\ 1$; total $N=6$. \emph{Check Little:} $N=XR=10\times0.6=6$ \yes{}.
+
+\emph{What-if: disk~1 twice as fast} ($S_{D1}=10$ ms, $D_{D1}=40$ ms). Demands $50,40,50$: the bottleneck moves to the CPU and disk~2 (tied), $\lambda_{\max}=1/0.05=20$ req/s. At $\lambda=10$: $U=0.5,0.4,0.5$; $R'=100,\ 40/0.6=66.7,\ 100$ ms; $R=266.7$ ms (from $600$ ms). Upgrading the bottleneck pays off until the next station saturates; upgrading a non-bottleneck (say the CPU) would leave $\lambda_{\max}=12.5$.
+\end{example}
+
+\begin{examtip}
+\textbf{Method (open network).} (1) Compute the visits $V_i$ (traffic equations or given). (2) $D_i=V_iS_i$ (same time unit). (3) Bottleneck $=\arg\max D_i$, $\lambda_{\max}=1/D_{\max}$; check $\lambda<\lambda_{\max}$. (4) $U_i=\lambda D_i$; $R_i'=D_i/(1-U_i)$; $N_i=U_i/(1-U_i)$. (5) $R=\sum R_i'$, $N=\sum N_i$; verify $N=\lambda R$. Typical traps: using $R_i$ instead of $R_i'$ in the sum; mixing ms and s; forgetting visits when the request loops (\cref{exe:ch28-jackson}).
+\end{examtip}
+
+\begin{pitfall}
+Do not compare stations by their \emph{service time} $S_i$ to find the bottleneck: in the example the slowest per-visit station is disk~1 ($20$ ms), but a CPU with $S=5$ ms visited ten times has $D=50$ ms, comparable with disk~2 ($S=10$ ms, $5$ visits). The bottleneck is decided by $D_i=V_iS_i$: had disk~1 a service time of $12$ ms, its demand would be $4\times12=48$ ms, below the CPU's $50$ ms, and the CPU (the \emph{fastest} per visit) would be the bottleneck.
+\end{pitfall}
+
+\subsection{Multiple classes}
+
+If the workload has several components (classes) $r=1,\dots,R$ whose arrivals are all exponential, they can be analysed almost independently. It is necessary to know all the arrival rates $\lambda_r$ and the demands $D_{i,r}$ of each class $r$ at each station $i$. The standard results (see the reference in the course material) extend the laws per class:
+\[
+U_{i,r}=\lambda_rD_{i,r},\qquad U_i=\sum_rU_{i,r},\qquad R'_{i,r}=\frac{D_{i,r}}{1-U_i},\qquad R_r=\sum_iR'_{i,r}.
+\]
+Each class feels the \emph{total} utilisation of the station, but its own demand.
+
+\begin{example}{Two classes at CPU and disk}{ch28-classes}
+Classes 1 and 2 with $\lambda_1=2$ req/s, $\lambda_2=1$ req/s; demands (s): $D_{\mathrm{CPU},1}=0.1$, $D_{\mathrm{CPU},2}=0.3$, $D_{\mathrm{disk},1}=0.2$, $D_{\mathrm{disk},2}=0.1$. Utilisations: $U_{\mathrm{CPU}}=2(0.1)+1(0.3)=0.5$; $U_{\mathrm{disk}}=2(0.2)+1(0.1)=0.5$. Residence times: class~1: CPU $0.1/0.5=0.2$, disk $0.2/0.5=0.4$, $R_1=0.6$ s; class~2: CPU $0.3/0.5=0.6$, disk $0.1/0.5=0.2$, $R_2=0.8$ s. Per-class Little: $N_1=2(0.6)=1.2$, $N_2=1(0.8)=0.8$, $N=2.0=\sum_iU_i/(1-U_i)=1+1$ \yes{}.
+\end{example}
+
+\subsection{Closed networks}
+
+In a \term{closed} network the population is finite: $M$ sources of requests. Each source submits a request, waits for the response, composes a new request (``thinks'') and submits it again. The time between receiving a response and submitting the next request is the \term{think time}, with mean $Z$. Closed networks model interactive systems with a fixed number of users; the arrival rate is no longer fixed but depends on the system speed. The course treats them as an overview; the details are in the cited reference.
+
+\begin{remark}[Beyond the course: closed-network laws and asymptotic bounds]
+Applying Little's law to the whole closed system, with response time $R$ and think time $Z$, gives the \emph{interactive response time law}: $M=X(R+Z)$, i.e.\ $R=M/X-Z$. With total demand $D=\sum_iD_i$ and bottleneck demand $D_{\max}$, the throughput and response time obey the \emph{asymptotic bounds}
+\[
+X(M)\le\min\Bigl(\frac1{D_{\max}},\frac{M}{D+Z}\Bigr),\qquad R(M)\ge\max\bigl(D,\;M\,D_{\max}-Z\bigr).
+\]
+The first term of each bound is the bottleneck limit, the second the limit of a system with no queueing (light load). They cross at the \emph{saturation population} $M^*=(D+Z)/D_{\max}$. Example: $D=0.2$ s, $D_{\max}=0.12$ s, $Z=8$ s: $M^*=8.2/0.12=68.3$; for $M=40$, $X\le\min(8.33,\,40/8.2=4.88)=4.88$ req/s and $R\ge\max(0.2,\,4.8-8)=0.2$ s; for $M=100$, $X\le8.33$ and $R\ge12-8=4$ s. A measured $X=4.5$ req/s at $M=40$ gives $R=40/4.5-8=0.889$ s.
+\end{remark}
+
+%------------------------------------------------------------
+\section{Performance model validation and calibration}\label{sec:ch28-valid}
+
+\emph{Can the model be trusted?}
+
+A performance model must be \emph{validated}: the model and the real system are driven by the same workload, and the performance measures obtained (measured response time, throughput, \dots) are compared. If the result is acceptable the model can be used for prediction; if not, the model is \emph{calibrated} (parameters, assumptions or the level of detail are revised) and the comparison is repeated. In capacity planning an accuracy of $10$ to $30\,\%$ is considered acceptable: the goal is a decision between configurations, not three correct digits. When the real system is not available, validation compares at least two among measurements, analytical models and simulations.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[ellipse, draw, thick, fill=dsgreen!25, minimum width=2.4cm] (rs) at (0,3) {Real system};
+  \node[ellipse, draw, thick, fill=dsgreen!25, minimum width=2.4cm] (pm) at (5.5,3) {Performance model};
+  \node[ds box, fill=dslight] (m1) at (0,1.6) {measured RT, throughput, \dots};
+  \node[ds box, fill=dslight] (m2) at (5.5,1.6) {predicted RT, throughput, \dots};
+  \node[diamond, draw, thick, aspect=2.4, fill=dsamber!15, inner sep=1pt] (ok) at (2.75,-0.3) {\small Acceptable?};
+  \node[ds box] (cal) at (7.8,-0.3) {Model calibration};
+  \draw[ds darrow] (rs) -- (m1); \draw[ds darrow] (pm) -- (m2);
+  \draw[ds darrow] (m1.south) -- (ok.north west); \draw[ds darrow] (m2.south) -- (ok.north east);
+  \draw[ds darrow] (ok.east) -- node[above,font=\scriptsize]{no} (cal.west);
+  \draw[ds darrow] (cal.north) -- ++(0,0.5) -| ([xshift=1.2cm]pm.north east);
+  \draw[ds darrow] (ok.south) -- ++(0,-0.5) node[below,font=\scriptsize]{yes: use for prediction};
+\end{tikzpicture}
+\caption{Validation and calibration of a performance model: compare the measures of the real system and of the model under the same workload; calibrate until the difference is acceptable.}\label{fig:ch28-valid}
+\end{figure}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Level} & \textbf{Assumptions} & \textbf{Main results}\\\midrule
+Operational laws & none on distributions; only counts of events & $U=SX$, $N=RX$, $\lambda\le1/S$; per station $U_i=XD_i$, $N_i=XR_i'$\\
+M/M/1 & Poisson arrivals, exponential service, one server, infinite queue, $\rho<1$ & $P_n=(1-\rho)\rho^n$, $N=\rho/(1-\rho)$, $R=1/(\mu-\lambda)$\\
+M/M/$k$ & as M/M/1 with $k$ servers, $\rho=\lambda/(k\mu)<1$ & $E[T]=\frac1\lambda P_Q\frac\rho{1-\rho}+\frac1\mu$; approx.\ $\frac{D/k}{1-\rho}+D\frac{k-1}k$\\
+Open Jackson & stations M/M/$k$, routing probabilities, one class & $R_i'=D_i/(1-U_i)$, $R=\sum R_i'$, $\lambda_{\max}=1/D_{\max}$\\
+Closed network & finite population $M$, think time $Z$ & overview; $R=M/X-Z$ (beyond the course)\\\bottomrule
+\end{tabularx}
+\caption{Hierarchy of the performance models of this chapter: the more assumptions, the more detailed the results.}\label{tab:ch28-hierarchy}
+\end{table}
+
+This ends the quantitative toolbox for performance. The following chapters study the cases in which analytical formulas are not enough (simulation, \cref{ch:simulation}) and the quantitative evaluation of dependability (\cref{ch:dependability_evaluation}), where the same ideas of counting, rates and states are applied to failures and repairs.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Performance can be obtained by measurement, analytical modelling or simulation; a performance model maps system, resource and workload parameters to response time, throughput, utilisation and queue length.
+  \item Operational laws hold for every system: $\lambda=A/T$, $X=C/T$, $U=B/T=S\cdot X$, $N=W/T=R\cdot X$ (Little), stability $\lambda\le1/S$. The bottleneck is the resource with the highest utilisation.
+  \item Variability in arrivals or service creates queueing; the usable capacity (response time within limit) is below the nominal capacity, with the knee as operating point.
+  \item M/M/1: $\rho=\lambda/\mu<1$, $P_n=(1-\rho)\rho^n$, $N=\rho/(1-\rho)$, $R=1/(\mu-\lambda)=S/(1-\rho)$: response time explodes as $\rho\to1$. Kendall: $A/S/c[/k[/p]][/Q]$.
+  \item M/M/$k$: $E[T]=\frac1\lambda P_Q\frac\rho{1-\rho}+\frac1\mu$, approximated by $\frac{D/k}{1-\rho}+D\frac{k-1}k$. FDM is the worst organisation; at low load a fast single server wins, at high load it equals M/M/$k$.
+  \item Open Jackson networks: $V_i=C_i/C$, $D_i=V_iS_i$, $R_i'=V_iR_i$, $U_i=XD_i$, $N_i=XR_i'$, $R=\sum R_i'$, bottleneck $=\max D_i$, $\lambda_{\max}=1/D_{\max}$; multiple classes use $U_i=\sum_r\lambda_rD_{i,r}$; closed networks have $M$ sources with think time $Z$.
+  \item Models are validated against the real system and calibrated until the accuracy (10--30\,\% acceptable in capacity planning) is adequate.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Compare measurement, analytical modelling and simulation, and say when only the last two are possible.
+  \item What are the inputs and outputs of a performance model?
+  \item Define $A,C,T,B,W$ and the derived $\lambda,X,U,S,N,R$.
+  \item State and prove the Utilisation Law.
+  \item State and prove Little's Law; why is $W\ne B$?
+  \item State the stability condition and explain it.
+  \item Why does random arrival create queueing even when $\lambda S<1$?
+  \item Distinguish nominal from usable capacity and explain the knee.
+  \item List the assumptions of M/M/1 and give $\rho$, $N$, $R$.
+  \item Derive $P_n=(1-\rho)\rho^n$ from the balance equations.
+  \item Explain Kendall's notation $A/S/c/k/p/Q$ and its default values; give four examples.
+  \item Write the M/M/$k$ response time and its approximation; what does each term represent?
+  \item Compare FDM, one fast server and M/M/$k$ at low and high load.
+  \item Define visits, service demand, response time and residence time; how are they related?
+  \item State the laws with visits and the network indices; why does $R$ sum residence times?
+  \item How is the bottleneck of an open network identified, and what is $\lambda_{\max}$?
+  \item What extra information do multiple classes require?
+  \item What is a closed network (think time, population)?
+  \item How are performance models validated and calibrated?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item The Utilisation Law $U=S\cdot X$ holds only for exponential service times. \hfill\emph{(T/F)}
+  \item A server that completes $20$ requests/s, each needing $30$ ms of service, has utilisation $0.6$. \hfill\emph{(T/F)}
+  \item If $\lambda>1/S$ the system is stable provided the queue is long enough. \hfill\emph{(T/F)}
+  \item In M/M/1 with $\lambda=\mu$ the system is stable with $\rho=1$ and $N=1$. \hfill\emph{(T/F)}
+  \item In an M/M/1 queue, doubling the utilisation from $0.4$ to $0.8$ at least doubles the response time. \hfill\emph{(T/F)}
+  \item In M/M/1, $R=N/\lambda$, whatever the value of $\lambda<\mu$. \hfill\emph{(T/F)}
+  \item With deterministic arrivals every $2$ s and constant service time $1$ s, requests never queue. \hfill\emph{(T/F)}
+  \item Two servers of rate $\mu$ with traffic split evenly (FDM) always have a lower response time than one shared M/M/2. \hfill\emph{(T/F)}
+  \item At high load an M/M/1 server $k$ times faster and an M/M/$k$ have about the same response time. \hfill\emph{(T/F)}
+  \item In an open Jackson network, the bottleneck is the station with the largest service time $S_i$. \hfill\emph{(T/F)}
+  \item The system response time of an open network is the sum of the residence times $R_i'$ of the stations. \hfill\emph{(T/F)}
+  \item If $V_i=1$ for a station, no request ever skips or re-enters that station. \hfill\emph{(T/F)}
+  \item Little's law holds for the whole network and for each station. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Operational laws from a monitoring log}{ch28-ops}
+\exmeta{2}{Brief seed: apply Little's law to a system}
+A web server is observed for $T=10$ minutes. It completes $C=18\,000$ requests, was busy for $B=450$ s, and the average number of requests inside (queued or in service) was $N=6$. Compute $X$, $U$, $S$ and $R$, and check stability. If the load grows by $30\,\%$ at the same service time, is the system still stable? What is the utilisation?
+\end{exercise}
+
+\begin{exercise}{M/M/1 measures}{ch28-mm1}
+\exmeta{1}{Brief seed: M/M/1 with given $\lambda,\mu$: $U,N,R$}
+A single-server station has $\lambda=40$ req/s and $\mu=50$ req/s (Poisson arrivals, exponential service). Compute $\rho$, $N$, $R$, $N_q$, $W_q$, $P_0$ and $P(N\ge5)$. What is the largest $\lambda$ for which $R\le50$ ms?
+\end{exercise}
+
+\begin{exercise}{Saturation}{ch28-sat}
+\exmeta{1}{Brief seed: stability, what $\lambda$ saturates}
+A service has service time $S=8$ ms on its single CPU. (a) At which arrival rate does it saturate? (b) At $\lambda=100$ req/s compute $U$ and (under M/M/1 assumptions) $R$. (c) The service time is cut to $5$ ms; new saturation rate and $R$ at $100$ req/s.
+\end{exercise}
+
+\begin{exercise}{M/M/2 versus two M/M/1 with split traffic}{ch28-mmk}
+\exmeta{2}{Brief seed: M/M/2 vs two M/M/1}
+Two servers, each $\mu=20$ req/s, total arrival rate $\lambda=30$ req/s. Compute the mean response time of (a) two separate M/M/1 queues each receiving $15$ req/s (FDM); (b) one M/M/2 with a shared queue; (c) one M/M/1 server with $\mu=40$ req/s. Rank them and comment. Use $P_Q=2\rho^2/(1+\rho)$ for $k=2$.
+\end{exercise}
+
+\begin{exercise}{M/M/4: approximation versus exact}{ch28-mm4}
+\exmeta{2}{Numeric}
+For $\mu=10$ req/s, $\lambda=30$ req/s and $k=4$ servers, compute FDM, one fast server, the M/M/4 approximation $\frac{D/k}{1-\rho}+D\frac{k-1}k$ and the exact value with Erlang C ($P_Q=0.509$). What is the relative error of the approximation?
+\end{exercise}
+
+\begin{exercise}{Jackson network: visits, demands, bottleneck}{ch28-jackson}
+\exmeta{3}{Brief seed: Jackson network}
+Requests enter at the web server (WS) with rate $\lambda$. After WS a request goes to the application server (AS) with probability $0.8$ or leaves with probability $0.2$. After AS it goes to the database (DB) with probability $0.5$, back to WS with probability $0.1$, or leaves with probability $0.4$. After DB it returns to AS. Service times: WS $4$ ms, AS $10$ ms, DB $20$ ms. (a) Visit ratios. (b) Demands and the bottleneck. (c) $\lambda_{\max}$. (d) At $\lambda=20$ req/s: utilisations, residence times, $R$ and $N$ (M/M/1 stations). (e) Which single change of $S$ (by a factor $2$) would raise $\lambda_{\max}$ most?
+\end{exercise}
+
+\begin{exercise}{Two classes}{ch28-classes-ex}
+\exmeta{2}{Numeric}
+Interactive class 1 ($\lambda_1=5$ req/s) has demands $D_{\mathrm{CPU},1}=40$ ms, $D_{\mathrm{disk},1}=60$ ms; batch class 2 ($\lambda_2=1$ req/s) has $D_{\mathrm{CPU},2}=200$ ms, $D_{\mathrm{disk},2}=100$ ms. Compute the utilisations, the response time of each class and check Little's law globally. Which station is the bottleneck?
+\end{exercise}
+
+\begin{exercise}{Closed system}{ch28-closed}
+\exmeta{2}{Numeric (beyond-course laws)}
+An interactive system has $M=40$ users with think time $Z=8$ s. A measurement gives throughput $X=4.5$ req/s. Total demand $D=0.2$ s, bottleneck demand $D_{\max}=0.12$ s. (a) Mean response time. (b) Upper bound on $X$ for $M=40$. (c) Saturation population. (d) Is the measurement consistent with the bounds?
+\end{exercise}
+
+\begin{exercise}{Derivation}{ch28-proof}
+\exmeta{3}{Proof}
+For an M/M/1 queue with $\rho<1$ prove that (a) $N_q=\rho^2/(1-\rho)$ and (b) the waiting time in queue is $W_q=\rho/(\mu-\lambda)$, using only $P_n=(1-\rho)\rho^n$ and Little's law. (c) Show that the response time is at least doubled when $\rho$ passes from $1/2$ to $3/4$.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Measurement: real, convincing, needs an existing system, costly. Analytical: formulas, low detail, cheap, fast. Simulation: higher detail, costly to build/run/validate. Only the last two for a system that does not exist yet.
+  \item Inputs: system, resource and workload parameters (service demands, intensity, burstiness). Outputs: response time, throughput, utilisation, queue length.
+  \item $A$ arrivals, $C$ completions, $T$ interval, $B$ busy time, $W$ accumulated time in system of all requests; $\lambda=A/T$, $X=C/T$, $U=B/T$, $S=B/C$, $N=W/T$, $R=W/C$.
+  \item $U=B/T=(B/C)/(T/C)=S\cdot X$.
+  \item $N=W/T=(W/C)/(T/C)=R\cdot X$. $W\ne B$: $W$ sums the stays of all requests, so simultaneous requests add up, whereas $B$ counts time with the server busy.
+  \item $\lambda\le1/S$ (i.e.\ $U\le1$): a server cannot be busy more than $100\,\%$ of the time, so it cannot complete more than $1/S$ requests per time unit.
+  \item Two arrivals closer than $S$ force the second to wait; the server then idles at other times. Variability makes waiting inevitable.
+  \item Nominal: maximum throughput under ideal conditions. Usable: maximum throughput with response time within a limit. Knee: beyond it response time grows fast and throughput barely increases.
+  \item Poisson arrivals, exponential service, one server, one class, infinite queue. $\rho=\lambda/\mu<1$, $N=\rho/(1-\rho)$, $R=1/(\mu-\lambda)$.
+  \item Balance: $\lambda P_n=\mu P_{n+1}$, so $P_n=\rho^nP_0$; normalisation $\sum P_n=1$ gives $P_0=1-\rho$.
+  \item Arrivals / service / servers / capacity / population / discipline, defaults $\infty,\infty,$ FIFO; e.g.\ M/M/1, M/D/1, M/G/1, M/M/$k$, M/M/1/$K$.
+  \item $E[T]=\frac1\lambda P_Q\frac\rho{1-\rho}+\frac1\mu$ (queueing wait plus service); approximation: M/M/1 $k$ times faster plus constant $D\frac{k-1}k$.
+  \item FDM worst (idle server while another has a line). Low load: fast single server about $k$ times better than M/M/$k$. High load: they converge.
+  \item $V_i=C_i/C$; $D_i=V_iS_i$; $R_i$ per visit; $R_i'=V_iR_i$ over all visits.
+  \item $U_i=XD_i=X_iS_i$, $N_i=XR_i'=X_iR_i$; $N=\sum N_i$, $R=\sum R_i'$, $N=XR$. Residence times already include all visits.
+  \item By the maximum demand $D_{\max}=\max V_iS_i$; $\lambda_{\max}=1/D_{\max}$.
+  \item All arrival rates $\lambda_r$ and the demands $D_{i,r}$.
+  \item Finite population of $M$ sources; each submits a request, waits for the response, thinks for mean time $Z$, and resubmits.
+  \item Compare measures of the real system and of the model under the same workload; calibrate if the error is not acceptable (10--30\,\% acceptable in capacity planning).
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} It is an operational law ($B/T=(B/C)(C/T)$), valid for any distributions.
+  \item \textbf{True.} $U=SX=0.030\times20=0.6$.
+  \item \textbf{False.} If $\lambda>1/S$ then $U>1$ is impossible: the backlog grows without bound.
+  \item \textbf{False.} $\rho=1$ is unstable; $N=\rho/(1-\rho)$ diverges.
+  \item \textbf{True.} $R/S=1/(1-\rho)$ goes from $1.67$ to $5$: tripled.
+  \item \textbf{True.} Little's law with $X=\lambda$.
+  \item \textbf{True.} Each request is finished before the next arrives, so $R=S$.
+  \item \textbf{False.} FDM is always worse than M/M/2 (and $k$ times worse than a single fast server).
+  \item \textbf{True.} Queueing dominates and the $D(k-1)/k$ and service differences become negligible relative to the divergent term.
+  \item \textbf{False.} It is the station with the largest demand $D_i=V_iS_i$.
+  \item \textbf{True.} $R=\sum R_i'$, with $R_i'=V_iR_i$.
+  \item \textbf{False.} $V_i=1$ is an average; some requests may skip the station and others visit it more than once.
+  \item \textbf{True.} For the whole system $N=XR$ and for station $i$ $N_i=X_iR_i=XR_i'$.
+\end{enumerate}
+
+\begin{solution}{exe:ch28-ops}
+$T=600$ s. $X=C/T=18\,000/600=30$ req/s. $U=B/T=450/600=0.75$. $S=B/C=450/18\,000=0.025$ s $=25$ ms; check $U=SX=0.025\times30=0.75$. Little: $R=N/X=6/30=0.2$ s. Stability: $U=0.75\le1$ \yes{} (and $\lambda=X$ assumed). Load $+30\,\%$: $X'=39$ req/s; $U'=0.025\times39=0.975<1$: still stable but nearly saturated; the maximum rate is $1/S=40$ req/s. (If M/M/1 held, $R$ would grow to $S/(1-U')=0.025/0.025=1$ s.) Plausibility: $R=0.2$ s $\ge S=0.025$ s.
+\end{solution}
+
+\begin{solution}{exe:ch28-mm1}
+$\rho=40/50=0.8$ (stable). $N=\rho/(1-\rho)=4$. $R=1/(\mu-\lambda)=1/10=0.1$ s; check $N=\lambda R=40\times0.1=4$. $S=1/50=0.02$ s. $N_q=\rho^2/(1-\rho)=0.64/0.2=3.2$ ($=N-\rho$). $W_q=R-S=0.08$ s. $P_0=1-\rho=0.2$. $P(N\ge5)=\rho^5=0.8^5=0.328$. For $R\le0.05$ s: $1/(\mu-\lambda)\le0.05\iff\lambda\le\mu-20=30$ req/s (there $\rho=0.6$, $R=1/20=0.05$ s \yes{}).
+\end{solution}
+
+\begin{solution}{exe:ch28-sat}
+(a) $\lambda_{\mathrm{sat}}=1/S=1/0.008=125$ req/s. (b) $U=\lambda S=100\times0.008=0.8$; $R=S/(1-U)=0.008/0.2=40$ ms (M/M/1). (c) $S=5$ ms: $\lambda_{\mathrm{sat}}=200$ req/s; at $100$ req/s $U=0.5$, $R=5/0.5=10$ ms. A $37.5\,\%$ cut in $S$ cuts $R$ by $75\,\%$ because it also lowers $\rho$.
+\end{solution}
+
+\begin{solution}{exe:ch28-mmk}
+(a) FDM: each M/M/1 has $\lambda=15$, $\mu=20$, $R=1/(20-15)=0.2$ s. (b) M/M/2: $\rho=\lambda/(2\mu)=30/40=0.75$; $P_Q=2(0.5625)/1.75=0.643$; $E[T]=\dfrac1\lambda P_Q\dfrac\rho{1-\rho}+\dfrac1\mu=\dfrac1{30}(0.643)(3)+0.05=0.0643+0.05=0.1143$ s (equivalently $1/(\mu(1-\rho^2))=1/(20\times0.4375)=0.1143$). (c) M/M/1 with $\mu=40$: $R=1/(40-30)=0.1$ s. Ranking: fast server $0.100<$ M/M/2 $0.114<$ FDM $0.200$ s. FDM wastes capacity (one server may idle while the other queues); the shared queue recovers most of it; the fast server is best because a lone request is served at double speed. Sanity check: FDM $=2\times$ fast server.
+\end{solution}
+
+\begin{solution}{exe:ch28-mm4}
+$D=0.1$ s, $\rho=0.75$. FDM $=k/(k\mu-\lambda)=4/10=0.4$ s. Fast server $=1/(k\mu-\lambda)=0.1$ s. Approximation $=\frac{D/k}{1-\rho}+D\frac{k-1}{k}=\frac{0.025}{0.25}+0.075=0.175$ s. Exact $=\frac1\mu+\frac{P_Q}{k\mu-\lambda}=0.1+\frac{0.509}{10}=0.1509$ s. Relative error $=(0.175-0.1509)/0.1509=16\,\%$ (overestimate). Ordering $0.1<0.151<0.175<0.4$.
+\end{solution}
+
+\begin{solution}{exe:ch28-jackson}
+(a) Traffic equations (external entry at WS): $V_{WS}=1+0.1V_{AS}$; $V_{AS}=0.8V_{WS}+V_{DB}$; $V_{DB}=0.5V_{AS}$. Then $V_{AS}=0.8V_{WS}+0.5V_{AS}\Rightarrow V_{AS}=1.6V_{WS}$; $V_{WS}=1+0.16V_{WS}\Rightarrow V_{WS}=1/0.84=1.190$; $V_{AS}=1.905$; $V_{DB}=0.952$. Check: exits per request $=0.2V_{WS}+0.4V_{AS}=0.238+0.762=1.0$ \yes{}. (b) $D_{WS}=1.190\times4=4.76$ ms; $D_{AS}=1.905\times10=19.05$ ms; $D_{DB}=0.952\times20=19.05$ ms. Bottleneck: AS and DB tied ($19.05$ ms). (c) $\lambda_{\max}=1/0.01905=52.5$ req/s. (d) $\lambda=20$: $U_{WS}=0.0952$, $U_{AS}=0.381$, $U_{DB}=0.381$. $R'_i=D_i/(1-U_i)$: WS $4.76/0.9048=5.26$ ms; AS $19.05/0.619=30.77$ ms; DB $30.77$ ms. $R=66.8$ ms. $N_i=U_i/(1-U_i)$: $0.105,\ 0.615,\ 0.615$; $N=1.335$; check $XR=20\times0.0668=1.336$ \yes{}. (e) Demands are $4.76,\,19.05,\,19.05$ ms with AS and DB tied. Halving $S_{AS}$ alone gives $4.76,\,9.52,\,19.05$: the bottleneck is still DB and $\lambda_{\max}$ stays $52.5$ req/s; likewise halving $S_{DB}$ alone leaves AS as the bottleneck. Only improving \emph{both} helps: halving both gives demands $4.76,\,9.52,\,9.52$ and $\lambda_{\max}=1/0.00952=105$ req/s. With a tie, reducing the demand of one tied bottleneck just moves the bottleneck to the other.
+\end{solution}
+
+\begin{solution}{exe:ch28-classes-ex}
+Units: s. $D_{\mathrm{CPU},1}=0.04$, $D_{\mathrm{disk},1}=0.06$, $D_{\mathrm{CPU},2}=0.2$, $D_{\mathrm{disk},2}=0.1$. $U_{\mathrm{CPU}}=5(0.04)+1(0.2)=0.4$; $U_{\mathrm{disk}}=5(0.06)+1(0.1)=0.4$. Residence $R'_{i,r}=D_{i,r}/(1-U_i)$ with $1-U=0.6$: class 1: CPU $0.0667$, disk $0.1$, $R_1=0.1667$ s; class 2: CPU $0.3333$, disk $0.1667$, $R_2=0.5$ s. Little: $N_1=5(0.1667)=0.833$, $N_2=1(0.5)=0.5$; $N=1.333$; stations: $N_{\mathrm{CPU}}=N_{\mathrm{disk}}=0.4/0.6=0.667$, total $1.333$ \yes{}. Both stations have $U=0.4$: they are tied as bottlenecks.
+\end{solution}
+
+\begin{solution}{exe:ch28-closed}
+(a) $R=M/X-Z=40/4.5-8=8.889-8=0.889$ s. (b) $X\le\min(1/D_{\max},M/(D+Z))=\min(8.33,\,40/8.2=4.878)=4.878$ req/s. (c) $M^*=(D+Z)/D_{\max}=8.2/0.12=68.3$ users. (d) $X=4.5\le4.878$ \yes{} and $R=0.889\ge\max(D,MD_{\max}-Z)=\max(0.2,-3.2)=0.2$ \yes{}: consistent, with $40<M^*$ the system is in the light-load region (queueing modest: $R$ is about $4.4\times D$).
+\end{solution}
+
+\begin{solution}{exe:ch28-proof}
+(a) $N_q=\sum_{n\ge1}(n-1)P_n=\sum_{n\ge1}nP_n-\sum_{n\ge1}P_n=N-(1-P_0)=\frac\rho{1-\rho}-\rho=\frac{\rho-\rho(1-\rho)}{1-\rho}=\frac{\rho^2}{1-\rho}$. (b) Little applied to the queue only: $W_q=N_q/\lambda=\frac{\rho^2}{\lambda(1-\rho)}=\frac{\rho}{\mu(1-\rho)}=\frac{\rho}{\mu-\lambda}$ (using $\rho/\lambda=1/\mu$). Check: $W_q+S=\frac{\rho}{\mu-\lambda}+\frac1\mu=\frac{\lambda+\mu-\lambda}{\mu(\mu-\lambda)}=\frac1{\mu-\lambda}=R$. (c) $R/S=1/(1-\rho)$: $2$ at $\rho=1/2$, $4$ at $3/4$; with the same $S$ the response time exactly doubles (and if the load grows by increasing $\lambda$ at fixed $\mu$, $S$ is unchanged), hence ``at least'' doubles holds (equality here).
+\end{solution}

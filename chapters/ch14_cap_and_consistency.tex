@@ -1,8 +1,559 @@
 % ============================================================
 % ch14_cap_and_consistency.tex  --  Chapter 14: Scaling Data Systems: CAP, PACELC and Weaker Consistency
-% Brief : plan/chapters/14-cap_and_consistency.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:cap_and_consistency  sec:ch14-*  def:/prop:/thm:/ex:/exe:  fig:ch14-*
+% Brief : plan/chapters/14-cap_and_consistency.md
 % ============================================================
 \chapter{Scaling Data Systems: CAP, PACELC and Weaker Consistency}\label{ch:cap_and_consistency}
 
-\stubchapter{plan/chapters/14-cap_and_consistency.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Explain how relational databases are scaled (replication with master/slave, sharding) and where each technique stops working.
+  \item State the CAP theorem precisely (consistency as atomicity, availability, partition tolerance), prove it with the two-partition argument, and describe the three ``forfeit'' options with examples.
+  \item Explain why ``two out of three'' is misleading, and state PACELC and the consistency/latency trade-off.
+  \item Describe partition management: detection, which operations to allow during a partition, and recovery.
+  \item Compare version vectors, CRDTs and mistake-compensation techniques, and use version vectors to detect conflicts between replicas.
+  \item Relate ACID and BASE to CAP.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:replication} (replication, linearizability), \Cref{ch:shared_registers} (atomic and regular registers, majority quorums), \Cref{ch:logical_time} (vector timestamps).}
+\chaptersources{Lecture on the CAP theorem (history of relational scaling, CAP, ACID and BASE, PACELC, partition management, version vectors, CRDTs, mistake compensation).}
+
+Data outgrow single machines.
+A web shop, a social network or a search engine must serve millions of requests per second from users all over the world; one server, however large, is neither fast nor reliable enough, so the data are split over many machines and copies of them are kept in several places.
+\Cref{ch:shared_registers} showed that a replicated register can be made atomic, at the price of contacting a majority of the replicas for every operation.
+This chapter steps back from single algorithms and asks what a \emph{large-scale data system} can guarantee at all when the network may split it into groups that cannot talk to each other.
+The answer is the \emph{CAP theorem}: in the presence of a partition, a system must give up either consistency or availability.
+We prove it, discuss what it does \emph{not} say, refine it with \emph{PACELC} (the trade-off between latency and consistency also exists without failures), and look at the techniques that systems choosing availability use to put replicas back together afterwards.
+
+%------------------------------------------------------------
+\section{A bit of history: scaling relational databases}\label{sec:ch14-history}
+
+\emph{How did the data systems of the Web era come about?}
+
+Distributed systems evolved in waves: mainframe-based information systems, the first Internet-based systems for military purposes, client-server architectures, web-services based information systems, peer-to-peer systems, wireless and mobile ad-hoc networks and, today, cloud computing platforms.
+In parallel the \term{relational database management system} (RDBMS) was for decades the mainstay of business data.
+Web applications, especially public e-commerce sites, caused load spikes that a single RDBMS could not absorb.
+The first remedy was to put a cache (memcached or application-level caches) in front of the database.
+
+\paragraph{Scaling up and scaling out.}
+\term{Scaling up} (vertical scaling) means buying a bigger machine; it stops working when the dataset is simply too large, and a single machine remains a single point of failure.
+RDBMS were not designed to be distributed, yet the only way to grow beyond one machine is \term{scaling out} (horizontal scaling): using many nodes.
+Two classical approaches followed.
+
+\begin{itemize}
+  \item \textbf{Master/slave replication.} All writes go to the \emph{master}; reads are served by the \emph{slaves}, which receive the updates from the master. Reads scale with the number of slaves. Drawbacks: reads that need to be up-to-date (critical reads) may be wrong, because a write may not have been propagated yet; the master is a bottleneck for writes; copying large datasets to the slaves is expensive.
+  \item \textbf{Sharding} (partitioning). The data are split in disjoint \emph{shards}, each stored on a different node. Reads and writes both scale. Drawbacks: it is not transparent (the application must be partition-aware); joins and relationships across partitions are no longer possible; referential integrity across shards is lost.
+\end{itemize}
+Other tricks: multi-master replication, insert-only tables (no updates and deletes), denormalised data without joins to reduce query time, and in-memory databases.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=5mm]
+  \node[ds box, fill=dsblue!15] (m) at (0,0) {Master};
+  \foreach \i/\x in {1/-2.2,2/0,3/2.2}{
+    \node[ds box] (s\i) at (\x,-2) {Slave $\i$};
+    \draw[ds darrow, dashed] (m) -- node[font=\scriptsize,pos=.6,sloped,above]{updates} (s\i);}
+  \node[font=\scriptsize] at (-3.2,0.9) {writes};\draw[ds darrow] (-3.2,0.7) -- (m.west);
+  \node[font=\scriptsize] at (3.2,-3.2) {reads};\draw[ds darrow] (s3.south) -- ++(0,-0.5);
+  \node[font=\small\bfseries] at (0,1.2) {Master/slave};
+  \begin{scope}[xshift=8cm]
+    \node[font=\small\bfseries] at (0,1.2) {Sharding};
+    \node[ds box, fill=dsblue!15] (r) at (0,0) {Router (application)};
+    \foreach \i/\x/\k in {1/-2/{keys a--h},2/0/{keys i--p},3/2/{keys q--z}}{
+      \node[ds box,align=center] (h\i) at (\x,-2) {Shard $\i$\\\scriptsize \k};
+      \draw[ds darrow] (r) -- (h\i);}
+  \end{scope}
+\end{tikzpicture}
+\caption{Scaling out an RDBMS. Master/slave: one writer, many readers, replicas may lag. Sharding: disjoint partitions of the data; the application (or a router) must know which shard holds a key.}\label{fig:ch14-scaling}
+\end{figure}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Scaling up} & \textbf{Master/slave} & \textbf{Sharding}\\\midrule
+Scales reads & limited by hardware & yes & yes\\
+Scales writes & limited by hardware & no (single master) & yes\\
+Consistency issue & none & stale reads at slaves & no cross-shard joins/integrity\\
+Transparency & full & reads/writes routed & application is partition-aware\\\bottomrule
+\end{tabularx}
+\caption{Ways to scale a relational database and what they cost.}\label{tab:ch14-scaling}
+\end{table}
+
+\begin{remark}
+The large Internet companies (Google, Amazon, Facebook, Twitter, LinkedIn, Yahoo and others) were the first to hit the limits of these techniques, and built storage systems that give up parts of the relational model and of its guarantees in exchange for scale: the \emph{NoSQL} systems. The rest of the chapter explains what exactly they give up and why.
+\end{remark}
+
+%------------------------------------------------------------
+\section{The CAP theorem}\label{sec:ch14-cap}
+
+\emph{What can a networked shared-data system guarantee when the network may partition?}
+
+\subsection{Context and fundamental properties}
+
+A \term{networked shared-data system} is a collection of nodes that store a shared object (a database, a register, a file), accessed by clients that may contact any node. Three properties are of interest.
+
+\begin{definition}{Consistency, availability and partition tolerance}{cap-props}
+\begin{itemize}
+  \item \term{Consistency} (C): informally, \emph{every request receives the right response}. Formally (Gilbert and Lynch) it is atomic consistency, i.e.\ linearizability of the shared object (\cref{ch:replication}): the system behaves as if there were a single copy and every operation took effect instantly between its invocation and response. The $(1,N)$ atomic register of \cref{ch:shared_registers} is an example. Example: if a client reads its shopping list it expects all the items it added.
+  \item \term{Availability} (A): informally, \emph{each request eventually receives a response}; formally, every request received by a non-failing node must produce a response. Example: the client can eventually access its shopping list.
+  \item \term{Partition tolerance} (P): the system keeps working when the network is partitioned, i.e.\ when the servers are split in multiple groups that cannot communicate with one another (messages between groups are lost or delayed arbitrarily).
+\end{itemize}
+\end{definition}
+
+\begin{theorem}{CAP theorem}{ch14-cap}
+Of the three properties of shared-data systems (consistency, availability, tolerance to network partitions) only two can be achieved at any given moment. More precisely: in an asynchronous network, no read/write object can guarantee both atomic consistency and availability in all executions in which messages between groups of nodes may be lost.
+\end{theorem}
+
+The statement was conjectured by Eric Brewer in a keynote at PODC in 2000 and proved in 2002 by Seth Gilbert and Nancy Lynch.
+
+\begin{proof}[Proof (two partitions)]
+Suppose, for contradiction, that a system guarantees atomic consistency and availability even when the network partitions. Split the nodes into two non-empty groups $G_1$ and $G_2$ and let the network lose \emph{all} messages between them (\cref{fig:ch14-cap-proof}). The shared object has initial value $v_0$.
+\emph{Step 1.} A client sends $\mathit{write}(v_1)$ to a node in $G_1$. Availability requires a response. $G_1$ cannot learn anything from $G_2$ and $G_2$ cannot learn anything from $G_1$, so the write must complete inside $G_1$ alone (the node cannot distinguish this run from one in which $G_2$ has crashed or is just slow).
+\emph{Step 2.} After the write has returned, a client sends $\mathit{read}()$ to a node in $G_2$. Availability requires a response. The nodes of $G_2$ received no message that depends on the write: their execution is identical to one in which the write never happened. Hence the read can only return $v_0$ (or another value not depending on $v_1$).
+\emph{Contradiction.} The read follows the completed write, so atomic consistency (like \cref{prop:ch13-reading-rule} for the register) requires $v_1$ or a later value. The system violates consistency or, if it delays the read until it can hear from $G_1$, availability.
+\end{proof}
+
+\begin{intuition}
+To return an up-to-date value a node must be sure that it has heard of every completed write; this needs communication. If communication is impossible (partition) the node has two choices: answer anyway, possibly with stale data (keeping A, losing C), or refuse/wait (keeping C, losing A). There is no third way.
+\end{intuition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+  \node[draw, rounded corners, minimum width=3.8cm, minimum height=2.4cm, fill=dsblue!8] (g1) at (0,0) {};
+  \node[draw, rounded corners, minimum width=3.8cm, minimum height=2.4cm, fill=dsgreen!8] (g2) at (7,0) {};
+  \node at (0,1.55) {group $G_1$}; \node at (7,1.55) {group $G_2$};
+  \node[ds node] (a1) at (-0.9,0) {$a_1$}; \node[ds node] (a2) at (0.9,0) {$a_2$};
+  \node[ds node] (b1) at (6.1,0) {$b_1$}; \node[ds node] (b2) at (7.9,0) {$b_2$};
+  \draw[ds link] (a1)--(a2); \draw[ds link] (b1)--(b2);
+  \draw[ds faulty, very thick] (2.2,-1.3) -- (4.8,1.3);
+  \node[sapienzared] at (3.5,0) {\textbf{partition}};
+  \node (c1) at (-3.2,-1.9) {client 1}; \draw[ds darrow] (c1) -- node[above,sloped,font=\scriptsize]{$\mathit{write}(v_1)$} (a1);
+  \node (c2) at (10.2,-1.9) {client 2}; \draw[ds darrow] (c2) -- node[above,sloped,font=\scriptsize]{$\mathit{read}()\to v_0$} (b2);
+  \node[font=\scriptsize] at (0,-1.7) {step 1: write returns};
+  \node[font=\scriptsize] at (7,-1.7) {step 2: read returns $v_0$};
+\end{tikzpicture}
+\caption{Proof of the CAP theorem: with no communication between $G_1$ and $G_2$, an available system answers the write in $G_1$ and the later read in $G_2$ independently, so the read returns the old value.}\label{fig:ch14-cap-proof}
+\end{figure}
+
+\begin{pitfall}[Consistency in CAP is not consistency in ACID]
+``C'' in CAP is single-copy consistency (linearizability), a property of \emph{replicated} data; ``C'' in ACID is the preservation of integrity constraints by transactions. Likewise ``A'' in CAP is service availability, whereas ``A'' in ACID is atomicity of a transaction (\cref{sec:ch14-acid}).
+\end{pitfall}
+
+\begin{example}{CAP and a majority register}{cap-register}
+Take the majority-voting atomic register of \cref{ch:shared_registers} with five replicas and a partition $\{p_1,p_2,p_3\}\mid\{p_4,p_5\}$. Clients of the majority side complete operations (three acks/replies $>5/2$). Clients of the minority side cannot gather a majority and their operations wait: the system keeps C and P but gives up A on the minority side. A system that answers locally on the minority side (as the read-one write-all copy would) is available but may return stale values: it keeps A and P and loses C.
+\end{example}
+
+\subsection{The three ``forfeit'' options}
+
+Since the theorem forbids having all three, a design \emph{forfeits} one of them. The classical presentation (Fox and Brewer) places systems on the sides of a triangle.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{CA (forfeit partitions)} & \textbf{CP (forfeit availability)} & \textbf{AP (forfeit consistency)}\\\midrule
+Behaviour & consistent and available, unless there is a partition & always consistent, even in a partition, but a reachable replica may deny service without agreement of the others & a reachable replica provides service even in a partition, but may be inconsistent\\
+Examples & single-site databases, cluster databases, LDAP, ``fiefdoms'' & distributed databases, distributed locking, majority protocols & Coda, web caching, DNS, ``emissaries''\\
+Traits & 2-phase commit, cache validation protocols, ``the inside'' & pessimistic locking, make minority partitions unavailable & expirations/leases, conflict resolution, optimism, ``the outside''\\\bottomrule
+\end{tabularx}
+\caption{The three ways to forfeit one CAP property.}\label{tab:ch14-forfeit}
+\end{table}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+  \coordinate (A) at (0,4); \coordinate (C) at (-3.2,0); \coordinate (P) at (3.2,0);
+  \draw[thick] (A)--(C)--(P)--cycle;
+  \node[above] at (A) {\textbf{A} availability}; \node[below left] at (C) {\textbf{C} consistency}; \node[below right] at (P) {\textbf{P} partition tolerance};
+  \node[align=center,left=2pt] at (-1.7,2.2) {\textbf{CA}\\[-1pt]\scriptsize RDBMS (MySQL, Postgres),\\[-2pt]\scriptsize Aster Data, Greenplum, Vertica};
+  \node[align=center,right=2pt] at (1.7,2.2) {\textbf{AP}\\[-1pt]\scriptsize Dynamo, Voldemort, Tokyo Cabinet,\\[-2pt]\scriptsize KAI, Cassandra, SimpleDB,\\[-2pt]\scriptsize CouchDB, Riak};
+  \node[align=center,below=4pt] at (0,0) {\textbf{CP}\\[-1pt]\scriptsize BigTable, Hypertable, HBase, MongoDB, Terrastore,\\[-2pt]\scriptsize Scalaris, Berkeley DB, MemcacheDB, Redis};
+\end{tikzpicture}
+\caption{``Pick two'': a popular classification of NoSQL systems on the sides of the CAP triangle, as proposed by the visual guide used in the course. Such classifications depend on configuration and version and should be read as indicative.}\label{fig:ch14-triangle}
+\end{figure}
+
+\paragraph{Observations.}
+CAP says that \emph{in case of failures} you can have at most two of the three properties. To scale out you must distribute resources; hence P is not really an option but a need: the real choice is between consistency and availability, and in almost all cases availability is chosen over consistency. The \emph{consistency boundary} summary: within a cluster (no partitions inside the boundary) one can have consistency and availability; operating systems and networking are better at A than C; databases are better at C than A; wide-area databases and disconnected clients cannot have both.
+
+\begin{pitfall}[``A CA system exists''?]
+A system that is both consistent and available simply assumes that partitions do not happen (a single site, a cluster on a reliable local network). It does not \emph{tolerate} them: when one occurs, it must stop or become inconsistent. For a wide-area system, where partitions or arbitrary delays cannot be excluded, a ``CA'' design is not an option: the real choice is CP or AP.
+\end{pitfall}
+
+\begin{examtip}
+Typical questions: ``classify system X'' (name the choice made \emph{during a partition}, and what happens on the minority side), ``why can a WAN system not be CA?'' (partitions cannot be excluded, so P is a need), ``sketch the proof'' (two groups, write in one, read in the other).
+\end{examtip}
+
+%------------------------------------------------------------
+\section{CAP, ACID and BASE}\label{sec:ch14-acid}
+
+\emph{How do the acronyms of transactional and of scalable systems relate to CAP?}
+
+The two philosophies of data management are summarised by two acronyms.
+\textbf{BASE}: \emph{Basically Available, Soft state, Eventually consistent}. \emph{Basically available}: the system is available most of the time, some subsystems may be temporarily unavailable; \emph{soft state}: data are ``volatile'', their persistence is in the hands of the user, who must take care of refreshing them; \emph{eventually consistent}: the system eventually converges to a consistent state.
+\textbf{ACID} (transactions): \emph{Atomicity}: every operation is executed all-or-nothing; \emph{Consistency}: every transaction preserves the consistency constraints on the data; \emph{Isolation}: transactions do not interfere, each one executes as if it were alone; \emph{Durability}: after commit the updates are permanent despite failures.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{CAP} & \textbf{ACID}\\\midrule
+C & single-copy consistency of replicas & constraints on the data and the data model\\
+A & availability of the service/data & atomicity of the operation, always ensured\\
+I (isolation) & -- & deeply related to CAP: can be ensured in at most one partition\\
+D (durability) & -- & independent of CAP\\\bottomrule
+\end{tabularx}
+\caption{Relating ACID to CAP: the letters mean different things; only isolation is really in tension with partitions.}\label{tab:ch14-acid}
+\end{table}
+
+\begin{intuition}
+ACID systems prefer to \emph{refuse} work rather than break the invariants (CP/CA end of the spectrum); BASE systems prefer to \emph{accept} work and repair later (AP end). BASE is not ``no consistency'': it is consistency \emph{eventually}, obtained by the reconciliation techniques of \cref{sec:ch14-reconcile}.
+\end{intuition}
+
+%------------------------------------------------------------
+\section{Beyond CAP}\label{sec:ch14-pacelc}
+
+\emph{What does CAP not say, and what is the trade-off in the normal case?}
+
+\paragraph{What CAP says and does not say.}
+CAP says: \emph{when there is a partition, you cannot have both C and A}. It does \emph{not} say that there is no time in which both can be achieved: during normal periods (without partitions) both C and A can be achieved.
+
+\paragraph{``Two out of three'' is misleading.}
+\begin{itemize}
+  \item Partitions are rare events, so there is little reason to forfeit C or A \emph{by design} at all times.
+  \item Systems evolve in time and the decision may change with the specific partition, service or data.
+  \item C, A and P are not binary but a \emph{continuum}: several levels of consistency (ACID versus BASE), several levels of availability, several degrees of partition severity.
+\end{itemize}
+In principle every system should be designed to ensure both C and A in normal situations; when a partition occurs the system decides between C and A; when the partition is repaired it takes corrective action and returns to normal operation. This three-phase view is the subject of \cref{sec:ch14-partition}.
+
+\paragraph{The consistency/latency trade-off.}
+Why are there many systems that trade away consistency although partitions are rare? CAP does not talk about latency, yet latency is the essence. High availability is a strong requirement of modern shared-data systems; to achieve it data and services must be replicated; replication imposes consistency maintenance; \emph{every form of consistency requires communication, and stronger consistency requires higher latency}.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=5mm]
+  \node[ds box,minimum width=6.4cm] (a) {high availability};
+  \node[ds box,minimum width=6.4cm,below=of a] (b) {replicate data and services};
+  \node[ds box,minimum width=6.4cm,below=of b] (c) {consistency maintenance among replicas};
+  \node[ds box,minimum width=6.4cm,below=of c,fill=dslight] (d) {communication: stronger consistency $\Rightarrow$ higher latency};
+  \foreach \x/\y in {a/b,b/c,c/d}{\draw[ds darrow] (\x) -- node[right,font=\scriptsize]{requires} (\y);}
+\end{tikzpicture}
+\caption{Why consistency costs latency even without failures: availability needs replication, replication needs coordination, coordination needs messages.}\label{fig:ch14-latency}
+\end{figure}
+
+\begin{example}{Latency of synchronous versus asynchronous replication}{latency}
+A write is executed at a local replica in $2$ ms. A second replica sits in another continent, round-trip time $80$ ms. \emph{Synchronous replication} (the write returns after the remote acknowledgement) costs $2+80=82$ ms and keeps the replicas identical: strong consistency. \emph{Asynchronous replication} returns after $2$ ms ($41$ times faster) and propagates the write in the background; a read at the remote replica in the next $\approx40$ ms (half a round trip) still sees the old value: low latency, weaker consistency. (The numbers are illustrative.)
+\end{example}
+
+\begin{definition}{PACELC}{pacelc}
+Abadi's revision of CAP: \term{PACELC} (pronounced ``pass-elk'') states that \emph{if} there is a partition (P), how does the system trade off availability and consistency (A and C); \emph{else} (E), when the system is running normally in the absence of partitions, how does it trade off latency and consistency (L and C)?
+\end{definition}
+
+A system is classified by two letters pairs: the choice under partition (PA or PC) and the choice in the normal case (EL or EC).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+\textbf{Class} & \textbf{During a partition} & \textbf{Normal operation} & \textbf{Typical behaviour}\\\midrule
+PA/EL & keeps availability & favours latency & answers from the nearest replica; reconciles later\\
+PA/EC & keeps availability & favours consistency & consistent when healthy, available when partitioned\\
+PC/EL & keeps consistency & favours latency & consistent under partition, fast otherwise\\
+PC/EC & keeps consistency & favours consistency & always consistent; pays in latency and availability\\\bottomrule
+\end{tabularx}
+\caption{The four PACELC classes.}\label{tab:ch14-pacelc}
+\end{table}
+
+\begin{remark}[Beyond the course]
+In Abadi's article the Dynamo-style stores (Dynamo, Cassandra, Riak) are PA/EL, fully ACID systems and BigTable/HBase are PC/EC, MongoDB is PA/EC and PNUTS is PC/EL; the classification depends on the configuration used. The course material does not classify individual systems on PACELC.
+\end{remark}
+
+\begin{keyidea}
+CAP concerns the exceptional case (partition) and the choice A versus C. PACELC adds the normal case: even when all is fine, consistency is bought with latency.
+\end{keyidea}
+
+%------------------------------------------------------------
+\section{Managing partitions}\label{sec:ch14-partition}
+
+\emph{What should a system do when a partition happens, and afterwards?}
+
+Partition management has three steps: \emph{partition detection}, \emph{activation of a partition mode} (decide which operations may proceed) and \emph{partition recovery}.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=14mm, every node/.style={font=\small}]
+  \node[ds box] (n) {Normal mode};
+  \node[ds box, right=24mm of n] (p) {Partition mode};
+  \node[ds box, right=24mm of p] (r) {Recovery};
+  \draw[ds darrow] (n) -- node[above,font=\scriptsize]{time-out: partition?} (p);
+  \draw[ds darrow] (p) -- node[above,font=\scriptsize]{partition healed} (r);
+  \draw[ds darrow] (r.south) -- ++(0,-0.8) -| node[pos=.25,below,font=\scriptsize]{consistency restored} (n.south);
+\end{tikzpicture}
+\caption{The partition life cycle: detection, partition mode (limited operations, logging), recovery (merge or replay).}\label{fig:ch14-partition-modes}
+\end{figure}
+
+\subsection{Partition detection}
+
+CAP does not talk about latency explicitly, but to keep the system live \emph{time-outs} must be set; when a time-out expires the system must decide whether a partition is happening. \emph{No}: continue to wait (possible availability loss). \emph{Yes}: go on with execution (possible consistency loss). This is the same dilemma as failure detection (\cref{ch:failure_detectors_and_leader_election}): in an asynchronous system a partition cannot be told from slowness.
+Detection is \emph{not global}: one interacting part may detect the partition while the other does not, so different nodes may be in different modes (partition mode versus normal mode). When entering partition mode the system may block risky operations or continue limiting a subset of operations.
+
+\subsection{Which operations should proceed?}
+
+Selecting the live operations is hard and requires knowledge of the \emph{severity of invariant violations}.
+\begin{itemize}
+  \item ``Every key in a database must be unique'': violations are easy to manage (merge the elements with the same key, or update the key).
+  \item ``Every passenger of an aeroplane must have a seat'': overbooking is harder to repair, the compensation needs human intervention.
+\end{itemize}
+Whatever is allowed, every operation executed during the partition is \emph{logged} for possible future re-processing.
+
+\subsection{Partition recovery}
+
+When the partition heals the logs of the partitions are used to recover consistency. Two strategies: \textbf{(1)} roll back and re-execute the operations in the proper order, using version vectors to determine the order; \textbf{(2)} disable a subset of operations so that conflicts cannot arise, using commutative data types (CRDTs).
+
+%------------------------------------------------------------
+\section{Reconciling divergent replicas}\label{sec:ch14-reconcile}
+
+\emph{After a partition two replicas have diverged. How do we know whether one is simply behind, or whether they conflict, and how do we merge?}
+
+\subsection{Version vectors}
+
+\begin{definition}{Version vector}{version-vector}
+A \term{version vector} has one entry for every node that can update the state; each node has an identifier. Each operation is stored in the log with the pair $\langle \mathit{nodeId},\mathit{timestamp}\rangle$. For two version vectors $A$ and $B$ (indexed by the same nodes):
+\begin{itemize}
+  \item $A$ is \emph{newer than} $B$ ($B<A$) iff $B[i]\le A[i]$ for every node $i$ and $B[j]<A[j]$ for at least one $j$ (the data of $A$ \emph{include} those of $B$: $B\to A$);
+  \item $A=B$ iff all entries are equal;
+  \item otherwise $A$ and $B$ are \term{concurrent} ($A\parallel B$): each has an update the other has not seen. This is \emph{potentially inconsistent} (a conflict).
+\end{itemize}
+A node increments its own entry when it updates the data; when two replicas synchronise (merge), the new vector is the entry-wise maximum.
+\end{definition}
+
+This is the mechanism of vector timestamps (\cref{ch:logical_time}), applied to replicas of data rather than to messages. With version vectors it is always possible to decide whether two operations are causally related or concurrent (and then dangerous). Using the vectors stored on both partitions it is possible to re-order operations and to raise the conflicts, which may be resolved by hand. Recent work proved that this is the best consistency that can be obtained in systems focussed on latency.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=11,yu=1.05cm]{$A$,$B$,$C$}
+  \dsbcast{1}{0.6}{\scriptsize $(1,0,0)$}\dsmsg{1}{0.7}{2}{1.6}\dsmsg{1}{0.7}{3}{2.0}
+  \dsnote{2}{2.2}{\scriptsize $(1,0,0)$}\dsnote{3}{2.6}{\scriptsize $(1,0,0)$}
+  \dsvline{3}{partition $\{A\}\mid\{B,C\}$}
+  \dsbcast{1}{4}{\scriptsize $(2,0,0)$}
+  \dsbcast{2}{4.5}{\scriptsize $(1,1,0)$}\dsmsg{2}{4.6}{3}{5.8}\dsnote{3}{6.4}{\scriptsize $(1,1,0)$}
+  \dsvline{7}{healed}
+  \dsmsg[sync]{1}{7.5}{2}{8.4}\dsmsg{2}{7.6}{1}{8.5}
+  \dsnote{1}{8.8}{\scriptsize conflict: $(2,0,0)\parallel(1,1,0)$}
+  \dsnote{2}{9.6}{\scriptsize merged $(2,1,0)$}
+\end{dsdiagram}
+\caption{Version vectors with three replicas $A,B,C$. All start at $(0,0,0)$. After the partition $A$ and $B$ both update: $(2,0,0)$ and $(1,1,0)$ are incomparable, so the synchronisation detects a conflict; $C$ received $B$'s state and holds the same vector $(1,1,0)$, so $B$ and $C$ never conflict. The merged vector is the entry-wise maximum $(2,1,0)$, to be incremented by whoever resolves the conflict.}\label{fig:ch14-vv}
+\end{figure}
+
+\begin{example}{Comparing version vectors}{vv-compare}
+Three nodes, vectors written $(a,b,c)$.
+\begin{itemize}
+  \item $(1,0,0)$ versus $(1,1,0)$: every entry $\le$ and one strictly smaller, so the first is older and is \emph{included} in the second: no conflict, the second simply replaces the first.
+  \item $(1,0,0)$ versus $(0,0,1)$: neither is $\le$ the other ($1>0$ in the first entry, $0<1$ in the third): \emph{concurrent}, potentially inconsistent.
+  \item $(2,1,0)$ versus $(2,1,0)$: equal, nothing to do.
+  \item $(2,0,0)$ versus $(1,1,0)$: concurrent. After merging the data by an application rule, the merged state gets $(2,1,0)$ and the resolving node increments its entry, e.g.\ at $A$: $(3,1,0)$, which is newer than both.
+\end{itemize}
+\end{example}
+
+\begin{pitfall}
+Version vectors detect that updates are concurrent, they do not say \emph{which value wins} or how to merge the values. Also, ``vectors differ'' does not mean ``concurrent'': $(1,0,0)\ne(1,1,0)$ yet one is newer. Compare entry by entry. A common slip is to confuse the order of the arguments: always check which vector is $\le$ which.
+\end{pitfall}
+
+\subsection{CRDTs}
+
+A \term{commutative replicated data type} (CRDT) is a data structure that provably \emph{converges} after a partition; the common example is the set. Two ways to obtain it:
+\begin{itemize}
+  \item all operations executed during the partition are \emph{commutative}: $\mathit{add}(a)$ and $\mathit{add}(b)$ commute, so any order gives the same set; or
+  \item values live on a \emph{lattice} and every operation executed during the partition is \emph{monotonically increasing} with respect to the lattice, which orders them; merging is the least upper bound. This is the approach of Amazon's shopping cart: the cart is the union of the items added on the two sides.
+\end{itemize}
+CRDTs let designers choose availability and still guarantee convergence after recovery.
+
+\begin{example}{A set and a counter that converge}{crdt}
+\emph{Set.} During a partition replica $R_1$ executes $\mathit{add}(\text{milk})$ and $R_2$ executes $\mathit{add}(\text{eggs})$. Merging by union gives $\{\text{milk},\text{eggs}\}$ on both sides, whatever the order of exchange (union is commutative, associative and idempotent). \emph{Counter} (a grow-only counter, a standard example): each replica $i$ keeps a vector $c$ with one non-negative entry per replica and increments only its own entry; the value is $\sum_i c[i]$ and merge is entry-wise maximum. If $R_1$ increments twice $(2,0)$ and $R_2$ three times $(0,3)$, the merge is $(2,3)$ with value $5$ at both. Neither replica loses an increment.
+\end{example}
+
+\begin{pitfall}
+A set with \emph{removals} is not automatically a CRDT: if one side removes an item while the other side adds it, the final state depends on the rule (``add wins'' or ``remove wins''). Naive delete is not commutative with add. Amazon's cart accepted that a deleted item can reappear.
+\end{pitfall}
+
+\begin{remark}[Beyond the course]
+The literature distinguishes state-based CRDTs (replicas exchange full states and merge them with a join on the lattice) and operation-based CRDTs (replicas exchange operations that commute and are delivered causally). The grow-only counter above is state-based. The ``add wins'' observed-remove set is a standard way to support removals.
+\end{remark}
+
+\subsection{Mistake compensation}
+
+Choosing availability and forfeiting consistency may produce \emph{mistakes} (invariant violations). To fix them the system can apply a deterministic rule (for instance \emph{last write wins}), merge operations, or escalate to a human. The general idea is to define specific operations that manage the error, for instance refunding a credit card.
+
+\begin{pitfall}[Last write wins loses updates]
+LWW is deterministic and cheap, but it silently discards one of two concurrent updates, and it relies on timestamps: with clock skew (\cref{ch:physical_time_and_clock_synchronisation}) the ``last'' write may be the \emph{earlier} one. Replica $A$ writes ``red'' with its (fast) clock at timestamp $10$; later in real time replica $B$ writes ``blue'' with a slow clock at timestamp $8$; LWW keeps ``red'' and the later update is lost, with no conflict reported.
+\end{pitfall}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Version vectors} & \textbf{CRDTs} & \textbf{Compensation / LWW}\\\midrule
+Idea & detect concurrency, replay in order & operations commute, merge is a join & fix the mistake after the fact\\
+Conflicts & detected and reported & cannot arise by construction & resolved by rule or by a person\\
+Information lost? & none (if resolved by hand) & none & possibly (LWW)\\
+Cost & vector per object, resolution logic & restricted data types & domain-specific rules\\\bottomrule
+\end{tabularx}
+\caption{Techniques to reconcile replicas after a partition.}\label{tab:ch14-reconcile}
+\end{table}
+
+%------------------------------------------------------------
+\section{Putting it together}\label{sec:ch14-together}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+\textbf{Design} & \textbf{CAP choice} & \textbf{During a partition} & \textbf{Typical technique}\\\midrule
+Single-site / cluster database & CA (no partitions assumed) & not applicable: stop or inconsistent & 2PC, cache validation\\
+Majority register, distributed locking & CP & minority side blocks & majority quorums\\
+DNS, web caching, Coda & AP & serve possibly stale data & expiry/leases, conflict resolution\\
+Dynamo-style store, shopping cart & AP (PA/EL) & accept writes on both sides & version vectors, CRDT merge\\\bottomrule
+\end{tabularx}
+\caption{Design choices and their consequences; the PACELC classification of the last row is flagged in \cref{sec:ch14-pacelc} as taken from the literature.}\label{tab:ch14-together}
+\end{table}
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Relational databases scale out by master/slave replication (read scaling, stale reads) and sharding (read/write scaling, no cross-shard joins or integrity); NoSQL systems trade guarantees for scale.
+  \item CAP: with partitions, a shared-data system cannot be both consistent (atomic) and available; proof: two groups with no communication, a write in one and a later read in the other.
+  \item P is a need in wide-area systems, so the real choice is C (CP: minority becomes unavailable) or A (AP: stale data, reconciliation); ``CA'' only means ``no partitions assumed''.
+  \item CAP-C and CAP-A are not ACID-C and ACID-A; BASE means basically available, soft state, eventually consistent.
+  \item ``Two out of three'' is misleading: partitions are rare; PACELC adds that, else, one trades latency for consistency.
+  \item Partition management: detect (time-outs, not global), choose operations by invariant severity and log them, recover by version-vector replay or CRDT merge; mistakes are compensated (LWW, merge, human escalation).
+\end{itemize}
+\end{chaptersummary}
+
+The next part of the book leaves crash-only systems: in \cref{ch:byzantine_broadcast} some processes may behave arbitrarily, and broadcast, registers and consensus must be rebuilt with larger quorums.
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Describe master/slave replication and sharding, with one advantage and one drawback of each.
+  \item State the CAP theorem and the informal meaning of C, A and P.
+  \item Sketch the proof of the CAP theorem.
+  \item Describe CA, CP and AP systems with one example each.
+  \item Why is P ``not an option'' in a scaled-out system?
+  \item Why is ``two out of three'' misleading?
+  \item State PACELC and list its four classes.
+  \item Explain why stronger consistency needs higher latency even without partitions.
+  \item What is the difference between C in CAP and C in ACID? What does BASE stand for?
+  \item How is a partition detected, and why is detection not global?
+  \item When is a version vector newer than another, and when are two vectors concurrent?
+  \item Name two properties that make a data type a CRDT, and give an example.
+  \item Why can last-write-wins lose data?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item The CAP theorem says that a system can never be both consistent and available. \hfill\emph{(T/F)}
+  \item In a CP system, a reachable replica on the minority side of a partition may refuse to answer. \hfill\emph{(T/F)}
+  \item A wide-area system can choose to forfeit partitions and be CA. \hfill\emph{(T/F)}
+  \item PACELC applies only when a partition is present. \hfill\emph{(T/F)}
+  \item The version vectors $(1,0,0)$ and $(1,1,0)$ indicate a conflict. \hfill\emph{(T/F)}
+  \item The ``A'' of ACID and the ``A'' of CAP mean the same. \hfill\emph{(T/F)}
+  \item Two replicas that merge a grow-only set by union converge regardless of the order of merges. \hfill\emph{(T/F)}
+  \item Sharding preserves joins across shards. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Classify systems}{ch14-classify}
+\exmeta{1}{Typical exam item}
+Classify under CAP and (where the text allows) PACELC: (a) a single-site relational database; (b) a majority-quorum atomic register; (c) DNS; (d) a store that accepts writes on both sides of a partition and reconciles with version vectors; (e) a master/slave database with synchronous replication to all slaves.
+\end{exercise}
+
+\begin{exercise}{Version vector conflict detection}{ch14-vv}
+\exmeta{2}{Trace}
+Three replicas $A,B,C$ hold vectors $(0,0,0)$ for an object. (1) $A$ updates and sends its state to $B$ and $C$. (2) A partition separates $\{A\}$ from $\{B,C\}$. (3) $A$ updates twice; $B$ updates once and sends its state to $C$; $C$ updates once. (4) The partition heals and $A$ synchronises with $B$ and with $C$. Give all vectors, say for each synchronisation whether a conflict is detected, and give the merged vector.
+\end{exercise}
+
+\begin{exercise}{CA in a WAN}{ch14-ca}
+\exmeta{2}{Justification}
+Why can a system spread over a wide-area network not be CA? Which property does it effectively give up, and which does it keep, in a partition?
+\end{exercise}
+
+\begin{exercise}{Shopping cart under partition}{ch14-cart}
+\exmeta{3}{Design}
+A shopping-cart service is replicated in two data centres that may be partitioned. Choose between C and A for the cart, justify, and describe how carts are merged after recovery, including what happens with ``remove item''. Give a concrete merge for cart$_1=\{$book, pen$\}$ and cart$_2=\{$book, lamp$\}$ where $\text{pen}$ was removed at data centre 2 before the partition and $\text{lamp}$ added at data centre 2 during it.
+\end{exercise}
+
+\begin{exercise}{CAP and the atomic register}{ch14-reg}
+\exmeta{2}{Proof}
+Let five processes implement the read-impose write-majority register of \cref{ch:shared_registers} and consider partitions $\{p_1,p_2\}\mid\{p_3,p_4,p_5\}$. Which operations terminate on each side? Relate the answer to the CAP theorem. Does a read-one write-all algorithm with a perfect failure detector contradict CAP?
+\end{exercise}
+
+\begin{exercise}{Latency and PACELC}{ch14-latency}
+\exmeta{1}{Numeric}
+Round-trip times: client to local replica $1$ ms, local replica to remote replica $120$ ms. A write executes locally in $3$ ms. Give the latency of a write under synchronous and asynchronous replication, and say which PACELC choice (EL or EC) each corresponds to.
+\end{exercise}
+
+\begin{exercise}{CRDT merge}{ch14-crdt}
+\exmeta{2}{Trace}
+Two replicas of a grow-only counter start at $(0,0)$. During a partition replica 1 increments $4$ times and replica 2 increments $7$ times; then they exchange states. (1) Give the states and the final value. (2) Show that merging twice, or in the opposite order, gives the same state. (3) Why does a plain integer counter synchronised with ``last write wins'' lose increments?
+\end{exercise}
+
+\begin{exercise}{ACID versus CAP}{ch14-acid}
+\exmeta{1}{Conceptual}
+Match each of A, C, I, D of ACID with the CAP property it relates to (or none), and explain why isolation is the delicate one.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Master/slave: writes at the master, reads at slaves (read scaling; stale reads). Sharding: data split in shards (read and write scaling; no cross-shard joins, application must be partition-aware).
+  \item At most two of consistency (atomic, ``right response''), availability (every request eventually answered) and partition tolerance (works despite groups that cannot communicate).
+  \item Two groups with no communication; a write completes in one (availability), a later read in the other must answer (availability) without knowing the write, so returns the old value: consistency fails.
+  \item CA: single-site database (assumes no partitions); CP: majority protocols/distributed locking (minority unavailable); AP: DNS, web caching, Coda (stale data, reconcile).
+  \item Scaling out means distributing; partitions then cannot be excluded in a wide-area system, so one must tolerate them and choose between C and A.
+  \item Partitions are rare, the choice can change per partition/service/data, and C, A, P are continua rather than binary; in normal periods both C and A can be achieved.
+  \item If Partition: trade Availability versus Consistency; Else: trade Latency versus Consistency. Classes PA/EL, PA/EC, PC/EL, PC/EC.
+  \item Keeping replicas consistent requires message exchange; stronger consistency requires more or longer rounds, hence higher latency.
+  \item CAP-C is single-copy consistency; ACID-C is preservation of data constraints. BASE: Basically Available, Soft state, Eventually consistent.
+  \item By time-outs: no reply within the limit means ``maybe partitioned''; the two sides observe different things, so one side may detect while the other does not and nodes may be in different modes.
+  \item $A$ newer than $B$: all entries of $B$ are $\le$ those of $A$ and at least one is $<$. Concurrent: neither is newer (each has an entry larger than the other's).
+  \item Operations commute (or are monotone on a lattice) so replicas converge whatever the order; e.g.\ sets with add, grow-only counters.
+  \item It keeps only one of two concurrent updates, and clock skew can make the ``last'' write an earlier one.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} They cannot be both guaranteed \emph{in the presence of a partition}; without partitions both can hold.
+  \item \textbf{True.} A CP system keeps consistency by refusing service where it cannot reach a majority/agreement.
+  \item \textbf{False.} Partitions cannot be excluded in a WAN; ``CA'' only means that they are assumed away.
+  \item \textbf{False.} PACELC's ``else'' branch is the normal case, trading latency against consistency.
+  \item \textbf{False.} $(1,0,0)<(1,1,0)$: one is older and included in the other, no conflict.
+  \item \textbf{False.} ACID-A is atomicity of a transaction, CAP-A is availability of the service.
+  \item \textbf{True.} Union is commutative, associative and idempotent.
+  \item \textbf{False.} Joins and referential integrity across shards are lost.
+\end{enumerate}
+
+\begin{solution}{exe:ch14-classify}
+(a) CA (assumes no partitions); PACELC not applicable in the course's terms, normally consistent (EC). (b) CP: the minority side blocks; the majority side pays latency for quorum rounds (EC). (c) AP: DNS serves cached, possibly stale data with expirations; latency favoured (EL). (d) AP (PA) with reconciliation, latency-oriented (EL). (e) Synchronous replication to all slaves is consistent but unavailable when a slave is unreachable and slow: CP-like (PC/EC).
+\end{solution}
+
+\begin{solution}{exe:ch14-vv}
+(1) $A$: $(1,0,0)$; $B,C$ receive it: $(1,0,0)$. (3) $A$: $(2,0,0)$ then $(3,0,0)$. $B$: $(1,1,0)$, sent to $C$ which stores $(1,1,0)$; then $C$ updates: $(1,1,1)$. (4) $A$ with $B$: $(3,0,0)$ versus $(1,1,0)$: $3>1$ in the first entry, $0<1$ in the second: concurrent, \emph{conflict}; merged $(3,1,0)$. $A$ with $C$: $(3,0,0)$ versus $(1,1,1)$: concurrent, conflict; merged $(3,1,1)$. After resolution at $A$ the vector is incremented: $(4,1,1)$, newer than every previous vector. (If $A$ had synchronised with $B$ first and the merge was kept, comparing $(3,1,0)$ versus $(1,1,1)$ is again concurrent.)
+\end{solution}
+
+\begin{solution}{exe:ch14-ca}
+A WAN can partition (or delay messages arbitrarily), so partitions cannot be excluded by design; P is a need. When a partition occurs the system must either answer from possibly stale replicas (keeps A, loses C) or refuse (keeps C, loses A). A ``CA'' WAN system would have to pretend partitions never happen and behaves arbitrarily when they do. In practice it therefore keeps P and chooses C or A, mostly A.
+\end{solution}
+
+\begin{solution}{exe:ch14-cart}
+Choose A (availability): losing a sale because the cart is unreachable costs more than a transient inconsistency, and cart additions are easy to merge. Each data centre keeps accepting adds and removes during the partition and logs them. Recovery: merge as a CRDT (lattice) by \emph{union} of items added; for removals, track them explicitly. Example: cart$_1=\{$book, pen$\}$ (pen still present at data centre 1), cart$_2=\{$book, lamp$\}$ (pen removed before the partition at data centre 2 and lamp added during it). Union gives $\{$book, pen, lamp$\}$: the removed pen \emph{reappears} unless removals are recorded as tombstones; with an ``add wins''/``remove wins'' rule applied to the recorded removal, pen disappears if the removal is considered later than data centre 1's copy. The simple lattice merge (union) keeps the invariant that no purchase intention is lost, at the cost of resurrected items, which the user can delete again (mistake compensation).
+\end{solution}
+
+\begin{solution}{exe:ch14-reg}
+Majority side $\{p_3,p_4,p_5\}$: $3>5/2$ so reads and writes terminate. Minority side $\{p_1,p_2\}$: cannot collect three replies/acks, so operations block (if the writer $p_1$ is in the minority, writes block, reads at $p_1,p_2$ block). The register keeps atomic consistency and tolerates the partition but is unavailable on the minority side: CP, as the theorem demands. A read-one write-all register with a perfect failure detector does not contradict CAP: it assumes that crashes are \emph{perfectly} detected (a synchrony assumption); a partition would make the detector report live processes as crashed, violating accuracy; its guarantees are lost under partition (\cref{ch:shared_registers}).
+\end{solution}
+
+\begin{solution}{exe:ch14-latency}
+Synchronous: client RTT $1$ + local execution $3$ + remote round trip $120$ = $124$ ms; consistent (EC). Asynchronous: $1+3=4$ ms, remote replica stale for about half a round trip, $60$ ms (EL). The ratio is $31$.
+\end{solution}
+
+\begin{solution}{exe:ch14-crdt}
+(1) $R_1=(4,0)$, $R_2=(0,7)$; merge $=(\max(4,0),\max(0,7))=(4,7)$, value $11$ on both. (2) Entry-wise max is commutative, associative and idempotent: $\max(\max(4,0),0)=4$, merging again does not change $(4,7)$; the reverse order gives $(4,7)$. (3) A plain integer counter at $4$ and $7$ synchronised by LWW keeps one value (say $7$) and loses $4$ increments (the correct value is $11$).
+\end{solution}
+
+\begin{solution}{exe:ch14-acid}
+A (ACID, atomicity): not CAP-A, always ensured by the transaction mechanism. C (ACID): constraints on the data model, not CAP-C (single-copy consistency). I (isolation): deeply related to CAP, it can be ensured in at most one partition (concurrent transactions in two disconnected partitions would interfere). D (durability): independent of CAP. Isolation is delicate because during a partition each side can run transactions that conflict with the other's.
+\end{solution}

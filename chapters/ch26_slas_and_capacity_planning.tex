@@ -1,8 +1,597 @@
 % ============================================================
 % ch26_slas_and_capacity_planning.tex  --  Chapter 26: SLAs, Performance Requirements and Capacity Planning
-% Brief : plan/chapters/26-slas_and_capacity_planning.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:slas_and_capacity_planning  sec:ch26-*  def:/prop:/thm:/ex:/exe:  fig:ch26-*
+% Brief : plan/chapters/26-slas_and_capacity_planning.md
 % ============================================================
 \chapter{SLAs, Performance Requirements and Capacity Planning}\label{ch:slas_and_capacity_planning}
 
-\stubchapter{plan/chapters/26-slas_and_capacity_planning.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Define SLA, SLO and SLI, tell them apart on a concrete statement, and convert an availability percentage into a downtime budget.
+  \item Explain why performance (response time, throughput) is part of \emph{correct} service, and why users' expectations differ across applications.
+  \item Compare the ways of evaluating a system (measurement, simulation, analytical modelling) and name the measures of the dependability-evaluation taxonomy.
+  \item Describe capacity planning: why over- and under-provisioning are both harmful, and the steps of the methodology (environment, workload model, performance model, estimation, cost model, cost/performance analysis).
+  \item Define elasticity and its two metric families (accuracy, timing), and decide between vertical and horizontal scaling.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:distributed_systems_and_dependability}: dependability, correct service, availability.}
+\chaptersources{Lecture on capacity planning (overview): SLA/SLO/SLI, ways to evaluate a system, capacity-planning methodology, elasticity and scalability; recap of the dependability-evaluation material.}
+
+A distributed service is promised to its users, not merely built. A user does not care that every replica is ``up'' if a page takes thirty seconds to load, and a provider that promises more than it can deliver pays refunds and loses customers. The earlier parts of the book asked whether a service is \emph{correct}; this part asks \emph{how well and how fast} it serves, and how much hardware is needed to keep it that way.
+
+This chapter introduces the vocabulary of contracts and targets (\cref{sec:ch26-sla}), the two families of evaluation techniques (\cref{sec:ch26-eval}), the methodology that turns a service-level target into a hardware plan (\cref{sec:ch26-cp}) and the two properties, elasticity and scalability, that decide how a system follows a changing load (\cref{sec:ch26-elast}). The steps of the methodology are developed in the following chapters: workload models in \cref{ch:workload_modelling}, performance models and queueing theory in \cref{ch:performance_models_and_queueing}.
+
+%------------------------------------------------------------
+\section{Dependability recalled: functionality and performance}\label{sec:ch26-dep}
+
+\emph{Why does speed belong to the definition of a correct service?}
+
+\begin{recall}[Recall: dependability (\cref{ch:distributed_systems_and_dependability})]
+\term{Dependability} is the ability of a system to deliver a service that can justifiably be trusted; equivalently, the ability to avoid service failures that are more frequent and more severe than is acceptable. A \term{service failure} is an event that occurs when the delivered service deviates from \term{correct service}. A correct service is delivered when the service implements its functional specification.
+\end{recall}
+
+The specification of a service has two halves: its \emph{functionality} (what it computes) and its \emph{performance} (how fast and at what rate it does so). A search engine that returns the right results after one minute, or a bank that executes every transfer correctly but only a thousand per day, \emph{deviates from correct service} just as surely as one that returns wrong answers. A violation of the performance half is a service failure like any other, and it is the one that appears first when load grows.
+
+\begin{intuition}
+Functionality answers ``is the result right?'', performance answers ``is it right \emph{in time} and \emph{often enough}?''. Under heavy load a system may remain functionally correct while its performance collapses; from the user's side, that is an outage.
+\end{intuition}
+
+Users' expectations are not uniform. They depend on the type of application and even on the part of the application being used: a voice assistant must answer conversationally fast, a live stream must deliver frames steadily without gaps, an interactive web page must respond promptly to a click, while a batch report may take minutes. Consequently \emph{there is no universal number} for ``fast enough''; the requirement has to be written down for each service, which is exactly what service-level agreements do.
+
+\section{SLA, SLO and SLI}\label{sec:ch26-sla}
+
+\emph{How are the promises made to users written down, and how are they checked?}
+
+Three related terms describe the same thing at three levels: the promise, the internal target that keeps the promise, and the measurement that shows how well it is kept.
+
+\begin{definition}{SLA, SLO, SLI}{sla-slo-sli}
+\begin{itemize}
+  \item A \term{Service Level Agreement (SLA)} is the agreement made with clients or users: a contractual obligation, with consequences (refund, penalty) if it is violated.
+  \item A \term{Service Level Objective (SLO)} is an objective the team must hit in order to meet the agreement: an internal target, normally stricter than the SLA.
+  \item A \term{Service Level Indicator (SLI)} is the real measured number describing the performance actually delivered (observed availability, observed latency, \dots).
+\end{itemize}
+\end{definition}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{SLA} & \textbf{SLO} & \textbf{SLI}\\\midrule
+Nature & promise (contract) & target (goal) & measurement (fact)\\
+Audience & customers & engineering team & monitoring, both sides\\
+Typical value & lowest level that is still acceptable & stricter than the SLA & whatever was observed\\
+If missed & refund, penalty & internal alarm, corrective action & -- (it is the data)\\
+Example (availability) & $99.5\,\%$ per month & $99.9\,\%$ per month & $99.93\,\%$ in the month\\\bottomrule
+\end{tabularx}
+\caption{SLA, SLO and SLI: the agreement, the objective that protects it, and the number actually observed.}\label{tab:ch26-sla-slo-sli}
+\end{table}
+
+The SLO is stricter than the SLA to leave a \emph{safety margin}: a team aiming exactly at the contractual figure would violate the contract at the first bad month. The SLI is compared with the SLO to decide whether the team is on target, and with the SLA to decide whether the contract is respected.
+
+\subsection{Availability and downtime budgets}
+
+For availability targets the three levels are percentages of time. A percentage converts into a \term{downtime budget}: the total time per period during which the service may be unavailable.
+\[
+  \text{downtime budget} = (1-\text{availability})\times \text{period}.
+\]
+
+\begin{example}{Online service with SLA, SLO and SLI}{ch26-online}
+An online service has the SLA \emph{``99.5\,\% uptime per month; if violated, customers get a refund''}. Take a 30-day month: $30\times 24\times 60=43\,200$ minutes.
+\begin{itemize}
+  \item \textbf{SLA.} Maximum downtime $=0.5\,\%\times 43\,200=0.005\times 43\,200=216$ minutes (3.6 hours).
+  \item \textbf{SLO} (target $99.9\,\%$). Maximum downtime $=0.1\,\%\times 43\,200=43.2$ minutes.
+  \item \textbf{SLI.} In the month observed, the site was up $43\,170$ of the $43\,200$ minutes, i.e.\ down for $30$ minutes. Uptime $=43\,170/43\,200=0.99931\approx 99.93\,\%$.
+\end{itemize}
+Comparison: $99.93\,\%\ge 99.9\,\%$, so the SLO is met ($30\le 43.2$ minutes), and a fortiori the SLA is met ($30\le 216$): no refund is due. The unused part of the SLO budget is $43.2-30=13.2$ minutes.
+\end{example}
+
+\begin{pitfall}
+Do not confuse the three levels in an answer. ``We guarantee 99.5\,\%'' is an SLA (a promise with consequences); ``our target is 99.9\,\%'' is an SLO; ``last month we measured 99.93\,\%'' is an SLI. Also watch the rounding: $43\,170/43\,200=0.99931$, which is $99.93\,\%$ and not $99.9\,\%$.
+\end{pitfall}
+
+\Cref{tab:ch26-nines} gives the budget for the usual targets, the ``nines''. The month is 30 days ($43\,200$ minutes) and the year 365 days ($525\,600$ minutes); the conversions were recomputed from the formula above.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}r Y Y Y Y@{}}
+\toprule
+\textbf{Availability} & \textbf{Nines} & \textbf{Downtime / month} & \textbf{Downtime / year} & \textbf{Downtime / day}\\\midrule
+$99\,\%$ & two & $7.2$ h & $87.6$ h $=3.65$ days & $14.4$ min\\
+$99.5\,\%$ & -- & $3.6$ h $=216$ min & $43.8$ h & $7.2$ min\\
+$99.9\,\%$ & three & $43.2$ min & $8.76$ h & $86.4$ s\\
+$99.95\,\%$ & -- & $21.6$ min & $4.38$ h & $43.2$ s\\
+$99.99\,\%$ & four & $4.32$ min & $52.6$ min & $8.64$ s\\
+$99.999\,\%$ & five & $25.9$ s & $5.26$ min & $0.864$ s\\
+$99.9999\,\%$ & six & $2.59$ s & $31.5$ s & $0.0864$ s\\\bottomrule
+\end{tabularx}
+\caption{Downtime allowed by an availability target. Each additional nine divides the budget by ten.}\label{tab:ch26-nines}
+\end{table}
+
+\begin{examtip}
+\textbf{Method (downtime computation).} (1) Fix the period in minutes (30-day month $=43\,200$; year $=525\,600$; use the period the question gives). (2) Compute the unavailability $u=1-A$. (3) Downtime $=u\times$ period; convert to a sensible unit. (4) Compare with the observed downtime (SLI) to decide whether SLO and SLA are met. For $99.95\,\%$ per month: $0.0005\times 43\,200=21.6$ minutes (\cref{exe:ch26-downtime}).
+\end{examtip}
+
+\begin{remark}[Beyond the course]
+Availability targets are also composed. If a request needs two independent components in series with availabilities $A_1,A_2$, the service is available only when both are: $A=A_1A_2$. Two components of $99.9\,\%$ in series give $0.999^2=0.998001\approx 99.8\,\%$: the downtime budget doubles. Components in parallel (redundant) give $1-(1-A_1)(1-A_2)$; two $99\,\%$ replicas give $1-0.01^2=99.99\,\%$, assuming independent failures. A service can therefore never promise more nines than its weakest series dependency.
+\end{remark}
+
+\begin{remark}[Beyond the course: error budget]
+The SLO leaves a margin below $100\,\%$: with a $99.9\,\%$ monthly objective the \emph{error budget} is the allowed $43.2$ minutes of unavailability. Teams use it as a currency: while budget remains they may release risky changes; when it is spent, they freeze changes and invest in reliability. In \cref{ex:ch26-online} $13.2$ of the $43.2$ minutes remain.
+\end{remark}
+
+\subsection{Performance objectives and the SLA life cycle}
+
+SLOs are not only about availability. Any performance measure can be the indicator: response time, throughput, error rate. A typical performance objective states a bound and the load for which it holds (for example, ``average response time below a given value while the arrival rate does not exceed a given rate''). The load condition matters: without it, the objective cannot be checked, and no capacity plan can honour it.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={font=\small}, node distance=3mm]
+  \def\R{2.3}
+  \foreach \i/\txt in {1/{1.\ Discover\\service\\provider},2/{2.\ Define\\SLA},3/{3.\ Establish\\agreement},4/{4.\ Monitor\\SLA\\violation},5/{5.\ Terminate\\SLA},6/{6.\ Enforce\\penalties for\\SLA violation}}{
+    \node[ds node, minimum size=1.7cm, align=center, font=\scriptsize] (n\i) at ({90-(\i-1)*60}:\R) {\txt};}
+  \foreach \i/\j in {1/2,2/3,3/4,4/5,5/6,6/1}{
+    \draw[ds darrow] (n\i) to[bend left=18] (n\j);}
+  \node[ds box, fill=dslight] at (0,0) {runtime\\monitoring};
+\end{tikzpicture}
+\caption{Life cycle of an SLA. Monitoring (step~4) compares the measured SLIs with the agreed levels; a violation triggers the enforcement of the agreed penalties (step~6), and the agreement ends or is renewed (step~5).}\label{fig:ch26-sla-lifecycle}
+\end{figure}
+
+The cycle of \cref{fig:ch26-sla-lifecycle} has six phases: the consumer \emph{discovers} a service provider; the parties \emph{define} the SLA (which indicators, which thresholds, which penalties); they \emph{establish} the agreement; during operation the provider's behaviour is \emph{monitored} at runtime for violations; the agreement may be \emph{terminated}; and \emph{penalties are enforced} for violations. Monitoring is where measured SLIs enter; it presupposes measurable indicators, which is why every SLA must name quantities that can be measured (\cref{sec:ch26-eval}).
+
+\begin{examtip}
+Typical classification item: ``Classify as SLA, SLO or SLI: (a) \dots''. Look for the signal words: contract, penalty, refund, \emph{guarantee} $\Rightarrow$ SLA; \emph{target}, \emph{objective}, \emph{aim} (internal) $\Rightarrow$ SLO; \emph{measured}, \emph{observed}, \emph{this month we had} $\Rightarrow$ SLI (\cref{exe:ch26-classify}).
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Ways to evaluate a system}\label{sec:ch26-eval}
+
+\emph{How can we know whether a system will meet its objectives?}
+
+A system can be evaluated in two basic ways: \emph{experiment with the actual system}, or \emph{experiment with a model of the system}. A model can be a physical one (a scaled prototype) or a mathematical one, and a mathematical model is either solved analytically (formulas, algorithms) or simulated (a program that reproduces the resources and the flow of requests).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={ds box, font=\small, text width=3.0cm}]
+  \node[ellipse, draw, thick, text width=1.6cm] (s) at (4.8,0) {System};
+  \node (a) at (1.5,-1.6) {Experiment with the actual system};
+  \node (b) at (6.7,-1.6) {Experiment with a model of the system};
+  \node (p) at (4.0,-3.4) {Physical model};
+  \node (m) at (8.9,-3.4) {Mathematical model};
+  \node (an) at (7.0,-5.2) {Analytical solution};
+  \node (si) at (10.8,-5.2) {Simulation};
+  \foreach \x/\y in {s/a,s/b,b/p,b/m,m/an,m/si}{\draw[ds link] (\x) -- (\y);}
+\end{tikzpicture}
+\caption{Ways to evaluate a system. Measurement uses the real system; modelling uses an abstraction, which may be analysed with formulas or simulated.}\label{fig:ch26-eval-tree}
+\end{figure}
+
+Three techniques follow: \emph{measurement} (benchmarking), \emph{analytical modelling} and \emph{simulation modelling}. They are compared in \cref{tab:ch26-eval-criteria}.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+\textbf{Criterion} & \textbf{Analytical modelling} & \textbf{Simulation} & \textbf{Measurement}\\\midrule
+Stage of the system & any & any & after a prototype exists\\
+Time required & small & medium & varies\\
+Tools & analysts, mathematics & computer languages & instrumentation\\
+Accuracy & low & moderate & varies\\
+Trade-off evaluation & easy & moderate & difficult\\
+Cost & small & medium & high\\
+Saleability (convincing others) & low & medium & high\\\bottomrule
+\end{tabularx}
+\caption{Criteria for selecting an evaluation technique.}\label{tab:ch26-eval-criteria}
+\end{table}
+
+Measurement is possible only if the system \emph{already exists}; for a new design, modelling and simulation are the only options. Analytical models have a lower level of detail, so they are less accurate but cheap and fast to evaluate; simulation models reproduce resources and data flow in detail, so they are expensive to build, run and validate. Results are more convincing when a model is based on, and checked against, previous measurements. Models are the subject of \cref{ch:performance_models_and_queueing} (analytical) and of the simulation chapter (\cref{ch:simulation}).
+
+\subsection{What is measured: the dependability-evaluation taxonomy}
+
+When a request for service $i$ reaches the system, three outcomes are possible, each with its own measures (\cref{fig:ch26-dep-eval}):
+\begin{itemize}
+  \item the request is \emph{done correctly}: the relevant measures are the \emph{time} taken (response time), the \emph{rate} at which requests are served (throughput) and the \emph{resources} consumed (utilisation);
+  \item the request is \emph{done incorrectly}, with some error $j$: the measures are the \emph{probability} of the error and the \emph{time between errors};
+  \item the system \emph{cannot do} the request, because of some event $k$: the measures are the \emph{duration} of the event and the \emph{time between events}.
+\end{itemize}
+The first branch is the domain of performance evaluation (\cref{ch:workload_modelling,ch:performance_models_and_queueing}); the other two are the domain of dependability evaluation (\cref{ch:dependability_evaluation}).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={ds box, font=\scriptsize}, x=1cm, y=1cm]
+  \node[minimum height=2.2cm] (sys) at (0,0) {System};
+  \node (r) at (2.9,2.3) {Request for service $i$};
+  \draw[ds darrow] (r) -| (sys.north);
+  \node (done) at (3.4,0.6) {Done};
+  \node (dc) at (6.4,1.9) {Done correctly};
+  \node (di) at (6.4,0.0) {Done incorrectly};
+  \node (cd) at (3.4,-1.7) {Cannot do};
+  \node (e) at (8.7,0.0) {Error $j$};
+  \node (ev) at (8.7,-1.7) {Event $k$};
+  \node[fill=dslight] (m1) at (11.3,2.6) {Time (response time)};
+  \node[fill=dslight] (m2) at (11.3,1.9) {Rate (throughput)};
+  \node[fill=dslight] (m3) at (11.3,1.2) {Resource (utilisation)};
+  \node[fill=dslight] (m4) at (11.3,0.4) {Probability};
+  \node[fill=dslight] (m5) at (11.3,-0.3) {Time between errors};
+  \node[fill=dslight] (m6) at (11.3,-1.4) {Duration of the event};
+  \node[fill=dslight] (m7) at (11.3,-2.1) {Time between events};
+  \draw[ds darrow] (sys.east |- done) -- (done);
+  \draw[ds darrow] (sys.east |- cd) -- (cd);
+  \draw[ds darrow] (done) -- (dc);
+  \draw[ds darrow] (done) -- (di);
+  \draw[ds darrow] (di) -- (e);
+  \draw[ds darrow] (cd) -- (ev);
+  \foreach \m in {m1,m2,m3}{\draw[ds darrow] (dc.east) -- (\m.west);}
+  \foreach \m in {m4,m5}{\draw[ds darrow] (e.east) -- (\m.west);}
+  \foreach \m in {m6,m7}{\draw[ds darrow] (ev.east) -- (\m.west);}
+\end{tikzpicture}
+\caption{Taxonomy of system evaluation: every request is done correctly, done incorrectly or not done, and each outcome has its own measures. It is assumed that the system is available for measurement.}\label{fig:ch26-dep-eval}
+\end{figure}
+
+\begin{keyidea}
+Performance measures (time, rate, resources) describe a system that \emph{works}; dependability measures (probability and frequency of errors, duration and frequency of unavailability events) describe how often and how long it does \emph{not}.
+\end{keyidea}
+
+%------------------------------------------------------------
+\section{Capacity planning}\label{sec:ch26-cp}
+
+\emph{How much infrastructure is needed to honour the SLOs, now and as the load grows?}
+
+SLOs are achieved, among other things, by having enough capacity. \term{Capacity planning} has two equivalent formulations:
+\begin{itemize}
+  \item it is the estimation of the storage, hardware, software and connection infrastructure resources required over some future period to correctly support service provisioning;
+  \item it is the process of predicting \emph{when the service levels will be violated} as a function of the workload evolution, and of determining the most cost-effective way of delaying system saturation.
+\end{itemize}
+The goal is \emph{adequate capacity}: enough to handle both the peaks and the average behaviour.
+
+\subsection{Why do capacity planning?}
+
+The naive solution is \term{over-provisioning}: size the resources for the peak load. It leads to excess capacity and \emph{under-utilisation}: in traditional data centres typical server utilisation is below $20\,\%$ and rarely reaches $30\,\%$. The consequences are higher costs than necessary and higher energy requirements and consumption. The opposite error, \term{under-provisioning}, produces overload, poor performance and the loss of opportunity to serve customers: lost revenue (requests that cannot be served) and lost users (who leave after bad experiences), plus SLA violations.
+
+\begin{figure}[ht]\centering
+\pgfplotsset{provax/.style={width=0.34\linewidth, height=3.4cm, xlabel={time}, ylabel={resources}, ticks=none,
+  axis lines=left, ymin=0, ymax=2.6, xmin=0, xmax=6.3, title style={font=\scriptsize}, label style={font=\scriptsize}}}
+\begin{tikzpicture}
+\begin{axis}[provax, title={over-provisioning}, at={(0,0)}]
+  \addplot[draw=none, fill=gray!45, domain=0:6.3] coordinates {(0,2.2)(6.3,2.2)} \closedcycle;
+  \addplot[draw=none, fill=white, domain=0:6.3, samples=60] {1.1+0.7*sin(deg(2*pi*x/3))} \closedcycle;
+  \addplot[thick, dashed, domain=0:6.3] {2.2};
+  \addplot[thick, domain=0:6.3, samples=60] {1.1+0.7*sin(deg(2*pi*x/3))};
+  \node[font=\tiny, anchor=south] at (axis cs:3.1,2.2) {capacity};
+\end{axis}
+\begin{axis}[provax, title={under-provisioning}, at={(5.1cm,0)}]
+  \addplot[thick, dashed, domain=0:6.3] {1.1};
+  \addplot[thick, domain=0:6.3, samples=60] {1.1+0.7*sin(deg(2*pi*x/3))};
+  \node[font=\tiny, anchor=north] at (axis cs:3.1,1.0) {capacity};
+\end{axis}
+\begin{axis}[provax, title={ideal (elastic)}, at={(10.2cm,0)}]
+  \addplot[thick, dashed, domain=0:6.3, samples=60] {1.2+0.7*sin(deg(2*pi*x/3+0.35))};
+  \addplot[thick, domain=0:6.3, samples=60] {1.1+0.7*sin(deg(2*pi*x/3))};
+\end{axis}
+\end{tikzpicture}
+\caption{Fixed capacity (dashed) against a periodic demand (solid). Left: capacity at the peak wastes the shaded area. Middle: capacity below the peak overloads the system whenever demand exceeds it. Right: capacity that tracks demand wastes little and rarely overloads.}\label{fig:ch26-provisioning}
+\end{figure}
+
+Capacity planning is worthwhile because it avoids financial losses, ensures customer satisfaction, preserves the company's external image and is cheaper than deploying and testing alternatives. It is often done in the \emph{design phase} of a system, and it cannot be solved instantaneously: procuring, installing and testing resources takes time, so the prediction must look ahead.
+
+\subsection{A methodology for capacity planning}
+
+The methodology (\cref{fig:ch26-cp-method}) runs two parallel threads, one for performance and one for cost, which meet in the final analysis.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[
+  cpstep/.style={ds box, fill=dsgreen!10, minimum width=4.2cm, minimum height=8mm, font=\scriptsize},
+  data/.style={ellipse, draw, thick, fill=dsgreen!25, font=\scriptsize, align=center, minimum width=2.3cm},
+  plan/.style={ds box, fill=dsteal!25, minimum width=2.7cm, font=\scriptsize},
+  node distance=4mm]
+  \node[cpstep] (env) {Understanding the environment};
+  \node[cpstep, below=of env] (wc) {Workload characterisation};
+  \node[cpstep, below=of wc] (wv) {Workload model validation and calibration};
+  \node[cpstep, below=of wv] (wf) {Workload forecasting};
+  \node[cpstep, below=of wf] (pd) {Performance model development};
+  \node[cpstep, below=of pd] (pv) {Performance model validation and calibration};
+  \node[cpstep, below=of pv] (pp) {Performance prediction};
+  \node[cpstep, below=of pp] (cp) {Cost/performance analysis};
+  \foreach \a/\b in {env/wc,wc/wv,wv/wf,wf/pd,pd/pv,pv/pp,pp/cp}{\draw[ds darrow] (\a) -- (\b);}
+  \node[data, right=12mm of wv] (wm) {Workload\\model};
+  \node[data, right=12mm of pv] (pm) {Performance\\model};
+  \draw[ds darrow] (wc.east) -| (wm);
+  \draw[ds darrow, <->] (wv) -- (wm);
+  \draw[ds darrow] (wm.south) |- (wf.east);
+  \draw[ds darrow] (pd.east) -| (pm.north);
+  \draw[ds darrow, <->] (pv) -- (pm);
+  \draw[ds darrow] (pm.south) |- (pp.east);
+  \draw[ds darrow] (wm.east) -- ++(0.6,0) |- (pp.east);
+  \node[cpstep, left=14mm of wc, minimum width=3.0cm] (cd) {Developing a cost model};
+  \node[data, below=of cd, minimum width=2.3cm] (cm) {Cost\\model};
+  \node[cpstep, below=of cm, minimum width=3.0cm] (cpr) {Cost prediction};
+  \draw[ds darrow] (env.west) -| (cd);
+  \draw[ds darrow] (cd) -- (cm);
+  \draw[ds darrow] (cm) -- (cpr);
+  \draw[ds darrow] (cpr.south) |- (cp.west);
+  \node[plan, below=7mm of cp, xshift=-3.1cm] (p1) {Configuration plan};
+  \node[plan, below=7mm of cp] (p2) {Investment plan};
+  \node[plan, below=7mm of cp, xshift=3.1cm] (p3) {Personnel plan};
+  \foreach \p in {p1,p2,p3}{\draw[ds darrow] (cp) -- (\p);}
+\end{tikzpicture}
+\caption{Capacity-planning methodology. Rectangles are activities, ellipses are the models they produce. The workload model and the performance model are each validated and calibrated; the cost model enters only at the final cost/performance analysis, which yields configuration, investment and personnel plans.}\label{fig:ch26-cp-method}
+\end{figure}
+
+\begin{description}
+  \item[1. Understand the environment.] Learn which hardware (clients and servers), software (operating system, middleware, applications), network connectivity and protocols, and which SLAs, and in general whatever may influence the performance metrics, are in place.
+  \item[2. Workload model.] The \term{workload} of a system is the set of all inputs the system receives from its environment in a given period. \emph{Workload characterisation} produces a \term{workload model}; the model is then \emph{validated and calibrated} against the real workload and used for \emph{workload forecasting}, i.e.\ predicting how the load will vary in the future (\cref{ch:workload_modelling}).
+  \item[3. Performance model.] A \term{performance model} predicts performance metrics from a description of the system and of the workload parameters; its outputs are response times, throughputs, resource utilisations, queue lengths. It is developed, validated and calibrated (\cref{ch:performance_models_and_queueing}).
+  \item[4. Estimate performance measures.] Feed the (forecast) workload model to the performance model to obtain \emph{performance prediction}.
+  \item[5. Cost model.] Develop a cost model, with categories such as hardware cost (machines, disks, routers), software cost (operating systems, middleware), telecommunication cost, and so on, and use it for \emph{cost prediction}.
+  \item[6. Cost/performance analysis.] For each candidate scenario predict both performance metrics and costs; compare scenarios to obtain the \emph{configuration}, \emph{investment} and \emph{personnel} plans, and assess the payback (return on investment, the company's image, \dots). A dependability model may be an additional input to the prediction, so that availability targets are checked together with performance targets.
+\end{description}
+
+\subsection{Parameters that affect performance metrics}
+
+The performance model takes three groups of inputs and returns the measures of interest (\cref{tab:ch26-params}).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Group} & \textbf{Examples} & \textbf{Notes}\\\midrule
+System parameters & load-balancing discipline, network protocols, maximum number of supported connections & configuration choices of the software\\
+Resource parameters & disk latency and transfer rate, network bandwidth, CPU speed & capacity of the hardware\\
+Workload: intensity & number of requests, number of clients running an application, burstiness & how much load arrives and how irregularly\\
+Workload: service demand & CPU time per request, disk usage per request & how much each request costs the resources\\\midrule
+\textbf{Outputs} & response time, throughput, utilisation, queue length & the measures compared with the SLOs\\\bottomrule
+\end{tabularx}
+\caption{Inputs and outputs of a performance model. Capacity planning varies the first two groups (what can be bought or configured) for the forecast workload (the last two).}\label{tab:ch26-params}
+\end{table}
+
+\begin{example}{Predicting when the SLO is violated}{ch26-growth}
+A service has a bottleneck resource with total service demand $D=20$ ms per request. Today it receives $\lambda_0=20$ req/s. The SLO requires an average response time $R\le 100$ ms. Forecast: the load grows by $10\,\%$ per month. When does the SLO break?
+
+\emph{Model} (anticipating \cref{ch:performance_models_and_queueing}, single queue): $U=\lambda D$ and $R=D/(1-U)$. Then $R\le 100$ ms $\iff 1-U\ge D/R_{\max}=20/100=0.2\iff U\le 0.8$, i.e.\ $\lambda\le 0.8/D=0.8/0.020=40$ req/s. Today $U=20\times0.020=0.4$ and $R=20/0.6=33.3$ ms.
+
+\emph{Forecast.} $\lambda(m)=20\cdot 1.1^m\le 40\iff m\le \ln 2/\ln 1.1=7.27$ months. After about $7.3$ months, i.e.\ during the eighth month, the SLO is violated; physical saturation ($U=1$) would come at $\lambda=50$ req/s, after $\ln 2.5/\ln 1.1\approx 9.6$ months. The plan must deliver the new capacity (lead time included) well before month $7$: this is the ``predict when the service level will be violated'' of the definition.
+\end{example}
+
+\begin{pitfall}
+Capacity planning is not ``buy for the peak''. Sizing for the worst-case peak is exactly the over-provisioning solution with its low utilisation and high cost; sizing for the average ignores the peaks and violates the SLO exactly when users are most numerous. The methodology looks for the \emph{cheapest} configuration whose predicted metrics satisfy the SLO.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Elasticity and scalability}\label{sec:ch26-elast}
+
+\emph{How does a system follow a load that changes over time, and how does it grow?}
+
+Capacity planning decides the capacity ahead of time. A cloud platform can instead change capacity at runtime, and the property that describes how well it does so is elasticity.
+
+\begin{definition}{Elasticity}{elasticity}
+\term{Elasticity} is the degree to which a system is able to adapt to workload changes by provisioning and de-provisioning resources in an autonomic manner, such that at each point in time the available resources match the current demand as closely as possible.
+\end{definition}
+
+The ideal elastic system is the right-hand panel of \cref{fig:ch26-provisioning}: supply follows demand. Real systems provision in discrete steps and with delay, so supply is a staircase that lags behind demand: when demand rises faster than supply the system is \term{under-provisioned} (shortfall, SLO at risk), when supply exceeds demand it is \term{over-provisioned} (waste).
+
+\subsection{Elasticity metrics}
+
+Over a measurement period $T$, plot resource demand and resource supply (\cref{fig:ch26-elasticity}). Where supply is below demand the area between the curves is an under-provisioning area $U_i$; where it is above, an over-provisioning area $O_i$. Two families of metrics follow.
+
+\begin{definition}{Elasticity metrics}{elasticity-metrics}
+Over a measurement period $T$:
+\begin{itemize}
+  \item \term{Accuracy}: the sum of the areas of over-provisioning ($O$) and under-provisioning ($U$) for the duration of $T$, $\ \sum_i O_i$ and $\sum_i U_i$ (resource units $\times$ time). Smaller is better.
+  \item \term{Timing}: the total amount of time spent in the over-provisioned state ($B$) and in the under-provisioned state ($A$) over $T$. Smaller is better.
+\end{itemize}
+\end{definition}
+
+Accuracy measures \emph{how far} supply is from demand; timing measures \emph{for how long} it is wrong. They are independent: a system may be wrong by a lot for a short time, or by a little for a long time.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.9\linewidth, height=5.2cm, xlabel={time (minutes)}, ylabel={resource units},
+  xmin=0, xmax=10, ymin=0, ymax=11, xtick={0,1,...,10}, ytick={0,2,...,10},
+  legend style={at={(0.98,0.02)},anchor=south east,font=\scriptsize}, label style={font=\small}, tick label style={font=\scriptsize}]
+  % demand (per minute)  [2,3,5,8,8,6,4,3,3,2] ; supply [2,2,4,6,9,9,6,4,3,3]
+  \addplot[const plot, thick, solid] coordinates {(0,2)(1,3)(2,5)(3,8)(4,8)(5,6)(6,4)(7,3)(8,3)(9,2)(10,2)};
+  \addlegendentry{demand}
+  \addplot[const plot, thick, dashed] coordinates {(0,2)(1,2)(2,4)(3,6)(4,9)(5,9)(6,6)(7,4)(8,3)(9,3)(10,3)};
+  \addlegendentry{supply}
+  \node[font=\scriptsize] at (axis cs:1.5,0.8) {$U_1{=}1$};
+  \node[font=\scriptsize] at (axis cs:2.5,1.3) {$U_2{=}1$};
+  \node[font=\scriptsize] at (axis cs:3.5,1.2) {$U_3{=}2$};
+  \node[font=\scriptsize] at (axis cs:4.5,9.55) {$O_1{=}1$};
+  \node[font=\scriptsize] at (axis cs:5.5,9.55) {$O_2{=}3$};
+  \node[font=\scriptsize] at (axis cs:6.5,6.7) {$O_3{=}2$};
+  \node[font=\scriptsize] at (axis cs:7.5,4.7) {$O_4{=}1$};
+  \node[font=\scriptsize] at (axis cs:9.5,3.7) {$O_5{=}1$};
+\end{axis}
+\end{tikzpicture}
+\caption{Demand (solid) and supply (dashed) over $T=10$ minutes, sampled per minute. Under-provisioning in minutes 2, 3, 4 (areas $U_1,U_2,U_3$), over-provisioning in minutes 5--8 and 10 (areas $O_1,\dots,O_5$); minute 9 matches exactly. See \cref{ex:ch26-elasticity}.}\label{fig:ch26-elasticity}
+\end{figure}
+
+\begin{example}{Elasticity metrics on a trace}{ch26-elasticity}
+Demand $d_t$ and supply $s_t$ (resource units) in each of ten one-minute intervals:
+
+\smallskip\noindent
+\begin{tabular}{@{}l *{10}{c}@{}}
+minute & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10\\
+$d_t$ & 2 & 3 & 5 & 8 & 8 & 6 & 4 & 3 & 3 & 2\\
+$s_t$ & 2 & 2 & 4 & 6 & 9 & 9 & 6 & 4 & 3 & 3\\
+$s_t-d_t$ & 0 & $-1$ & $-1$ & $-2$ & $+1$ & $+3$ & $+2$ & $+1$ & 0 & $+1$
+\end{tabular}
+
+\smallskip\noindent
+\emph{Accuracy.} Under-provisioning area $\sum U=1+1+2=4$ unit-minutes; over-provisioning area $\sum O=1+3+2+1+1=8$ unit-minutes. \emph{Timing.} Time under-provisioned $A=3$ minutes (minutes 2--4); time over-provisioned $B=5$ minutes (5, 6, 7, 8, 10); the remaining 2 minutes (1 and 9) are exact. Check: $3+5+2=10=T$. The system wastes twice as much as it lacks, and it is wrong for $80\,\%$ of the period.
+\end{example}
+
+\begin{remark}[Beyond the course]
+Published elasticity metrics usually normalise these quantities, e.g.\ the accuracy is divided by the period $T$ (and often by the demand), so that systems with different loads can be compared; with a per-minute sampling the mean under-provisioning above would be $4/10=0.4$ units. Whichever normalisation is used, state it.
+\end{remark}
+
+\subsection{Scalability: vertical versus horizontal}
+
+\begin{definition}{Scalability}{scalability-sla}
+\term{Scalability} is the property of a system to handle a growing amount of work. There are two directions of \emph{size scalability}:
+\begin{itemize}
+  \item \term{vertical scaling} (\emph{scale-up}): use more powerful resources (faster CPU, more memory in the same machine);
+  \item \term{horizontal scaling} (\emph{scale-out}): use more resources of the same capacity (add machines).
+\end{itemize}
+\end{definition}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Vertical (scale-up)} & \textbf{Horizontal (scale-out)}\\\midrule
+Complexity & less complex: one machine, no distribution & increased complexity: distribution, coordination, partitioning\\
+Limits & upgrade limitations: a machine can only be made so big & no limit to the number of processes\\
+Failure & single point of failure & increased resilience and fault tolerance (replicas)\\
+Cost curve & cost grows faster than capacity for the largest machines & cost grows roughly in step with capacity\\
+Performance & more capacity per node & more nodes; \emph{not} automatically better metrics\\\bottomrule
+\end{tabularx}
+\caption{Vertical versus horizontal scaling. The cost-curve row reflects the usual shape of the cost-versus-capability curves (steeper for scale-up).}\label{tab:ch26-scaling}
+\end{table}
+
+\begin{pitfall}
+Horizontal scale does \emph{not} imply an increase in performance metrics. Adding machines raises capacity only if the work can be split and the coordination cost stays small; a request that is serial, or a shared database that every node must contact, remains the bottleneck. A single request does not run faster on ten machines than on one.
+\end{pitfall}
+
+\begin{remark}[Beyond the course]
+Amdahl's law quantifies the limit: if a fraction $f$ of the work of a request is inherently serial, the speed-up on $n$ identical nodes is at most $1/\bigl(f+(1-f)/n\bigr)\le 1/f$. With $f=0.1$ the speed-up is at most $10$ however many machines are added ($n=10$ gives $1/(0.1+0.09)=5.26$). This is the quantitative form of the pitfall above.
+\end{remark}
+
+\begin{examtip}
+Scenario questions (\cref{exe:ch26-scale}) are answered by listing the decisive constraint: \emph{small, fast-growing, stateless, must survive machine failure} $\Rightarrow$ horizontal; \emph{single node with strong consistency needs, quick fix, load within the largest affordable machine} $\Rightarrow$ vertical; and say what is given up (complexity or fault tolerance). Elasticity requires horizontal scaling to be done autonomically at runtime, which is why it is typical of cloud platforms.
+\end{examtip}
+
+The next chapter develops step~2 of the methodology: how the workload that drives all these predictions is characterised, measured and turned into a model.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Correct service has a functional and a performance half; a performance-target violation is a service failure.
+  \item SLA = contractual promise with consequences; SLO = stricter internal target; SLI = measured value. Downtime budget $=(1-A)\times$ period (e.g.\ $99.95\,\%$ per 30-day month $=21.6$ minutes).
+  \item Systems are evaluated by measurement, analytical modelling or simulation, with different cost, accuracy and applicability (measurement requires an existing system). Evaluation measures: time, rate, utilisation for correct service; error probability/frequency and event duration/frequency otherwise.
+  \item Capacity planning predicts when service levels will be violated and finds the cheapest way to delay saturation; over-provisioning wastes money, under-provisioning loses users and violates SLAs.
+  \item Methodology: environment $\to$ workload characterisation/validation/forecasting $\to$ performance model/validation/prediction, in parallel with cost model/prediction $\to$ cost/performance analysis $\to$ configuration, investment and personnel plans.
+  \item Elasticity = autonomic matching of supply to demand, measured by accuracy (over/under-provisioning areas) and timing (time spent over/under). Scalability: vertical (simple, limited, single point of failure) versus horizontal (complex, unlimited, resilient), and horizontal does not guarantee better metrics.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Why is performance part of the definition of correct service?
+  \item Define SLA, SLO and SLI and say which one carries contractual consequences.
+  \item Why is the SLO normally stricter than the SLA?
+  \item How is a downtime budget computed from an availability percentage? What happens to it for each additional nine?
+  \item Name the three techniques for evaluating a system and one advantage and one disadvantage of each.
+  \item Which measures belong to ``done correctly'', ``done incorrectly'' and ``cannot do'' in the evaluation taxonomy?
+  \item Give two definitions of capacity planning.
+  \item Explain over-provisioning and under-provisioning and the cost of each.
+  \item List the steps of the capacity-planning methodology in order, and say where the cost model enters.
+  \item Distinguish system, resource and workload parameters, and intensity from service-demand parameters.
+  \item Define elasticity and its two families of metrics.
+  \item Compare vertical and horizontal scaling; why does horizontal scaling not automatically improve performance metrics?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item A service that returns only correct answers but takes far longer than its objective delivers correct service. \hfill\emph{(T/F)}
+  \item An SLO is a contractual obligation with penalties. \hfill\emph{(T/F)}
+  \item If the SLI of a month is $99.93\,\%$ and the SLO is $99.9\,\%$, the SLO is met. \hfill\emph{(T/F)}
+  \item A $99.99\,\%$ monthly availability target allows about $4.3$ minutes of downtime in a 30-day month. \hfill\emph{(T/F)}
+  \item Measurement can be used to evaluate a system that has not been built yet. \hfill\emph{(T/F)}
+  \item Capacity planning aims at sizing resources for the peak load. \hfill\emph{(T/F)}
+  \item The cost model is the first step of the methodology and does not depend on the performance prediction. \hfill\emph{(T/F)}
+  \item Under-provisioning can cause lost users and SLA violations. \hfill\emph{(T/F)}
+  \item A system that spends 3 minutes under-provisioned and 5 minutes over-provisioned in a 10-minute period has timing metrics $A=3$, $B=5$. \hfill\emph{(T/F)}
+  \item Horizontal scaling always improves response time. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Downtime of 99.95\,\%}{ch26-downtime}
+\exmeta{1}{Numeric}
+A service promises $99.95\,\%$ availability per month (30 days). (a) How many minutes of downtime per month are allowed? (b) A single outage of 25 minutes occurs in the month: is the promise respected? (c) What availability does the 25-minute outage correspond to?
+\end{exercise}
+
+\begin{exercise}{Classify the statements}{ch26-classify}
+\exmeta{1}{Typical exam item}
+Classify each statement as SLA, SLO or SLI. (a) ``If monthly uptime falls below $99.9\,\%$ the customer receives a $10\,\%$ credit.'' (b) ``Our team aims for a $95$th-percentile latency under $200$ ms.'' (c) ``Yesterday the $95$th-percentile latency was $183$ ms.'' (d) ``The contract guarantees that no more than $0.1\,\%$ of requests fail.'' (e) ``Our internal target is $99.99\,\%$ for a contractual $99.9\,\%$.'' (f) ``Measured uptime in June: $99.97\,\%$.''
+\end{exercise}
+
+\begin{exercise}{Vertical or horizontal?}{ch26-scale}
+\exmeta{2}{Design}
+For each scenario choose vertical or horizontal scaling and justify, naming the trade-off accepted. (a) A stateless web front end whose traffic quadruples during sales and must survive the loss of any machine. (b) A legacy single-node relational database, with strict transactional constraints, running at $85\,\%$ CPU, for which a machine with twice the CPU is available. (c) A batch analytics job that is trivially partitionable by customer.
+\end{exercise}
+
+\begin{exercise}{Steps of capacity planning}{ch26-steps}
+\exmeta{1}{Recall}
+A company will launch a video-streaming service and must decide how many servers to buy for the next two years. List, in order, the capacity-planning steps it should follow, saying for each what it produces.
+\end{exercise}
+
+\begin{exercise}{Elasticity metrics}{ch26-elastic-ex}
+\exmeta{2}{Numeric}
+Demand and supply (units) in six consecutive minutes: $d=(4,6,9,9,5,3)$, $s=(4,5,7,10,10,4)$. Compute the accuracy metrics (sum of over- and under-provisioning areas) and the timing metrics (time over- and under-provisioned).
+\end{exercise}
+
+\begin{exercise}{When does the system saturate?}{ch26-growth-ex}
+\exmeta{2}{Numeric}
+A server has service demand $D=10$ ms per request and receives $\lambda_0=30$ req/s, growing by $5\,\%$ per month. (a) Utilisation today. (b) The SLO is $U\le 0.7$; in which month is it first violated? (c) In which month does the server saturate ($U=1$)?
+\end{exercise}
+
+\begin{exercise}{Compose availabilities}{ch26-compose}
+\exmeta{2}{Numeric (extension)}
+A request passes through a load balancer ($99.99\,\%$), an application server ($99.9\,\%$) and a database ($99.9\,\%$) in series, failures independent. (a) Availability of the chain and downtime per 30-day month. (b) Can an SLA of $99.9\,\%$ be promised? (c) What if the application server is duplicated (two independent replicas, either suffices, perfect failover)?
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Correct service means implementing the specification in both functionality and performance; a service too slow or too limited in throughput deviates from correct service and counts as a failure.
+  \item SLA: agreement with clients, contractual with penalties. SLO: objective the team must hit to meet the SLA. SLI: the real measured numbers. Only the SLA carries contractual consequences.
+  \item To leave a safety margin: a team aiming at exactly the contractual level would breach the contract at the first bad period.
+  \item Budget $=(1-A)\times$ period; each added nine divides it by ten.
+  \item Measurement (convincing, accurate, but needs an existing system and is costly); analytical modelling (cheap, fast, early, but low detail and accuracy); simulation (more detail, medium cost, but expensive to build and validate).
+  \item Done correctly: time (response time), rate (throughput), resource (utilisation). Done incorrectly: probability of error, time between errors. Cannot do: duration of the event, time between events.
+  \item Estimating the resources required over a future period to correctly support service provisioning; predicting when service levels will be violated as the workload evolves and finding the most cost-effective way of delaying saturation.
+  \item Over-provisioning: capacity for the peak, so under-utilisation, higher cost and energy. Under-provisioning: overload, poor performance, lost revenue/users, SLA violations.
+  \item Understand the environment; workload characterisation, validation and calibration, forecasting; performance model development, validation and calibration, prediction; cost/performance analysis giving configuration, investment and personnel plans. The cost model (development, prediction) runs in parallel and enters at the cost/performance analysis.
+  \item System: load-balancing discipline, protocols, max connections. Resource: disk latency/transfer rate, bandwidth, CPU speed. Workload: intensity (number of requests, clients, burstiness) and service demand (CPU time and disk usage per request).
+  \item Elasticity is the degree to which a system adapts to workload changes by autonomic (de-)provisioning so that resources match demand closely. Metrics: accuracy (areas of over- and under-provisioning) and timing (time spent over- and under-provisioned).
+  \item Vertical: more powerful node; simple, limited, single point of failure. Horizontal: more nodes; complex, unlimited, resilient. Horizontal scaling adds capacity but a single request does not become faster, and serial parts or shared bottlenecks and coordination cost cap the gain.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} Correct service requires functionality \emph{and} performance; exceeding the time objective is a service failure.
+  \item \textbf{False.} That is the SLA. The SLO is an internal objective, normally stricter.
+  \item \textbf{True.} $99.93\,\%\ge 99.9\,\%$, i.e.\ $30$ minutes of downtime against a $43.2$-minute budget.
+  \item \textbf{True.} $0.0001\times 43\,200=4.32$ minutes.
+  \item \textbf{False.} Measurement needs the system to exist; for a new design only modelling or simulation is possible.
+  \item \textbf{False.} Sizing for the peak is the naive over-provisioning solution; capacity planning seeks the most cost-effective configuration meeting the SLO.
+  \item \textbf{False.} The cost model is developed in parallel with (and is combined with the performance prediction in) the final cost/performance analysis; the first step is understanding the environment.
+  \item \textbf{True.} Overload gives poor performance, lost users and revenue and violated SLAs.
+  \item \textbf{True.} $A$ is the time under-provisioned and $B$ the time over-provisioned.
+  \item \textbf{False.} Horizontal scaling increases capacity, not necessarily the performance metrics (serial work, shared bottlenecks, coordination).
+\end{enumerate}
+
+\begin{solution}{exe:ch26-downtime}
+(a) $u=1-0.9995=0.0005$; period $=30\cdot 24\cdot 60=43\,200$ min; budget $=0.0005\times 43\,200=21.6$ minutes. (b) $25>21.6$: the promise is violated by $3.4$ minutes. (c) $A=1-25/43\,200=1-0.000579=0.999421$, i.e.\ $99.942\,\%<99.95\,\%$. Sanity check: $99.942$ is indeed slightly below $99.95$.
+\end{solution}
+
+\begin{solution}{exe:ch26-classify}
+(a) SLA (contractual consequence: credit). (b) SLO (internal aim). (c) SLI (a measured value). (d) SLA (the contract guarantees it). (e) SLO ($99.99\,\%$ internal target) set above the contractual $99.9\,\%$ SLA. (f) SLI (measured). Check (e) and (a): the SLO of (e) is stricter than the SLA, as expected.
+\end{solution}
+
+\begin{solution}{exe:ch26-scale}
+(a) \emph{Horizontal}: stateless components replicate trivially, capacity can be added when traffic rises (and removed afterwards: elasticity), and several replicas tolerate machine loss. Accepted: load-balancer, deployment and monitoring complexity. (b) \emph{Vertical}: moving to a machine with double CPU gives immediate headroom ($85\,\%\to$ about $43\,\%$ at the same load), keeps strict transactions on one node and avoids distributed-transaction complexity. Accepted: upgrade limit (the next growth may exceed the largest machine) and a single point of failure (mitigated by a standby). (c) \emph{Horizontal}: partition by customer over many nodes; no coordination is needed, so capacity scales almost linearly; the job tolerates node failure by re-running the partition.
+\end{solution}
+
+\begin{solution}{exe:ch26-steps}
+(1) Understand the environment (hardware, software, network, SLAs) $\to$ description of the context. (2) Characterise the workload (viewers, requests, bitrates) $\to$ workload model; validate and calibrate it against measurements of a comparable service or pilot. (3) Forecast the workload for the next two years $\to$ future workload scenarios. (4) Develop the performance model (e.g.\ queueing model of front end, storage, network), validate and calibrate it $\to$ performance model. (5) Predict performance for each candidate configuration under the forecast load $\to$ response times, utilisations. In parallel, (6) develop and apply a cost model $\to$ cost of each configuration (hardware, software, telecommunication). (7) Cost/performance analysis $\to$ the cheapest configuration that meets the SLOs, and the configuration, investment and personnel plans.
+\end{solution}
+
+\begin{solution}{exe:ch26-elastic-ex}
+Differences $s-d=(0,-1,-2,+1,+5,+1)$. Under-provisioning (area): $1+2=3$ unit-minutes; over-provisioning: $1+5+1=7$ unit-minutes. Timing: under-provisioned in minutes 2 and 3 $\Rightarrow A=2$ minutes; over-provisioned in minutes 4, 5, 6 $\Rightarrow B=3$ minutes; minute 1 is exact. Check: $2+3+1=6$. Accuracy: $\sum U=3$, $\sum O=7$; timing: $A=2$, $B=3$.
+\end{solution}
+
+\begin{solution}{exe:ch26-growth-ex}
+(a) $U=\lambda D=30\times 0.010=0.3$. (b) $U\le 0.7\iff \lambda\le 70$ req/s; $30\cdot 1.05^m\le 70\iff m\le \ln(70/30)/\ln 1.05=0.8473/0.04879=17.4$ months: first violated during month 18 (at $m=18$, $\lambda=30\cdot1.05^{18}=72.2>70$; at $m=17$, $\lambda=68.8<70$). (c) $U=1\iff\lambda=100$ req/s; $m=\ln(100/30)/\ln 1.05=1.204/0.04879=24.7$ months: saturation in month 25. Sanity check: $1.05^{24}=3.225$ gives $96.8$ req/s ($U=0.968$), $1.05^{25}=3.386$ gives $101.6$ req/s.
+\end{solution}
+
+\begin{solution}{exe:ch26-compose}
+(a) $A=0.9999\times0.999\times0.999=0.9999\times0.998001=0.997901$, i.e.\ $99.79\,\%$; downtime $=(1-0.997901)\times 43\,200=0.002099\times43\,200\approx 90.7$ minutes per month. (b) No: $99.79\,\%<99.9\,\%$; the series composition is worse than any component. (c) The duplicated tier has $1-(0.001)^2=0.999999$; chain $=0.9999\times0.999999\times0.999=0.998899$, i.e.\ $99.89\,\%$, downtime $\approx 47.5$ minutes: still slightly below $99.9\,\%$, because the database (single, $99.9\,\%$) and the load balancer now dominate. A full $99.9\,\%$ promise would also require replicating the database. Check: $1-0.998899=0.001101$.
+\end{solution}

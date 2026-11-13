@@ -5,4 +5,648 @@
 % ============================================================
 \chapter{Blockchain Foundations: Trust, Transactions and Ledgers}\label{ch:blockchain_foundations}
 
-\stubchapter{plan/chapters/19-blockchain_foundations.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Define a transaction, an asset and a ledger, and explain why \emph{double spending} is the core problem that a digital currency must solve.
+  \item Contrast trust in individuals or servers (a black box) with consensus obtained from a distributed protocol (a white box).
+  \item Define a blockchain as a distributed ledger, and classify blockchains as permissioned or permissionless and as public or private.
+  \item State the blockchain trilemma, censorship resistance and the main differences between a database and a blockchain, including the privacy tension.
+  \item Judge whether a given use case really needs a blockchain, using the decision flow, and explain what an oracle is and why on-chain data are not automatically true.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:distributed_systems_and_dependability} (dependability, centralised and distributed architectures, trust in a server); \cref{ch:consensus} is useful but only its idea of agreement is used.}
+\chaptersources{Introductory lecture of the blockchain part (dependability in decentralised systems, status quo of client/server), the blockchain-introduction lecture (money, transactions, ledgers, blockchain, trilemma, technologies, reality check, smart contracts) and the opening part of the consensus lecture.}
+
+Chapter~1 ended with an uncomfortable observation: almost every online service is a client/server system in which the client must \emph{trust} a server it cannot inspect. A bank, a cloud provider or a payment gateway promises to behave, and the only guarantee is its reputation. This part of the book studies a different answer: replace the trusted party with a \emph{protocol} run by many mutually distrusting participants, who agree on a shared record of what happened. That record is the \emph{blockchain}.
+
+This chapter builds the concepts without any cryptographic detail. \Cref{sec:ch19-trust} contrasts trust with consensus. \Cref{sec:ch19-ledger} defines transactions and ledgers and shows why a distributed ledger is hard. \Cref{sec:ch19-bc} defines the blockchain, the problem of ordering events and the roles of validation and consensus. \Cref{sec:ch19-class} classifies blockchains and states the trilemma. \Cref{sec:ch19-tech} lists the technologies that the next chapters examine. \Cref{sec:ch19-reality} is a reality check (do we need a blockchain at all?) and \cref{sec:ch19-sc} previews smart contracts and the oracle problem.
+
+%------------------------------------------------------------
+\section{From trust to consensus}\label{sec:ch19-trust}
+
+\emph{Why would anybody replace a trusted server by a protocol?}
+
+\subsection{The status quo: trust the server}
+
+Most online services follow the client/server paradigm even when the server is internally replicated (\cref{sec:ch01-trust}). The paradigm is extremely efficient, but it has three structural consequences: the client has no formal proof that the server executed its requests correctly, the server is a single point of failure, and the server operator can censor requests. A few questions make the point concrete: is there a formal proof that money deposited in a bank is not used for purposes other than those in the contract? That data we asked to delete were really deleted? That our data were not passed to third parties? In every case the answer is no; we rely on a \emph{certification authority} (an auditor, a regulator) or on the \emph{reputation} of the operator, whose incentive to behave is the loss of that reputation.
+
+\begin{remark}
+Nothing here says that client/server is bad. It is perfectly adequate, and far more efficient than a blockchain, in the vast majority of cases. The point is to know what is given up --- trust, transparency, resistance to censorship --- and to recognise the cases in which a blockchain is a viable alternative.
+\end{remark}
+
+\subsection{Black box versus white box}
+
+\begin{intuition}
+Trusting an \emph{individual} (a bank clerk, an operator) or a \emph{server} is trusting a \textbf{black box}: we see inputs and outputs, with ``humans in the loop'' inside. Reaching \emph{consensus} among a society of participants through a \emph{distributed protocol} replaces the black box by a \textbf{white box}: the algorithm is public, anybody can read it and check that every step was followed. Trust in a person is replaced by trust in a verifiable procedure.
+\end{intuition}
+
+The same dichotomy appears at three levels, summarised in \cref{tab:ch19-trust-consensus}: in the network topology (centralised, decentralised and distributed networks of \cref{fig:ch01-architectures}), in governance, and in the way money is managed.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Trust (centralised)} & \textbf{Consensus (decentralised)}\\\midrule
+Who decides & an individual, an organisation, a server & the participants, by running a protocol\\
+Box & black box, humans in the loop & white box, algorithms\\
+Guarantee & reputation, contract, auditing & public rules, formal arguments, everybody can verify\\
+Topology & centralised / decentralised network & distributed (peer-to-peer) network\\
+Typical failure & operator misbehaves, is attacked or censors & participants disagree, network is split or slow\\\bottomrule
+\end{tabularx}
+\caption{Trust versus consensus. Consensus does not remove the difficulty; it moves it from the person to the protocol.}\label{tab:ch19-trust-consensus}
+\end{table}
+
+\subsection{Transactions and assets}
+
+\begin{definition}{Transaction}{bc-transaction}
+A \term{transaction} is the exchange of an \term{asset}, or the agreement for such an exchange, between parties. It is described by four elements: \emph{from} whom (the state before the exchange), \emph{to} whom (the state after), \emph{what} asset and amount, and \emph{when}. In a blockchain a transaction is an \emph{atomic event supported by the protocol}: it moves the system from one state to another and is either executed completely or not at all.
+\end{definition}
+
+A cheque is a familiar paper transaction (payer, payee, amount, date); a blockchain transaction such as ``Andrea $\to$ Maria, 1 BTC'' contains the same four fields, plus the position where it is recorded (the block that contains it). The asset can be anything that can be exchanged, and financial assets are the most common.
+
+\paragraph{The evolution of money.} Barter (about 5000\,B.C.), gold (about 4000\,B.C.), metal coins (7th century B.C.), paper money (year 812), plastic cards (1928), electronic money (1994) and finally cryptocurrency (2009). Each step reduces the physical burden of exchange and increases the number of intermediaries that must be trusted to make it work; the last step tries to remove the intermediaries again.
+
+\subsection{Currency versus cryptocurrency}
+
+A digital euro in a bank account and a bitcoin are both ``digital money'', yet they differ in \emph{how money is created, how it is paid, how correctness is guaranteed and who sees the payments}. \Cref{tab:ch19-currency} sets them side by side.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Digital currency (bank money)} & \textbf{Cryptocurrency}\\\midrule
+Creation & issued by a central authority; authenticity by watermarks (bills) or bank security systems (digital) & ``minted'' according to the rules of a distributed cryptographic protocol; authenticity by digital signatures\\
+Payment & instruction through the source bank, the destination bank and gateways (e.g.\ card circuits) & transaction signed by the payer and broadcast to the network\\
+Correctness & trust in the correctness of the banks' systems and gateways; auditing & the protocol is open, there are formal arguments, everybody can check every transaction\\
+Account & account at a bank & a public key $\mathit{PK}_a$\\
+Privacy & the payment is seen by the source bank, the destination bank and the gateways & the payment is seen by \emph{all}\\\bottomrule
+\end{tabularx}
+\caption{Digital currency versus cryptocurrency.}\label{tab:ch19-currency}
+\end{table}
+
+\begin{pitfall}
+``Cryptocurrency is anonymous'' and ``cryptocurrency is private'' are two different (and both doubtful) claims. Payments are visible to \emph{everybody}; what is hidden is only the link between a public key and a real person, and \cref{sec:ch19-class} and \cref{ch:blockchain_building_blocks} show how fragile that link is.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Transactions and ledgers}\label{sec:ch19-ledger}
+
+\emph{Where are payments written down, and who is allowed to write?}
+
+\subsection{Account, payment, correctness}
+
+In the blockchain world an \emph{account} is a \textbf{public key} $\mathit{PK}_a$; a \emph{payment} is a \textbf{digital signature} by the owner of $\mathit{PK}_a$ on the statement ``I send amount $x$ to $\mathit{PK}_b$''. Two bookkeeping models exist, the \emph{unspent-transaction-output} model and the \emph{account} model (compared in \cref{ch:blockchain_building_blocks}). A payment is \emph{valid} only after it has been added to the public ledger through a consensus protocol run by all nodes; the signature proves who authorised it, while the consensus protocol establishes that it came \emph{first} and was recorded.
+
+\subsection{The ledger}
+
+\begin{definition}{Ledger}{bc-ledger}
+A \term{ledger} is an append-only list of transactions, each with its \emph{from}, \emph{to}, \emph{what} and \emph{when} fields. The \emph{state} of the system (who owns what) is obtained by replaying the transactions in order.
+\end{definition}
+
+\begin{example}{A tiny ledger}{bc-ledger}
+Consider the ledger in \cref{tab:ch19-ledger}. Replaying the three rows, $A$ spends 10 units, $B$ receives 10 and then pays 5 to $C$ and 7 to $D$. For the third row to be legal, $B$ must still own at least 7 after the second: if $B$ received exactly 10, then $10-5=5<7$ and the last transaction is \emph{invalid}. A ledger is therefore not just a list; its rows must be \emph{consistent} with the earlier rows.
+\end{example}
+
+\begin{table}[ht]\centering\small
+\begin{tabular}{@{}c c c c@{}}
+\toprule
+\textbf{From} & \textbf{To} & \textbf{When} & \textbf{What}\\\midrule
+$A$ & $B$ & $t_1$ & 10\\
+$B$ & $C$ & $t_2$ & 5\\
+$B$ & $D$ & $t_3$ & 7\\\bottomrule
+\end{tabular}
+\caption{A ledger of transactions. The third row is illegal if $B$ owned only the 10 units received in the first.}\label{tab:ch19-ledger}
+\end{table}
+
+\subsection{Atomic transactions}
+
+A transfer has two halves: debit the payer and credit the payee. They must happen \emph{together}: if the debit is executed and the credit is lost, 10 coins vanish; if the credit is executed and the debit is lost, 10 coins are created. Atomicity says that the state passes from ``before'' to ``after'' in one indivisible step, so no observer ever sees a half-executed transfer.
+
+\subsection{Where is the ledger kept?}
+
+If the ledger is kept by one party, everything is easy: that party \emph{orders} the incoming requests, checks consistency against its copy of the state and appends. The price is the intermediary and the trust we place in it (\cref{sec:ch19-trust}). If instead the ledger is \emph{distributed}, every participant holds a copy and there is no intermediary (``disintermediation''), but then all copies must be kept identical although messages are delayed, nodes may be unreachable or faulty, and nobody is in charge: this is a consensus problem (\cref{ch:consensus}).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[scale=0.95]
+  % centralised
+  \begin{scope}
+    \node[ds box, fill=dslight, minimum width=2.4cm] (L) at (0,0) {Ledger\\(one copy)};
+    \foreach \a/\n in {90/$u_1$,162/$u_2$,234/$u_3$,306/$u_4$,18/$u_5$}{
+      \node[ds node] (c\a) at (\a:2.2) {\n};
+      \draw[ds darrow] (c\a) -- (L);}
+    \node[font=\small\bfseries] at (0,-3.1) {Centralised: easy, needs trust};
+  \end{scope}
+  % distributed
+  \begin{scope}[xshift=7.2cm]
+    \foreach \a/\n in {90/$p_1$,162/$p_2$,234/$p_3$,306/$p_4$,18/$p_5$}{
+      \node[ds box, fill=dslight, minimum width=1.5cm] (d\a) at (\a:2.0) {\n\\ledger};}
+    \foreach \a/\b in {90/162,162/234,234/306,306/18,18/90,90/234,162/306,234/18,306/90,18/162}{
+      \draw[ds link, dashed] (d\a) -- (d\b);}
+    \node[font=\small\bfseries] at (0,-3.1) {Distributed: no intermediary, needs consensus};
+  \end{scope}
+\end{tikzpicture}
+\caption{A centralised ledger (users send requests to the single keeper of the ledger) versus a distributed ledger (every participant holds a replica and all replicas must be kept identical by a protocol).}\label{fig:ch19-ledgers}
+\end{figure}
+
+\subsection{Double spending}
+
+\begin{definition}{Double spending}{bc-doublespend}
+\term{Double spending} is the attempt to spend the same unit of an asset twice, i.e.\ to issue two transactions that cannot both be legal because together they spend more than the payer owns.
+\end{definition}
+
+With physical cash the problem does not arise: handing over a banknote removes it from the payer's hands. Digital information can be copied at no cost, so a digital coin can in principle be ``sent'' many times; some mechanism must decide which transaction counts.
+
+\begin{example}{Double spending, step by step}{bc-doublespend}
+Alice owns 10 coins and signs two valid transactions: $T_1$: Alice $\to$ Bob, 10 coins, and $T_2$: Alice $\to$ Carol, 10 coins. Both signatures are correct, so \emph{signatures alone cannot detect the fraud}. She sends $T_1$ to the nodes near Bob and $T_2$ to those near Carol.
+\begin{enumerate}
+  \item Node $n_1$ receives $T_1$ first and, after checking that Alice has 10 coins, accepts it; its view of the ledger says Alice $=0$, Bob $=10$.
+  \item Node $n_2$ receives $T_2$ first and accepts it: Alice $=0$, Carol $=10$.
+  \item When $n_1$ later receives $T_2$ it rejects it (Alice has no coins), and $n_2$ rejects $T_1$ symmetrically.
+\end{enumerate}
+Now two honest nodes have \emph{different, incompatible ledgers}, and both Bob and Carol believe they were paid. A centralised keeper avoids this by serialising $T_1$ and $T_2$. In a distributed ledger the nodes need a rule on which one is ``first'' that \emph{all} of them apply, and this is exactly what a consensus protocol provides: if $T_1$ ends up before $T_2$ in the agreed order, then $T_2$ is invalid at every node.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \node[ds box] (A) at (0,0) {Alice\\10 coins};
+  \node[ds box] (B) at (6,1.4) {Bob};
+  \node[ds box] (C) at (6,-1.4) {Carol};
+  \node[ds node,fill=dslight] (n1) at (3,1.4) {$n_1$};
+  \node[ds node,fill=dslight] (n2) at (3,-1.4) {$n_2$};
+  \draw[ds darrow] (A) -- node[above,sloped]{$T_1$} (n1);
+  \draw[ds darrow] (A) -- node[below,sloped]{$T_2$} (n2);
+  \draw[ds darrow] (n1) -- (B); \draw[ds darrow] (n2) -- (C);
+  \draw[ds link,dashed] (n1) -- node[right,font=\scriptsize]{disagree on the order} (n2);
+  \node[font=\scriptsize,align=left] at (8.6,1.4) {$n_1$: Alice$=0$, Bob$=10$};
+  \node[font=\scriptsize,align=left] at (8.6,-1.4) {$n_2$: Alice$=0$, Carol$=10$};
+\end{tikzpicture}
+\caption{Double spending: two valid transactions, two nodes that see them in different orders, two incompatible ledgers. Consensus must pick one order for everybody.}\label{fig:ch19-doublespend}
+\end{figure}
+
+\begin{keyidea}
+The hard part of a distributed ledger is not checking that a single transaction is legal. It is agreeing on a \emph{single order} of transactions, so that ``legal'' means the same thing at every node.
+\end{keyidea}
+
+%------------------------------------------------------------
+\section{What is a blockchain?}\label{sec:ch19-bc}
+
+\emph{What exactly is being agreed, by whom, and why is it difficult?}
+
+\begin{definition}{Blockchain}{bc-blockchain}
+A \term{blockchain} is a \emph{distributed ledger} that can record transactions in an \emph{immutable}, \emph{verifiable} and \emph{permanent} way. Transactions are grouped in \emph{blocks} that are linked in a chain; the participants must agree on \emph{which transactions are recorded and in which order} (consensus), and this agreement is what makes the construction decentralised.
+\end{definition}
+
+Two independent questions then classify a blockchain. \emph{Who may write}, i.e.\ make proposals, is the \emph{permissioned} versus \emph{permissionless} question; \emph{who may read} the recorded transactions is the \emph{private} versus \emph{public} one (\cref{sec:ch19-class}). The easy part of the problem is the data structure that stores the transactions; the difficult part is the move \textbf{from trust to consensus}, i.e.\ decentralised governance of what gets recorded.
+
+\subsection{Why agreement is difficult: delay and information asymmetry}
+
+A simple experiment shows the obstacle. Resolve the address of a web server in Japan, say, with \texttt{nslookup}, then measure the round-trip time to it with \texttt{ping}, and repeat for a server in the same city. The round-trip time is of the order of one hundred milliseconds to a distant host and a few milliseconds to a near one, and it fluctuates between probes. Two consequences matter.
+
+\begin{enumerate}
+  \item A message from a faraway node arrives \emph{later} than one from a near node: different nodes learn of the same event at \emph{different times}. This is an \term{information asymmetry}: at any instant nodes have different views of the system.
+  \item A node that does not receive a message cannot tell whether it was \emph{delayed}, \emph{lost}, or whether the sender \emph{failed}.
+\end{enumerate}
+
+These are exactly the conditions of the asynchronous model of \cref{ch:modelling_distributed_systems}; there, consensus with even one crash cannot be solved deterministically (the FLP result of \cref{ch:consensus}), and with malicious participants one needs Byzantine agreement (\cref{ch:byzantine_consensus}). A blockchain faces both difficulties, and in addition it is \emph{open}: nodes can join and leave. Hence blockchain consensus protocols weaken the specification (probabilistic termination, probabilistic finality; \cref{ch:proof_of_work_and_nakamoto_consensus}) or restrict the setting (known membership; \cref{ch:proof_of_stake_and_modern_ledgers}).
+
+\subsection{The order of events}
+
+Suppose Alice (as in \cref{ex:bc-doublespend}) issues two \emph{irreconcilable} transactions. Whatever the network does, the rule is:
+
+\begin{quote}
+Among two irreconcilable events, only the \emph{first recorded} one is legitimate.
+\end{quote}
+
+``First'' does not mean first in wall-clock time (there is no global clock, \cref{ch:physical_time_and_clock_synchronisation}); it means first in the \emph{order that is recorded in the chain}. The decision is final in the following sense.
+
+\begin{definition}{Finality}{bc-finality}
+A transaction added to the chain has \term{finality} if it is irreversible: it can no longer be altered or reversed. Finality is \emph{deterministic} if, once the protocol outputs the transaction, no execution can revert it, and \emph{probabilistic} if reversal is not impossible but its probability decreases with the amount of work or agreement built on top of it.
+\end{definition}
+
+Bitcoin-style protocols offer probabilistic finality; BFT-style protocols (\cref{ch:byzantine_consensus}) offer deterministic finality, at the price of halting if too many validators are faulty or disagree. The precise statement for Bitcoin is in \cref{ch:proof_of_work_and_nakamoto_consensus}.
+
+\subsection{Pending facts and blocks}
+
+Nodes collect \emph{pending facts} (transactions not yet recorded) and the protocol periodically selects a subset of them to form the next \emph{block}, appended to the \emph{confirmed} facts of the chain. \Cref{fig:ch19-blocks} shows a chain of three blocks and a cloud of pending facts; ``facts $H, J, K, L, M$'' are waiting, and \emph{which} of them go into the next block, and \emph{in which order}, is the problem of consensus. Fair selection of blocks is also where attacks occur: a participant that can influence the selection can favour or exclude transactions.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  \foreach \i/\t/\x in {1/{Block 20\\[-1pt]\scriptsize facts $A,B,D$}/0,2/{Block 21\\[-1pt]\scriptsize facts $C,F,H$}/2.8,3/{Block 22\\[-1pt]\scriptsize facts $E,G,I$}/5.6}{
+    \node[ds box,minimum width=2.4cm] (b\i) at (\x,0) {\t};}
+  \draw[ds darrow] (-1.4,0) -- (b1); \draw[ds darrow] (b1)--(b2); \draw[ds darrow] (b2)--(b3);
+  \node at (2.8,-1.1) {confirmed facts};
+  \node[draw,dashed,rounded corners=12pt,minimum width=3.0cm,minimum height=1.8cm,align=center] (p) at (9.9,0) {pending facts\\$J,\;K,\;L,\;M,\;\dots$};
+  \draw[ds darrow,dashed] (p) -- node[above,font=\scriptsize,text width=1.8cm,align=center]{selected by consensus} (b3);
+\end{tikzpicture}
+\caption{Confirmed facts are grouped in blocks linked in a chain; pending facts wait to be selected. Consensus decides which facts form the next block and in which order.}\label{fig:ch19-blocks}
+\end{figure}
+
+\subsection{Validation versus consensus}
+
+\begin{definition}{Validator}{bc-validator}
+A \term{validator} verifies that transactions are \emph{legal} according to the rules of the protocol (the payer owns enough coins, the signature is correct, no coin is spent twice). It checks that the information is \emph{consistent with the protocol}, not that it is \emph{genuine} with respect to the outside world.
+\end{definition}
+
+Validation is local and deterministic: given the state and a transaction, every honest node computes the same verdict. \textbf{Consensus} is something else: agreeing on the \emph{ordering} of the validated transactions, i.e.\ on which valid block comes next. A valid transaction may still lose the race if another valid, but irreconcilable, one is ordered before it.
+
+\begin{pitfall}
+Validation and consensus are not synonyms. Validation answers ``is this transaction well-formed and affordable \emph{given the current state}?'' Consensus answers ``\emph{which} valid transactions, in \emph{which} order, form the next state?'' Exams often ask to distinguish them (\cref{exe:bc-define}).
+\end{pitfall}
+
+\subsection{How a transaction gets into the blockchain}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=5mm,font=\small]
+  \node[ds box,text width=2.5cm] (s1) {1. Request raised by a node};
+  \node[ds box,text width=2.5cm,right=of s1] (s2) {2. Broadcast on the P2P network};
+  \node[ds box,text width=2.5cm,right=of s2] (s3) {3. Validated and verified};
+  \node[ds box,text width=2.5cm,below=8mm of s3] (s4) {4. Added to a block (proposal)};
+  \node[ds box,text width=2.5cm,left=of s4] (s5) {5. Block added to the chain by consensus};
+  \node[ds box,text width=2.5cm,left=of s5] (s6) {6. Transaction complete};
+  \draw[ds darrow] (s1)--(s2); \draw[ds darrow] (s2)--(s3); \draw[ds darrow] (s3)--(s4); \draw[ds darrow] (s4)--(s5); \draw[ds darrow] (s5)--(s6);
+\end{tikzpicture}
+\caption{The life of a transaction. Steps 3 and 4 use the local, deterministic validation; step 5 is where consensus happens and where different nodes may hold different views until the protocol converges.}\label{fig:ch19-pipeline}
+\end{figure}
+
+\Cref{fig:ch19-pipeline} summarises the path: a node creates and signs a transaction, broadcasts it over a peer-to-peer network, nodes validate it, a proposer puts validated transactions in a candidate block, the consensus protocol decides whether the block is appended, and only then is the transaction complete. Different nodes may have different views of what is pending at any instant, which is why step~5 needs a protocol and not just a rule.
+
+\subsection{How to achieve consensus: humans or algorithms}
+
+Humans reach consensus too: through voting, courts and committees (``algorithms'' executed by people, with all their ambiguity). Blockchains aim at consensus by algorithms running on computers, which can be public, deterministic and checked by everybody. The chosen algorithms and the models they assume are the content of \cref{ch:proof_of_work_and_nakamoto_consensus} and \cref{ch:proof_of_stake_and_modern_ledgers}; the timeline of distributed-consensus ideas starting from Paul Baran's 1962 work on distributed networks and including the Byzantine generals problem (1982), Paxos, PBFT and proof of work is the background against which blockchains appeared.
+
+\begin{remark}[Beyond the course: CAP and FLP]
+A blockchain must choose between consistency and availability under partitions (\cref{ch:cap_and_consistency}). Proof-of-work chains stay \emph{available} during a partition, each side keeps extending its own chain, and restore consistency afterwards by discarding the shorter branch; BFT-style chains stay \emph{consistent} and stop making progress when a quorum is missing.
+\end{remark}
+
+\begin{examtip}
+A definition question (``what is a blockchain?'') is answered in three parts: \emph{what} (distributed ledger of transactions, immutable, verifiable, permanent), \emph{the hard part} (consensus on which transactions and in which order, replacing trust) and \emph{the classification} (permissioned or permissionless, public or private).
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Classification and properties}\label{sec:ch19-class}
+
+\emph{How do blockchains differ from one another, and what do they promise?}
+
+\subsection{Permissioned and permissionless, public and private}
+
+\begin{definition}{Permissionless and permissioned}{bc-permission}
+A blockchain is \term{permissionless} if \emph{anybody} may join, propose transactions and take part in consensus without anybody's approval; participants are not known in advance. It is \term{permissioned} if only identified participants, admitted by some authority or consortium, may write (propose and validate).
+\end{definition}
+
+\begin{definition}{Public and private}{bc-public}
+A blockchain is \term{public} if \emph{anybody} can read the recorded transactions; it is \term{private} if reading is restricted to authorised parties.
+\end{definition}
+
+The two axes are independent. Bitcoin and Ethereum are public and permissionless. A consortium of banks sharing a ledger that only the banks can read or write is private and permissioned. Intermediate cases exist (a permissioned chain whose content is publicly readable, as the decision flow of \cref{fig:ch19-decision} calls ``public permissioned''). Permissioned systems know their participants, so they can use classical agreement protocols with fixed membership (Paxos, PBFT); permissionless systems need an extra ingredient to resist an attacker who can create unlimited identities (the Sybil attack, \cref{ch:proof_of_work_and_nakamoto_consensus}).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Permissionless} & \textbf{Permissioned}\\\midrule
+Who writes & anyone & identified, admitted participants\\
+Membership & open, unknown, changing & known, managed by an authority\\
+Trust assumption & no one trusted; honest majority of a resource (work, stake) & participants partly trusted, a bounded fraction faulty\\
+Typical consensus & proof of work, proof of stake & PBFT, Paxos/Raft-like, round robin\\
+Throughput & low & high\\
+Finality & often probabilistic & often deterministic\\
+Censorship resistance & high & low (the admitting authority can exclude)\\
+Example & Bitcoin, Ethereum & consortium ledgers among known organisations\\\bottomrule
+\end{tabularx}
+\caption{Permissionless versus permissioned blockchains.}\label{tab:ch19-permission}
+\end{table}
+
+\subsection{Properties of a distributed ledger}
+
+Commonly listed properties of distributed-ledger technology are: \emph{distributed} (every participant has a copy), \emph{immutable} (validated records cannot be changed), \emph{time-stamped} (every transaction is placed in a block), \emph{unanimous} (the participants agree on the validity of the records), \emph{secure} (records are cryptographically protected), \emph{anonymous or pseudonymous} (identities are hidden or replaced by keys) and \emph{programmable} (smart contracts, \cref{sec:ch19-sc}). ``Immutable'' and ``anonymous'' are the claims that require most care: \cref{sec:ch19-privacy} and \cref{ch:blockchain_building_blocks}.
+
+\subsection{Censorship resistance}
+
+\begin{definition}{Censorship resistance}{bc-censorship}
+A system is \term{censorship resistant} if no single party (including a government or the operator) can prevent a valid transaction from being recorded or erase a recorded one.
+\end{definition}
+
+A centralised server is a single point of control: the operator can refuse a request or close an account. In a permissionless blockchain there is no such point, and a valid transaction with a sufficient fee is eventually included by \emph{some} honest participant. The assumption is that no single party controls the majority of the resource that drives consensus, which is why the concentration of mining pools (\cref{ch:proof_of_work_and_nakamoto_consensus}) is a threat to this property.
+
+\subsection{The blockchain trilemma}
+
+\begin{definition}{Blockchain trilemma}{bc-trilemma}
+The \term{blockchain trilemma} states that a blockchain design can easily provide at most two of three desirable properties: \textbf{decentralisation} (many independent participants, no single point of control), \textbf{security} (resistance to attacks and to rewriting history) and \textbf{scalability} (high transaction throughput and low latency).
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  \draw[thick] (0,3) -- (-3,0) -- (3,0) -- cycle;
+  \node[font=\scriptsize] at (0,1.0) {all three: not achieved};
+  \node[above] at (0,3) {\textbf{Scalability}};
+  \node[below left] at (-3,0) {\textbf{Security}};
+  \node[below right] at (3,0) {\textbf{Decentralisation}};
+  \node[font=\scriptsize,align=center] at (0,-0.9) {Bitcoin: security + decentralisation\\(gives up scalability)};
+  \node[font=\scriptsize,align=right,anchor=east] at (-1.7,1.9) {permissioned BFT ledger:\\security + scalability\\(gives up decentralisation)};
+  \node[font=\scriptsize,align=left,anchor=west] at (1.7,1.9) {scalability + decentralisation:\\(gives up security)};
+\end{tikzpicture}
+\caption{The trilemma triangle. Each corner is one property; a design usually sits near an edge, giving up the opposite corner. The placement of the examples is the usual textbook reading and is a simplification.}\label{fig:ch19-trilemma}
+\end{figure}
+
+\begin{intuition}
+Scalability needs few, fast, well-connected validators and small coordination cost; decentralisation wants many independent ones; security against an adversary wants every validator to verify everything and the cost of attack to be high. Each requirement pulls the design parameters (block size, block time, number of validators) in a different direction, e.g.\ larger blocks raise throughput but make full nodes more expensive to run, which pushes towards fewer, larger operators.
+\end{intuition}
+
+\begin{example}{Reading the trilemma}{bc-trilemma}
+\emph{Bitcoin} (public, permissionless) gives up scalability: about 7 transactions per second, with thousands of independent nodes and very high cost of attack. A \emph{permissioned BFT ledger} among ten banks can process thousands of transactions per second and tolerates $f<n/3$ Byzantine members, but decentralisation is limited to ten known parties. A \emph{card circuit} like Visa handles about 24\,000 transactions per second, is fully scalable, but is a central operator. These throughputs are discussed further in \cref{ch:proof_of_work_and_nakamoto_consensus}.
+\end{example}
+
+\subsection{Database versus blockchain}
+
+A database supports \textbf{CRUD}: Create, Read, Update, Delete. A blockchain supports \textbf{CRAB}: Create, Read, \textbf{Append}, \textbf{Burn}. Update and delete are replaced by append (a new transaction supersedes the effect of an old one, the old one stays) and by burn: ``deleting'' an asset means transferring it to an \emph{unspendable} public key, e.g.\ an artificial vanity address that nobody can know the private key of. The data are \emph{not} deleted; only the keys that could move the asset are lost. This is the practical meaning of immutability.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Database (client/server)} & \textbf{Blockchain}\\\midrule
+Operations & CRUD (update and delete in place) & CRAB (append and burn; history kept)\\
+Control & one administrator or organisation & many participants, no single owner\\
+Trust & in the operator & in the protocol and in an honest majority\\
+Writers & known, authorised & anyone (permissionless) or a known set\\
+Transparency & internal; audited on request & verifiable by every participant\\
+Censorship & possible by the operator & resistant (permissionless)\\
+Throughput and latency & very high, milliseconds & low, seconds to hours until finality\\
+Cost per transaction & very low & high (replication, mining, fees)\\
+Fault model & crash faults, replication & Byzantine, adversarial participants\\
+Deleting data & easy & practically impossible\\\bottomrule
+\end{tabularx}
+\caption{A relational database versus a blockchain. Where a trusted administrator exists and is acceptable, the database is superior on every performance axis.}\label{tab:ch19-db-bc}
+\end{table}
+
+\subsection{Privacy and blockchain}\label{sec:ch19-privacy}
+
+Because the ledger is public and replicated, ``who sees the payments'' is everybody (\cref{tab:ch19-currency}). The only protection is \emph{pseudonymity}: accounts are public keys, and creating new keys is free. Linking keys to people is nevertheless often possible (\cref{ch:blockchain_building_blocks}). Immutability also conflicts with data-protection law: the European General Data Protection Regulation grants a \emph{right to erasure}, while data written in a blockchain cannot be deleted, and the burn operation above removes only the ability to spend, not the data. Whether distributed ledgers can be reconciled with European data-protection law is an open question that influences what may be stored on a chain (typically only hashes or references to off-chain data).
+
+\begin{pitfall}
+Immutability and privacy pull in opposite directions. Writing personal data on a public chain is, in practice, irreversible; the usual design is to keep the personal data off-chain and store only a fingerprint (hash) on-chain.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{The technologies at a glance}\label{sec:ch19-tech}
+
+\emph{What is a blockchain made of?}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y l@{}}
+\toprule
+\textbf{Technology} & \textbf{Role} & \textbf{Where}\\\midrule
+Asymmetric encryption (digital signatures) & identities, authorisation of payments, no certification authority needed & \cref{ch:blockchain_building_blocks}\\
+Hash functions & chain of blocks, integrity, puzzles, transaction identifiers & \cref{ch:blockchain_building_blocks}\\
+Merkle trees & efficient proof that a transaction is in a block, light clients & \cref{ch:blockchain_building_blocks}\\
+Key-value databases & storage of the state (e.g.\ unspent outputs, accounts) & \cref{ch:blockchain_building_blocks}\\
+Peer-to-peer protocols & dissemination of transactions and blocks (gossip) & \cref{ch:proof_of_work_and_nakamoto_consensus}\\
+Consensus & agreement on the order of blocks & \cref{ch:proof_of_work_and_nakamoto_consensus}, \cref{ch:proof_of_stake_and_modern_ledgers}\\\bottomrule
+\end{tabularx}
+\caption{The six technologies of a blockchain and the chapters that study them.}\label{tab:ch19-tech}
+\end{table}
+
+\paragraph{Keep it simple.} To study the easy part first, the next chapter assumes a \emph{deus ex machina}: an oracle of consensus that, for free, lets every node know immediately which pending facts go into the next block. Under this assumption the remaining technologies (hashes, signatures, Merkle trees, the transaction format) can be understood in isolation; \cref{ch:proof_of_work_and_nakamoto_consensus} then removes the assumption and builds the actual consensus.
+
+%------------------------------------------------------------
+\section{Reality check}\label{sec:ch19-reality}
+
+\emph{When is a blockchain the right tool?}
+
+\subsection{A rich narrative, often unmet}
+
+Blockchain has been proposed as a solution for a very long list of social goals: access to credit, traceable food production, patients owning their data, certified educational records, transparent local energy markets, accountability in the public sector and so on. In many cases the narrative is richer than the evidence: the proposed solution either does not need a blockchain or leaves the real difficulty (the data entering the chain, \cref{sec:ch19-sc}) untouched.
+
+\subsection{Do we need a blockchain?}
+
+A published decision procedure (Wüst and Gervais, 2017) formalises the question as a sequence of tests, reproduced in \cref{fig:ch19-decision}.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,
+  q/.style={ds box,fill=dslight,minimum width=6.2cm},
+  e/.style={ds box,minimum width=3.6cm},
+  yn/.style={font=\scriptsize,midway}]
+  \node[q] (q1) at (0,0) {Do you need to store state?};
+  \node[q] (q2) at (0,-1.25) {Are there multiple writers?};
+  \node[q] (q3) at (0,-2.5) {Can you use an always-online trusted third party?};
+  \node[q] (q4) at (0,-3.75) {Are all writers known?};
+  \node[q] (q5) at (0,-5.0) {Are all writers trusted?};
+  \node[q] (q6) at (0,-6.25) {Is public verifiability required?};
+  \node[e] (n1) at (6.4,0) {Do not use a blockchain};
+  \node[e] (n2) at (6.4,-1.25) {Do not use a blockchain};
+  \node[e] (n3) at (6.4,-2.5) {Do not use a blockchain};
+  \node[e,fill=dsgreen!12] (pl) at (6.4,-3.75) {Permissionless blockchain};
+  \node[e] (n5) at (6.4,-5.0) {Do not use a blockchain};
+  \node[e,fill=dsgreen!12] (pu) at (6.4,-6.25) {Public permissioned blockchain};
+  \node[e,fill=dsgreen!12] (pr) at (6.4,-7.5) {Private permissioned blockchain};
+  \draw[ds darrow] (q1) -- node[yn,left=1mm]{yes} (q2);
+  \draw[ds darrow] (q2) -- node[yn,left=1mm]{yes} (q3);
+  \draw[ds darrow] (q3) -- node[yn,left=1mm]{no} (q4);
+  \draw[ds darrow] (q4) -- node[yn,left=1mm]{yes} (q5);
+  \draw[ds darrow] (q5) -- node[yn,left=1mm]{no} (q6);
+  \draw[ds darrow] (q1) -- node[yn,above]{no} (n1);
+  \draw[ds darrow] (q2) -- node[yn,above]{no} (n2);
+  \draw[ds darrow] (q3) -- node[yn,above]{yes} (n3);
+  \draw[ds darrow] (q4) -- node[yn,above]{no} (pl);
+  \draw[ds darrow] (q5) -- node[yn,above]{yes} (n5);
+  \draw[ds darrow] (q6) -- node[yn,above]{yes} (pu);
+  \draw[ds darrow] (q6.south) |- node[yn,above,pos=0.8]{no} (pr);
+\end{tikzpicture}
+\caption{Decision flow ``do we need a blockchain?'' (after Wüst and Gervais): follow the questions from top to bottom; the answer that leaves the main column ends the procedure. A conventional system suffices if no state is stored, there is a single writer, an always-online trusted third party is usable, or all writers are trusted. Otherwise the answers about known writers and public verifiability select the kind of blockchain.}\label{fig:ch19-decision}
+\end{figure}
+
+\begin{example}{Applying the decision flow}{bc-decision}
+\emph{(a) A university stores student grades.} State to store: yes. Multiple writers: the registry office only: no $\Rightarrow$ do not use a blockchain. \emph{(b) Ten competing shipping companies share a bill of lading ledger, nobody wants a competitor to host it, writers are the ten known firms who do not fully trust each other, and nobody outside needs to verify.} State: yes; multiple writers: yes; always-online trusted third party: no (nobody trusted by all); writers known: yes; writers trusted: no; public verifiability: no $\Rightarrow$ private permissioned blockchain. \emph{(c) An open donation platform where anyone can post and no authority is acceptable.} Writers are unknown $\Rightarrow$ permissionless blockchain.
+\end{example}
+
+\begin{examtip}
+The decision flow is a conjunction in disguise: a blockchain is justified only if \emph{state is stored}, there are \emph{multiple writers}, \emph{no suitable always-online trusted third party exists}, and (for permissioned versions) the writers are \emph{not all trusted}. Whenever you answer ``do not use'', name the failing test.
+\end{examtip}
+
+\subsection{The current situation}
+
+The market in Italy is described by three fields: the \emph{Internet of Value} (cryptocurrencies, stablecoins, Central Bank Digital Currencies), \emph{blockchain for business} (the impact of blockchain and of tokenisation on business processes) and the \emph{decentralised web}. Figures on adoption and price evolve quickly and are not part of the stable content.
+
+\begin{remark}[Two stated positions]
+Two views are put forward in the course. First, that assets may well be created by trusted (centralised) entities as long as their \emph{management} is fully decentralised; self-sovereign identity is the example given. Second, that a public permissionless blockchain is undoubtedly superior \emph{when transparency is a requirement}. These are opinions, reported here for completeness; they are not results.
+\end{remark}
+
+%------------------------------------------------------------
+\section{Smart contracts and the world computer}\label{sec:ch19-sc}
+
+\emph{What more can a blockchain do than store payments?}
+
+A blockchain can be seen as a replicated \emph{state machine}: every node applies the same ordered transactions to the same state and therefore reaches the same new state (this is the state-machine replication of \cref{ch:replication}, with consensus on the order). If the transactions can carry \emph{programs}, the machine is general-purpose.
+
+\begin{definition}{Smart contract}{bc-smartcontract}
+A \term{smart contract} is a computer program that encodes agreements, policies, rules and penalties, cannot be arbitrarily altered once deployed, and runs autonomously on the blockchain, e.g.\ to transfer digital assets between parties when conditions hold.
+\end{definition}
+
+Ethereum calls this machine the \emph{world computer}: a peer-to-peer, consensus-based state machine. A transaction takes the world from \emph{State 1} to \emph{State 2}, and the contract is code that decides the transition. \Cref{ch:smart_contracts_and_ethereum} and \cref{ch:solidity_tokens_and_dapps} study it in detail, including the Solidity language. A decentralised application (\term{DApp}) replaces the back end of an ordinary web application by contracts on the chain: this is the move ``from App to DApp'' and the core of \emph{Web3}.
+
+\subsection{Oracles}
+
+Blockchains are \emph{deterministic} on purpose: all nodes must compute the same state from the same input. A contract that reads a smart meter, a stock price or the weather would get different values at different nodes and times, breaking consensus. An \term{oracle} is a component that brings outside data \emph{into} the chain as ordinary transactions: once the datum is written in a transaction it is part of the chain history and every node handles it deterministically.
+
+\begin{pitfall}[The oracle problem]
+An oracle makes the datum \emph{available}, not \emph{true}. The chain only guarantees that a record was written and that its history cannot be altered, not that the content matches reality. Can I prove that what is in the chain is genuine? Simply: no. The incentive to be honest is that a lie written in the chain stays there for ever and damages the reputation of its author. Validation is protocol-level correctness, not semantic truth (\cref{def:bc-validator}).
+\end{pitfall}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=7mm,font=\small]
+  \node[ds box,text width=2.2cm] (w) {Outside world\\(sensor, price)};
+  \node[ds box,text width=2.2cm,right=1.2cm of w,fill=dslight] (o) {Oracle};
+  \node[ds box,text width=2.4cm,right=1.2cm of o] (t) {Transaction on the chain};
+  \node[ds box,text width=2.4cm,right=1.2cm of t] (c) {Smart contract (deterministic)};
+  \draw[ds darrow] (w)--(o); \draw[ds darrow] (o)--(t); \draw[ds darrow] (t)--(c);
+  \node[font=\scriptsize,below=3pt of o,text width=3.4cm,align=center] {trust moves here};
+\end{tikzpicture}
+\caption{An oracle injects external data into regular transactions. After that point the datum is deterministic and replicated, but its truth depends on the oracle.}\label{fig:ch19-oracle}
+\end{figure}
+
+\begin{example}{A smart-meter contract}{bc-oracle}
+A contract pays a farmer when a meter reports at least 100\,kWh produced. If every node queried the meter itself, one might read 99.8 and another 100.1. With an oracle, the reading is put in a transaction once (``meter $m$: 100.1\,kWh at $t$''); all nodes see the same value and the contract fires identically. If the meter is faulty or the oracle lies, the chain records the lie faithfully.
+\end{example}
+
+\paragraph{Bridge.} Having fixed \emph{what} a blockchain is and what it promises, we now open the box. \Cref{ch:blockchain_building_blocks} studies the cryptographic building blocks (hashes, signatures, Merkle trees) and the Bitcoin data model, assuming for the moment that consensus is free; \cref{ch:proof_of_work_and_nakamoto_consensus} then removes that assumption.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item A transaction is the atomic exchange of an asset (from, to, what, when); a ledger is the ordered list of transactions, and keeping it centrally is easy but requires trust in the keeper.
+  \item Double spending (two valid but irreconcilable transactions) is the core problem; signatures cannot solve it, only agreement on a single order can.
+  \item A blockchain is a distributed ledger recording transactions immutably, verifiably and permanently; validation (local legality) is distinct from consensus (agreed order).
+  \item Blockchains are classified as permissionless/permissioned (who writes) and public/private (who reads); the trilemma says decentralisation, security and scalability are hard to obtain together.
+  \item Compared with databases, blockchains support CRAB instead of CRUD, resist censorship and need no trusted operator, but are slower, costlier and conflict with the right to erasure.
+  \item A blockchain is justified only when state must be shared by multiple writers who do not all trust each other and no always-online trusted third party exists.
+  \item Smart contracts make the chain a world computer; oracles bring external data on-chain but cannot make it true.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Define a transaction and an asset. Which four elements describe a transaction?
+  \item Contrast a black box and a white box approach to trust, with an example of each.
+  \item What does it mean that a transaction is atomic? What would go wrong otherwise?
+  \item Why is a ledger easy when centralised and difficult when distributed?
+  \item Explain double spending and why digital signatures alone do not prevent it.
+  \item Define blockchain. Which part is the ``easy'' part and which the ``difficult'' one?
+  \item Distinguish validation from consensus.
+  \item Define permissionless/permissioned and public/private. Give an example of each combination you know.
+  \item State the blockchain trilemma and explain how Bitcoin and a permissioned BFT ledger sit with respect to it.
+  \item What does CRAB mean, and what does ``burn'' really do?
+  \item Why does a public blockchain conflict with the right to erasure?
+  \item What is an oracle, and why can a blockchain not prove that on-chain data are true?
+  \item List the six technologies of a blockchain.
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item Two transactions with valid signatures can both be legal if they spend the same coin. \hfill\emph{(T/F)}
+  \item A validator checks that the content of a transaction is true in the real world. \hfill\emph{(T/F)}
+  \item A blockchain that is public is necessarily permissionless. \hfill\emph{(T/F)}
+  \item In a permissioned blockchain all the participants must be known to the system. \hfill\emph{(T/F)}
+  \item Burning an asset deletes the corresponding data from the chain. \hfill\emph{(T/F)}
+  \item If there is a single writer, the decision flow says not to use a blockchain. \hfill\emph{(T/F)}
+  \item A deterministic-finality ledger can halt if validators cannot agree. \hfill\emph{(T/F)}
+  \item An oracle guarantees the truth of the data it provides. \hfill\emph{(T/F)}
+  \item In the client/server paradigm the client obtains a formal proof that the server executed its request correctly. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Define a blockchain and list its technologies}{bc-define}
+\exmeta{1}{Typical exam item}
+(a) Define a blockchain and state which part of the problem is easy and which is difficult. (b) List the technologies a blockchain is made of and give the role of each. (c) Explain the difference between validation and consensus with a one-line example.
+\end{exercise}
+
+\begin{exercise}{Do these use cases need a blockchain?}{bc-usecases}
+\exmeta{2}{Typical exam item}
+Use the decision flow of \cref{fig:ch19-decision} on the three cases. (a) A hospital keeps patient records edited only by its own staff. (b) Five competing airlines want a shared ledger of mutual claims; none trusts the others, there is no neutral operator acceptable to all, and the claims are not to be seen by outsiders. (c) A public art-provenance registry where anyone may register works and anyone may verify them, with no authority in charge. State the failing test or the type of blockchain chosen.
+\end{exercise}
+
+\begin{exercise}{Double spending and consensus}{bc-double}
+\exmeta{2}{Seed: explain double spending}
+Bob receives 5 coins from Alice. Alice has 5 coins and signs $T_1$ (to Bob) and $T_2$ (to Carol, 5 coins). (a) Show an execution with three nodes in which the nodes hold incompatible ledgers. (b) Explain how an agreed total order of transactions prevents the problem. (c) Why is the timestamp inside $T_1$ and $T_2$ not enough to decide the order?
+\end{exercise}
+
+\begin{exercise}{Trilemma trade-offs}{bc-trilemma}
+\exmeta{2}{Seed: trilemma trade-offs}
+For each system say which two properties of the trilemma it favours and which it sacrifices, with a one-sentence justification: (i) Bitcoin; (ii) a ledger run by seven known banks with a BFT protocol; (iii) a centralised card-payment network. Then say what happens to each property if the block size of Bitcoin is multiplied by ten.
+\end{exercise}
+
+\begin{exercise}{Assessment of statements}{bc-tf}
+\exmeta{2}{Exam style}
+Assess the truthfulness of each statement and motivate: (a) ``A permissionless blockchain cannot be private.'' (b) ``In CRAB, burning removes the data from every replica.'' (c) ``Because a smart contract is deterministic, it can safely read the current temperature from a web service directly.''
+\end{exercise}
+
+\begin{exercise}{Validation versus consensus on a ledger}{bc-ledger-ex}
+\exmeta{2}{Trace}
+The state is $A=10$, $B=0$, $C=0$. Pending are $T_a$: $A\to B$ 6, $T_b$: $A\to C$ 6, $T_c$: $B\to C$ 4. (a) Which transactions are individually valid at the initial state? (b) For each of the possible orders of the three transactions, say which transactions are valid when applied in that order and what the final state is. (c) What property of the order must the consensus protocol ensure?
+\end{exercise}
+
+\begin{exercise}{Design a hybrid}{bc-design}
+\exmeta{3}{Design}
+A city wants a transparent record of public tenders. Citizens must be able to verify the awarded contracts, only registered offices may publish, and the datum ``tender completed'' comes from an inspector. Propose a blockchain type (permissioned or not, public or not), say what is stored on-chain and what off-chain, identify one oracle-like trust point, and say which of the trilemma properties you sacrifice.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item A transaction is the exchange (or the agreement for an exchange) of an asset; its four elements are from, to, what, when.
+  \item Black box: trust in an individual or a server whose internal behaviour is invisible (a bank, a cloud provider). White box: a public algorithm run by all participants that anybody can check (a consensus protocol).
+  \item The debit and the credit take effect together or not at all; otherwise coins would vanish or be created, or an observer would see a half-executed transfer.
+  \item A central keeper orders requests and checks them against its own state. With many replicas, delays and failures give nodes different views, so they must agree on one order: a consensus problem.
+  \item Issuing two valid transactions that spend the same coin. Both signatures are correct, so signatures cannot tell which one counts; only an agreed order can.
+  \item A distributed ledger recording transactions immutably, verifiably, permanently. Easy: the data structure; difficult: consensus (replacing trust by decentralised governance).
+  \item Validation: local legality of a transaction given the state, deterministic. Consensus: agreement on the order of validated transactions.
+  \item Permissionless: anyone may write; permissioned: only admitted participants. Public: anyone may read; private: only authorised readers. Bitcoin is public permissionless; an intra-consortium ledger is private permissioned.
+  \item Decentralisation, security, scalability: hard to obtain all together. Bitcoin favours decentralisation and security; a permissioned BFT ledger favours security and scalability.
+  \item Create, Read, Append, Burn. Burn transfers the asset to an unspendable key; the data remain, only the ability to move them is lost.
+  \item Immutability makes erasure of personal data practically impossible, while the regulation grants a right to erasure.
+  \item A component that injects external data into transactions so that deterministic nodes can use it. The chain only guarantees the record and its history, not its truth.
+  \item Asymmetric encryption, hash functions, Merkle trees, key-value databases, P2P protocols, consensus.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} Each is legal alone, but together they spend more than exists; once one is ordered first the other is invalid.
+  \item \textbf{False.} The validator checks consistency with the protocol (signature, funds), not truth in the outside world.
+  \item \textbf{False.} Public concerns reading; a public chain can still be permissioned (public permissioned in the decision flow).
+  \item \textbf{True.} Writers are identified and admitted; permissioned means exactly that.
+  \item \textbf{False.} Burn moves the asset to an unspendable key; the data stay in every replica.
+  \item \textbf{True.} With a single writer the test ``multiple writers?'' fails; a conventional database suffices.
+  \item \textbf{True.} With deterministic finality (safety first) the system prefers to stop rather than finalise conflicting blocks.
+  \item \textbf{False.} An oracle only delivers the datum; its truth depends on the oracle and its source.
+  \item \textbf{False.} The server is a black box: the client sees only request and response and trusts the operator.
+\end{enumerate}
+
+\begin{solution}{exe:bc-define}
+(a) A blockchain is a distributed ledger that records transactions in an immutable, verifiable and permanent way. The data structure is the easy part; deciding \emph{which} transactions are recorded and in which order, without a trusted party, is the difficult one (consensus). (b) Asymmetric encryption (signatures, identities), hash functions (chain, integrity, puzzles), Merkle trees (efficient membership proofs), key-value databases (state), peer-to-peer protocols (dissemination), consensus (order). (c) Validation: ``$B$ pays 7 but owns 5'' is rejected by every node given the state. Consensus: of two valid but conflicting payments from the same coin, only the one ordered first is accepted.
+\end{solution}
+
+\begin{solution}{exe:bc-usecases}
+(a) Single organisation, trusted writers: no multiple writers (or all writers trusted) $\Rightarrow$ do not use a blockchain. (b) State yes, multiple writers yes, no always-online trusted third party acceptable, writers known, not all trusted, public verifiability not required $\Rightarrow$ \emph{private permissioned blockchain}. (c) Multiple writers, no third party, writers unknown $\Rightarrow$ \emph{permissionless blockchain}.
+\end{solution}
+
+\begin{solution}{exe:bc-double}
+(a) Nodes $n_1,n_2,n_3$. Alice sends $T_1$ to $n_1$ and $T_2$ to $n_2$; $n_3$ hears $T_1$ first. $n_1$ and $n_3$ accept $T_1$ and then reject $T_2$ (Alice owns 0); $n_2$ accepts $T_2$ and rejects $T_1$. Bob is paid at $n_1,n_3$, Carol at $n_2$: ledgers are incompatible. (b) If all nodes apply the same total order, e.g.\ $T_1<T_2$, then every node accepts $T_1$ and rejects $T_2$ for lack of funds; the ledgers are identical. (c) A timestamp is written by the payer, who may lie, and there is no global clock to compare timestamps from different parties; the order must be agreed by the protocol, not claimed by the payer.
+\end{solution}
+
+\begin{solution}{exe:bc-trilemma}
+(i) Bitcoin: decentralisation and security, sacrificing scalability (about 7 tx/s). (ii) Seven known banks with BFT: security (tolerates $f<7/3$, i.e.\ at most 2 Byzantine banks) and scalability, little decentralisation (seven parties). (iii) Card network: scalability, and the operator provides security by control, no decentralisation. Multiplying Bitcoin's block size by ten raises throughput roughly tenfold (scalability up) but increases the cost of storing, validating and propagating blocks, so fewer participants can run full nodes (decentralisation down), and slower propagation also affects security (more forks, see \cref{ch:proof_of_work_and_nakamoto_consensus}).
+\end{solution}
+
+\begin{solution}{exe:bc-tf}
+(a) \textbf{False.} Permissionless concerns who writes; the chain can still restrict who reads (a private, permissionless-write design is unusual but not contradictory); in the common public permissionless chains everyone reads. (b) \textbf{False.} Burn transfers the asset to an unspendable public key; the data remain in all replicas. (c) \textbf{False.} Different nodes would read different values at different times, so they would compute different states; an oracle must write the datum in a transaction first.
+\end{solution}
+
+\begin{solution}{exe:bc-ledger-ex}
+(a) $T_a$ and $T_b$ are valid ($A$ owns 10 and each spends 6); $T_c$ is not valid (B owns 0). (b) Orders: $T_a T_b T_c$: $T_a$ valid ($A=4,B=6$), $T_b$ invalid ($A$ has 4), $T_c$ valid ($B=2,C=4$); final $A=4,B=2,C=4$. $T_a T_c T_b$: $T_a$ valid, $T_c$ valid ($B=2,C=4$), $T_b$ invalid; same final state. $T_b T_a T_c$: $T_b$ valid ($A=4,C=6$), $T_a$ invalid, $T_c$ invalid ($B=0$); final $A=4,B=0,C=6$. $T_b T_c T_a$: $T_b$ valid, $T_c$ invalid, $T_a$ invalid; same final. $T_c T_a T_b$: $T_c$ invalid, $T_a$ valid, $T_b$ invalid; $A=4,B=6,C=0$. $T_c T_b T_a$: $T_c$ invalid, $T_b$ valid, $T_a$ invalid; $A=4,B=0,C=6$. (c) The outcome depends on the order, so all nodes must apply \emph{the same} order; any one is fine, as long as it is the same.
+\end{solution}
+
+\begin{solution}{exe:bc-design}
+A \emph{public permissioned} blockchain: only registered offices can write (permissioned) while citizens can read and verify (public). On-chain: hash of each tender document, award decision, identity (public key) of the publishing office, timestamp; off-chain: the documents themselves (size and personal-data constraints; right to erasure). The completion datum from the inspector is an oracle-like trust point: the chain records that the inspector's key signed it, not that the work was done. Sacrifice: decentralisation (a fixed set of writers) in exchange for scalability and accountability; security rests on the bounded fraction of faulty offices and on the public auditability.
+\end{solution}

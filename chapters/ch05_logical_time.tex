@@ -1,8 +1,489 @@
 % ============================================================
 % ch05_logical_time.tex  --  Chapter 5: Logical Time: Happened-Before, Lamport and Vector Clocks
-% Brief : plan/chapters/05-logical_time.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:logical_time  sec:ch05-*  def:/prop:/thm:/ex:/exe:  fig:ch05-*
 % ============================================================
 \chapter{Logical Time: Happened-Before, Lamport and Vector Clocks}\label{ch:logical_time}
 
-\stubchapter{plan/chapters/05-logical_time.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Define the happened-before relation from its three rules, and decide for two events whether they are causally ordered or concurrent.
+  \item Implement and apply scalar (Lamport) clocks and vector clocks, and timestamp an execution diagram with either.
+  \item Prove the clock condition $e\to e'\Rightarrow L(e)<L(e')$ and show by counter-example that the converse fails for scalar clocks.
+  \item Prove that vector clocks characterise causality: $e\to e'$ if and only if $V(e)<V(e')$, and compare two vector timestamps.
+  \item Explain which problems each clock solves (mutual exclusion, causal broadcast) and what the vector costs.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:physical_time_and_clock_synchronisation}: events, local and global histories, space-time diagrams, and why physical clocks cannot order events reliably.}
+\chaptersources{Lecture 5 (happened-before, scalar and vector clocks) and exercise sheet~1 (Ex.\,2, 3, 4).}
+
+Physical clock synchronisation (\cref{ch:physical_time_and_clock_synchronisation}) aims at a common notion of \emph{time}, and its accuracy is limited by how well the transmission delay can be estimated. Yet in many applications it does not matter \emph{when} something happened, only in \emph{which order}: whether a reply was produced before or after the request it answers, whether an update was seen before a read. The order of events can be defined and computed \emph{without any clock}, using only the structure of the computation: local order and message exchange.
+
+This chapter introduces Lamport's \emph{happened-before} relation (\cref{sec:ch05-hb}), the \emph{scalar} logical clock that is consistent with it (\cref{sec:ch05-scalar}), and the \emph{vector} clock that characterises it exactly (\cref{sec:ch05-vector}). \Cref{sec:ch05-use} previews where each is used: scalar timestamps in mutual exclusion (\cref{ch:distributed_mutual_exclusion}), vector timestamps in causal broadcast (\cref{ch:ordered_broadcast}) and in the versioning of replicated data (\cref{ch:cap_and_consistency}).
+
+%------------------------------------------------------------
+\section{The happened-before relation}\label{sec:ch05-hb}
+
+\emph{What does it mean that one event may have influenced another?}
+
+Two observations from the execution model of \cref{ch:physical_time_and_clock_synchronisation} are enough. First, two events at the same process $p_i$ happen in the order in which $p_i$ observes them ($\to_i$). Second, when $p_i$ sends a message $m$ to $p_j$, the sending of $m$ happens before its delivery. Lamport defined the \term{happened-before} relation $\to$ to capture such \emph{causal dependencies} between events.
+
+\begin{definition}{Happened-before}{ch05-hb}
+The relation $\to$ is the smallest relation on events such that, for any events $e,e',e''$:
+\begin{enumerate}
+  \item \emph{(local order)} if there is a process $p_i$ with $e\to_i e'$, then $e\to e'$;
+  \item \emph{(messages)} if there is a message $m$ with $e=\mathit{send}(m)$ and $e'=\mathit{deliver}(m)$, then $e\to e'$;
+  \item \emph{(transitivity)} if $e\to e''$ and $e''\to e'$, then $e\to e'$.
+\end{enumerate}
+\end{definition}
+
+\begin{definition}{Concurrent events}{ch05-conc}
+Two events $e,e'$ are \term{concurrent}, written $e\parallel e'$, if neither $e\to e'$ nor $e'\to e$.
+\end{definition}
+
+\begin{property}{Partial order}{ch05-partial}
+$\to$ is irreflexive, transitive and asymmetric, i.e.\ a (strict) \emph{partial order}. For any two distinct events exactly one of the following holds: $e\to e'$, $e'\to e$, $e\parallel e'$.
+\end{property}
+
+It is not a total order: events of different processes that are not connected by a chain of local steps and messages are unrelated. Concurrency is \emph{not} transitive: $e\parallel e'$ and $e'\parallel e''$ do not imply $e\parallel e''$ (take $e\to e''$).
+
+\begin{intuition}
+$e\to e'$ means ``there is a path from $e$ to $e'$ in the space-time diagram that follows process lines forward in time and message arrows from sender to receiver''. Then information \emph{could} have flowed from $e$ to $e'$, so $e$ may have caused $e'$. $e\parallel e'$ means that no such path exists: the two events cannot have influenced each other, and different processes may observe them in either order.
+\end{intuition}
+
+\begin{definition}{Causal past and future}{ch05-cone}
+The \term{causal past} of $e$ is $\{x\mid x\to e\}$ and the \term{causal future} is $\{x\mid e\to x\}$. The events outside both (and different from $e$) are exactly those concurrent with $e$.
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \fill[black!10] (0,0) -- (3.5,2.2) -- (3.5,-2.2) -- cycle;
+  \fill[black!10] (0,0) -- (-3.5,2.2) -- (-3.5,-2.2) -- cycle;
+  \draw[-{Stealth}] (-3.8,0) -- (3.9,0) node[right]{time};
+  \draw[-{Stealth}] (0,-2.6) -- (0,2.6) node[above]{space (processes)};
+  \draw[thick] (-3.5,-2.2) -- (3.5,2.2); \draw[thick] (-3.5,2.2) -- (3.5,-2.2);
+  \node[ds bcast,label=below right:{$e$}] at (0,0) {};
+  \node at (-2.2,0) {causal past};
+  \node at (2.2,0) {causal future};
+  \node at (0,1.8) {concurrent with $e$};
+  \node at (0,-1.8) {concurrent with $e$};
+\end{tikzpicture}
+\caption{The causal structure around an event $e$. The slanted boundaries correspond to messages travelling at the maximal speed. In an asynchronous system there is no such speed limit, so the shaded regions are defined only by the actual messages of the run; the picture conveys the three classes: past, future and concurrent events.}\label{fig:ch05-cone}
+\end{figure}
+
+\begin{example}{Reading $\to$ off a diagram}{ch05-hb}
+In \cref{fig:ch05-scalar} below, $a\to c$ (message), $c\to d$ (local order), hence $a\to d$ (transitivity), $d\to b$ (message) and $a\to b$. Event $f$ at $p_3$ has no incoming path from $a,c,d$ and no outgoing path except to $g$: $f\parallel a$, $f\parallel c$, $f\parallel d$. Also $b\parallel e$: both follow $d$, but neither precedes the other.
+\end{example}
+
+\begin{pitfall}
+``Concurrent'' does not mean ``at the same real time'', and ``$e\to e'$'' does not mean that $e'$ was \emph{caused} by $e$ in an application sense, only that $e$ \emph{could} have influenced $e'$. Two events with $e$ earlier in real time than $e'$ may well be concurrent if no chain of messages links them.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Scalar logical clocks}\label{sec:ch05-scalar}
+
+\emph{Can we assign numbers to events so that causally ordered events get increasing numbers?}
+
+A \term{logical clock} is a software counter that increases monotonically and is used to timestamp events: $L_i(e)$ is the timestamp given by $p_i$ to its event $e$. The goal is the \emph{clock condition}.
+
+\begin{property}{Clock condition}{ch05-clock-cond}
+If $e\to e'$ then $L(e)<L(e')$.
+\end{property}
+
+\paragraph{Implementation (Lamport).} Each process $p_i$ keeps a counter $L_i$, initially $0$.
+\begin{itemize}
+  \item \textbf{Event rule (IR1).} $p_i$ increments $L_i\leftarrow L_i+1$ whenever it generates an event (send, receive or internal).
+  \item \textbf{Send rule.} To send $m$: create the event $\mathit{send}(m)$, increment $L_i$, and timestamp $m$ with $ts=L_i$.
+  \item \textbf{Receive rule (IR2).} On receiving $m$ with timestamp $ts$: $L_i\leftarrow\max(ts,L_i)$, then produce the event $\mathit{receive}(m)$ and increment $L_i$.
+\end{itemize}
+The timestamp of an event is the value of $L_i$ right after the increment.
+
+\begin{algorithm}[H]
+\caption{Scalar logical clock at process $p_i$}\label{alg:ch05-scalar}
+\Upon{\textsf{Init}}{ $L_i\leftarrow 0$\; }
+\Upon{\textsf{internal event}}{ $L_i\leftarrow L_i+1$\; }
+\Upon{\textsf{send message } $m$ \textsf{to } $p_j$}{ $L_i\leftarrow L_i+1$; send $\langle m,L_i\rangle$ to $p_j$\; }
+\Upon{\textsf{receive} $\langle m,ts\rangle$}{ $L_i\leftarrow\max(ts,L_i)+1$\; }
+\end{algorithm}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{1}{$a:1$}
+  \dsmsg{1}{1}{2}{2.5}
+  \dsdeliver{2}{2.5}{$c:2$}
+  \dsbcast{2}{3.5}{$d:3$}
+  \dsmsg{2}{3.5}{1}{5.2}
+  \dsdeliver{1}{5.2}{$b:4$}
+  \dsbcast{2}{4.7}{$e:4$}
+  \dsmsg{2}{4.7}{3}{7}
+  \dsdeliver{3}{7}{$g:5$}
+  \dsbcast{3}{2}{$f:1$}
+\end{dsdiagram}
+\caption{Scalar timestamps ($\text{event}:L$) on a three-process run. Dots are send or internal events, squares are receives. Note $f$ and $a$ are concurrent but both have timestamp $1$; $f\parallel c$ although $L(f)<L(c)$; $b\parallel e$ with the same timestamp $4$.}\label{fig:ch05-scalar}
+\end{figure}
+
+\begin{example}{Scalar timestamps}{ch05-scalar}
+In \cref{fig:ch05-scalar}: $a$ is the first event of $p_1$: $L_1=1$. $p_2$ receives the message with $ts=1$ at $c$: $L_2=\max(1,0)+1=2$. $d$ is a send: $L_2=3$, the message carries $3$. $p_1$ receives it at $b$: $L_1=\max(3,1)+1=4$. $e$ is a send at $p_2$: $L_2=4$; $p_3$, whose clock is $1$ because of the internal event $f$, receives at $g$: $L_3=\max(4,1)+1=5$.
+\end{example}
+
+\begin{theorem}{Correctness of the scalar clock}{ch05-scalar-correct}
+The rules of \cref{alg:ch05-scalar} satisfy the clock condition: $e\to e'\Rightarrow L(e)<L(e')$.
+\end{theorem}
+\begin{proof}
+It suffices to prove the claim for the generating cases of \cref{def:ch05-hb}, since $<$ is transitive. \emph{Local order:} if $e\to_i e'$, the clock of $p_i$ is incremented at every event and never decreased (a receive sets $L_i$ to $\max(ts,L_i)\ge L_i$), so $L(e')>L(e)$. \emph{Message:} if $e=\mathit{send}(m)$ and $e'=\mathit{deliver}(m)$, then $ts=L(e)$ and the receiver sets $L\leftarrow\max(ts,L)+1\ge ts+1>L(e)$. \emph{Transitivity:} $e\to e''\to e'$ gives $L(e)<L(e'')<L(e')$.
+\end{proof}
+
+\subsection{Limits of scalar clocks}
+
+The converse does \emph{not} hold: $L(e)<L(e')$ does not imply $e\to e'$.
+
+\begin{theorem}{Scalar clocks do not detect concurrency}{ch05-scalar-limit}
+There are runs with events $e,e'$ such that $L(e)<L(e')$ and $e\parallel e'$; and there are concurrent events with equal timestamps. Hence from scalar timestamps alone one cannot decide whether two events are causally related or concurrent.
+\end{theorem}
+\begin{proof}
+In \cref{fig:ch05-scalar}, $L(f)=1<L(c)=2$ but $f\parallel c$ (no chain of messages links $p_3$'s $f$ to $c$). Also $L(a)=L(f)=1$ with $a\parallel f$, and $L(b)=L(e)=4$ with $b\parallel e$. Conversely, equal timestamps imply concurrency (if $e\to e'$ the timestamps differ), and $L(e)<L(e')$ merely rules out $e'\to e$: \emph{the only conclusions licensed are $L(e)\ge L(e')\Rightarrow e\not\to e'$}.
+\end{proof}
+
+\begin{keyidea}
+Scalar clocks give a \emph{necessary} condition for causality (the contrapositive of the clock condition: $L(e)\ge L(e')\Rightarrow e\not\to e'$), not a sufficient one. The ordering obtained from scalar timestamps is only a partial order (several events may share a timestamp).
+\end{keyidea}
+
+\subsection{A total order consistent with causality}
+
+Many algorithms (mutual exclusion in \cref{ch:distributed_mutual_exclusion}) need a \emph{total} order. It is obtained by breaking ties with the process identifier: define
+\[ (L(e),i)<(L(e'),j)\iff L(e)<L(e')\ \text{ or }\ \bigl(L(e)=L(e')\text{ and }i<j\bigr).\]
+Two distinct events at different processes then never compare equal, and the order extends $\to$: $e\to e'$ implies $(L(e),i)<(L(e'),j)$. The tie-break order between concurrent events is arbitrary but \emph{agreed}: every process sorting the same timestamps obtains the same sequence. In \cref{fig:ch05-scalar}, $a$ and $f$ both have timestamp $1$: the total order puts $a$ (at $p_1$) before $f$ (at $p_3$).
+
+\begin{pitfall}
+Do not read the total order as real-time order or as causality: $(L(e),i)<(L(e'),j)$ for concurrent events is a convention. Also, the tie-break must use a fixed, distinct identifier (here the process index), never the arrival order.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Vector clocks}\label{sec:ch05-vector}
+
+\emph{Can the timestamp tell us whether two events are causally related or concurrent?}
+
+Mattern (1989) and Fidge (1991) proposed to keep, instead of one counter, \emph{one counter per process}. A \term{vector clock} for $N$ processes is an array of $N$ integers. Each process $p_i$ maintains a vector $V_i$ and timestamps its events with it; a message carries the vector of its sender. The aim is the stronger \emph{if and only if}:
+\[ \text{scalar: } e\to e'\Rightarrow L(e)<L(e');\qquad\text{vector: } e\to e'\iff V(e)<V(e').\]
+
+\paragraph{Implementation.}
+\begin{itemize}
+  \item Initially $V_i[j]=0$ for $j=1,\dots,N$.
+  \item $p_i$ increments its own component, $V_i[i]\leftarrow V_i[i]+1$, whenever it generates an event.
+  \item To send $m$: create the event, increment $V_i[i]$, timestamp $m$ with $ts=V_i$.
+  \item On receiving $m$ with timestamp $ts$: $V_i[j]\leftarrow\max(ts[j],V_i[j])$ for all $j$; then produce the event and increment $V_i[i]$.
+\end{itemize}
+
+\begin{algorithm}[H]
+\caption{Vector clock at process $p_i$ ($N$ processes)}\label{alg:ch05-vector}
+\Upon{\textsf{Init}}{ $V_i[j]\leftarrow 0$ for all $j=1..N$\; }
+\Upon{\textsf{internal event}}{ $V_i[i]\leftarrow V_i[i]+1$\; }
+\Upon{\textsf{send message } $m$ \textsf{to } $p_j$}{ $V_i[i]\leftarrow V_i[i]+1$; send $\langle m,V_i\rangle$ to $p_j$\; }
+\Upon{\textsf{receive} $\langle m,ts\rangle$}{
+  \ForEach{$k=1..N$}{ $V_i[k]\leftarrow\max(V_i[k],ts[k])$\; }
+  $V_i[i]\leftarrow V_i[i]+1$\;
+}
+\end{algorithm}
+
+\begin{definition}{Comparison of vector timestamps}{ch05-vcmp}
+For vectors $V,V'$ of length $N$:
+\begin{itemize}
+  \item $V=V'$ iff $V[j]=V'[j]$ for all $j$;
+  \item $V\le V'$ iff $V[j]\le V'[j]$ for all $j$;
+  \item $V<V'$ iff $V\le V'$ and $V\ne V'$ (i.e.\ $V'[j]\ge V[j]$ for all $j$ and $V'[k]>V[k]$ for at least one $k$);
+  \item $V\parallel V'$ iff neither $V<V'$ nor $V'<V$ (they are \emph{incomparable}).
+\end{itemize}
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.3,yu=1.3cm]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{1}{\scriptsize$[1,0,0]$}
+  \dsmsg{1}{1}{2}{2.5}
+  \dsdeliver{2}{2.5}{\scriptsize$[1,1,0]$}
+  \dsbcast{2}{3.8}{\scriptsize$[1,2,0]$}
+  \dsmsg{2}{3.8}{1}{5.8}
+  \dsdeliver{1}{5.8}{\scriptsize$[2,2,0]$}
+  \dsbcast{2}{5.1}{\scriptsize$[1,3,0]$}
+  \dsmsg{2}{5.1}{3}{7.7}
+  \dsdeliver{3}{7.7}{\scriptsize$[1,3,2]$}
+  \dsbcast{3}{2}{\scriptsize$[0,0,1]$}
+\end{dsdiagram}
+\caption{The run of \cref{fig:ch05-scalar} with vector timestamps $[V[1],V[2],V[3]]$ (events $a,c,d,b,e,g$ and $f$ in that order of drawing). For instance $[0,0,1]\parallel[1,1,0]$ so $f\parallel c$; $[2,2,0]\parallel[1,3,0]$ so $b\parallel e$; $[1,0,0]<[1,3,2]$ so $a\to g$.}\label{fig:ch05-vector}
+\end{figure}
+
+\begin{example}{Vector timestamps}{ch05-vector}
+For the run of \cref{fig:ch05-vector}: $a=[1,0,0]$. At $c$, $p_2$ merges $[1,0,0]$ with $[0,0,0]$ and increments: $[1,1,0]$. $d$ is a send: $[1,2,0]$. $b$ at $p_1$: $\max([1,0,0],[1,2,0])=[1,2,0]$, then $V_1[1]=2$: $[2,2,0]$. $e=[1,3,0]$. At $g$, $p_3$ with $[0,0,1]$ merges $[1,3,0]$ to $[1,3,1]$ and increments: $[1,3,2]$. Comparisons: $c<d<b$, $a<g$ ($[1,0,0]\le[1,3,2]$ strictly), $b\parallel e$ ($2>1$ in component 1, $2<3$ in component 2).
+\end{example}
+
+\subsection{Properties and proof}
+
+\begin{property}{Meaning of the components}{ch05-vprops}
+Let $V(e)$ be the vector of event $e$ occurring at $p_i$. Then $V(e)[i]$ is the number of events produced by $p_i$ up to and including $e$, and for $j\ne i$, $V(e)[j]$ is the number of events of $p_j$ that \emph{causally precede} $e$ (that $p_i$ ``knows'' of $p_j$).
+\end{property}
+\begin{proof}
+By induction on the events of the run, with the claim $V(e)[j]=|\{x\text{ at }p_j\mid x\to e\ \text{or}\ x=e\}|$ for every $j$. The events of $p_j$ in the causal past of $e$ form a \emph{prefix} of the local history of $p_j$ (if $x$ is in the past of $e$, so are all earlier events of $p_j$), so counting them is the same as finding the index of the last one. \emph{Local or send event} $e$ at $p_i$ with predecessor $e^-$: the past of $e$ is the past of $e^-$ plus $e$; component $i$ grows by one, the others are unchanged. \emph{Receive event} $e$ of $m=\mathit{send}(s)$ at $p_i$ with predecessor $e^-$: the past of $e$ is the union of the past of $e^-$, of $s$, and $\{e\}$; for each $j$ the union of two prefixes of $h_j$ is the longer prefix, whose length is the \emph{maximum} of the two counts, which is what the max-merge computes; then $e$ itself adds one to component $i$.
+\end{proof}
+
+\begin{theorem}{Vector clocks characterise causality}{ch05-vc-char}
+For any two distinct events $e,e'$: $\;e\to e'\iff V(e)<V(e')$. Consequently $e\parallel e'\iff V(e)\parallel V(e')$.
+\end{theorem}
+\begin{proof}
+($\Rightarrow$) Consider the generating cases of $\to$. For $e\to_i e'$ and for a message $e=\mathit{send}(m)$, $e'=\mathit{deliver}(m)$, each component is non-decreasing from $e$ to $e'$ (increments and max), and component $i$ of $e'$ is incremented at the receiver (or at the same process), so the vectors differ: $V(e)<V(e')$. Transitivity of $<$ completes the case. ($\Leftarrow$) Let $e$ occur at $p_i$ and $V(e)<V(e')$. By \cref{prop:ch05-vprops}, $V(e)[i]=k$ is the index of $e$ in $h_i$, and $V(e')[i]\ge k$ says that at least $k$ events of $p_i$ are in the causal past of $e'$ (or $e'$ is one of them); the first $k$ events of $p_i$ form a prefix that contains $e$, so $e\to e'$ or $e=e'$. Since $V(e)\ne V(e')$ we have $e\ne e'$, hence $e\to e'$. The second claim follows because $\parallel$ is the complement of $\to$ in both directions.
+\end{proof}
+
+\begin{intuition}
+Component $j$ of a timestamp is ``how much of $p_j$'s history I have heard about''. $V(e)\le V(e')$ then says that whatever $e$ had heard about, $e'$ has heard about too: $e$ is in the knowledge of $e'$. If each is ahead of the other in some component, neither can have been informed by the other: they are concurrent.
+\end{intuition}
+
+\begin{example}{Comparing vectors}{ch05-vcompare}
+$[1,0,1]$ and $[0,1,1]$: first is larger in component 1, second in component 2 $\Rightarrow$ concurrent. $[1,0,0]$ and $[1,1,0]$: $\le$ everywhere and different $\Rightarrow$ the first happened before. $[2,3,1]$ and $[2,3,1]$ are equal (the same event, or two events with the same history, never two distinct events). A shortcut used in practice: to test whether the \emph{send} event $e$ at $p_i$ precedes $e'$, it is enough to check $V(e)[i]\le V(e')[i]$.
+\end{example}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Scalar clock} & \textbf{Vector clock}\\\midrule
+Timestamp & one integer & $N$ integers\\
+$e\to e'\Rightarrow$ & $L(e)<L(e')$ & $V(e)<V(e')$\\
+Converse & fails & holds\\
+Detects concurrency & no & yes (incomparable vectors)\\
+Message overhead & $O(1)$ & $O(N)$\\
+Total order possible & with tie-break on process id & only partial order (tie-break would lose characterisation)\\
+Typical use & mutual exclusion, total ordering & causal broadcast, causality tracking, version vectors\\\bottomrule
+\end{tabularx}
+\caption{Scalar and vector clocks compared.}\label{tab:ch05-compare}
+\end{table}
+
+\begin{pitfall}
+Vector clocks need a \emph{fixed, known} set of $N$ processes indexing the array, and their size grows linearly with $N$: with thousands of processes every message carries thousands of integers. They also characterise only the causality \emph{observable through messages}: external causes (a human telling another human) are invisible.
+\end{pitfall}
+
+\begin{remark}[Beyond the course]
+Matrix clocks (each process keeps what it knows about every other process's vector) and \emph{dotted version vectors} (a refinement used for replicated data) are further developments; they are outside the syllabus and not needed for the exam. It is known that in general a vector of $N$ entries cannot be reduced for the characterisation of causality (a result by Charron-Bost), which explains the cost.
+\end{remark}
+
+\begin{examtip}
+Timestamping an execution diagram is a classic exercise. Method: (1) list the events of each process in order; (2) process events in a causally consistent order (a receive only after its send has been timestamped); (3) apply \emph{increment}, \emph{send $=$ increment then attach}, \emph{receive $=$ max then increment}; (4) to decide concurrency use the \emph{vectors} (incomparable), never the scalar values; (5) justify T/F answers on $\to$ by exhibiting the path of local steps and messages, or by proving that none exists. See \cref{exe:ch05-ex2,exe:ch05-ex3}.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Logical clocks in distributed algorithms}\label{sec:ch05-use}
+
+\emph{Which clock for which problem?} The two mechanisms solve different problems, depending on the specification:
+\begin{itemize}
+  \item \textbf{Scalar timestamp $\to$ mutual exclusion.} Lamport's and Ricart--Agrawala's algorithms (\cref{ch:distributed_mutual_exclusion}) need a total order of requests consistent with causality: scalar clock plus process id.
+  \item \textbf{Vector timestamp $\to$ causal broadcast.} To deliver a message only after all messages that causally precede it, a process must test causal precedence from the timestamps: this requires vectors (\cref{ch:ordered_broadcast}).
+  \item \textbf{Vector timestamp $\to$ version vectors} in replicated stores to detect conflicting (concurrent) updates (\cref{ch:cap_and_consistency}).
+\end{itemize}
+
+Logical clocks give an order but no notion of elapsed time; where real-time bounds are needed (certificate validity) they cannot replace the physical clocks of \cref{ch:physical_time_and_clock_synchronisation}. The next chapter uses scalar timestamps to let processes take turns in a critical section without a central coordinator.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item $\to$ is generated by local order, send$\to$deliver and transitivity; it is a partial order; $e\parallel e'$ iff neither precedes the other.
+  \item Scalar clock: increment at each event, send attaches $L$, receive does $\max(ts,L)+1$. It satisfies $e\to e'\Rightarrow L(e)<L(e')$.
+  \item The converse fails: scalar timestamps cannot tell concurrent from related events; equal timestamps imply concurrency. Ties are broken by process id to get a total order.
+  \item Vector clock: $N$ counters, own entry incremented at each event, componentwise max on receive. $V[j]$ counts events of $p_j$ in the causal past.
+  \item $e\to e'\iff V(e)<V(e')$; concurrent events have incomparable vectors. Cost: $O(N)$ per message.
+  \item Scalar clocks serve mutual exclusion, vector clocks causal broadcast and version tracking.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item State the three rules defining the happened-before relation.
+  \item What does $e\parallel e'$ mean? Is concurrency transitive?
+  \item State the clock condition and prove it for the scalar clock.
+  \item Give a counter-example to $L(e)<L(e')\Rightarrow e\to e'$.
+  \item Why do equal scalar timestamps imply concurrency?
+  \item How is a total order obtained from scalar timestamps?
+  \item State the update rules of a vector clock.
+  \item What does $V(e)[j]$ mean for an event at $p_i$ with $j\ne i$?
+  \item How do you test $e\to e'$ and $e\parallel e'$ using vectors?
+  \item State and sketch the proof that $V(e)<V(e')\Rightarrow e\to e'$.
+  \item What is the cost of vector clocks, and when are they needed instead of scalar ones?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item If $e\to e'$ then the scalar timestamps satisfy $L(e)<L(e')$. \hfill\emph{(T/F)}
+  \item If $L(e)<L(e')$ then $e\to e'$. \hfill\emph{(T/F)}
+  \item If $L(e)=L(e')$ then $e\parallel e'$ (for $e\ne e'$). \hfill\emph{(T/F)}
+  \item If $e\parallel e'$ then $L(e)=L(e')$. \hfill\emph{(T/F)}
+  \item If $V(e)=[2,1,0]$ and $V(e')=[1,3,0]$ then $e\parallel e'$. \hfill\emph{(T/F)}
+  \item If $V(e)=[1,0,0]$ and $V(e')=[1,2,3]$ then $e\to e'$. \hfill\emph{(T/F)}
+  \item Two events at the same process can be concurrent. \hfill\emph{(T/F)}
+  \item If $e\parallel e'$ and $e'\parallel e''$ then $e\parallel e''$. \hfill\emph{(T/F)}
+  \item A receive event always has a larger vector clock than the corresponding send event. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.3,yu=1.4cm]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{0.7}{$e_1$} \dsbcast{1}{3.7}{$e_4$} \dsbcast{1}{4.7}{$e_9$} \dsbcast{1}{7.5}{$e_{11}$}
+  \dsbcast{2}{4.2}{$e_6$} \dsbcast{2}{5.5}{$e_7$} \dsbcast{2}{7.1}{$e_{10}$} \dsbcast{2}{8.3}{$e_{12}$} \dsbcast{2}{8.8}{$e_{13}$}
+  \dsbcast{3}{2}{$e_2$} \dsbcast{3}{2.7}{$e_3$} \dsbcast{3}{3.5}{$e_5$} \dsbcast{3}{5.4}{$e_8$} \dsbcast{3}{9.6}{$e_{14}$}
+  \dsmsg{1}{0.7}{3}{2}
+  \dsmsg{3}{2.7}{1}{3.7}
+  \dsmsg{3}{2.7}{2}{7.1}
+  \draw[ds msg,bend left=60] (2.7,3) to (3.5,3);
+  \dsmsg{1}{4.7}{2}{5.5}
+  \dsmsg{2}{4.2}{3}{5.4}
+  \dsmsg{1}{7.5}{2}{8.3}
+  \dsmsg{2}{8.8}{3}{9.6}
+\end{dsdiagram}
+\caption{Execution history of \cref{exe:ch05-ex2}. Event $e_3$ is a send to $p_1$, to $p_2$ and to $p_3$ itself (the curved arrow, received as $e_5$).}\label{fig:ch05-ex2}
+\end{figure}
+
+\begin{exercise}{True/false on happened-before and clock values}{ch05-ex2}
+\exmeta{2}{Exercise sheet 1, Ex.\,2}
+Consider the execution history of \cref{fig:ch05-ex2}. State the truthfulness of the following sentences and justify each answer.
+\begin{enumerate}[label=(\alph*)]
+  \item According to the happened-before relation, $e_5\to e_7$.
+  \item According to the happened-before relation, $e_4\parallel e_5$.
+  \item Let $CK_i$ be the scalar logical clock of $p_i$, with $CK_i=0$ for each process at time $t$ (before all events). The logical clock $CK_2$ associated to $e_6$ is strictly larger than the logical clock $CK_1$ associated to $e_1$.
+  \item If at time $t$ $CK_3=0$ then the logical clock associated to $e_8$ is $CK_3=3$.
+  \item If at time $t$ the vector clock is $CK_3=[0,0,0]$ then the logical clock associated to $e_8$ is $CK_3=[3,0,3]$.
+\end{enumerate}
+\end{exercise}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10,yu=1.4cm]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{1}{$a_1$} \dsdeliver{1}{4.8}{$a_2$} \dsbcast{1}{5.6}{$a_3$}
+  \dsdeliver{2}{2.4}{$b_1$} \dsdeliver{2}{3.4}{$b_2$} \dsbcast{2}{4.2}{$b_3$} \dsdeliver{2}{5.8}{$b_4$} \dsdeliver{2}{8.8}{$b_5$}
+  \dsbcast{3}{1.4}{$c_1$} \dsbcast{3}{4.2}{$c_2$} \dsdeliver{3}{7}{$c_3$} \dsbcast{3}{8.2}{$c_4$}
+  \dsmsg{1}{1}{2}{3.4}
+  \dsmsg{3}{1.4}{2}{2.4}
+  \dsmsg{2}{4.2}{1}{4.8}
+  \dsmsg{3}{4.2}{2}{5.8}
+  \dsmsg{1}{5.6}{3}{7}
+  \dsmsg{3}{8.2}{2}{8.8}
+\end{dsdiagram}
+\caption{Execution of \cref{exe:ch05-ex3} (squares: receives).}\label{fig:ch05-ex3}
+\end{figure}
+
+\begin{exercise}{Timestamping and concurrency}{ch05-ex3}
+\exmeta{2}{Exercise sheet 1, Ex.\,3}
+Describe timestamping techniques based on scalar logical clocks and vector logical clocks. For the execution of \cref{fig:ch05-ex3}: (1) assign a scalar timestamp to each event; (2) assign a vector timestamp to each event; (3) list all pairs of concurrent events.
+\end{exercise}
+
+\begin{exercise}{Reconstructing an execution from vector clocks}{ch05-ex4}
+\exmeta{3}{Exercise sheet 1, Ex.\,4}
+An asynchronous message-passing system with $4$ processes with IDs $1$ to $4$ uses vector clocks to implement a causal consistency check; the ID is the displacement in the vector clock (positions $(p_1,p_2,p_3,p_4)$). Vector clocks are updated increasing \emph{before send}. Processes communicate by point-to-point links. Debugging $p_1$, the following stream is seen on its network card:
+\begin{itemize}
+  \item \texttt{Time 00:00 - EXITING: Send Message [MSG CONTENT] Vector Clock: (1, 0, 0, 0)}
+  \item \texttt{Time 00:05 - ENTERING: Rcvd Message [MSG CONTENT] Vector Clock: (1, 2, 3, 1)}
+\end{itemize}
+(1) Draw an execution that justifies the vector clocks you are seeing. Is such an execution unique? (2) Is there an execution that justifies the vector clocks and in which at least one process does not send any message? Justify.
+\end{exercise}
+
+\begin{exercise}{Why $L(a)<L(b)$ does not imply $a\to b$}{ch05-why}
+\exmeta{1}{Design / discussion}
+Give a minimal run with two processes in which $L(a)<L(b)$ and $a\parallel b$, and a second one with $L(a)=L(b)$. Then say what \emph{can} be concluded from $L(a)\ge L(b)$.
+\end{exercise}
+
+\begin{exercise}{Timestamp a 3-process run both ways}{ch05-own}
+\exmeta{2}{Design / trace}
+Three processes produce the following events. $p_1$: $s_1$ (sends $m_1$ to $p_2$), $i_1$ (internal), $r_3$ (receives $m_3$). $p_2$: $r_1$ (receives $m_1$), $s_2$ (sends $m_2$ to $p_3$). $p_3$: $i_2$, $i_3$ (internal), $r_2$ (receives $m_2$), $s_3$ (sends $m_3$ to $p_1$). Events of each process are listed in order. Timestamp every event with scalar and with vector clocks, and list the concurrent pairs.
+\end{exercise}
+
+\begin{exercise}{Proof: vector clock and happened-before}{ch05-proof}
+\exmeta{3}{Proof}
+Prove that for a vector clock the condition $V(e)[i]\le V(e')[i]$, where $e$ is an event of $p_i$, is equivalent to $e\to e'$ or $e=e'$. Deduce that two events $e$ (at $p_i$) and $e'$ (at $p_j$) are concurrent iff $V(e)[i]>V(e')[i]$ and $V(e')[j]>V(e)[j]$.
+\end{exercise}
+
+\begin{exercise}{Join and leave of processes}{ch05-join}
+\exmeta{3}{Design (discussion)}
+Vector clocks assume a fixed set of $N$ processes. Sketch how the rules could be modified to let processes join and leave, and discuss what can go wrong.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item (i) $e\to_i e'$ at the same process implies $e\to e'$; (ii) $\mathit{send}(m)\to\mathit{deliver}(m)$; (iii) transitivity.
+  \item Neither $e\to e'$ nor $e'\to e$. No: $e\parallel e'$, $e'\parallel e''$ may coexist with $e\to e''$.
+  \item $e\to e'\Rightarrow L(e)<L(e')$; proof by cases local order / message / transitivity (\cref{thm:ch05-scalar-correct}).
+  \item $f$ and $c$ in \cref{fig:ch05-scalar}: $L(f)=1<L(c)=2$ but $f\parallel c$.
+  \item If $e\to e'$ the clock condition forces different (strictly increasing) timestamps; so equal timestamps exclude causality in both directions.
+  \item Order pairs $(L(e),i)$ lexicographically, ties broken by process id.
+  \item Initially zeros; increment own entry at every event; send attaches $V$ after incrementing; receive merges by componentwise max, then increments own entry.
+  \item The number of events of $p_j$ that are in the causal past of $e$.
+  \item $e\to e'$ iff $V(e)<V(e')$ (all $\le$, one $<$); $e\parallel e'$ iff incomparable.
+  \item $V(e)[i]=k$ with $e$ the $k$-th event of $p_i$; $V(e')[i]\ge k$ means $e'$ knows at least the first $k$ events of $p_i$, hence $e\to e'$ ($e\ne e'$ since vectors differ).
+  \item $O(N)$ integers per message and per process; needed when concurrency must be \emph{detected} (causal broadcast, version vectors).
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{True.} This is the clock condition.
+  \item \textbf{False.} Counter-example $f,c$: $L(f)=1<L(c)=2$ but $f\parallel c$.
+  \item \textbf{True.} If $e\to e'$ or $e'\to e$ the timestamps would be different, hence equal timestamps of distinct events imply concurrency.
+  \item \textbf{False.} Concurrent events may have different timestamps ($f$ and $c$).
+  \item \textbf{True.} $2>1$ in the first component and $1<3$ in the second: incomparable.
+  \item \textbf{True.} $[1,0,0]\le[1,2,3]$ and they differ.
+  \item \textbf{False.} Events of one process are totally ordered by $\to_i$.
+  \item \textbf{False.} Concurrency is not transitive: $e\to e''$ is compatible with $e\parallel e'$ and $e'\parallel e''$.
+  \item \textbf{True.} The receiver takes the componentwise max with the sender's vector and increments its own entry: $V(\mathit{send})<V(\mathit{receive})$.
+\end{enumerate}
+
+\begin{solution}{exe:ch05-ex2}
+The structure of \cref{fig:ch05-ex2}: $p_1$: $e_1$ (send to $p_3$, received at $e_2$), $e_4$ (receive of $e_3$), $e_9$ (send to $p_2$, received at $e_7$), $e_{11}$ (send, received at $e_{12}$). $p_2$: $e_6$ (send to $p_3$, received at $e_8$), $e_7$, $e_{10}$ (receive of $e_3$), $e_{12}$, $e_{13}$ (send, received at $e_{14}$). $p_3$: $e_2$, $e_3$ (send to all, including itself: $e_5$), $e_5$, $e_8$, $e_{14}$.
+
+(a) \textbf{False.} $e_5$ is a receive at $p_3$ with no outgoing message; its only successors are local events $e_8$ and $e_{14}$, which are receives, and from $e_5$ there is no path to $e_7$. Neither $e_7\to e_5$: hence $e_5\parallel e_7$.
+
+(b) \textbf{True.} $e_3\to e_4$ and $e_3\to e_5$, but $e_4$ (at $p_1$) leads to $e_9\to e_7$ and further, never to $e_5$; $e_5$ leads only to $e_8,e_{14}$, never to $e_4$. So $e_4\parallel e_5$ (the vectors are $[2,0,2]$ and $[1,0,3]$, incomparable).
+
+(c) \textbf{False.} $e_1$ is the first event of $p_1$: $CK_1=1$; $e_6$ is the first event of $p_2$: $CK_2=1$. $1>1$ does not hold (and $e_1\parallel e_6$, so no ordering between them could be derived anyway).
+
+(d) \textbf{False.} Before $e_8$, $p_3$ has produced $e_2,e_3,e_5$: $CK_3(e_2)=\max(1,0)+1=2$, $CK_3(e_3)=3$, $CK_3(e_5)=\max(3,3)+1=4$ and then $e_8$: $\max(1,4)+1=5$ (the message from $e_6$ has timestamp $1$). Even ignoring the details, $e_8$ is the fourth event of $p_3$, so its clock is at least $4$, never $3$.
+
+(e) \textbf{False.} $e_8=[1,1,4]$: $e_2=[1,0,1]$, $e_3=[1,0,2]$, $e_5=[1,0,3]$, then merge with $e_6=[0,1,0]$ and increment: $[1,1,4]$. In $[3,0,3]$ the first component $3$ would mean that $e_1,e_4,e_9$ are all in the past of $e_8$, but $e_4,e_9$ are concurrent with $e_8$; also the second component would have to be $\ge1$ since $e_6\to e_8$.
+\end{solution}
+
+\begin{solution}{exe:ch05-ex3}
+\emph{Technique:} scalar clock $=$ one counter, incremented at every event, send attaches, receive $\max$ then $+1$ (\cref{alg:ch05-scalar}); vector clock: one counter per process, own component incremented, receive merges componentwise (\cref{alg:ch05-vector}).
+
+Events in \cref{fig:ch05-ex3}: $p_1$: $a_1$ (send to $b_2$), $a_2$ (receive from $b_3$), $a_3$ (send to $c_3$). $p_2$: $b_1$ (receive from $c_1$), $b_2$ (receive from $a_1$), $b_3$ (send to $a_2$), $b_4$ (receive from $c_2$), $b_5$ (receive from $c_4$). $p_3$: $c_1$ (send to $b_1$), $c_2$ (send to $b_4$), $c_3$ (receive from $a_3$), $c_4$ (send to $b_5$).
+
+(1) Scalar: $a_1=1$, $a_2=5$, $a_3=6$; $b_1=2$, $b_2=3$, $b_3=4$, $b_4=5$, $b_5=9$; $c_1=1$, $c_2=2$, $c_3=7$, $c_4=8$. (E.g.\ $b_2=\max(1,2)+1=3$; $a_2=\max(4,1)+1=5$; $b_4=\max(2,4)+1=5$; $c_3=\max(6,2)+1=7$; $b_5=\max(8,5)+1=9$.)
+
+(2) Vector: $a_1=[1,0,0]$, $a_2=[2,3,1]$, $a_3=[3,3,1]$; $b_1=[0,1,1]$, $b_2=[1,2,1]$, $b_3=[1,3,1]$, $b_4=[1,4,2]$, $b_5=[3,5,4]$; $c_1=[0,0,1]$, $c_2=[0,0,2]$, $c_3=[3,3,3]$, $c_4=[3,3,4]$.
+
+(3) Concurrent pairs (incomparable vectors, $12$ pairs): $(a_1,b_1)$, $(a_1,c_1)$, $(a_1,c_2)$, $(a_2,b_4)$, $(a_2,c_2)$, $(a_3,b_4)$, $(a_3,c_2)$, $(b_1,c_2)$, $(b_2,c_2)$, $(b_3,c_2)$, $(b_4,c_3)$, $(b_4,c_4)$. Check, e.g., $(a_2,b_4)$: $[2,3,1]$ vs $[1,4,2]$ incomparable. All other pairs are ordered. Note that the scalar timestamps would suggest nothing here: $a_2=b_4=5$ are concurrent with equal values, while $a_1\parallel c_2$ with $1<2$.
+\end{solution}
+
+\begin{solution}{exe:ch05-ex4}
+\emph{Reading the data.} The first line shows $p_1$'s first message, timestamped $(1,0,0,0)$: $p_1$ increments before send. The clock is incremented \emph{only before a send} (a receive only merges), so $V[j]$ counts the \emph{messages sent by $p_j$} that lie in the causal past. The vector logged for the incoming message is the timestamp $ts$ it carries, i.e.\ the clock of its sender $q\ne p_1$ at the moment of the send: $ts=(1,2,3,1)$. It follows that the sender had already seen $p_1$'s first message, that $p_2$ has sent at least $2$ messages, $p_3$ at least $3$ and $p_4$ at least $1$ in the causal past of the receive (if one reads instead the logged vector as $p_1$'s own clock after the merge, one only gets $ts=(a,2,3,1)$ with $a\in\{0,1\}$; all conclusions below are unchanged).
+
+(1) \emph{One justifying execution} (sender $p_2$). $p_1$ sends $m_0$ to $p_2$ at $00{:}00$ with $(1,0,0,0)$; $p_2$ merges: $(1,0,0,0)$. $p_3$ sends three messages to $p_2$, with clocks $(0,0,1,0),(0,0,2,0),(0,0,3,0)$, and $p_4$ sends one, $(0,0,0,1)$; $p_2$ merges them: $(1,0,3,1)$. $p_2$ sends a message to anyone with $(1,1,3,1)$ and a second one to $p_1$ with $(1,2,3,1)$; $p_1$ receives it at $00{:}05$. The execution is \emph{not unique}: the last message may instead come from $p_3$ (its third message, after receiving two messages of $p_2$, one of $p_4$ and $p_1$'s $m_0$) or from $p_4$ (its first message, after receiving $2$ messages of $p_2$, $3$ of $p_3$ and $m_0$); the routes of the information, the receivers of the earlier messages and the interleavings vary freely.
+
+(2) \textbf{No.} Components $1,\dots,4$ equal $1,2,3,1$, all non-zero, and with increments only before sends each unit of $V[j]$ is a send by $p_j$ in the causal past of the receive. So $p_1,p_2,p_3,p_4$ each sent at least one message in every execution that justifies the vectors.
+
+\emph{Remark.} This relies on the sheet's convention. With the increment-at-every-event rule of \cref{alg:ch05-vector}, $V[j]$ would count \emph{all} events of $p_j$, so a process could contribute to the vector with internal or receive events only, and the answer to (2) could change.
+\end{solution}
+
+\begin{solution}{exe:ch05-why}
+Run 1: $p_1$: event $a$; $p_2$: events $x$ (internal) and $b$ (internal), no messages. $L(a)=1$, $L(b)=2$, $a\parallel b$. Run 2: $p_1$: $a$; $p_2$: $b$: $L(a)=L(b)=1$, $a\parallel b$. In general, from $L(a)\ge L(b)$ one can conclude $a\not\to b$ (contrapositive of the clock condition); from $L(a)<L(b)$ one can conclude only $b\not\to a$.
+\end{solution}
+
+\begin{solution}{exe:ch05-own}
+Scalar: $s_1=1$, $i_1=2$; $r_1=2$, $s_2=3$; $i_2=1$, $i_3=2$, $r_2=\max(3,2)+1=4$, $s_3=5$; $r_3=\max(5,2)+1=6$.
+
+Vector $[p_1,p_2,p_3]$: $s_1=[1,0,0]$, $i_1=[2,0,0]$; $r_1=[1,1,0]$, $s_2=[1,2,0]$; $i_2=[0,0,1]$, $i_3=[0,0,2]$, $r_2=[1,2,3]$, $s_3=[1,2,4]$; $r_3=[3,2,4]$.
+
+Concurrent pairs (incomparable vectors): $i_1$ with each of $r_1,s_2,i_2,i_3,r_2,s_3$ (six pairs: $i_1$ has $2$ in component~1, the others have at most $1$ there and positive entries elsewhere; $i_1\to r_3$ by local order); and $i_2,i_3$ each with $s_1,r_1,s_2$ (six pairs). Total $12$. All other pairs are ordered, e.g.\ $s_1\to r_1\to s_2\to r_2\to s_3\to r_3$ and $i_2\to i_3\to r_2$.
+\end{solution}
+
+\begin{solution}{exe:ch05-proof}
+Let $e$ be the $k$-th event of $p_i$. By \cref{prop:ch05-vprops}, $V(e')[i]$ is the number of events of $p_i$ that are in the causal past of $e'$ or equal to $e'$, and these form a prefix of $h_i$. ($\Rightarrow$) $V(e')[i]\ge V(e)[i]=k$ means the prefix has length $\ge k$, hence contains the $k$-th event $e$: $e\to e'$ or $e=e'$. ($\Leftarrow$) If $e\to e'$ or $e=e'$, then $e$ is among the counted events, so $V(e')[i]\ge k=V(e)[i]$. For concurrency: $e\parallel e'$ iff $e\not\to e'$, $e'\not\to e$ and $e\ne e'$ iff (by the equivalence, for $e$ at $p_i$ and $e'$ at $p_j$) $V(e')[i]<V(e)[i]$ and $V(e)[j]<V(e')[j]$.
+\end{solution}
+
+\begin{solution}{exe:ch05-join}
+Represent the vector as a \emph{map} from process identifiers to counters; absent entries are read as $0$. \emph{Join:} a new process starts with the empty map (all zeros) and, to learn the causal past, copies the vector of the process that admitted it (it can then be treated as having received a message from it); the new identifier must be unique and never reused. Receiving a vector with an unknown identifier simply inserts that entry; comparison treats missing entries as $0$. \emph{Leave:} the entry of a departed process cannot simply be dropped, because later events may still compare against old timestamps containing it (dropping it could make a vector look smaller or bigger than it should). A safe approach is to keep the entry until every remaining process has acknowledged its final value (a garbage-collection step that itself needs agreement on membership). What can go wrong: identifier reuse, a process joining with a stale vector (it would appear concurrent with events it should follow), unbounded growth of the map, and concurrent membership changes. This is a design discussion; a fully correct treatment requires a membership service (\cref{ch:failure_detectors_and_leader_election}).
+\end{solution}

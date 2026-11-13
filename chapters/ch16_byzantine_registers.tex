@@ -1,8 +1,604 @@
 % ============================================================
 % ch16_byzantine_registers.tex  --  Chapter 16: Byzantine-Tolerant Registers
-% Brief : plan/chapters/16-byzantine_registers.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:byzantine_registers  sec:ch16-*  def:/prop:/thm:/ex:/exe:  fig:ch16-*
+% Brief : plan/chapters/16-byzantine_registers.md
 % ============================================================
 \chapter{Byzantine-Tolerant Registers}\label{ch:byzantine_registers}
 
-\stubchapter{plan/chapters/16-byzantine_registers.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Specify the $(1,N)$ Byzantine safe and regular registers and relate them to the regular and atomic registers of the crash model.
+  \item Derive the quorum size of the masking-quorum safe register and prove that $N>4f$ is what makes it work.
+  \item Explain the authenticated-data regular register ($N>3f$, signed timestamp/value pairs) and the role of the timestamps.
+  \item Describe the double-write regular register without cryptography ($N>3f$), why one write phase is not enough, and why termination has to be relaxed.
+  \item Execute reads and writes with a Byzantine replica returning stale or forged values, and decide which specification a given algorithm meets.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:shared_registers}: safe, regular and atomic registers, majority-quorum register; \cref{ch:byzantine_broadcast}: Byzantine processes, authenticated links, quorums and the bound $N>3f$.}
+\chaptersources{Lecture on registers in presence of Byzantine processes: safe register, masking quorums, regular register with and without cryptography.}
+
+A shared register is the simplest replicated data object. In the crash model (\cref{ch:shared_registers}) it is implemented on top of a \emph{majority} of servers: any two majorities intersect, so a read always meets a server that saw the last write. Under Byzantine faults this argument collapses, because the server in the intersection may be the liar. Consider $N=3$ servers, one Byzantine: the writer stores $(1,v)$ on a majority $\{s_1,s_2\}$ in which $s_2$ is Byzantine and keeps nothing, the reader consults the majority $\{s_2,s_3\}$ and meets the Byzantine server and a stale one: the written value is invisible, and with a forged reply it cannot tell what to trust.
+
+This chapter rebuilds the register for that situation. \Cref{sec:ch16-model} fixes the system model and specifies the \emph{safe} register. \Cref{sec:ch16-quorum} asks how large a quorum must be, derives \emph{masking quorums} and the bound $N>4f$, and gives the algorithm. \Cref{sec:ch16-regular} strengthens the register to \emph{regular}, first with signatures and then without them, and \cref{sec:ch16-compare} compares everything with the crash-fault case.
+
+%------------------------------------------------------------
+\section{Safe registers and the system model}\label{sec:ch16-model}
+
+\emph{What is the weakest useful register, and in which model do we build it?}
+
+\paragraph{System model.} The register is replicated in a \term{client--server} architecture, drawn in \cref{fig:ch16-arch}.
+\begin{itemize}
+  \item There is a \emph{single writer} $w$ and $n$ readers: a $(1,n)$ register. The clients $w$ and the readers are distinct from the $N$ servers (replicas). Do not confuse the number $n$ of readers with the number $N$ of servers.
+  \item The system is asynchronous; clients and servers communicate over \emph{authenticated perfect links} (\cref{mod:byz-al}).
+  \item Up to $f$ \emph{servers} may be Byzantine. Clients may crash but \emph{cannot be Byzantine}.
+\end{itemize}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+  \node[ds box, minimum width=7.6cm, minimum height=1.5cm, fill=dslight] (cl) at (0,2.6) {};
+  \node[font=\small\bfseries, anchor=north west] at (-3.7,3.3) {Clients};
+  \node[ds node] at (-3.0,2.45) {$w$};
+  \foreach \i/\x in {1/-1.6,2/-0.5,3/0.6,4/1.7,5/2.8}{ \node[ds node] at (\x,2.45) {\tiny $r_\i$}; }
+  \node[ds box, minimum width=7.6cm, minimum height=1.5cm] (sv) at (0,-0.4) {};
+  \node[font=\small\bfseries, anchor=south west] at (-3.7,-1.15) {Servers (replicas), $N$ of them};
+  \foreach \i/\x in {1/-2.4,2/-1.2,3/0,4/1.2,5/2.4}{ \node[ds node] at (\x,-0.1) {$s_\i$}; }
+  \node[ds node, ds byz] at (1.2,-0.1) {$s_4$};
+  \draw[ds darrow] (-2.0,1.85) -- node[right,font=\scriptsize]{write$(v)$} (-2.0,0.35);
+  \draw[ds darrow] (2.0,0.35) -- node[left,font=\scriptsize]{read\_return$(v')$} (2.0,1.85);
+\end{tikzpicture}
+\caption{Architecture of the Byzantine register: one writer and several readers (clients, crash faults only) access $N$ replicated servers over authenticated links; up to $f$ servers (here $s_4$, shaded) may be Byzantine.}\label{fig:ch16-arch}
+\end{figure}
+
+\subsection{The safe register}
+
+\begin{module}{$(1,N)$ Byzantine safe register (\textit{bonsr}, with writer $w$)}{bonsr}
+\mhead{Events}
+\mevent{Request}{\ev{bonsr}{Read}{}}{invokes a read operation on the register.}
+\mevent{Request}{\ev{bonsr}{Write}{v}}{invokes a write operation with value $v$ on the register. Executed only by process $w$.}
+\mevent{Indication}{\ev{bonsr}{ReadReturn}{v}}{completes a read operation on the register with return value $v$.}
+\mevent{Indication}{\evn{bonsr}{WriteReturn}}{completes a write operation on the register. Occurs only at process $w$.}
+\mhead{Properties}
+\mprop{BONSR1}{Termination}{If a correct process invokes an operation, then the operation eventually completes.}
+\mprop{BONSR2}{Validity}{A read that is not concurrent with a write returns the last value written.}
+\end{module}
+
+BONSR1 is liveness, BONSR2 safety. Observe how weak BONSR2 is: it says \emph{nothing} about a read that is concurrent with a write; such a read may return \emph{any} value of the register's domain, even one never written. This is the Byzantine counterpart of the safe register of the crash model, and it is precisely the specification for which the quorum arithmetic is easiest.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5]{writer,reader $1$,reader $2$}
+  \dsop[ds write]{1}{0.5}{3}{write$(1)$}
+  \dsop[ds write]{1}{6}{8.5}{write$(2)$}
+  \dsop[ds read]{2}{3.6}{5.2}{read$\to1$}
+  \dsop[ds read]{3}{6.8}{8.9}{read$\to5$}
+\end{dsdiagram}
+\caption{A history allowed by a safe register: the first read does not overlap a write and returns the last written value $1$; the second read overlaps \texttt{write}$(2)$ and may return anything, even $5$, which nobody ever wrote.}\label{fig:ch16-safe}
+\end{figure}
+
+\begin{intuition}
+The safe register only has to guarantee that \emph{once the writer returns from a write, every following read returns the last written value}. The writer must therefore wait for enough acknowledgements to be sure that ``enough correct servers'' store the new pair, and the reader must wait for enough replies to be able to recognise the newest value and to discard both stale values and values that were never written. ``Enough'' is a number to be computed (\cref{sec:ch16-quorum}).
+\end{intuition}
+
+\begin{recall}[Recall: the registers of the crash model]
+Safe $\subset$ regular $\subset$ atomic. A \emph{regular} register also forces a read concurrent with a write to return the last value or the concurrently written value; an \emph{atomic} one additionally forbids new/old inversions (\cref{ch:shared_registers}). The Byzantine versions keep these specifications unchanged (only correct readers and a correct writer are constrained); what changes are the algorithms and the system size.
+\end{recall}
+
+%------------------------------------------------------------
+\section{How large must quorums be?}\label{sec:ch16-quorum}
+
+\emph{How many acknowledgements and replies are ``enough'' when $f$ servers may lie?}
+
+\subsection{Why the Byzantine-broadcast quorum is not enough}
+
+In \cref{ch:byzantine_broadcast} two quorums of size $>\frac{N+f}{2}$ shared $>f$ servers, hence one correct server. For a register this is too little. Take $N=4$, $f=1$ (so $N>3f$) and quorum $3$. The writer finishes the write after $3$ acknowledgements, from the Byzantine $s_4$ (which acks but stores nothing) and from the correct $s_1,s_2$; the correct $s_3$ is still very slow and holds the old pair. A reader then contacts three servers, for instance $s_1,s_3,s_4$: it receives $(ts,v)$ from $s_1$ only, an old pair from $s_3$, and whatever $s_4$ wishes. (The quorums $\{s_1,s_2,s_4\}$ and $\{s_1,s_3,s_4\}$ share just $f+1=2$ servers, one of them Byzantine.) Seeing a single copy of $(ts,v)$ the reader cannot decide whether this is the last written value or a fabrication of the Byzantine server, so it returns an old value or a default: the write was complete and yet a following read does not return its value. A register demands more than broadcast: \emph{a write must be visible to everybody once it has terminated}.
+
+\subsection{Masking quorums}
+
+The intersection of the write quorum and the read quorum must contain enough \emph{correct} servers to \emph{outvote} the liars. How many are needed? The reader keeps a pair only if it occurs in \emph{more than $f$} replies (then at least one reply comes from a correct server, so the pair is not invented). The last written pair must therefore occur in at least $f+1$ replies coming from correct servers; in the worst case $f$ further servers of the intersection are Byzantine, so the intersection must contain at least $2f+1$ servers.
+
+\begin{definition}{Masking quorum}{masking}
+A set $Q$ of servers is a \term{masking quorum} if $|Q|>\frac{N+2f}{2}$. Any two masking quorums intersect in more than $2f$, i.e.\ at least $2f+1$, servers.
+\end{definition}
+
+\begin{lemma}{Masking-quorum intersection}{masking-int}
+If $A$ and $B$ are masking quorums, then $|A\cap B|\ge 2f+1$, and at most $f$ of the servers in $A\cap B$ are faulty, so at least $f+1$ are correct. If moreover $N>4f$ then a masking quorum can be formed from correct servers only: $N-f>\frac{N+2f}{2}$.
+\end{lemma}
+\begin{proof}
+$|A\cap B|\ge|A|+|B|-N>(N+2f)-N=2f$, so $|A\cap B|\ge2f+1$. At most $f$ servers overall are faulty, hence at least $f+1$ servers of $A\cap B$ are correct. For the second claim, $N-f>\frac{N+2f}{2}\iff 2N-2f>N+2f\iff N>4f$.
+\end{proof}
+
+The second part is the \emph{liveness} requirement: the writer and the reader wait for a masking quorum of answers; since $f$ servers may never answer, a masking quorum must be reachable by the $N-f$ servers that do. Combining both requirements:
+\[ \underbrace{2Q-N\ge 2f+1}_{\text{safety: }f+1\text{ correct in the intersection}}\quad\text{and}\quad \underbrace{Q\le N-f}_{\text{liveness}}\ \Longrightarrow\ 2(N-f)-N\ge 2f+1\ \Longrightarrow\ N\ge 4f+1.\]
+The smallest quorum is $Q=\lfloor\frac{N+2f}{2}\rfloor+1$; for $N=4f+1$ it equals $3f+1$.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.1cm]
+  \foreach \i in {1,2,3,6,7,8,9}{ \node[ds node] at (\i,0) {\scriptsize $s_{\i}$}; }
+  \foreach \i in {4,5}{ \node[ds node, ds byz] at (\i,0) {\scriptsize $s_{\i}$}; }
+  \draw[thick, decorate, decoration={brace, amplitude=5pt}] (0.6,0.55) -- node[above=5pt]{write quorum $W$ ($7$ servers)} (7.4,0.55);
+  \draw[thick, decorate, decoration={brace, amplitude=5pt, mirror}] (2.6,-0.55) -- node[below=5pt]{read quorum $R$ ($7$ servers)} (9.4,-0.55);
+  \draw[dashed] (2.6,-0.42) rectangle (7.4,0.42);
+  \node[font=\scriptsize] at (5,-1.75) {$|W\cap R|=5=2f+1$; $s_4,s_5$ Byzantine; $s_3,s_6,s_7$ correct: $f+1=3$ correct copies of the last pair};
+\end{tikzpicture}
+\caption{Masking quorums for $N=9$, $f=2$: $Q=\lfloor\frac{9+4}{2}\rfloor+1=7=N-f$. Even if both faulty servers lie inside the overlap of the write quorum and the read quorum, three correct servers remain; the reader sees the last pair at least $f+1=3>f$ times, while a forged pair can appear at most $f=2$ times.}\label{fig:ch16-masking}
+\end{figure}
+
+\begin{keyidea}
+Broadcast: two quorums share $f+1$ servers (one correct). Safe register: two quorums share $2f+1$ servers ($f+1$ correct, \emph{more than $f$}, so the truth can be recognised by counting). The price is $N>4f$ instead of $N>3f$.
+\end{keyidea}
+
+\subsection{The algorithm}
+
+\begin{algorithm}[H]
+\caption{Byzantine Masking Quorum (implements \texttt{bonsr} with writer $w$; uses \texttt{al}; $N>4f$)}\label{alg:ch16-masking}
+\Implements{(1,N)-ByzantineSafeRegister, \textbf{instance} \textit{bonsr}, \textbf{with writer} $w$}\;
+\Uses{AuthPerfectPointToPointLinks, \textbf{instance} \textit{al}}\;
+\Upon{\evn{bonsr}{Init}}{
+  $(\mathit{ts},\mathit{val}) \leftarrow (0,\bot)$;\quad $\mathit{wts}\leftarrow0$;\quad $\mathit{acklist}\leftarrow[\bot]^N$;\quad $\mathit{rid}\leftarrow0$;\quad $\mathit{readlist}\leftarrow[\bot]^N$\;
+}
+\Upon{\ev{bonsr}{Write}{v}}{
+  $\mathit{wts}\leftarrow\mathit{wts}+1$;\quad $\mathit{acklist}\leftarrow[\bot]^N$\;
+  \ForEach{$q\in\Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{Write},\mathit{wts},v]}\; }
+}
+\Upon{\ev{al}{Deliver}{p,[\textsc{Write},\mathit{ts}',v']} \textbf{such that} $p=w$}{
+  \If{$\mathit{ts}'>\mathit{ts}$}{ $(\mathit{ts},\mathit{val})\leftarrow(\mathit{ts}',v')$\; }
+  \Trigger \ev{al}{Send}{p,[\textsc{Ack},\mathit{ts}']}\;
+}
+\Upon{\ev{al}{Deliver}{q,[\textsc{Ack},\mathit{ts}']} \textbf{such that} $\mathit{ts}'=\mathit{wts}$}{
+  $\mathit{acklist}[q]\leftarrow\textsc{Ack}$\;
+  \If{$\#(\mathit{acklist})>\frac{N+2f}{2}$}{ $\mathit{acklist}\leftarrow[\bot]^N$;\quad \Trigger \evn{bonsr}{WriteReturn}\; }
+}
+\Upon{\evn{bonsr}{Read}}{
+  $\mathit{rid}\leftarrow\mathit{rid}+1$;\quad $\mathit{readlist}\leftarrow[\bot]^N$\;
+  \ForEach{$q\in\Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{Read},\mathit{rid}]}\; }
+}
+\Upon{\ev{al}{Deliver}{p,[\textsc{Read},r]}}{ \Trigger \ev{al}{Send}{p,[\textsc{Value},r,\mathit{ts},\mathit{val}]}\; }
+\Upon{\ev{al}{Deliver}{q,[\textsc{Value},r,\mathit{ts}',v']} \textbf{such that} $r=\mathit{rid}$}{
+  $\mathit{readlist}[q]\leftarrow(\mathit{ts}',v')$\;
+  \If{$\#(\mathit{readlist})>\frac{N+2f}{2}$}{
+    $v\leftarrow\mathit{byzhighestval}(\mathit{readlist})$;\quad $\mathit{readlist}\leftarrow[\bot]^N$\;
+    \Trigger \ev{bonsr}{ReadReturn}{v}\;
+  }
+}
+\end{algorithm}
+
+The helper $\mathit{byzhighestval}(\mathit{readlist})$ selects the value of the pair that occurs \emph{more than $f$ times} in $\mathit{readlist}$ and has the \emph{highest timestamp}; if no pair occurs more than $f$ times it returns a default value $v_0$ of the register's domain.
+
+\paragraph{Walk-through.} The writer increments its timestamp and sends $[\textsc{Write},\mathit{wts},v]$ to all servers; a server (only if the message comes from $w$) stores the pair if the timestamp is higher than the one it holds and \emph{always} acknowledges. The writer returns after more than $\frac{N+2f}{2}$ acknowledgements for the current timestamp. A read sends a request with a fresh identifier $\mathit{rid}$ (so late replies of earlier reads are ignored); every server answers with its current pair; after more than $\frac{N+2f}{2}$ replies the reader applies $\mathit{byzhighestval}$.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.45cm, y=1cm, font=\small]
+  \node[font=\small\bfseries] at (-1.2,2.4) {server};
+  \node[font=\small\bfseries] at (1.0,2.4) {stores};
+  \node[font=\small\bfseries] at (3.3,2.4) {reply to the read};
+  \foreach \s/\y/\st/\rp/\role in {s_1/1.7/{$(1,v)$}/{not among the replies}/correct, s_2/0.9/{$(1,v)$}/{$(1,v)$}/correct, s_3/0.1/{$(1,v)$}/{$(1,v)$}/correct, s_4/-0.7/{nothing}/{$(9,\textit{fake})$}/Byzantine, s_5/-1.5/{$(0,\bot)$ (slow)}/{$(0,\bot)$}/correct}{
+    \node[ds node,anchor=center] at (-1.2,\y) {$\s$};
+    \node at (1.0,\y) {\st};
+    \node at (3.3,\y) {\rp};
+  }
+  \node[ds node, ds byz] at (-1.2,-0.7) {$s_4$};
+  \draw[dashed] (-0.3,-2.0) -- (4.6,-2.0);
+  \node[font=\scriptsize,align=left] at (1.9,-2.5) {$\mathit{readlist}$ (four replies, quorum $>3.5$ would need $4$): $(1,v)\times2>f$, $(9,\textit{fake})\times1\le f$, $(0,\bot)\times1\le f$\\ $\Rightarrow$ \textit{byzhighestval} returns $v$.};
+\end{tikzpicture}
+\caption{A read with conflicting replies ($N=5$, $f=1$, masking quorum $4$). The write was acknowledged by $s_1,s_2,s_3$ (correct) and $s_4$ (Byzantine, stores nothing). The reader hears $s_2,s_3,s_4,s_5$: the forged high-timestamp pair of $s_4$ and the stale pair of the slow $s_5$ each occur once ($\le f$), the true pair twice ($>f$).}\label{fig:ch16-conflict}
+\end{figure}
+
+\subsection{Correctness}
+
+\begin{theorem}{Correctness of the masking-quorum register}{ch16-masking-correct}
+If $N>4f$ and the writer and readers are correct (or crash), \cref{alg:ch16-masking} implements a $(1,N)$ Byzantine safe register.
+\end{theorem}
+\begin{proof}
+\emph{Termination (BONSR1).} A correct client sends to all servers; the $N-f$ correct servers answer (AL1). Since $N-f>\frac{N+2f}{2}$ when $N>4f$ (\cref{lem:masking-int}), the quorum condition is eventually satisfied, for both writes and reads.
+
+\emph{Validity (BONSR2).} Let a read $\rho$ not be concurrent with any write and let the last write be $\mathit{write}(v)$ with timestamp $t$. When it returned, a set $W$ of more than $\frac{N+2f}{2}$ servers had acknowledged it; a correct server in $W$ stores $(t,v)$ before acknowledging, and its timestamp never decreases. Because no write is concurrent with $\rho$, no pair with a timestamp larger than $t$ was ever sent to a server (the writer is correct and sends timestamps in increasing order), so every correct server holds, when it answers $\rho$, a pair with timestamp $\le t$, and servers of $W$ hold exactly $(t,v)$. Let $R$ be the set of $>\frac{N+2f}{2}$ servers whose replies the reader used. By \cref{lem:masking-int} the set $W\cap R$ has $\ge f+1$ correct members, each of which replied $(t,v)$. So $(t,v)$ occurs more than $f$ times in $\mathit{readlist}$. A pair with a timestamp $>t$ can only be reported by Byzantine servers, hence occurs at most $f$ times and is ignored by $\mathit{byzhighestval}$. Therefore the pair selected has the highest timestamp among those occurring $>f$ times, i.e.\ $(t,v)$, and the read returns $v$. (If no write precedes $\rho$, $t=0$ and the same argument returns the initial value; if the initial pair is not reported often enough, the default $v_0$ is the initial value.)
+\end{proof}
+
+\paragraph{Complexity.} A write uses $N$ \textsc{Write} and $\le N$ \textsc{Ack} messages, a read $N$ \textsc{Read} and $\le N$ \textsc{Value} messages: $2N$ messages and two communication steps each, $O(1)$ state per server.
+
+\begin{example}{Execution with $N=5$, $f=1$}{ch16-safe-run}
+Quorum $>\frac{5+2}{2}=3.5$, i.e.\ $4$. $s_4$ is Byzantine. $\mathit{write}(v)$ with $\mathit{wts}=1$: $s_1,s_2,s_3,s_4$ acknowledge; $s_5$ receives the message very late. The write returns. A later read: $s_2,s_3$ reply $(1,v)$, $s_5$ replies $(0,\bot)$ and $s_4$ replies a forged $(9,\textit{fake})$. After four replies, $(1,v)$ occurs twice $>f=1$, the others once: the read returns $v$. If the Byzantine server had instead copied the stale pair ($(0,\bot)$ twice), the true pair would still occur twice and win thanks to its higher timestamp. If the reader had been happy with only a \emph{majority} ($3$ replies, e.g.\ $s_4,s_5$ and one correct), the true pair could occur only once and the read could return the stale or forged value: this is the content of \cref{exe:ch16-majority}.
+\end{example}
+
+\begin{example}{Quorum sizes for several systems}{ch16-sizes}
+The smallest masking quorum is $\lfloor\frac{N+2f}{2}\rfloor+1$. For $(N,f)=(5,1)$: $\lfloor3.5\rfloor+1=4=N-f$, intersection $2\cdot4-5=3=2f+1$. For $(9,2)$: $\lfloor6.5\rfloor+1=7=N-f$, intersection $5$. For $(8,2)$ ($N=4f$): $\lfloor6\rfloor+1=7>N-f=6$, not reachable if two servers are silent. For $(7,1)$ the quorum is $5<N-f=6$ and the intersection $3$: more servers than the minimum leave slack.
+\end{example}
+
+\begin{pitfall}[Quorum counts are not interchangeable]
+Writer and reader both use $>\frac{N+2f}{2}$ here. A common mistake is to reuse the quorum $>\frac{N+f}{2}$ of Byzantine broadcast, or $\lfloor N/2\rfloor+1$ of the crash-model register. Another is to forget the \emph{occurrence filter} of $\mathit{byzhighestval}$: ``take the highest timestamp'' alone would let a Byzantine server force any value by claiming a huge timestamp.
+\end{pitfall}
+
+\begin{examtip}
+Typical questions: ``compute the minimum $N$ and the quorum for $f=2$'' (answer $N=9$, $Q=7$); ``execute a read with one Byzantine replica returning a forged value / stale value''. Method: (1) write down the pair stored at each server, (2) list which $Q$ replies reach the reader, (3) count occurrences, keep pairs occurring $>f$ times, take the highest timestamp.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Byzantine regular registers}\label{sec:ch16-regular}
+
+\emph{How can a read concurrent with a write return only a ``sensible'' value, and can we pay less than $N>4f$?}
+
+\begin{module}{$(1,N)$ Byzantine regular register (\textit{bonrr}, with writer $w$)}{bonrr}
+\mhead{Events}
+\mevent{}{Same as \cref{mod:bonsr}}{\ev{bonrr}{Read}{}, \ev{bonrr}{Write}{v}, \ev{bonrr}{ReadReturn}{v}, \evn{bonrr}{WriteReturn}.}
+\mhead{Properties}
+\mprop{BONRR1}{Termination}{If a correct process invokes an operation, then the operation eventually completes.}
+\mprop{BONRR2}{Validity}{A read that is not concurrent with a write returns the last value written. A read that is concurrent with a write returns the last value written or the value concurrently being written.}
+\end{module}
+
+The specification does not change with respect to the crash model. The new ingredient in BONRR2 is that a concurrent read can no longer return an arbitrary value: forged values are excluded. Two implementations are presented.
+
+\subsection{With cryptography: authenticated data}
+
+\emph{Idea (an evolution of the majority-voting register).} The writer \emph{signs} each timestamp/value pair; servers store the pair together with its signature; the reader verifies the signature of every pair in a \textsc{Value} message and ignores those with an invalid signature. A Byzantine server is then prevented from returning an \emph{arbitrary} timestamp and value; it may only return a correctly signed but \emph{outdated} pair.
+
+\begin{algorithm}[H]
+\caption{Authenticated-Data Byzantine Quorum (implements \texttt{bonrr} with writer $w$; uses \texttt{al}; $N>3f$)}\label{alg:ch16-auth}
+\Implements{(1,N)-ByzantineRegularRegister, \textbf{instance} \textit{bonrr}, \textbf{with writer} $w$}\;
+\Uses{AuthPerfectPointToPointLinks, \textbf{instance} \textit{al}}\;
+\Upon{\evn{bonrr}{Init}}{
+  $(\mathit{ts},\mathit{val},\sigma)\leftarrow(0,\bot,\bot)$;\quad $\mathit{wts}\leftarrow0$;\quad $\mathit{acklist}\leftarrow[\bot]^N$;\quad $\mathit{rid}\leftarrow0$;\quad $\mathit{readlist}\leftarrow[\bot]^N$\;
+}
+\Upon{\ev{bonrr}{Write}{v}}{
+  $\mathit{wts}\leftarrow\mathit{wts}+1$;\quad $\mathit{acklist}\leftarrow[\bot]^N$\;
+  $\sigma\leftarrow\mathit{sign}(\self,\mathit{bonrr}\|\self\|\textsc{Write}\|\mathit{wts}\|v)$\;
+  \ForEach{$q\in\Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{Write},\mathit{wts},v,\sigma]}\; }
+}
+\Upon{\ev{al}{Deliver}{p,[\textsc{Write},\mathit{ts}',v',\sigma']} \textbf{such that} $p=w$}{
+  \If{$\mathit{ts}'>\mathit{ts}$}{ $(\mathit{ts},\mathit{val},\sigma)\leftarrow(\mathit{ts}',v',\sigma')$\; }
+  \Trigger \ev{al}{Send}{p,[\textsc{Ack},\mathit{ts}']}\;
+}
+\Upon{\ev{al}{Deliver}{q,[\textsc{Ack},\mathit{ts}']} \textbf{such that} $\mathit{ts}'=\mathit{wts}$}{
+  $\mathit{acklist}[q]\leftarrow\textsc{Ack}$\;
+  \If{$\#(\mathit{acklist})>\frac{N+f}{2}$}{ $\mathit{acklist}\leftarrow[\bot]^N$;\quad \Trigger \evn{bonrr}{WriteReturn}\; }
+}
+\Upon{\evn{bonrr}{Read}}{
+  $\mathit{rid}\leftarrow\mathit{rid}+1$;\quad $\mathit{readlist}\leftarrow[\bot]^N$\;
+  \ForEach{$q\in\Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{Read},\mathit{rid}]}\; }
+}
+\Upon{\ev{al}{Deliver}{p,[\textsc{Read},r]}}{ \Trigger \ev{al}{Send}{p,[\textsc{Value},r,\mathit{ts},\mathit{val},\sigma]}\; }
+\Upon{\ev{al}{Deliver}{q,[\textsc{Value},r,\mathit{ts}',v',\sigma']} \textbf{such that} $r=\mathit{rid}$}{
+  \If{$\mathit{verifysig}(w,\mathit{bonrr}\|w\|\textsc{Write}\|\mathit{ts}'\|v',\sigma')$}{
+    $\mathit{readlist}[q]\leftarrow(\mathit{ts}',v')$\;
+    \If{$\#(\mathit{readlist})>\frac{N+f}{2}$}{
+      $v\leftarrow\mathit{highestval}(\mathit{readlist})$;\quad $\mathit{readlist}\leftarrow[\bot]^N$;\quad \Trigger \ev{bonrr}{ReadReturn}{v}\;
+    }
+  }
+}
+\end{algorithm}
+
+Only the writer can produce a valid signature on a pair, so a verified pair \emph{was written} by $w$. The quorums are now the Byzantine-broadcast ones, $>\frac{N+f}{2}$ (for $N=3f+1$ this means more than $2f$, i.e.\ $2f+1$). $\mathit{highestval}$ returns the value of the pair with the highest timestamp among those in $\mathit{readlist}$ (no counting is needed any more).
+
+\begin{theorem}{Correctness of the authenticated-data register}{ch16-auth-correct}
+If $N>3f$, \cref{alg:ch16-auth} implements a $(1,N)$ Byzantine regular register.
+\end{theorem}
+\begin{proof}
+\emph{Termination.} The $N-f$ correct servers answer, and $N-f>\frac{N+f}{2}\iff N>3f$. Replies of correct servers always carry valid signatures, so they are never discarded.
+
+\emph{Validity.} Let the write quorum be $W$ and the read quorum $R$ (both $>\frac{N+f}{2}$ servers). Then $|W\cap R|>f$, so $W\cap R$ contains a correct server $c$. Suppose no write is concurrent with the read and the last write is $(t,v)$: $c$ stored a pair with timestamp $\ge t$ and, since no later write exists, exactly $(t,v)$; it replied $(t,v,\sigma)$. Every pair in $\mathit{readlist}$ carries a valid signature, hence was signed by the writer and has timestamp $\le t$; the highest timestamp present is $t$, so the read returns $v$. If a write $(t',v')$ is concurrent, the pairs signed by the writer have timestamps $\le t'$; the highest timestamp in $\mathit{readlist}$ is $t$ or $t'$, and the read returns $v$ (last written) or $v'$ (concurrent value).
+\end{proof}
+
+\begin{intuition}
+With signatures, \emph{lying about the content is impossible}; the only freedom left to a Byzantine server is to \emph{replay an old pair}. An old pair is harmless because the reader takes the \emph{highest} timestamp and at least one correct server holding the latest pair is in the intersection of the quorums, so the latest pair is always present in the reader's list. This is why $f+1$ shared servers ($N>3f$) suffice instead of $2f+1$ ($N>4f$): the reader does not need to count copies to recognise the truth, it only needs the truth to be \emph{present}.
+\end{intuition}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5]{writer,reader,$s_1$,$s_2$,$s_3$ (slow),$s_4$ (Byz.)}
+  \dsop[ds write]{1}{0.4}{3.8}{write$(v)$}
+  \dsop[ds read]{2}{5}{9}{read$\to v$}
+  \dsmsg{1}{0.6}{3}{2.0}\dsmsg{1}{0.6}{4}{2.2}\dsmsg{1}{0.6}{6}{2.4}
+  \dsmsg{3}{2.0}{1}{3.4}\dsmsg{4}{2.2}{1}{3.5}\dsmsg{6}{2.4}{1}{3.6}
+  \dsmsg{2}{5.2}{3}{5.8}\dsmsg{2}{5.2}{4}{5.9}\dsmsg{2}{5.2}{5}{6.0}\dsmsg{2}{5.2}{6}{6.1}
+  \dsmsg{3}{6.0}{2}{7.4}\dsmsg{5}{6.3}{2}{7.6}\dsmsg{6}{6.4}{2}{7.8}
+  \dsnote{5}{3}{$(0,\bot,\sigma_0)$}
+  \dsnote{3}{3}{$(1,v,\sigma_1)$}
+\end{dsdiagram}
+\caption{Authenticated-data register, $N=4$, $f=1$ (quorum $>2.5$, i.e.\ $3$). The write is acknowledged by $s_1,s_2$ and the Byzantine $s_4$. The reader hears $s_1$ with $(1,v,\sigma_1)$, the slow $s_3$ with the old $(0,\bot,\sigma_0)$ and $s_4$ which can only replay an old signed pair. The highest timestamp is $1$: the read returns $v$. A forged pair would fail $\mathit{verifysig}$ and not be counted.}\label{fig:ch16-auth}
+\end{figure}
+
+\begin{example}{Signed pairs, replay and forgery ($N=4$, $f=1$)}{ch16-signed-run}
+Quorum $>2.5$, i.e.\ $3$. $\mathit{write}(u)$ then $\mathit{write}(v)$ complete; the second was acknowledged by $s_1,s_2$ and the Byzantine $s_4$; $s_3$ is slow and still holds $(1,u,\sigma_1)$. A read hears $s_2$ $(2,v,\sigma_2)$, $s_3$ $(1,u,\sigma_1)$ and $s_4$. If $s_4$ replays $(1,u,\sigma_1)$ the highest timestamp is $2$: the read returns $v$. If $s_4$ sends a forged $(5,z,\tilde\sigma)$ the signature check fails, the entry is dropped, the quorum is incomplete and the reader waits for one more reply. The correct $s_2$, in $W\cap R$, is what guarantees that the fresh pair is present.
+\end{example}
+
+\begin{pitfall}[Signatures protect content, not freshness]
+A Byzantine server may return an \emph{outdated} signed pair, and a slow correct server returns one too. The algorithm is safe only because the quorum intersection guarantees that the freshest pair is among the replies. If the reader accepted the first valid pair it received, it could return a stale value.
+\end{pitfall}
+
+\subsection{Without cryptography: the double-write register}
+
+Without signatures the reader cannot tell a forged pair from a real one, and the single-phase algorithm of the previous section needs counting, hence $N>4f$. Can $N>3f$ be reached without cryptography? Yes, by having the writer use \emph{two phases}: a \emph{pre-write} phase followed by a \emph{write} phase. Every server stores two pairs, a pre-written one $(\mathit{pts},\mathit{pval})$ and a written one $(\mathit{ts},\mathit{val})$.
+
+\paragraph{Why one phase is not enough.} A write cannot wait for more than $N-f$ acknowledgements (otherwise it blocks if $f$ servers are silent). Take $N=4$, $f=1$ and a single-phase write of $x$ acknowledged by $s_1,s_2$ and the Byzantine $s_4$ (who stores nothing). After $N-f=3$ replies, a reader that hears $s_2,s_3,s_4$ sees $(1,x)$ once and $(0,\bot)$ twice. Two readings are consistent with its view: (i) $x$ is real and $(0,\bot)$ is stale ($s_3$ is slow, $s_4$ lies); (ii) $x$ was forged by the Byzantine $s_2$ and $(0,\bot)$ is the truth. Returning $x$ in case~(ii) returns a never-written value; returning $\bot$ in case~(i) violates validity. The reader cannot decide.
+
+The pre-write phase removes the ambiguity: no server updates its \emph{written} pair with $(t,v)$ before $N-f$ servers have pre-written it, so a written pair that is not forged shows up as a \emph{pre-written} pair at more than $f$ servers (hence at least $f+1$ ``votes'', one from a correct server) and a pair that does not is certainly not an \emph{acknowledged} write.
+
+\begin{algorithm}[H]
+\caption{Double-Write Byzantine Quorum, part 1: write and server side (implements \texttt{bonrr}; $N>3f$)}\label{alg:ch16-dw-write}
+\Implements{(1,N)-ByzantineRegularRegister, \textbf{instance} \textit{bonrr}, \textbf{with writer} $w$}\;
+\Uses{AuthPerfectPointToPointLinks, \textbf{instance} \textit{al}}\;
+\Upon{\evn{bonrr}{Init}}{
+  $(\mathit{pts},\mathit{pval})\leftarrow(0,\bot)$;\quad $(\mathit{ts},\mathit{val})\leftarrow(0,\bot)$;\quad $(\mathit{wts},\mathit{wval})\leftarrow(0,\bot)$\;
+  $\mathit{preacklist}\leftarrow[\bot]^N$;\quad $\mathit{acklist}\leftarrow[\bot]^N$;\quad $\mathit{rid}\leftarrow0$;\quad $\mathit{readlist}\leftarrow[\bot]^N$\;
+}
+\Upon{\ev{bonrr}{Write}{v}}{
+  $(\mathit{wts},\mathit{wval})\leftarrow(\mathit{wts}+1,v)$;\quad $\mathit{preacklist}\leftarrow[\bot]^N$;\quad $\mathit{acklist}\leftarrow[\bot]^N$\;
+  \ForEach{$q\in\Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{PreWrite},\mathit{wts},\mathit{wval}]}\; }
+}
+\Upon{\ev{al}{Deliver}{p,[\textsc{PreWrite},\mathit{pts}',\mathit{pval}']} \textbf{such that} $p=w$ \textbf{and} $\mathit{pts}'=\mathit{pts}+1$}{
+  $(\mathit{pts},\mathit{pval})\leftarrow(\mathit{pts}',\mathit{pval}')$\;
+  \Trigger \ev{al}{Send}{p,[\textsc{PreAck},\mathit{pts}]}\;
+}
+\Upon{\ev{al}{Deliver}{q,[\textsc{PreAck},\mathit{pts}']} \textbf{such that} $\mathit{pts}'=\mathit{wts}$}{
+  $\mathit{preacklist}[q]\leftarrow\textsc{PreAck}$\;
+  \If{$\#(\mathit{preacklist})\ge N-f$}{
+    $\mathit{preacklist}\leftarrow[\bot]^N$\;
+    \ForEach{$q\in\Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{Write},\mathit{wts},\mathit{wval}]}\; }
+  }
+}
+\Upon{\ev{al}{Deliver}{p,[\textsc{Write},\mathit{ts}',\mathit{val}']} \textbf{such that} $p=w$ \textbf{and} $\mathit{ts}'=\mathit{pts}$ \textbf{and} $\mathit{ts}'>\mathit{ts}$}{
+  $(\mathit{ts},\mathit{val})\leftarrow(\mathit{ts}',\mathit{val}')$;\quad \Trigger \ev{al}{Send}{p,[\textsc{Ack},\mathit{ts}]}\;
+}
+\Upon{\ev{al}{Deliver}{q,[\textsc{Ack},\mathit{ts}']} \textbf{such that} $\mathit{ts}'=\mathit{wts}$}{
+  $\mathit{acklist}[q]\leftarrow\textsc{Ack}$\;
+  \If{$\#(\mathit{acklist})\ge N-f$}{ $\mathit{acklist}\leftarrow[\bot]^N$;\quad \Trigger \evn{bonrr}{WriteReturn}\; }
+}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{Double-Write Byzantine Quorum, part 2: read (same module and state as part 1)}\label{alg:ch16-dw-read}
+\Upon{\evn{bonrr}{Read}}{
+  $\mathit{rid}\leftarrow\mathit{rid}+1$;\quad $\mathit{readlist}\leftarrow[\bot]^N$\;
+  \ForEach{$q\in\Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{Read},\mathit{rid}]}\; }
+}
+\Upon{\ev{al}{Deliver}{p,[\textsc{Read},r]}}{ \Trigger \ev{al}{Send}{p,[\textsc{Value},r,\mathit{pts},\mathit{pval},\mathit{ts},\mathit{val}]}\; }
+\Upon{\ev{al}{Deliver}{q,[\textsc{Value},r,\mathit{pts}',\mathit{pval}',\mathit{ts}',\mathit{val}']} \textbf{such that} $r=\mathit{rid}$}{
+  \If{$\mathit{pts}'=\mathit{ts}'+1$ \textbf{or} $(\mathit{pts}',\mathit{pval}')=(\mathit{ts}',\mathit{val}')$}{
+    $\mathit{readlist}[q]\leftarrow(\mathit{pts}',\mathit{pval}',\mathit{ts}',\mathit{val}')$\;
+  }
+  $\mathit{found}\leftarrow$ \textbf{exists} $(\mathit{ts},v)$ in an entry of $\mathit{readlist}$ \textbf{with} $\mathit{authentic}(\mathit{ts},v,\mathit{readlist})$\;
+  $\mathit{found}\leftarrow\mathit{found}$ \textbf{and exists} $Q\subseteq\mathit{readlist}$ \textbf{with} $\#(Q)>\frac{N+f}{2}$ \textbf{and} $\mathit{selectedmax}(\mathit{ts},v,Q)$\;
+  \eIf{$\mathit{found}$}{
+    $\mathit{readlist}\leftarrow[\bot]^N$;\quad \Trigger \ev{bonrr}{ReadReturn}{v}\;
+  }{
+    \ForEach{$q\in\Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{Read},\mathit{rid}]}\; }
+  }
+}
+\end{algorithm}
+
+Two predicates are used. $\mathit{authentic}(\mathit{ts},v,\mathit{readlist})$ is true if the pair $(\mathit{ts},v)$ is found in the entries (pre-written or written pair) of \emph{more than $f$} processes: then at least one correct server holds it, so it is not forged. $\mathit{selectedmax}(\mathit{ts},v,Q)$ is true if $(\mathit{ts},v)$ is the \emph{highest} timestamp/value pair, taken among the pre-written and written pairs of the entries of $Q$.
+
+\paragraph{Walk-through.} \emph{Write.} Phase~1: send $[\textsc{PreWrite},\mathit{wts},\mathit{wval}]$ to all and wait for $N-f$ \textsc{PreAck}s; a server accepts only the \emph{next} timestamp from $w$ ($\mathit{pts}'=\mathit{pts}+1$). Phase~2: send $[\textsc{Write},\mathit{wts},\mathit{wval}]$ and wait for $N-f$ \textsc{Ack}s; a server moves the pair into the written position only if that pair was pre-written ($\mathit{ts}'=\mathit{pts}$). \emph{Read.} Servers reply with both pairs. The reader discards entries that are inconsistent (the pre-written pair must be either the next one, $\mathit{pts}'=\mathit{ts}'+1$, or equal to the written one), then looks for a pair that is both \emph{authentic} ($>f$ entries) and the \emph{maximum} of a large set $Q$ ($>\frac{N+f}{2}$ entries). If no such pair exists \emph{yet}, it sends the request again and keeps waiting for more replies.
+
+\begin{intuition}
+The pre-write phase turns the question ``is the new pair real?'' into a question the reader can answer by counting: a pair that is the maximum in a large set $Q$ and appears in more than $f$ entries cannot be forged, and a completed write has put its pair at $N-f$ servers (as pre-written pair, then written pair), so it dominates every large set $Q$. The reader $r$ of the example in \cref{fig:ch16-dw-intuition} can even \emph{infer that one of three servers is faulty}: the writer got $N-f$ \textsc{PreAck}s for $(1,x)$, so if $s$ shows a written $(1,x)$ while $q$ shows only $(0,\bot)$ in its pre-written position, then either $s$ lies or $q$ lies --- and $r$ itself is correct.
+\end{intuition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.35cm,y=0.95cm,font=\scriptsize]
+  \foreach \i/\x in {1/0,2/2.4,3/4.8}{ \node[font=\small\bfseries] at (\x+0.9,0.8) {\ifcase\i\or initially\or after pre-write\or after write\fi}; }
+  \node[font=\scriptsize,anchor=east] at (-0.2,0) {state at each server: (pre-written; written)};
+  \foreach \s/\y/\a/\b/\c in {s_1/-0.8/{$(0,\bot;0,\bot)$}/{$(1,x;0,\bot)$}/{$(1,x;1,x)$}, s_2/-1.8/{$(0,\bot;0,\bot)$}/{$(1,x;0,\bot)$}/{$(1,x;1,x)$}, s_3/-2.8/{$(0,\bot;0,\bot)$}/{$(0,\bot;0,\bot)$ slow}/{$(0,\bot;0,\bot)$ slow}}{
+    \node[ds node] at (-0.5,\y) {$\s$};
+    \node at (0.9,\y) {\a}; \node at (3.3,\y) {\b}; \node at (5.7,\y) {\c};
+  }
+  \node[font=\scriptsize,anchor=west] at (-0.8,-3.8) {$N=4$, $f=1$: $N-f=3$ servers must acknowledge the pre-write before any \textsc{Write} is sent.};
+\end{tikzpicture}
+\caption{Server states during $\mathit{write}(x)$ with $N=4$, $f=1$ (the fourth server is Byzantine and not drawn). The written pair of a correct server is updated only after $N-f=3$ servers (correct ones and possibly the liar) acknowledged the pre-write, so any pair that is written somewhere is also pre-written at at least $N-2f\ge f+1$ correct servers.}\label{fig:ch16-dw-intuition}
+\end{figure}
+
+\subsection{Correctness sketch}
+
+\begin{proof}[Argument for \cref{alg:ch16-dw-write,alg:ch16-dw-read} (assuming $N>3f$)]
+\emph{Write termination.} $N-f$ correct servers answer both phases.
+
+\emph{Validity, no concurrent write.} Let the last write be $(t,v)$. It returned after $N-f$ \textsc{Ack}s: a set $W$ of $N-f$ servers wrote it (correct ones in $W$ now hold $(t,v)$ as written and pre-written pair, with timestamps never decreasing). A read quorum $Q$ ($>\frac{N+f}{2}$ entries) meets $W$ in $>\frac{N+f}{2}+(N-f)-N=\frac{N-f}{2}>f$ servers (using $N>3f$), hence in a correct one: the maximum of $Q$ has timestamp $\ge t$. No pair with timestamp $>t$ can be \emph{authentic}: it would need $>f$ entries, hence a correct server holding it, but correct servers pre-write only what the (correct) writer sends and the writer started no write with timestamp $>t$. Therefore the only pair that is authentic \emph{and} maximal is $(t,v)$, and it is returned. \emph{Concurrent write.} The same argument shows that the returned pair is authentic, hence either $(t,v)$ or the pair $(t+1,v')$ currently being written.
+
+\emph{Read termination.} If the read is concurrent with finitely many writes, after the last write completes all correct servers eventually hold the same maximal pair; the reader's repeated requests collect entries from all correct servers, so authenticity ($\ge N-f>f$ entries) and a large $Q$ are eventually available. If the register keeps being written for ever the condition may never stabilise (see below).
+\end{proof}
+
+\paragraph{Termination must be relaxed.} Without signatures, a read concurrent with \emph{infinitely many} writes may never find a pair that is both authentic and maximal in a large set, and it keeps asking for new values. The specification therefore uses \term{finite-write termination}: every write of a correct writer terminates, and a read terminates unless it is concurrent with infinitely many writes. It has been shown that such a relaxation is necessary for registers without cryptography.
+
+\begin{example}{Reading while a write is in progress ($N=4$, $f=1$)}{ch16-dw-run}
+Servers $p,q,r,s$; $q$ is Byzantine; $r$ reads; every server initially holds $(2,x;2,x)$ (pre-written $(2,x)$, written $(2,x)$). The writer performs $\mathit{write}(y)$, timestamp $3$. $p$ and $s$ pre-write $(3,y)$ and $p$ also moves to written $(3,y)$. The reader $r$ asks everybody: $q$ replies a forged $(4,z;4,z)$ (a consistent-looking entry), $r$ itself $(2,x;2,x)$, $s$ replies $(3,y;2,x)$, $p$ replies $(3,y;3,y)$.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l X@{}}\toprule
+Replies available & Evaluation and outcome\\\midrule
+$\{r,s,q\}$ (first three) & $(3,y)$ and $(4,z)$ occur once ($\le f$): not authentic. $(2,x)$ is authentic ($r$, $s$) but is not maximal in the only quorum $Q=\{r,s,q\}$, whose maximum is $(4,z)$. No pair qualifies: \textbf{retry and wait}.\\
+add $p$: $\{r,s,q,p\}$ & $(3,y)$ is in the entries of $s$ and $p$ ($2>f$): authentic. $Q=\{r,s,p\}$ ($3>2.5$) has maximum $(3,y)$: \textbf{return $y$}.\\\bottomrule
+\end{tabularx}\end{center}
+$y$ is the concurrently written value, which is a legal return value for a regular register; the forged $(4,z)$ never gets two supporters.
+\end{example}
+
+\begin{pitfall}[The reader may have to wait]
+The read of \cref{alg:ch16-dw-read} is not a ``wait for $N-f$ replies and decide'' operation. With some replies it can be impossible to decide; the reader repeats its request and waits for more replies, which is why the guarantee is finite-write termination.
+\end{pitfall}
+
+\subsection{Is the double-write register atomic?}
+
+Exercise (solved in full here): \emph{does the regular register implementation without cryptographic assumptions also satisfy the atomic specification?} \textbf{No.} A regular register may exhibit a \emph{new/old inversion}: two sequential reads concurrent with the same write where the first returns the new value and the second the old one. Take $N=4$, $f=1$, $s_4$ Byzantine, every server initially holding $(2,x;2,x)$, and a write of $y$ (timestamp 3) that has reached only $s_1$ (pre-written $(3,y)$) and then stalls. \emph{Read~1}: replies from $s_1$ $(3,y;2,x)$, from $s_4$ the Byzantine $(3,y;2,x)$, from $s_2$ $(2,x;2,x)$ ($3$ entries $>2.5$): $(3,y)$ occurs in two entries ($>f$), is the maximum of $Q=\{s_1,s_4,s_2\}$: read~1 returns $y$. \emph{Read~2} (after read~1 returns): replies from $s_4$ (Byzantine, now says $(2,x;2,x)$), $s_2$, $s_3$ (both $(2,x;2,x)$); $s_1$'s reply is delayed. $(2,x)$ is authentic and the maximum of $Q=\{s_4,s_2,s_3\}$: read~2 returns $x$. Both reads are concurrent with the pending write, so both are legal for a \emph{regular} register, but $y$ followed by $x$ violates atomicity. The algorithm has no write-back of the value read.
+
+\begin{remark}[Beyond the course]
+A standard remedy, not studied in the course, is to let the reader write back the pair it is about to return before returning it, as in the atomic register of the crash model; in the Byzantine setting additional care is needed.
+\end{remark}
+
+%------------------------------------------------------------
+\section{Comparison with the crash-fault registers}\label{sec:ch16-compare}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y Y@{}}
+\toprule
+ & \textbf{Crash regular (majority)} & \textbf{Byzantine safe (masking)} & \textbf{Byz.\ regular, signed} & \textbf{Byz.\ regular, unsigned}\\\midrule
+Faults & crash & Byzantine servers & Byzantine servers & Byzantine servers\\
+Min.\ $N$ & $N>2f$ & $N>4f$ & $N>3f$ & $N>3f$\\
+Quorum & $>\frac N2$ & $>\frac{N+2f}{2}$ & $>\frac{N+f}{2}$ & $>\frac{N+f}{2}$ (read), $N-f$ (write)\\
+Quorum intersection & $\ge1$ server & $\ge2f+1$ ($f+1$ correct) & $\ge f+1$ (one correct) & $>f$\\
+Write phases & 1 & 1 & 1 & 2 (pre-write, write)\\
+Read decision & highest timestamp & occurrences $>f$ + highest ts & signature + highest ts & authentic ($>f$) + maximal in $Q$\\
+Cryptography & no & no & signatures & no\\
+Termination & wait-free & wait-free & wait-free & finite-write\\
+$N$ for $f=2$ & $5$ & $9$ & $7$ & $7$\\\bottomrule
+\end{tabularx}
+\caption{Registers compared. The price of Byzantine tolerance: $N>2f$ becomes $N>3f$ (signed data, or two phases) or $N>4f$ (safe, one phase, no signatures); the extra servers pay for the ability to \emph{outvote} liars.}\label{tab:ch16-compare}
+\end{table}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+Fault model / spec & Quorum rule (two quorums intersect in\dots) & Resulting bound\\\midrule
+Crash, any register & $\ge1$ server & $N>2f$\\
+Byzantine broadcast, signed register & $\ge f+1$ servers ($\ge1$ correct) & $N>3f$\\
+Byzantine safe register & $\ge2f+1$ servers ($>f$ correct) & $N>4f$\\\bottomrule
+\end{tabularx}
+\caption{Where the thresholds come from: the required intersection plus the requirement that a quorum be formed by the $N-f$ servers that do answer ($Q\le N-f$).}\label{tab:ch16-thresholds}
+\end{table}
+
+\begin{keyidea}
+The bound follows from one inequality: $2Q-N\ge k$ (intersection) with $Q\le N-f$ (liveness) gives $N\ge 2f+k$: $k=1$ crash ($N\ge2f+1$), $k=f+1$ ($N\ge3f+1$), $k=2f+1$ ($N\ge4f+1$).
+\end{keyidea}
+
+\begin{remark}[A Byzantine replica breaks a majority-quorum register]
+In the crash-model register with majority quorums the reader returns the pair with the highest timestamp among a majority of replies. With a single Byzantine server, which replies $(\mathit{ts}=100,\textit{fake})$ and is always in the reader's majority, any read returns \textit{fake}, a value never written (\cref{exe:ch16-majority}). The majority register offers no defence because it neither filters nor counts. Chapter~\ref{ch:byzantine_consensus} shows that the same $N>3f$ threshold governs consensus.
+\end{remark}
+
+The next chapter turns from storage to agreement: a Byzantine-tolerant \emph{consensus}, where the same quorum arithmetic reappears together with new difficulties (commander, oral and signed messages).
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item The $(1,N)$ Byzantine register is built over $N$ servers (at most $f$ Byzantine) and authenticated links; clients may crash but are not Byzantine.
+  \item Safe register: termination and validity only for reads not concurrent with a write; a concurrent read may return anything.
+  \item Masking quorums: $|Q|>\frac{N+2f}{2}$, intersection $\ge2f+1$ ($f+1$ correct), forces $N>4f$; the reader keeps pairs occurring $>f$ times and takes the highest timestamp (\textit{byzhighestval}).
+  \item Regular register with signed pairs: a Byzantine server can only replay old pairs, the freshest pair is guaranteed present by an intersection of $f+1$ servers, so $N>3f$ suffices and quorums are $>\frac{N+f}{2}$.
+  \item Regular register without cryptography: pre-write then write ($N-f$ acks each), servers keep two pairs; a read returns a pair that is authentic ($>f$ entries) and maximal in a large set; $N>3f$, but only finite-write termination.
+  \item The regular register without cryptography is not atomic (new/old inversion); thresholds follow from $2Q-N\ge k$ and $Q\le N-f$.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item State BONSR1 and BONSR2. What may a read concurrent with a write return?
+  \item Describe the system model of the Byzantine register (who may be Byzantine, which links).
+  \item Why is the quorum $>\frac{N+f}{2}$ of Byzantine broadcast not sufficient for a safe register?
+  \item Define a masking quorum and compute the size of the intersection of two of them.
+  \item Derive $N>4f$ from the intersection and liveness requirements.
+  \item What does $\mathit{byzhighestval}$ do, and why does it need the occurrence filter?
+  \item Why can the signed-data register use $N>3f$?
+  \item What can a Byzantine server do against the signed-data register, and why is it harmless?
+  \item Why is one write phase not enough for an unsigned regular register with $N=3f+1$?
+  \item What are the two phases of the double-write algorithm and what does a server store?
+  \item What is finite-write termination and why is it needed?
+  \item Compare the quorum rules and the minimum $N$ of crash, safe, signed regular and unsigned regular registers.
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item In a Byzantine safe register, a read concurrent with a write may return a value that was never written. \hfill\emph{(T/F)}
+  \item With $N=9$ and $f=2$ a masking quorum has $7$ servers. \hfill\emph{(T/F)}
+  \item With $N=8$ and $f=2$, \cref{alg:ch16-masking} is guaranteed to terminate. \hfill\emph{(T/F)}
+  \item In \cref{alg:ch16-masking}, if a Byzantine server replies a pair with a very high timestamp, the reader returns its value. \hfill\emph{(T/F)}
+  \item With signed pairs and $N=4$, $f=1$, a Byzantine server can make the reader return a value that was never written. \hfill\emph{(T/F)}
+  \item With signed pairs and $N=4$, $f=1$, a Byzantine server can make a read that follows a completed write return the previous value if the reader accepts the first valid reply. \hfill\emph{(T/F)}
+  \item The double-write register tolerates $f$ Byzantine servers with $N=3f+1$ without any signature. \hfill\emph{(T/F)}
+  \item In the double-write register every read terminates even if infinitely many writes are concurrent with it. \hfill\emph{(T/F)}
+  \item The double-write register without cryptography is atomic. \hfill\emph{(T/F)}
+  \item With the crash-model majority register and one Byzantine server out of $3$, a read can return a value never written. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{The register in the exercise of the course: atomicity of the double-write register}{ch16-atomic}
+\exmeta{3}{Exercise of the lecture (Lecture 20)}
+Does the regular register implementation without cryptographic assumptions (\cref{alg:ch16-dw-write,alg:ch16-dw-read}) also satisfy the atomic specification? Justify, with an execution if the answer is negative.
+\end{exercise}
+
+\begin{exercise}{Minimum $N$ for $f=2$}{ch16-minN}
+\exmeta{1}{Numeric}
+Compute the minimum number of servers and the quorum sizes for $f=2$ for (a) the Byzantine safe register, (b) the signed regular register, (c) the unsigned regular register. Repeat for $f=3$.
+\end{exercise}
+
+\begin{exercise}{A Byzantine replica breaks a majority-quorum register}{ch16-majority}
+\exmeta{2}{Exercise seed}
+Three servers $s_1,s_2,s_3$, $s_3$ Byzantine. A crash-model register uses majority quorums ($2$) and the reader returns the value with the highest timestamp. (a) Give an execution in which a read returns a value that was never written. (b) Give an execution in which a read following a completed write returns the old value. (c) Explain, using quorum intersection, why $N=4f+1=5$ with masking quorums repairs both.
+\end{exercise}
+
+\begin{exercise}{Execute the safe register}{ch16-trace}
+\exmeta{2}{Trace}
+$N=5$, $f=1$, $s_5$ Byzantine, algorithm \cref{alg:ch16-masking}. Initial $(0,\bot)$. $\mathit{write}(a)$ is acknowledged by $s_1,s_2,s_3,s_5$ (and reaches $s_4$ after the read). A read collects replies from $s_2,s_3,s_4,s_5$ where $s_5$ answers $(1,b)$. What does the read return? Repeat with replies from $s_1,s_4,s_5$ and $s_2$ and with $s_5$ answering $(0,\bot)$.
+\end{exercise}
+
+\begin{exercise}{Prove the intersection lemma and the bound}{ch16-prove}
+\exmeta{2}{Proof}
+Prove that two sets of size $>\frac{N+kf}{2}$ among $N$ servers intersect in more than $kf$ servers, and that a quorum of that size is reachable by $N-f$ servers iff $N>(k+2)f$. Instantiate $k=0,1,2$.
+\end{exercise}
+
+\begin{exercise}{Why two phases?}{ch16-twophase}
+\exmeta{3}{Design}
+Show with $N=4$, $f=1$ that if the writer of the unsigned regular register used a single phase ($\textsc{Write}$ only, $N-f$ acks) the reader of \cref{alg:ch16-dw-read} could be unable to choose a value or return one it must not.
+\end{exercise}
+
+\begin{exercise}{Signed register with replay}{ch16-replay}
+\exmeta{2}{Trace}
+Execute \cref{alg:ch16-auth} with $N=4$, $f=1$: $\mathit{write}(u)$ then $\mathit{write}(v)$ complete; the second was acknowledged by $s_1,s_2,s_4$ ($s_4$ Byzantine), $s_3$ is slow and holds $(1,u)$. The reader hears $s_2,s_3,s_4$ ($s_4$ replays $(1,u,\sigma_1)$ or $(0,\bot)$ or forges $(5,z,\tilde\sigma)$). What does it return in each case? Why is $s_2\in W\cap R$ essential?
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item BONSR1: operations of correct processes terminate. BONSR2: a read not concurrent with a write returns the last value written. A concurrent read may return any value of the domain.
+  \item One writer, $n$ readers (clients, may crash, not Byzantine), $N$ servers of which $\le f$ Byzantine, asynchronous, authenticated perfect links.
+  \item It guarantees only $f+1$ shared servers, so the last pair may be seen once and cannot be told apart from a forgery or a stale value.
+  \item $|Q|>\frac{N+2f}{2}$; two such sets share $\ge2f+1$ servers.
+  \item Safety: $2Q-N\ge2f+1$; liveness: $Q\le N-f$; hence $N\ge4f+1$.
+  \item It keeps pairs occurring $>f$ times (so at least one correct sender) and returns the value with the highest timestamp (default $v_0$ if none); without the filter one forged high timestamp wins.
+  \item Signatures stop forgery; the freshest pair is present thanks to one correct server in an intersection of $f+1$.
+  \item Replay an old signed pair or stay silent; harmless because the reader takes the highest timestamp and the fresh pair is among the replies.
+  \item The reader may be unable to tell a real new pair held by one server from a forgery, or an old pair from a slow server.
+  \item Pre-write (store $(\mathit{pts},\mathit{pval})$, $N-f$ PreAcks) then write (store $(\mathit{ts},\mathit{val})$, $N-f$ Acks); servers keep one pre-written and one written pair.
+  \item Reads terminate unless concurrent with infinitely many writes; needed because without signatures a read may never find a stable authentic and maximal pair.
+  \item Crash: $N>2f$, majority; safe: $N>4f$, $>\frac{N+2f}{2}$; signed regular: $N>3f$, $>\frac{N+f}{2}$; unsigned regular: $N>3f$, two phases.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{True.} BONSR2 constrains only non-concurrent reads.
+  \item \textbf{True.} $\lfloor\frac{9+4}{2}\rfloor+1=7=N-f$.
+  \item \textbf{False.} $N=8=4f$: a quorum is $>\frac{8+4}{2}=6$, i.e.\ $7>N-f=6$; it may never be reached if two servers are silent.
+  \item \textbf{False.} A pair is considered only if it occurs more than $f$ times; a single forged pair is ignored.
+  \item \textbf{False.} Forged pairs fail signature verification; only old signed pairs can be replayed.
+  \item \textbf{True.} If the reader accepted the first valid reply, a replay of an old signed pair (or a slow correct server) would be returned; the algorithm avoids this by waiting for a quorum and taking the highest timestamp.
+  \item \textbf{True.} With two write phases, authenticity ($>f$ entries) and a maximal pair in a large $Q$, $N>3f$ suffices.
+  \item \textbf{False.} Only finite-write termination holds: a read concurrent with infinitely many writes may not terminate.
+  \item \textbf{False.} New/old inversions are possible (see the section on atomicity).
+  \item \textbf{True.} The Byzantine server replies a huge timestamp and a fabricated value.
+\end{enumerate}
+
+\begin{solution}{exe:ch16-atomic}
+No. The algorithm never writes back what a read returns, so a regular-but-not-atomic history is possible: see the explicit execution in the section ``Is the double-write register atomic?'': with $N=4$, $f=1$ and a stalled write of $y$ reaching only $s_1$, read~1 (replies $s_1$, Byzantine $s_4$ echoing $(3,y)$, $s_2$) returns $y$ since $(3,y)$ occurs twice and is maximal in a quorum of three, while the later read~2 (replies $s_4$, $s_2$, $s_3$ all with $(2,x;2,x)$) returns $x$. A new/old inversion violates atomicity, but both reads are concurrent with the write and are valid for a regular register.
+\end{solution}
+
+\begin{solution}{exe:ch16-minN}
+(a) Safe: $N>4f=8$, $N=9$, quorum $>\frac{9+4}{2}$, i.e.\ $7$. (b) Signed regular: $N>6$, $N=7$, quorum $>\frac{7+2}{2}=4.5$, i.e.\ $5$. (c) Unsigned regular: $N=7$, write phases $N-f=5$, read quorum $>4.5$, i.e.\ $5$, authentic $>2$ ($\ge3$ entries). For $f=3$: (a) $N=13$, quorum $>\frac{13+6}{2}=9.5$, i.e.\ $10$; (b) $N=10$, quorum $>6.5$, i.e.\ $7$; (c) $N=10$, $N-f=7$, read quorum $7$, authentic $\ge4$ entries.
+\end{solution}
+
+\begin{solution}{exe:ch16-majority}
+(a) $s_1,s_2$ never saw a write; the reader hears $s_1$ and the Byzantine $s_3$, which replies $(100,\textit{fake})$ (a majority of two); the highest timestamp is $100$, so the read returns \textit{fake}. (b) $\mathit{write}(v)$, timestamp $1$, completes with acks from $s_2,s_3$ ($s_3$ Byzantine acks but stores nothing); only $s_2$ holds $(1,v)$. A reader hears $s_1$ $(0,\bot)$ and $s_3$ $(0,\bot)$: it returns $\bot$ although the write completed. (c) With $N=5$, $f=1$ and quorum $4$, $|W\cap R|\ge3=2f+1$: at least two correct servers reply the true pair, which therefore occurs $>f=1$ times, whereas a forged pair occurs at most once.
+\end{solution}
+
+\begin{solution}{exe:ch16-trace}
+Quorum $>3.5$, i.e.\ $4$. State after the write: $s_1,s_2,s_3$ hold $(1,a)$, $s_4$ still $(0,\bot)$. First read, replies $s_2,s_3,s_4,s_5$: $(1,a),(1,a),(0,\bot),(1,b)$. Occurrences: $(1,a)\times2>f$; $(0,\bot)\times1$; $(1,b)\times1$. Pairs occurring $>1$: only $(1,a)$, so the read returns $a$ (the forged $(1,b)$ has the same timestamp but one supporter). Second read, replies from $s_1,s_2,s_4,s_5$ with $s_5$ answering $(0,\bot)$: $(1,a)\times2,(0,\bot)\times2$; both occur $>f$; the highest timestamp is $1$: returns $a$. (The Byzantine copy of the stale pair does not matter because the true pair still occurs twice and has the higher timestamp.)
+\end{solution}
+
+\begin{solution}{exe:ch16-prove}
+$|A\cap B|\ge|A|+|B|-N>(N+kf)-N=kf$. A quorum of size $\lfloor\frac{N+kf}{2}\rfloor+1$ is reachable by the $N-f$ answering servers iff $N-f>\frac{N+kf}{2}\iff N>(k+2)f$. $k=0$: majorities, $N>2f$; $k=1$: $N>3f$; $k=2$: $N>4f$.
+\end{solution}
+
+\begin{solution}{exe:ch16-twophase}
+Single phase, $N=4$, $f=1$, writer waits for $N-f=3$ acks. Run A: $\mathit{write}(x)$ is acknowledged by $s_1$, $s_2$ and the Byzantine $s_4$ (which stores nothing); $s_3$ is slow. Run B: no write has been issued, $s_2$ is Byzantine and forges $(1,x)$. A reader that has the replies $s_2:(1,x)$, $s_3:(0,\bot)$, $s_4:(0,\bot)$ has the same view in both runs. In A validity requires $x$, in B regularity forbids $x$ (never written). It can only avoid the dilemma by waiting for the missing fourth reply, but a reader that always waits for $N$ replies loses termination (a faulty server may never reply), and for larger $f$ the same ambiguity persists with $N-f$ replies and cannot be resolved by counting, because a single-phase write may be held by as few as one correct server. With a pre-write phase a pair becomes \emph{written} only after $N-f$ servers pre-wrote it, so a completed write is held (pre-written) by at least $N-2f\ge f+1>f$ correct servers: it eventually becomes authentic, whereas a forged pair has at most $f$ supporters and can never be authentic.
+\end{solution}
+
+\begin{solution}{exe:ch16-replay}
+Quorum $>2.5$, i.e.\ $3$. $W=\{s_1,s_2,s_4\}$, $R=\{s_2,s_3,s_4\}$, $W\cap R=\{s_2,s_4\}$, containing the correct $s_2$ with $(2,v,\sigma_2)$. Replies: $s_2$: $(2,v)$; $s_3$: $(1,u)$; $s_4$: replay $(1,u)$ or $(0,\bot)$: highest timestamp $2$, returns $v$. Forged $(5,z,\tilde\sigma)$: the signature check fails, the entry is dropped, the quorum is not yet complete (two valid entries), the reader waits for another reply (from $s_1$) and returns $v$. $s_2$ is essential because it is the correct server shared by the two quorums: without it the freshest pair could be absent.
+\end{solution}

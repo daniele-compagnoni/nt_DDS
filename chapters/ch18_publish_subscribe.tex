@@ -1,8 +1,684 @@
 % ============================================================
 % ch18_publish_subscribe.tex  --  Chapter 18: Publish/Subscribe and Event Notification Services
-% Brief : plan/chapters/18-publish_subscribe.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:publish_subscribe  sec:ch18-*  def:/prop:/thm:/ex:/exe:  fig:ch18-*
+% Brief : plan/chapters/18-publish_subscribe.md
 % ============================================================
 \chapter{Publish/Subscribe and Event Notification Services}\label{ch:publish_subscribe}
 
-\stubchapter{plan/chapters/18-publish_subscribe.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Explain the publish/subscribe paradigm: publishers, subscribers, events, event schema, subscriptions, matching, and the three kinds of decoupling.
+  \item Distinguish topic-based, hierarchy-based and content-based selection, and say when an event matches a subscription.
+  \item Describe the event-driven architecture and the event notification service (ENS), centralised versus distributed with brokers.
+  \item Compare event flooding, subscription flooding, filter-based and rendez-vous routing, and describe Siena's combined broadcast and content-based (CBCB) scheme: broadcast layer, forwarding tables, receiver advertisements, sender requests and update replies.
+  \item Specify topic-based publish/subscribe, write crash-tolerant broker algorithms for it, and analyse a given algorithm under synchrony and failures (exam exercises).
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:broadcast_abstractions}: best-effort and reliable broadcast (brokers replicate events with a reliable broadcast); \cref{ch:point_to_point_links}: perfect links, used by every algorithm of this chapter.}
+\chaptersources{Lecture on information dissemination in large-scale systems (publish/subscribe paradigm, selection models, event-driven architectures, routing strategies, Siena and its CBCB routing, exercise on forwarding tables), and the publish/subscribe items of past exams A (Ex.\,5) and B (Ex.\,4).}
+
+Many applications must spread information from the processes that produce it to those that need it, without the producers knowing who the consumers are: stock quotes, sensor readings, blog updates, alerts in a control loop. Point-to-point messages force the sender to know the receivers; broadcast forces everybody to receive everything. \emph{Publish/subscribe} sits in between: consumers declare their interests, a service in the middle matches every published datum to the interested consumers. The price is a new design problem: how can the matching and the routing be distributed over many machines, and what happens when machines fail?
+
+\Cref{sec:ch18-paradigm} defines the paradigm and its selection models (\cref{sec:ch18-models}). \Cref{sec:ch18-eda} places it in event-driven architectures, \cref{sec:ch18-routing} compares routing strategies, and \cref{sec:ch18-siena,sec:ch18-cbcb} study Siena and its CBCB routing with a worked exercise. \Cref{sec:ch18-spec} gives the topic-based specification and the broker algorithms asked by the exams.
+
+%------------------------------------------------------------
+\section{The publish/subscribe paradigm}\label{sec:ch18-paradigm}
+
+\emph{What is the communication model, and what does it buy us?}
+
+\begin{definition}{Publish/subscribe}{ps}
+In the \term{publish/subscribe} communication paradigm \term{publishers} produce data in the form of \term{events}; \term{subscribers} declare their interests on the published data with \term{subscriptions}; every subscription is a \emph{filter} on the set of published events. An \term{event notification service} (ENS) \emph{notifies} each subscriber of every published event that matches at least one of its subscriptions. The basic operations are \emph{publish}, \emph{subscribe}, \emph{unsubscribe} and \emph{notify}.
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[ds box, minimum width=2.6cm, minimum height=1.6cm, fill=dslight] (ens) at (0,0) {Event Notification\\Service (ENS)};
+  \foreach \i/\y in {1/1.2,2/0,3/-1.2}{
+    \node[ds box] (p\i) at (-4.2,\y) {publisher $P_\i$};
+    \draw[ds darrow] (p\i) -- node[above,font=\scriptsize]{publish} (ens.west |- p\i.east);}
+  \foreach \i/\y in {1/1.2,2/0,3/-1.2}{
+    \node[ds box] (s\i) at (4.2,\y) {subscriber $S_\i$};
+    \draw[ds darrow] (ens.east |- s\i.west) -- node[above,font=\scriptsize]{notify} (s\i);
+}
+  \node[font=\scriptsize] at (4.2,-2.2) {subscribe / unsubscribe $\to$ ENS};
+\end{tikzpicture}
+\caption{The publish/subscribe model: publishers and subscribers never talk to each other; the ENS mediates. Subscribers also send subscribe and unsubscribe requests to the ENS and receive notifications of matching events.}\label{fig:ch18-model}
+\end{figure}
+
+Publish/subscribe was conceived as a comprehensive solution for large-scale information dissemination. Its defining characteristics are:
+\begin{itemize}
+  \item \textbf{Many-to-many} communication: various producers and consumers interact at the same time; each event can be delivered to many consumers and each consumer receives events from many producers.
+  \item \textbf{Space decoupling}: interacting parties do not need to know each other; addressing is based on content, not on identity.
+  \item \textbf{Time decoupling}: parties need not be active at the same time; delivery is mediated by a third party.
+  \item \textbf{Synchronisation decoupling}: the information flow from producers to consumers is also mediated, so neither side blocks the other.
+  \item \textbf{Push and pull}: both interaction styles are allowed.
+\end{itemize}
+These characteristics make it well suited to distributed applications that rely on \emph{document-centric} communication.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Space decoupling} & \textbf{Time decoupling} & \textbf{Synchronisation decoupling}\\\midrule
+Meaning & parties do not know each other & parties need not be up together & no blocking on either side\\
+Provided by & content/topic-based addressing & the ENS stores and forwards & asynchronous mediated flow\\
+Absent in & RPC, sockets (address needed) & RPC, sockets & synchronous RPC\\\bottomrule
+\end{tabularx}
+\caption{The three decouplings of publish/subscribe.}\label{tab:ch18-decoupling}
+\end{table}
+
+\subsection{Events, schema and subscriptions}
+
+Events carry structured information.
+
+\begin{definition}{Event schema, event, subscription, matching}{ps-schema}
+An \term{event schema} is fixed a priori and known to all participants. It defines a set of \emph{attributes}, each with a name, a type (integers, floats, booleans, strings, \dots) and a set of allowed values. An \term{event} is a collection of values, one for each attribute of the schema. A \term{subscription} is a constraint on the event schema (for instance a conjunction of constraints, each on one attribute: a comparison on an integer, a regular expression on a string). An event $e$ \term{matches} a subscription $s$ if its values satisfy the constraint of $s$.
+\end{definition}
+
+\begin{example}{The blog schema}{ps-blog}
+An application distributes updates about computer-related blogs. The schema is
+\begin{center}\small\begin{tabular}{@{}l l l@{}}\toprule
+Name & Type & Allowed values\\\midrule
+\texttt{blog\_name} & string & any\\
+\texttt{address} & URL & any\\
+\texttt{genre} & enumeration & hardware, software, peripherals, development\\
+\texttt{author} & string & any\\
+\texttt{abstract} & string & any\\
+\texttt{rating} & integer & $1$--$5$\\
+\texttt{update\_date} & date & after 1970-01-01\\\bottomrule
+\end{tabular}\end{center}
+The event (\texttt{Prad.de}, \texttt{http://www.prad.de/en/index.html}, \texttt{peripherals}, \texttt{Mark Hansen}, ``The review of the new TFT panel\dots'', $4$, 26-4-2006 17:58) matches the subscription ``\texttt{genre}=peripherals $\wedge$ \texttt{rating}$\ge4$'' and does not match ``\texttt{genre}=software''.
+\end{example}
+
+From an abstract point of view the schema defines an \emph{$n$-dimensional event space} ($n$ attributes); each event is a \emph{point} and each subscription identifies a \emph{subspace}. $e$ matches $s$ if and only if the point lies in the subspace (\cref{fig:ch18-space}).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=0.9cm,y=0.9cm]
+  \draw[-{Stealth}] (0,0) -- (7,0) node[right]{\small \texttt{rating}};
+  \draw[-{Stealth}] (0,0) -- (0,4.5) node[above]{\small \texttt{price}};
+  \fill[dsblue!15] (3,1) rectangle (6,3);
+  \draw[thick] (3,1) rectangle (6,3);
+  \node[font=\scriptsize,anchor=north west] at (3.1,2.95) {$s$};
+  \fill (4.5,2) circle (2.4pt) node[right=2pt,font=\scriptsize]{$e_1$ (matches)};
+  \fill (1.5,3.4) circle (2.4pt) node[right=2pt,font=\scriptsize]{$e_2$ (no match)};
+  \node[font=\scriptsize,anchor=west] at (7.4,2) {$s$: $3\le$rating$\le5$,\ $1\le$price$\le3$};
+  \fill (5.2,0.5) circle (2.4pt) node[right=2pt,font=\scriptsize]{$e_3$ (no match)};
+\end{tikzpicture}
+\caption{Event space with two attributes: events are points, a subscription is a rectangle (a conjunction of range constraints). Only $e_1$ lies inside and is notified.}\label{fig:ch18-space}
+\end{figure}
+
+\begin{intuition}
+Think of the ENS as a post office that sorts mail by what the \emph{receiver asked for} rather than by an address written by the sender: letters (events) arrive from anybody, and each customer (subscriber) has registered standing requests (subscriptions). The sender never learns who gets a copy, and a customer who registers later simply starts getting later mail.
+\end{intuition}
+
+\begin{keyidea}
+The ENS performs \emph{matching}: ``is the point of $e$ inside the region of $s$?''. All routing strategies below differ only in \emph{where} this test is performed and \emph{what} is stored there.
+\end{keyidea}
+
+%------------------------------------------------------------
+\section{Selection models}\label{sec:ch18-models}
+
+\emph{How can subscribers say what they want?}
+
+Depending on the subscription model, several flavours of publish/subscribe exist: topic-based, hierarchy-based, content-based, and also type-based, concept-based, XML-based and others. The three main ones are the following.
+
+\begin{definition}{Selection models}{ps-models}
+\begin{description}
+  \item[Topic-based.] Published data is mostly unstructured, but each event is \emph{tagged} with the identifier of the \emph{topic} it is published in. Subscribers issue subscriptions containing the topics they are interested in. A topic is a ``virtual channel'' connecting producers to consumers, so the problem is close to \emph{group communication}.
+  \item[Hierarchy-based.] Events are tagged with a topic, as before, but topics are organised in a \emph{hierarchy} expressing containment. Subscribing to a topic delivers all events published in that topic and in all topics of the corresponding sub-tree.
+  \item[Content-based.] Published data is mostly \emph{structured}. A subscription is a conjunction of constraints on attributes, and the ENS filters out useless events before notifying a subscriber.
+\end{description}
+\end{definition}
+
+\begin{example}{The three models on the same data}{ps-models-ex}
+Topics \texttt{sports}, with sub-topics \texttt{sports/football} and \texttt{sports/tennis}, and events with attribute \texttt{score}. Topic-based: a subscription to \texttt{sports/football} receives only events tagged \texttt{sports/football}. Hierarchy-based: a subscription to \texttt{sports} receives events tagged \texttt{sports}, \texttt{sports/football} and \texttt{sports/tennis}. Content-based: ``\texttt{sport}=football $\wedge$ \texttt{score}$>3$'' selects \emph{inside} the events, with no topic needed; the event ($\texttt{football}$, $5$) matches, ($\texttt{football}$, $2$) does not.
+\end{example}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Topic-based} & \textbf{Hierarchy-based} & \textbf{Content-based}\\\midrule
+Event structure & opaque payload + topic tag & payload + topic in a tree & structured attributes\\
+Subscription & set of topics & topic (whole sub-tree) & predicate on attributes\\
+Expressiveness & low & medium & high\\
+Matching cost & table lookup & prefix/sub-tree test & predicate evaluation\\
+Close to & group communication & group communication & database filtering\\\bottomrule
+\end{tabularx}
+\caption{Selection models: more expressive subscriptions make matching and routing more expensive.}\label{tab:ch18-models}
+\end{table}
+
+\begin{pitfall}[Topics are not groups of recipients]
+In topic-based systems it is tempting to think of ``sending to a topic'' as sending to a fixed list of receivers. Subscribers come and go at run time (the specifications of \cref{sec:ch18-spec} care about exactly this), and the publisher never knows the list. Also, in a hierarchy a subscription to a \emph{parent} receives events of the \emph{children}, not the opposite.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Event-driven architectures}\label{sec:ch18-eda}
+
+\emph{Where is publish/subscribe used, and how is the ENS built?}
+
+Publish/subscribe is used as the transport component of \emph{event-driven architectures} (EDA), in data distribution services, and as the transport of context-aware distributed applications. An EDA is organised around a \emph{control loop} with three building blocks:
+\begin{description}
+  \item[Sense] the sensing block gathers data from within and outside the controlled system (it obtains data defining the ``real'' state);
+  \item[Analyse] data are correlated and analysed to determine the current state;
+  \item[Respond] when reality deviates from what is expected, the respond block acts on the system in a timely way (for instance by sending alerts).
+\end{description}
+In an EDA architecture two layers cooperate: \emph{event correlation and processing} (complex event processing) and \emph{event distribution}, where publish/subscribe helps to pre-process events and reduces the network load.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=7mm]
+  \node[ds box, minimum width=4.8cm, fill=dslight] (sys) {Controlled system};
+  \node[ds box, minimum width=4.8cm, below=of sys] (cep) {Complex event processing (analyse)};
+  \node[ds box, minimum width=4.8cm, below=of cep] (ps) {Event dissemination (publish/subscribe)};
+  \draw[ds darrow] ([xshift=-1.6cm]sys.south) -- node[left,font=\scriptsize]{sense} ([xshift=-1.6cm]cep.north);
+  \draw[ds darrow] ([xshift=1.6cm]cep.north) -- node[right,font=\scriptsize]{respond} ([xshift=1.6cm]sys.south);
+  \draw[ds darrow] ([xshift=-1.6cm]cep.south) -- node[left,font=\scriptsize]{events} ([xshift=-1.6cm]ps.north);
+  \draw[ds darrow] ([xshift=1.6cm]ps.north) -- node[right,font=\scriptsize]{notifications} ([xshift=1.6cm]cep.south);
+\end{tikzpicture}
+\caption{Layers of an event-driven architecture: the sense--analyse--respond loop, with publish/subscribe carrying events between the sensing and analysing parts.}\label{fig:ch18-eda}
+\end{figure}
+
+\paragraph{Centralised versus distributed ENS.} The event notification service is usually implemented as a:
+\begin{itemize}
+  \item \emph{centralised service}: the ENS runs on a single server (simple, but a bottleneck and a single point of failure);
+  \item \emph{distributed service}: the ENS is a set of nodes, the \term{event brokers}, that cooperate to provide the service; preferred in large settings where scalability is fundamental.
+\end{itemize}
+Modern ENSs are sets of broker processes forming an \emph{overlay network}. Each client (publisher or subscriber) accesses the service through one broker, which masks the system's complexity. An \term{event routing} mechanism routes each event from the broker where it is published to the brokers where it must be notified.
+
+%------------------------------------------------------------
+\section{Distributed ENS and routing}\label{sec:ch18-routing}
+
+\emph{How are events routed through the broker overlay?}
+
+There are four classical strategies. Let $B$ be the number of brokers, $S$ the number of subscriptions, and assume the overlay is a tree of $B$ brokers (so a broadcast over it needs $B-1$ messages).
+
+\paragraph{Event flooding.} Each event is broadcast from its publisher's broker to \emph{all} brokers; each broker matches it locally against its own clients' subscriptions. The implementation is straightforward but very expensive: it has the \emph{highest message overhead} and \emph{no memory overhead} (a broker stores only its own subscribers).
+
+\paragraph{Subscription flooding.} Each subscription is copied to \emph{every} broker, which builds a locally complete subscription table; events are matched locally at the publisher's broker and sent directly to the interested brokers. Event diffusion is optimal, but there is a \emph{large memory overhead} ($S$ entries per broker) and it is impractical when subscriptions change frequently.
+
+\paragraph{Filter-based routing.} Subscriptions are \emph{partially} diffused and used to build routing tables, which are exploited during event diffusion to build dynamically a multicast tree that (hopefully) connects the publisher to all, and only, the interested subscribers. Each table entry associates an output link with the (weakened) filter of everything reachable through it. Siena (\cref{sec:ch18-siena}) is of this family.
+
+\paragraph{Rendez-vous routing.} It uses two functions, $\mathit{SN}$ and $\mathit{EN}$, mapping subscriptions and events to brokers. Given a subscription $s$, $\mathit{SN}(s)$ is the set of brokers responsible for storing $s$ and for forwarding events matching $s$ to the subscribers that issued it. Given an event $e$, $\mathit{EN}(e)$ is the set of brokers that must receive $e$ in order to match it against the subscriptions they store. Routing is a two-phase process: $e$ is sent to all brokers of $\mathit{EN}(e)$, which match it and notify the subscribers.
+
+\begin{property}{Mapping intersection rule}{ps-mapping}
+Rendez-vous routing works only if, for every subscription $s$ and every event $e$ that matches $s$, $\mathit{EN}(e)\cap\mathit{SN}(s)\ne\emptyset$.
+\end{property}
+
+\begin{example}{Rendez-vous routing}{ps-rv}
+Two nodes issue the same subscription $S$; $\mathit{SN}(S)=\{4,a\}$: brokers $4$ and $a$ store $S$. An event $e$ matching $S$ has $\mathit{EN}(e)=\{5,6,a\}$. The intersection is $\{a\}$, so broker $a$ is the \emph{rendez-vous point}: $e$ is routed to $a$, matched against $S$, and forwarded to the two subscribers. For \emph{topic-based} systems a natural choice is $\mathit{SN}(s)=\mathit{EN}(e)=\{h(\text{topic})\}$ for a hash function $h$: the same broker is responsible for a topic both for subscriptions and events, so the rule trivially holds.
+\end{example}
+
+
+
+\begin{example}{Counting messages}{ch18-routing-count}
+A tree overlay of $B=10$ brokers ($9$ links) carries $E=1000$ events and holds $S=50$ subscriptions spread over the brokers; assume that the brokers interested in an event are connected by a subtree of $4$ links. \emph{Event flooding}: every event crosses all links: $1000\times9=9000$ messages; each broker stores about $S/B=5$ subscriptions. \emph{Subscription flooding}: each subscription crosses all links: $50\times9=450$ messages; each event follows only the subtree: $1000\times4=4000$ messages, total $4450$; but every broker stores all $50$ subscriptions. The strategies are a \emph{trade-off}: flooding events costs messages and no memory; flooding subscriptions spends $B-1$ messages per subscription change and $S$ entries per broker to make event traffic minimal; filter-based and rendez-vous routing sit in between.
+\end{example}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y Y@{}}
+\toprule
+ & \textbf{Event flooding} & \textbf{Subscription flooding} & \textbf{Filter-based (Siena)} & \textbf{Rendez-vous}\\\midrule
+What is diffused & events to all & subscriptions to all & weakened filters, partially & subscription to $\mathit{SN}(s)$, event to $\mathit{EN}(e)$\\
+Messages per subscription & $0$ & $B-1$ & depends on covering & $|\mathit{SN}(s)|$ routes\\
+Messages per event & $B-1$ & minimal subtree & subtree pruned by tables & $|\mathit{EN}(e)|$ routes + notify\\
+Memory per broker & own clients & all $S$ subscriptions & one filter per link & subscriptions mapped to it\\
+Good when & few events, many changes & rare changes, many events & large, content-based & topic-like, stable mapping\\\bottomrule
+\end{tabularx}
+\caption{The routing strategies compared. The rendez-vous mapping must satisfy the mapping intersection rule.}\label{tab:ch18-routing}
+\end{table}
+
+The lecture also summarises a generic architecture of a publish/subscribe system as a stack: a \emph{matching} component on top; below it \emph{event routing}, with the families flooding (event and subscription flooding), selective diffusion (rendez-vous and filter-based routing) and \emph{gossiping} (blind and informed, not developed further in the course); below it the \emph{overlay infrastructure} (broker overlay, structured or unstructured P2P overlay); at the bottom the network protocols (TCP/IP, IP multicast, SOAP, 802.11). Siena sits in the filter-based, broker-overlay column; \cref{sec:ch18-cbcb} makes the layering concrete.
+
+%------------------------------------------------------------
+\section{Siena}\label{sec:ch18-siena}
+
+\emph{How does a content-based network route messages without flooding them?}
+
+Siena (a content-based network proposed by Carzaniga, Rutherford and Wolf, ``A Routing Scheme for Content-Based Networking'', INFOCOM 2004) views a content-based network as a \emph{dynamically-configurable broadcast network}: every message is treated as a broadcast whose broadcast tree is dynamically \emph{pruned} using content-based addresses.
+
+Each node has a \emph{service interface} with two operations:
+\begin{itemize}
+  \item $\mathit{send\_message}(m)$: sends message $m$ into the network;
+  \item $\mathit{set\_predicate}(p)$: declares the node's interest. A \emph{predicate} is a \emph{disjunction of conjunctions of constraints} on individual attributes.
+\end{itemize}
+
+\begin{definition}{Covering}{ps-covering}
+A filter (predicate) $p$ \term{covers} a filter $q$, written $q\prec p$, if every message matching $q$ also matches $p$. The relation is used to \emph{avoid forwarding redundant subscriptions}: if the filter already stored for a link covers a new one, nothing needs to change.
+\end{definition}
+
+\begin{example}{Covering}{ps-cover}
+With one attribute $x$: $x>40\prec x>10$; $x=22\prec x>10$; $x<18\wedge x>10\prec x>10$; but $x>10$ does not cover $x<5$ (the event $x=3$ matches $x<5$ but not $x>10$). A disjunction covers each of its disjuncts: $x>30\vee x<5$ covers $x>40$.
+\end{example}
+
+%------------------------------------------------------------
+\section{CBCB routing}\label{sec:ch18-cbcb}
+
+\emph{How are the broadcast and content layers of Siena organised?}
+
+The \term{Combined Broadcast and Content-Based} (CBCB) routing scheme has three layers: the \emph{overlay point-to-point network} manages connections; the \emph{broadcast layer} diffuses messages over the network; the \emph{content-based layer} ``prunes'' the broadcast forwarding paths.
+
+\subsection{The broadcast layer}
+
+A broadcast function $B:N\times I\to I^*$ is available at each router: given a source node $s$ and an input interface $i$, it returns a set of output interfaces. It defines a \emph{broadcast tree rooted at each source node}. It must satisfy the \emph{all-pairs path symmetry} property: for every pair of nodes $x,y$ the two broadcast trees $T_x$ and $T_y$ are such that the path $x\rightsquigarrow y$ in $T_x$ is congruent to the reverse of the path $y\rightsquigarrow x$ in $T_y$. This lets information about \emph{receivers} propagate along the reverse of the paths along which \emph{messages} will later travel.
+
+\subsection{The content-based layer and forwarding}
+
+The content-based layer keeps \emph{forwarding state} as a content-based forwarding table: for each node, a content-based address (a predicate) is associated with each interface. A forwarding function $F_c$, given a message $m$, selects the interfaces whose predicate matches $m$; the result is combined with $B$ computed for the \emph{original source} of $m$. A message is forwarded along the interfaces returned by
+\[ \bigl(B(\mathit{source}(m),\mathit{incoming\_if}(m))\ \cup\ \{I_0\}\bigr)\ \cap\ F_c(m), \]
+where $I_0$ is the local interface (delivery to the node's own client).
+
+\begin{example}{Applying the forwarding formula}{ps-forward}
+Node $4$ in the network of \cref{fig:ch18-siena} holds the table $\{6\mapsto s_1,\ 2\mapsto s_2\}$ ($s_2\prec s_1$). A message $m$ published at $6$ and matching $s_2$ (hence also $s_1$) arrives at $4$ through interface $6$. The broadcast tree rooted at $6$ gives $B(6,6)=\{3,2\}$. $F_c(m)=\{6,2\}$ (both predicates match). Then $(\{3,2\}\cup\{I_0\})\cap\{6,2\}=\{2\}$: the message is forwarded only to $2$. It is not sent back to $6$ (not in the broadcast tree) and not to $3$ (no interest in that direction), exactly the pruning of the broadcast.
+\end{example}
+
+\subsection{Forwarding table maintenance}
+
+Tables are maintained by a \emph{push} mechanism (receiver advertisements) and a \emph{pull} mechanism (sender requests and update replies).
+
+\paragraph{Receiver advertisements (RA).} A node $r$ issues an RA carrying its content-based address $p_{RA}$ periodically and/or when it changes its local address. A router that receives through interface $i$ an RA from $r$ proceeds in three rules:
+\begin{enumerate}
+  \item \emph{Content-based RA ingress filtering}: if the address $p_i$ stored for interface $i$ \emph{covers} $p_{RA}$, the router simply drops the RA.
+  \item \emph{Broadcast RA propagation}: otherwise it computes the next-hop links of the broadcast tree rooted in $r$, $B(r,i)$, and forwards the RA along them.
+  \item \emph{Routing table update}: otherwise it also updates its table: $p_i\leftarrow p_i\vee p_{RA}$.
+\end{enumerate}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.45cm,y=1.1cm]
+  \node[ds node] (n1) at (0,2) {1};
+  \node[ds node] (n2) at (4.2,2) {2};
+  \node[ds node] (n3) at (1.2,1) {3};
+  \node[ds node] (n4) at (3.0,1) {4};
+  \node[ds node] (n5) at (0,0) {5};
+  \node[ds node] (n6) at (4.2,0) {6};
+  \draw[ds link,gray] (n1)--(n5);
+  \draw[ds link] (n1)--(n2); \draw[ds link] (n1)--(n3); \draw[ds link] (n3)--(n5); \draw[ds link] (n3)--(n4); \draw[ds link] (n4)--(n2); \draw[ds link] (n4)--(n6);
+  \node[font=\scriptsize,anchor=east] at (-0.5,2) {\textbf{1:} $3\mapsto s_1,\ 2\mapsto s_2$};
+  \node[font=\scriptsize,anchor=west] at (4.7,2) {\textbf{2:} $4\mapsto s_1$};
+  \node[font=\scriptsize,anchor=east] at (-0.5,0) {\textbf{5:} $3\mapsto s_1$};
+  \node[font=\scriptsize,anchor=west] at (4.7,0) {\textbf{6:} $4\mapsto s_2$};
+  \node[font=\scriptsize,align=left] at (2.1,-1.0) {\textbf{3:} $4\mapsto s_1$ \quad \textbf{4:} $6\mapsto s_1,\ 2\mapsto s_2$};
+\end{tikzpicture}
+\caption{Forwarding tables of \cref{ex:ch18-siena-ra} after broker $6$ advertised $s_1$ and broker $2$ advertised $s_2\prec s_1$. The gray link $1$--$5$ is used by neither broadcast tree (it is used only by the sender-request tree rooted at $5$ of \cref{ex:ch18-siena-sr}). Broker $3$ dropped the second RA by ingress filtering (its interface $4$ already carries $s_1\succ s_2$), so brokers $3$, $5$ and the link $3$--$1$ never learned about $s_2$.}\label{fig:ch18-siena}
+\end{figure}
+
+\begin{example}{RA with ingress filtering}{ch18-siena-ra}
+Six brokers connected as in \cref{fig:ch18-siena}. \emph{Step 1}: broker $6$ issues $s_1$. The RA follows the broadcast tree rooted at $6$ ($6\to4$, $4\to3$, $4\to2$, $3\to1$, $3\to5$); every router adds $s_1$ to the entry of the interface the RA came from: broker $4$: $6\mapsto s_1$; $3$: $4\mapsto s_1$; $2$: $4\mapsto s_1$; $1$: $3\mapsto s_1$; $5$: $3\mapsto s_1$. \emph{Step 2}: broker $2$ issues $s_2\prec s_1$. The RA follows the tree rooted at $2$ ($2\to1$, $2\to4$, $4\to3$, $4\to6$, $3\to5$). Broker $1$ (interface $2$ has no filter yet) stores $2\mapsto s_2$. Broker $4$ stores $2\mapsto s_2$ and forwards. Broker $3$ receives it through interface $4$ whose stored address $s_1$ \emph{covers} $s_2$: it drops the RA. Broker $6$ stores $4\mapsto s_2$. Final tables are as in the figure.
+\end{example}
+
+\paragraph{Inflation.} Because of ingress filtering the RA protocol can only \emph{widen} the content-based addresses stored in the tables. In the long run this may cause an ``inflation'' of those addresses: if broker $6$ later replaces $s_1$ by a narrower $s_3\prec s_1$, the stored $s_1$ entries remain, so some events are still forwarded towards $6$ although nobody needs them there. The tables never become incorrect (no interested subscriber is missed), only less selective.
+
+\paragraph{Sender requests (SR) and update replies (UR).} A router uses SRs to \emph{pull} content-based addresses from all receivers in order to refresh its table; the results come back through URs. The protocol complements RA: it balances the inflation caused by RAs and compensates for possible losses of RAs.
+\begin{itemize}
+  \item An SR issued by $n$ is broadcast to all routers along the broadcast paths $B(n,\cdot)$.
+  \item A \emph{leaf} router in that tree replies immediately with a UR containing its own content-based address $p_0$.
+  \item A \emph{non-leaf} router assembles its UR by combining ($\vee$) its own $p_0$ with the URs of its downstream routers and sends it upstream.
+  \item The issuer, receiving a UR with predicate $p_{UR}$ from interface $i$, sets $p_i\leftarrow p_{UR}$ (it \emph{replaces}, rather than widens).
+\end{itemize}
+
+\begin{example}{SR/UR refresh}{ch18-siena-sr}
+Broker $5$ sends an SR on the tree rooted at $5$ ($5\to1$, $5\to3$, $3\to4$, $4\to2$, $4\to6$). Broker $6$ has meanwhile replaced $s_1$ by $s_3$. Leaves answer: $1$ has no interest ($[\,]$), $2$ replies $[s_2]$, $6$ replies $[s_3]$. Broker $4$ combines $[s_2]\vee[s_3]$ with its own (empty) address and sends $[s_2\vee s_3]$ to $3$, which forwards it to $5$. Broker $5$ sets $3\mapsto s_2\vee s_3$ (replacing the inflated $s_1$) and $1\mapsto[\,]$: events are no longer forwarded towards $1$.
+\end{example}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Receiver advertisement (RA)} & \textbf{Sender request / update reply (SR/UR)}\\\midrule
+Style & push, by the receiver & pull, by a router\\
+Effect on tables & widen: $p_i\leftarrow p_i\vee p_{RA}$ & replace: $p_i\leftarrow p_{UR}$\\
+Filtering & ingress filtering by covering & none: collects exact addresses\\
+Cost & along the broadcast tree of the receiver, pruned & whole broadcast tree of the sender\\
+Purpose & propagate new interests & fight inflation, recover lost RAs\\\bottomrule
+\end{tabularx}
+\caption{The two table-maintenance mechanisms of Siena.}\label{tab:ch18-ra-sr}
+\end{table}
+
+\subsection{Worked exercise: spanning tree, tables and event path}
+
+\begin{example}{Siena on 15 brokers}{ch18-siena-ex}
+\emph{System.} Fifteen brokers $1,\dots,15$ and subscribers $A,\dots,I$ attached to them; publisher $P$ attached to broker $1$. The event space is one numerical attribute $x$ (real). The subscriptions are:
+\begin{center}\footnotesize\begin{tabular}{@{}l l l l l l l l l@{}}\toprule
+A & B & C & D & E & F & G & H & I\\
+$x>23$ & $x<0\vee x>90$ & $x<40$ & $25<x<60$ & $5<x<18$ & $5<x<10$ & $15<x<20$ & $x<12$ & $x>50$\\\bottomrule
+\end{tabular}\end{center}
+Attachments: $I$ to $7$, $H,G$ to $9$, $F$ to $13$, $E,D$ to $15$, $C$ to $12$, $A,B$ to $6$. \emph{Task}: (1) a spanning tree rooted at the broker of $P$; (2) the forwarding table of every broker for that tree; (3) the path of the event $x=16$.
+
+\emph{(1) Tree rooted at broker $1$} (any tree containing all brokers is acceptable). One valid choice, \cref{fig:ch18-cbcb-ex}: $1\!-\!2$, $2\!-\!7$, $1\!-\!3$, $3\!-\!4$, $4\!-\!5$, $5\!-\!6$, $3\!-\!8$, $8\!-\!10$, $10\!-\!9$, $8\!-\!11$, $11\!-\!13$, $8\!-\!12$, $12\!-\!14$, $14\!-\!15$ ($14$ edges for $15$ brokers).
+
+\emph{(2) Tables.} Starting from each subscriber and ``climbing'' the tree towards the root, every broker associates to an interface (the neighbour in the direction \emph{away from the root}) the disjunction of all subscriptions reachable through it:
+\begin{center}\small\begin{tabular}{@{}l l l@{}}\toprule
+Broker & Interface & Content-based address\\\midrule
+1 & 2 & $x>50$\\
+1 & 3 & $x>23\vee(x<0\vee x>90)\vee x<40\vee(25<x<60)$ \quad(true for all $x$)\\
+2 & 7 & $x>50$\\
+3 & 4 & $x>23\vee(x<0\vee x>90)$\\
+3 & 8 & $x<40\vee(25<x<60)$\\
+4 & 5 & $x>23\vee(x<0\vee x>90)$\\
+5 & 6 & $x>23\vee(x<0\vee x>90)$\\
+8 & 10 & $x<12\vee(15<x<20)$\\
+8 & 11 & $5<x<10$\\
+8 & 12 & $x<40\vee(5<x<18)\vee(25<x<60)$\\
+10 & 9 & $x<12\vee(15<x<20)$\\
+11 & 13 & $5<x<10$\\
+12 & 14 & $(5<x<18)\vee(25<x<60)$\\
+14 & 15 & $(5<x<18)\vee(25<x<60)$\\\bottomrule
+\end{tabular}\end{center}
+(Broker-to-subscriber links hold the subscriber's own predicate, e.g.\ broker $12$ towards $C$: $x<40$.) These are the \emph{perfect} tables, as if all RAs had converged.
+
+\emph{(3) Event $x=16$.} $P$ publishes at $1$. Broker $1$: interface $2$ ($x>50$) no; interface $3$ (true) yes $\to3$. Broker $3$: interface $4$ ($x>23\vee x<0\vee x>90$) no; interface $8$ ($x<40\vee\dots$) yes $\to8$. Broker $8$: interface $10$ ($x<12\vee15<x<20$) yes; interface $11$ ($5<x<10$) no; interface $12$ ($x<40\dots$) yes. Broker $10\to9$ (yes): at $9$, $G$ ($15<x<20$) matches, $H$ ($x<12$) does not. Broker $12$: notify $C$ ($x<40$); interface $14$ ($5<x<18$) yes $\to14\to15$: notify $E$ ($5<x<18$) yes, $D$ ($25<x<60$) no. \textbf{Notified subscribers: $C$, $E$, $G$}. Broker-to-broker messages used: $1\!\to\!3$, $3\!\to\!8$, $8\!\to\!10$, $10\!\to\!9$, $8\!\to\!12$, $12\!\to\!14$, $14\!\to\!15$: $7$ instead of the $14$ of event flooding on the same tree.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.15cm,y=1.0cm,scale=0.95]
+  \tikzset{b/.style={ds node,minimum size=6mm,inner sep=0pt,font=\scriptsize}, s/.style={circle,draw,dashed,minimum size=5mm,inner sep=0pt,font=\tiny}}
+  \node[s] (P) at (0,2.2) {P};
+  \node[b] (n1) at (1,2.2) {1};
+  \node[b] (n2) at (2.6,3.4) {2};
+  \node[b] (n7) at (4.2,3.4) {7};
+  \node[s] (I) at (5.2,3.9) {I};
+  \node[b] (n3) at (2.2,1.4) {3};
+  \node[b] (n4) at (1.4,0.4) {4};
+  \node[b] (n5) at (1.4,-0.5) {5};
+  \node[b] (n6) at (1.4,-1.4) {6};
+  \node[s] (A) at (0.3,-1.0) {A};
+  \node[s] (B) at (0.3,-1.9) {B};
+  \node[b] (n8) at (3.6,1.0) {8};
+  \node[b] (n10) at (5.2,1.8) {10};
+  \node[b] (n9) at (6.4,1.8) {9};
+  \node[s] (H) at (7.4,2.3) {H};
+  \node[s] (G) at (7.4,1.3) {G};
+  \node[b] (n11) at (5.0,0.6) {11};
+  \node[b] (n13) at (6.2,0.2) {13};
+  \node[s] (F) at (7.2,0.7) {F};
+  \node[b] (n12) at (3.6,-0.4) {12};
+  \node[s] (C) at (2.7,-1.2) {C};
+  \node[b] (n14) at (4.8,-1.0) {14};
+  \node[b] (n15) at (6.0,-1.0) {15};
+  \node[s] (E) at (7.1,-0.5) {E};
+  \node[s] (D) at (7.1,-1.5) {D};
+  \foreach \a/\b in {n1/n2,n2/n7,n1/n3,n3/n4,n4/n5,n5/n6,n3/n8,n8/n10,n10/n9,n8/n11,n11/n13,n8/n12,n12/n14,n14/n15}{\draw[ds link,gray!70] (\a)--(\b);}
+  \foreach \a/\b in {n7/I,n6/A,n6/B,n9/H,n9/G,n13/F,n12/C,n15/E,n15/D,P/n1}{\draw[gray!70,dashed] (\a)--(\b);}
+  \foreach \a/\b in {P/n1,n1/n3,n3/n8,n8/n10,n10/n9,n8/n12,n12/n14,n14/n15}{\draw[ds darrow,line width=1.3pt] (\a)--(\b);}
+  \foreach \a/\b in {n9/G,n12/C,n15/E}{\draw[ds darrow,line width=1.3pt] (\a)--(\b);}
+\end{tikzpicture}
+\caption{The spanning tree rooted at broker $1$ and the path of the event $x=16$ (thick arrows): the event reaches the subscribers $G$, $C$ and $E$ using $7$ of the $14$ tree links. Thin grey lines are tree links not used; dashed lines attach clients to brokers.}\label{fig:ch18-cbcb-ex}
+\end{figure}
+
+\begin{examtip}
+For a CBCB exercise: (1) fix a spanning tree rooted at the publisher's broker (the tree is arbitrary; draw it). (2) For each tree edge $(u\to v)$ write at $u$, interface $v$, the OR of the subscriptions in the subtree behind $v$ (simplify if you wish). (3) Route the event top-down: forward on an interface iff the event satisfies its predicate. (4) List notified subscribers and count forwards.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Specification and algorithms for topic-based publish/subscribe}\label{sec:ch18-spec}
+
+\emph{How is topic-based publish/subscribe specified, and how is it implemented on a set of brokers that may crash?}
+
+\begin{module}{Topic-based publish/subscribe (\textit{tps})}{tps}
+\mhead{Events}
+\mevent{Request}{\ev{tps}{Publish}{e,t}}{requests to publish an event $e$ on a topic $t$.}
+\mevent{Request}{\ev{tps}{Subscribe}{t}}{requests to update the subscription by adding the topic $t$.}
+\mevent{Request}{\ev{tps}{Unsubscribe}{t}}{requests to update the subscription by removing the topic $t$.}
+\mevent{Indication}{\ev{tps}{Notify}{e,t}}{notifies a subscriber of a new event $e$ on topic $t$.}
+\mhead{Properties}
+\mprop{TPS1}{No creation}{If a subscriber $s$ notifies an event $e$ on a topic $t$ at time $\tau$, then $e$ has been previously published by a publisher $p$ and $t$ has been in the subscription of $s$ at some time $\tau'<\tau$.}
+\mprop{TPS2}{No duplication}{No event is notified more than once.}
+\mprop{TPS3}{Subscription validity}{If a correct subscriber $s$ subscribes permanently a topic $t$ at time $\tau$ (i.e.\ $t$ is never unsubscribed after $\tau$), then $s$ will eventually notify events published on topic $t$ after time $\tau$.}
+\mprop{TPS4}{Unsubscription validity}{If a correct subscriber $s$ unsubscribes permanently a topic $t$ at time $\tau$ (i.e.\ $t$ is never subscribed again after $\tau$), then $s$ will eventually stop notifying events published on topic $t$.}
+\mprop{TPS5}{FIFO ordering}{If a publisher $p$ publishes $e$ before $e'$ on the same topic $t$, then every subscriber $s$ that notifies both $e$ and $e'$ will notify $e$ before $e'$.}
+\end{module}
+
+TPS1, TPS2, TPS5 are safety properties; TPS3, TPS4 are liveness. Note the correspondence with broadcast: TPS1 $\approx$ no creation, TPS2 $\approx$ no duplication, TPS3 $\approx$ validity (restricted to subscribed topics), TPS5 $\approx$ FIFO order (\cref{ch:broadcast_abstractions}).
+
+\subsection{A simple broker algorithm and its limits}
+
+The following process model is used in the exam: processes are partitioned into publishers $P$, subscribers $S$ and brokers $B$. Publishers can send messages only to brokers, brokers can communicate with other brokers and send messages to subscribers, subscribers can communicate only with brokers; every pair of communicating processes is connected by a perfect link.
+
+With a \emph{single} broker and no failures the algorithm is immediate: publishers send $[\textsc{Publish},e,t]$ to the broker; subscribers send $[\textsc{Subscribe},t]$ and $[\textsc{Unsubscribe},t]$; the broker keeps $\mathit{subs}[t]$ and, for each published event, sends $[\textsc{Notify},e,t]$ to each $s\in\mathit{subs}[t]$. The subscriber keeps its own current subscription and notifies an event only if its topic is currently in it. The single broker is a single point of failure, and perfect links are not FIFO, so TPS5 is not guaranteed even then (messages from the broker may overtake each other).
+
+\subsection{Crash-tolerant replicated brokers (past exam A, Ex.\,5)}
+
+\paragraph{Assumptions.} Any process may fail by crash; at least one broker is correct (otherwise the problem is unsolvable: nobody could ever notify anything); perfect links; publishers and subscribers know the set of brokers $\mathcal B$.
+
+\paragraph{Design.} (i) \emph{Replication}: a publisher sends every event to \emph{all} brokers; brokers relay every event they see for the first time to all other brokers (eager reliable broadcast, \cref{ch:broadcast_abstractions}), so that if one correct broker has the event, all have it even if the publisher crashed halfway through its sends. (ii) \emph{FIFO}: a publisher tags each event with a per-topic sequence number; brokers deliver per (publisher, topic) in sequence order (hold-back queue) and record the delivered events in a \emph{history}. (iii) \emph{Subscriptions}: subscribers send subscribe and unsubscribe to all brokers; on a subscribe a broker also \emph{replays} the history of that topic to the subscriber (legal: TPS1 only requires that the topic was subscribed \emph{before} the notification). (iv) \emph{Subscriber filtering}: the subscriber discards notifications of topics not currently subscribed, discards duplicates, and holds back out-of-order events with the same per-(publisher, topic) numbering, so that it notifies in sequence order.
+
+\begin{algorithm}[H]
+\caption{Publisher $p$ (crash-tolerant topic-based publish/subscribe)}\label{alg:ch18-pub}
+\Upon{\evn{tps}{Init}}{ $\mathit{seq}[t]\leftarrow0$ for every topic $t$;\quad $\mathcal B\leftarrow\mathit{get\_brokers}()$\; }
+\Upon{\ev{tps}{Publish}{e,t}}{
+  $\mathit{seq}[t]\leftarrow\mathit{seq}[t]+1$\;
+  \ForEach{$b\in\mathcal B$}{ \Trigger \ev{pl}{Send}{b,[\textsc{Publish},e,t,\self,\mathit{seq}[t]]}\; }
+}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{Broker $b$ (crash-tolerant topic-based publish/subscribe)}\label{alg:ch18-broker}
+\Upon{\evn{tps}{Init}}{
+  $\mathit{subs}[t]\leftarrow\emptyset$;\quad $\mathit{hist}[t]\leftarrow\langle\rangle$;\quad $\mathit{seen}\leftarrow\emptyset$;\quad $\mathit{pending}\leftarrow\emptyset$;\quad $\mathit{next}[p,t]\leftarrow1$\;
+}
+\Upon{\ev{pl}{Deliver}{q,[\textsc{Publish},e,t,p,k]}}{
+  \If{$(p,t,k)\notin\mathit{seen}$}{
+    $\mathit{seen}\leftarrow\mathit{seen}\cup\{(p,t,k)\}$;\quad $\mathit{pending}\leftarrow\mathit{pending}\cup\{(e,t,p,k)\}$\;
+    \ForEach{$b'\in\mathcal B\setminus\{\self\}$}{ \Trigger \ev{pl}{Send}{b',[\textsc{Publish},e,t,p,k]}\; }
+    \While{$\exists(e',t,p,\mathit{next}[p,t])\in\mathit{pending}$}{
+      append $(e',t,p,\mathit{next}[p,t])$ to $\mathit{hist}[t]$;\quad $\mathit{next}[p,t]\leftarrow\mathit{next}[p,t]+1$\;
+      \ForEach{$s\in\mathit{subs}[t]$}{ \Trigger \ev{pl}{Send}{s,[\textsc{Notify},e',t,p,\mathit{next}[p,t]-1]}\; }
+    }
+  }
+}
+\Upon{\ev{pl}{Deliver}{s,[\textsc{Subscribe},t]}}{
+  $\mathit{subs}[t]\leftarrow\mathit{subs}[t]\cup\{s\}$\;
+  \ForEach{$(e',t,p,k)\in\mathit{hist}[t]$}{ \Trigger \ev{pl}{Send}{s,[\textsc{Notify},e',t,p,k]}\; }
+}
+\Upon{\ev{pl}{Deliver}{s,[\textsc{Unsubscribe},t]}}{ $\mathit{subs}[t]\leftarrow\mathit{subs}[t]\setminus\{s\}$\; }
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{Subscriber $s$ (crash-tolerant topic-based publish/subscribe)}\label{alg:ch18-sub}
+\Upon{\evn{tps}{Init}}{ $\mathit{mysub}\leftarrow\emptyset$;\quad $\mathit{nextk}[p,t]\leftarrow1$;\quad $\mathit{buf}\leftarrow\emptyset$;\quad $\mathcal B\leftarrow\mathit{get\_brokers}()$\; }
+\Upon{\ev{tps}{Subscribe}{t}}{
+  $\mathit{mysub}\leftarrow\mathit{mysub}\cup\{t\}$\;
+  \ForEach{$b\in\mathcal B$}{ \Trigger \ev{pl}{Send}{b,[\textsc{Subscribe},t]}\; }
+}
+\Upon{\ev{tps}{Unsubscribe}{t}}{
+  $\mathit{mysub}\leftarrow\mathit{mysub}\setminus\{t\}$\;
+  \ForEach{$b\in\mathcal B$}{ \Trigger \ev{pl}{Send}{b,[\textsc{Unsubscribe},t]}\; }
+}
+\Upon{\ev{pl}{Deliver}{b,[\textsc{Notify},e,t,p,k]}}{
+  \If{$t\in\mathit{mysub}$ \textbf{and} $k\ge\mathit{nextk}[p,t]$}{
+    $\mathit{buf}\leftarrow\mathit{buf}\cup\{(e,t,p,k)\}$\;
+    \While{$\exists(e',t,p,\mathit{nextk}[p,t])\in\mathit{buf}$ \textbf{with} $t\in\mathit{mysub}$}{
+      \Trigger \ev{tps}{Notify}{e',t}\;
+      $\mathit{buf}\leftarrow\mathit{buf}\setminus\{(e',t,p,\mathit{nextk}[p,t])\}$;\quad $\mathit{nextk}[p,t]\leftarrow\mathit{nextk}[p,t]+1$\;
+    }
+  }
+}
+\end{algorithm}
+
+\paragraph{Walk-through.} The publisher numbers events per topic and sends them to every broker. A broker that sees an event for the first time relays it to all other brokers (so one correct broker suffices to spread it), queues it, and then delivers in sequence order per publisher and topic (the loop), appending it to the history and sending $[\textsc{Notify}]$ to all current subscribers of the topic. A subscribe adds the subscriber and replays the history; an unsubscribe removes it. The subscriber keeps $\mathit{nextk}$ per (publisher, topic): a notification with $k<\mathit{nextk}$ is a duplicate and is dropped; with $k>\mathit{nextk}$ it waits in $\mathit{buf}$ for its predecessors; in order it is notified (the \textbf{while} loop). Notifications of topics not in $\mathit{mysub}$ are discarded.
+
+\begin{proof}[Correctness (sketch with the main steps)]
+\emph{TPS1 (no creation).} A subscriber notifies only after receiving $[\textsc{Notify},e,t,\dots]$, which a broker sends only for an event it delivered from a $[\textsc{Publish}]$ (perfect links: no creation) and only to a $s\in\mathit{subs}[t]$ or after a $[\textsc{Subscribe},t]$ from $s$, which $s$ issued after $t\in\mathit{mysub}$ (and the notification requires $t\in\mathit{mysub}$ at notify time).
+\emph{TPS2 (no duplication).} $\mathit{nextk}[p,t]$ increases by $1$ at every notification and a notification is produced only for $k=\mathit{nextk}[p,t]$, so each $(p,t,k)$ is notified at most once; one event has one identifier.
+\emph{TPS5 (FIFO).} Events of $(p,t)$ are notified in increasing $k$ and $k$ is the publisher's order.
+\emph{TPS4 (unsubscription validity).} After $\textsc{Unsubscribe}$ the condition $t\in\mathit{mysub}$ is false and every notification of $t$ is discarded and the loop does not run; at most notifications issued before the unsubscription are notified, i.e.\ eventually (immediately) none.
+\emph{TPS3 (subscription validity).} Let $s$ be correct and subscribe permanently to $t$ at $\tau$; let $b$ be a correct broker. $s$'s subscribe reaches $b$ (perfect links), and $b$ sends $s$ the whole history and every later event of $t$. Let $e=(p,t,k)$ be published after $\tau$ by a correct publisher (or one that completed its sends): it reaches all brokers, in particular $b$. All events $(p,t,k')$ with $k'<k$ were published earlier by the same publisher and sent to all brokers before $e$ (a publisher sends sequentially), so every correct broker eventually has them (eager relay) and delivers them in order before $e$; hence $b$'s history and the notifications of $b$ contain every $k'\le k$ and $s$ receives them all, notifying $e$. If the publisher crashes in the middle of sending $e$, then $e$ is not required to be notified (the publisher is faulty), but if a \emph{correct} broker received it, its relay still spreads $e$ to every correct broker.
+\end{proof}
+
+\paragraph{Cost.} Per event: $|\mathcal B|$ messages from the publisher, up to $|\mathcal B|(|\mathcal B|-1)$ relays, and $|\mathcal B|\cdot|\mathit{subs}[t]|$ notifications (each broker notifies each subscriber; the subscriber filters duplicates): redundancy is the price of crash tolerance. Memory: unbounded histories (a real system would truncate them).
+
+\begin{remark}[Beyond the course]
+The history replay makes the notifications of events published \emph{before} a subscription legal but unrequired, and avoids the problem of choosing, per subscriber, the first sequence number it should wait for. A leaner design discards the history and uses a handshake in which the broker tells the subscriber, per publisher, the last sequence number that precedes the subscription. The specification quantifies over real time (``published after time $\tau$''), and an asynchronous implementation can honour it only for events published after the subscription has \emph{reached} the brokers.
+\end{remark}
+
+\subsection{Analysing a given algorithm under synchrony and failures (past exam B, Ex.\,4)}
+
+The exam gives a topic-based algorithm and asks for the truth of statements under the assumptions: (a) the system is \emph{synchronous} and every message over a perfect link takes at most $\delta$ time units; (b) for each topic $t_i$ at least $3$ brokers manage it.
+
+\begin{algorithm}[H]
+\caption{The algorithm under analysis (reconstructed from the exam)}\label{alg:ch18-xb}
+\textbf{Publisher:} \Upon{\ev{tps}{Publish}{e_i,t_i}}{\ForEach{$b_j\in\mathit{brokers}[t_i]$}{\Trigger \ev{pl}{Send}{b_j,[\textsc{Publish},e_i,t_i]}\;}}
+\textbf{Subscriber:} \Upon{\ev{tps}{Subscribe}{t_i}}{$\mathit{mysub}\leftarrow\mathit{mysub}\cup\{t_i\}$;\ \ForEach{$b_j\in\mathit{brokers}[t_i]$}{\Trigger \ev{pl}{Send}{b_j,[\textsc{Subscribe},s_i,t_i]}\;}}
+\Upon{\ev{tps}{Unsubscribe}{t_i}}{$\mathit{mysub}\leftarrow\mathit{mysub}\setminus\{t_i\}$;\ send $[\textsc{Unsubscribe},s_i,t_i]$ to every $b_j\in\mathit{brokers}[t_i]$\;}
+\Upon{\ev{pl}{Deliver}{[\textsc{Notify},e_j,t_j]}}{\If{$t_j\in\mathit{mysub}$ \textbf{and} $e_j\notin\mathit{notified}[t_j]$}{\Trigger \ev{tps}{Notify}{e_j,t_j}; $\mathit{notified}\leftarrow\mathit{notified}\cup\{\langle e_j,t_j\rangle\}$\;}}
+\textbf{Broker:} \Upon{\ev{pl}{Deliver}{[\textsc{Publish},e_j,t_j]}}{\If{$t_j\in\mathit{topic\_to\_manage}$}{\ForEach{$s_k\in\mathit{subscription}[t_j]$}{\Trigger \ev{pl}{Send}{s_k,[\textsc{Notify},e_j,t_j]}\;}}}
+\Upon{\ev{pl}{Deliver}{[\textsc{Subscribe},s_j,t_j]}}{$\mathit{subscription}[t_j]\leftarrow\mathit{subscription}[t_j]\cup\{s_j\}$\;}
+\Upon{\ev{pl}{Deliver}{[\textsc{Unsubscribe},s_j,t_j]}}{$\mathit{subscription}[t_j]\leftarrow\mathit{subscription}[t_j]\setminus\{s_j\}$\;}
+\end{algorithm}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}c Y c Y@{}}
+\toprule
+\# & Statement & Verdict & Why\\\midrule
+1 & No subscription changes, no failures: every event on $t_j$ is eventually notified to all subscribers of $t_j$ & T & publisher sends to all brokers of $t_j$; each stores all subscribers; perfect links; subscriber notifies since $t_j\in\mathit{mysub}$ and the event is new\\
+2 & No subscription changes, at most one failure: any two subscribers of $t_k$ notify the same events & T (for correct subscribers) & $\ge3$ brokers, one failure: if the publisher is correct, $\ge2$ correct brokers notify everybody; if the publisher crashes midway, the brokers that got the event notify \emph{all} subscribers anyway; a crashed subscriber may of course miss events\\
+3 & No failures: if $s_i$ notifies $e$ before $e'$ on $t_k$, every other subscriber of $t_k$ notifies $e$ before $e'$ & F & no ordering mechanism; perfect links are not FIFO and different brokers/links have different delays, so $e'$ may overtake $e$ at another subscriber\\
+4 & Every event published on $t_k$ at $\tau$ by a correct publisher is eventually notified to every subscriber having $t_k$ at $\tau$ & F & no bound on failures: all brokers of $t_k$ may crash; also the subscription may not have reached the brokers at $\tau$ or the subscriber may unsubscribe afterwards\\
+5 & Up to 2 brokers may fail: after unsubscribing $t_k$ at $\tau$ a subscriber notifies no event on $t_k$ after $\tau$ & T & the filter $t_j\in\mathit{mysub}$ is \emph{local} to the subscriber: after $\tau$ every notification of $t_k$ is discarded whatever the brokers do (late $\textsc{Notify}$ messages are discarded)\\\bottomrule
+\end{tabularx}
+\caption{Past exam B, Ex.\,4, answered. Synchrony ($\delta$) does not change the verdicts: it bounds delays but gives no ordering (item 3) and does not bound the number of failures (item 4).}\label{tab:ch18-xb4}
+\end{table}
+
+\begin{pitfall}[Redundancy tolerates failures only up to its degree]
+Three brokers per topic tolerate \emph{two} broker crashes (a statement with ``up to $2$ failures'' about \emph{liveness} would be true; the item~4 statement with an unbounded number of failures is not). Conversely statements about \emph{safety} filters implemented \emph{locally} (item~5) hold whatever fails.
+\end{pitfall}
+
+\begin{examtip}
+In ``analyse the algorithm'' exercises, classify each statement as \emph{liveness} (needs a bound on failures: count the redundant paths) or \emph{safety} (look for a local filter or an ordering mechanism: is there a sequence number? are links FIFO?). Always check what a crash of the \emph{publisher in the middle of its loop} does.
+\end{examtip}
+
+The topic-based design here reuses the broadcast layer of \cref{ch:broadcast_abstractions} (eager relay) and the ordering ideas of \cref{ch:ordered_broadcast} (FIFO via sequence numbers); the blockchain part of the course returns to information dissemination when peers gossip transactions and blocks.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Publish/subscribe: publishers produce events, subscribers issue subscriptions (filters), an ENS notifies every matching event; space, time and synchronisation decoupling.
+  \item Selection models: topic-based (tag), hierarchy-based (topic sub-trees), content-based (predicates on an event schema); events are points of an $n$-dimensional space and subscriptions regions.
+  \item EDA = sense--analyse--respond loop with publish/subscribe as dissemination layer; a distributed ENS is a broker overlay with an event routing mechanism.
+  \item Routing: event flooding ($B-1$ messages per event, no memory), subscription flooding ($S$ entries per broker, optimal event paths), filter-based (partial diffusion of weakened filters), rendez-vous ($\mathit{SN}$, $\mathit{EN}$ with the mapping intersection rule).
+  \item Siena/CBCB: broadcast layer with trees satisfying path symmetry, content layer with forwarding tables, forwarding rule $(B\cup\{I_0\})\cap F_c$, RA with covering-based ingress filtering (inflation) and SR/UR to refresh tables.
+  \item Topic-based specification (no creation, no duplication, subscription/unsubscription validity, FIFO); crash-tolerant replication via sending to all brokers, eager relay among brokers, per-topic sequence numbers and subscriber-side filtering.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Define publish/subscribe and list its four basic operations.
+  \item Explain space, time and synchronisation decoupling with an example each.
+  \item What is an event schema, and when does an event match a subscription?
+  \item Compare topic-based, hierarchy-based and content-based selection.
+  \item What are the three building blocks of an event-driven architecture?
+  \item Why is a distributed ENS preferred to a centralised one? What is an event broker?
+  \item Compare event flooding and subscription flooding in messages and memory.
+  \item Describe rendez-vous routing and state the mapping intersection rule.
+  \item What is the broadcast function $B$ in CBCB, and what is all-pairs path symmetry for?
+  \item State the forwarding formula of CBCB and explain each part.
+  \item Explain RA ingress filtering and why it can inflate the tables.
+  \item How do SR and UR refresh the forwarding tables?
+  \item State the five properties of topic-based publish/subscribe and say which are safety.
+  \item Why does a crash-tolerant implementation send each event to several brokers and make brokers relay it?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item In a hierarchy-based system a subscription to a topic also receives events of its sub-topics. \hfill\emph{(T/F)}
+  \item Event flooding needs no memory for subscriptions at the brokers other than those of their own clients. \hfill\emph{(T/F)}
+  \item Subscription flooding is efficient when subscriptions change very frequently. \hfill\emph{(T/F)}
+  \item Rendez-vous routing works for every choice of the functions $\mathit{SN}$ and $\mathit{EN}$. \hfill\emph{(T/F)}
+  \item The filter $x>10$ covers the filter $x<5$. \hfill\emph{(T/F)}
+  \item A CBCB router that receives an RA through interface $i$ whose stored address covers the advertised one forwards the RA along $B(r,i)$. \hfill\emph{(T/F)}
+  \item The forwarding tables built only by RAs may contain entries wider than necessary but never miss an interested subscriber. \hfill\emph{(T/F)}
+  \item An update reply replaces the entry of the interface it arrives from. \hfill\emph{(T/F)}
+  \item With perfect links alone a topic-based algorithm satisfies FIFO ordering of notifications. \hfill\emph{(T/F)}
+  \item With three brokers per topic and an unbounded number of broker crashes every event is eventually notified. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Topic-based publish/subscribe with brokers}{ch18-xa5}
+\exmeta{3}{Exam 19/02/2025, Ex.\,5}
+A distributed system consists of $n$ processes partitioned into three disjoint groups: publishers $P=\{p_1,\dots,p_x\}$, subscribers $S=\{s_1,\dots,s_y\}$ and brokers $B=\{b_1,\dots,b_z\}$. Each process has a unique integer identifier and communicates over perfect point-to-point links. Publishers can send messages only to brokers; brokers can communicate with other brokers and send messages to subscribers; subscribers can communicate only with brokers. Assuming that any process may fail by crash, write the pseudo-code of a distributed algorithm implementing the module \cref{mod:tps} (events \textsc{Notify}, \textsc{Publish}, \textsc{Subscribe}, \textsc{Unsubscribe}; properties TPS1--TPS5).
+\end{exercise}
+
+\begin{exercise}{Analysing a topic-based algorithm}{ch18-xb4}
+\exmeta{2}{Exam B (29/01/2025), Ex.\,4}
+Consider \cref{alg:ch18-xb}. Assume the system is synchronous and every message over a perfect link takes at most $\delta$, and that for each topic at least $3$ brokers manage it. Assess the truthfulness and motivate: (1) with unmodified subscriptions and no failures every event on $t_j$ is eventually notified to all subscribers of $t_j$; (2) with unmodified subscriptions and at most one failure any two subscribers of $t_k$ notify the same set of events; (3) with no failures, if $s_i$ notifies $e$ before $e'$ on $t_k$ then every other subscriber of $t_k$ notifies $e$ before $e'$; (4) every event published on $t_k$ at $\tau$ by a correct publisher is eventually notified to every subscriber having $t_k$ at $\tau$; (5) if up to $2$ brokers may fail, a subscriber that unsubscribes $t_k$ at $\tau$ notifies no event on $t_k$ after $\tau$.
+\end{exercise}
+
+\begin{exercise}{Spanning tree and forwarding tables}{ch18-cbcb}
+\exmeta{3}{Lecture exercise on Siena}
+Use the 15-broker system and the subscriptions of \cref{ex:ch18-siena-ex}. (a) Choose a different spanning tree rooted at broker $1$ and recompute the tables of the brokers on the path of the event $x=16$. (b) Route $x=95$ on the tree of the example and list the notified subscribers. (c) Route $x=7$.
+\end{exercise}
+
+\begin{exercise}{Comparing flooding strategies}{ch18-count}
+\exmeta{1}{Numeric}
+A tree overlay has $B=20$ brokers; $E=2000$ events are published and $S=100$ subscriptions are issued (and never change). Compute for event flooding and for subscription flooding the number of messages used for subscription propagation, the event forwarding messages if every event interests exactly $4$ brokers whose minimal connecting subtree has $7$ links, and the memory per broker (assume subscriptions are spread evenly). Which strategy is cheaper? How does the answer change if $S$ changes by $10\%$ every second?
+\end{exercise}
+
+\begin{exercise}{Rendez-vous mappings}{ch18-rv}
+\exmeta{2}{Design}
+Brokers $b_0,\dots,b_{m-1}$. For a topic-based system define $\mathit{SN}$ and $\mathit{EN}$ satisfying the mapping intersection rule with $|\mathit{SN}|=1$ and $|\mathit{EN}|=1$. Then give a mapping for a \emph{content-based} system with one integer attribute $x\in[0,99]$, subscriptions of the form $x\ge c$ and events $x=v$, using ranges of values assigned to brokers.
+\end{exercise}
+
+\begin{exercise}{RA ingress filtering and inflation}{ch18-ra}
+\exmeta{2}{Trace}
+In the six-broker network of \cref{fig:ch18-siena}, broker $6$ first issues $s_1$, then broker $2$ issues $s_2\prec s_1$, then broker $5$ issues $s_3$ with $s_3\prec s_1$ and $s_3\not\prec s_2$. Give the final tables, say which RAs are dropped and where, then let $6$ replace $s_1$ by $s_4\prec s_1$ and show what a sender request issued by $1$ does.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Publishers produce events, subscribers issue subscriptions (filters), the ENS notifies matching events; operations publish, subscribe, unsubscribe, notify.
+  \item Space: parties do not know each other (content addressing); time: parties need not be up together (ENS stores/forwards); synchronisation: neither side blocks (mediated flow).
+  \item The schema lists attributes with name, type and allowed values; an event matches a subscription iff its values satisfy the constraint (its point lies in the subscription's region).
+  \item Topic-based: tag only; hierarchy-based: tags in a tree, subscription includes the sub-tree; content-based: predicates on structured attributes (most expressive and most expensive to match).
+  \item Sense, analyse, respond (a control loop).
+  \item Scalability and no single point of failure; brokers are processes of an overlay through which clients access the service and route events.
+  \item Event flooding: $B-1$ messages per event, no memory. Subscription flooding: $B-1$ per subscription, $S$ entries per broker, optimal event paths.
+  \item $\mathit{SN}(s)$ brokers store $s$, $\mathit{EN}(e)$ brokers receive $e$; it works iff $\mathit{EN}(e)\cap\mathit{SN}(s)\ne\emptyset$ whenever $e$ matches $s$.
+  \item $B(s,i)$ gives the output interfaces of the broadcast tree rooted at $s$; path symmetry lets receiver information travel along the reverse of future message paths.
+  \item $(B(\mathit{source}(m),\mathit{incoming\_if}(m))\cup\{I_0\})\cap F_c(m)$: forward along broadcast-tree interfaces (and locally) whose predicates match.
+  \item If the stored address of the incoming interface covers the advertised one the RA is dropped; the tables only widen ($p_i\leftarrow p_i\vee p_{RA}$) and never narrow, so they inflate.
+  \item The SR travels the broadcast tree; leaves reply with their address; inner routers OR their address with those of the downstream; the issuer replaces each interface entry with the received predicate.
+  \item No creation, no duplication, subscription validity, unsubscription validity, FIFO ordering; the first, second and fifth are safety.
+  \item The publisher or a broker may crash mid-send; with relays one correct broker suffices to spread the event to all.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{True.} By definition a hierarchical subscription covers the sub-tree.
+  \item \textbf{True.} Matching is local to the broker of each subscriber; events go everywhere.
+  \item \textbf{False.} Every change must be copied to all brokers: impractical.
+  \item \textbf{False.} Only mappings satisfying the mapping intersection rule are correct.
+  \item \textbf{False.} Covering requires every event matching $x<5$ to match $x>10$, but $x=3$ does not; the two filters are disjoint.
+  \item \textbf{False.} In that case the RA is dropped (ingress filtering).
+  \item \textbf{True.} Tables only widen (inflation); they never lose interested subscribers.
+  \item \textbf{True.} $p_i\leftarrow p_{UR}$.
+  \item \textbf{False.} Perfect links do not preserve order; sequence numbers or FIFO channels are needed.
+  \item \textbf{False.} If all three crash nobody notifies; redundancy tolerates only $2$ failures.
+\end{enumerate}
+
+\begin{solution}{exe:ch18-xa5}
+See \cref{alg:ch18-pub,alg:ch18-broker,alg:ch18-sub} and their correctness sketch. Summary of the design: the publisher numbers events per topic and sends to all brokers; a broker relays unseen events to all other brokers (so crashes of the publisher or of brokers in the middle of a send are masked as long as one broker survives), delivers per (publisher, topic) in sequence order, stores a history and sends \textsc{Notify} to the current subscribers; on \textsc{Subscribe} it adds the subscriber and replays the history; the subscriber filters topics not subscribed, drops duplicates and holds back out-of-order notifications using $\mathit{nextk}[p,t]$. TPS1: notifications derive from published events and from topics once subscribed; TPS2: $\mathit{nextk}$; TPS3: subscribe sent to all brokers, one correct broker suffices to send everything after (and before) the subscription; TPS4: local filter $t\in\mathit{mysub}$; TPS5: increasing $k$. Assumption: at least one correct broker. Complexity per event: $O(|\mathcal B|^2)$ broker messages and $|\mathcal B|\cdot|\mathit{subs}[t]|$ notifications.
+\end{solution}
+
+\begin{solution}{exe:ch18-xb4}
+See \cref{tab:ch18-xb4}: (1) True; (2) True for correct subscribers (a crashed one can miss events; with $\ge3$ brokers and one failure at least two correct brokers, or all brokers that received the event if the publisher crashed, notify everybody); (3) False (no FIFO ordering: perfect links reorder and different brokers may deliver in different orders, even $e$ and $e'$ by the same publisher); (4) False (no bound on failures: all brokers may crash; subscription may not yet be installed; the subscriber may unsubscribe); (5) True (local filter on $\mathit{mysub}$ discards every later notification regardless of broker failures).
+\end{solution}
+
+\begin{solution}{exe:ch18-cbcb}
+(a) For instance use the edge $2\!-\!3$ instead of $1\!-\!2$: the tree becomes $1\!-\!3$, $3\!-\!2$, $2\!-\!7$, and the rest as before. Broker $1$ now has the single interface $3$ (true), broker $3$ gets the new interface $2\mapsto x>50$ (towards $7$ and $I$) in addition to $4$ and $8$; all entries from $8$ downwards are unchanged. The path of $x=16$ and the notified subscribers $C,E,G$ do not change; only the part of the tree towards $I$ does. (b) $x=95$: broker $1$: interface $2$ ($x>50$) yes $\to2\to7$ ($x>50$) notify $I$; interface $3$ (true) yes $\to3$: interface $4$ ($x>90$) yes $\to4\to5\to6$: notify $B$ ($x>90$) and $A$ ($x>23$); interface $8$ ($x<40\vee25<x<60$) no. Notified: $A,B,I$. (c) $x=7$: broker $1$: interface $2$ no; $3$ yes; broker $3$: interface $4$ no; $8$ ($x<40$) yes; broker $8$: interface $10$ ($x<12$) yes $\to10\to9$: $H$ ($x<12$) notified, $G$ no; interface $11$ ($5<x<10$) yes $\to11\to13$: $F$ notified; interface $12$ yes $\to12$: $C$ notified; $12\to14$ ($5<x<18$) yes $\to14\to15$: $E$ ($5<x<18$) notified, $D$ no. Notified: $C,E,F,H$.
+\end{solution}
+
+\begin{solution}{exe:ch18-count}
+Event flooding: subscriptions propagation $0$; events: $2000\times19=38000$ messages; memory $100/20=5$ subscriptions per broker. Subscription flooding: propagation $100\times19=1900$ messages; events $2000\times7=14000$; total $15900$; memory $100$ per broker. Subscription flooding is cheaper in messages ($15900$ versus $38000$) at the price of $20$ times the memory. If $10\%$ of the $S=100$ subscriptions change every second, subscription flooding must send $10\times19=190$ messages per second for updates (plus the extra memory churn), which can dominate when events are rare; event flooding is unaffected. The break-even depends on the ratio of events to subscription changes.
+\end{solution}
+
+\begin{solution}{exe:ch18-rv}
+Topic-based: $\mathit{SN}(s)=\mathit{EN}(e)=\{b_{h(\mathrm{topic})\bmod m}\}$. The intersection is the single broker responsible for the topic. Content-based: divide $[0,99]$ in ranges $R_j=[10j,10j+9]$ assigned to $b_j$; for a subscription $x\ge c$ let $\mathit{SN}=\{b_j: R_j\cap[c,99]\ne\emptyset\}$, i.e.\ all brokers with ranges at or above $c$'s range; for an event $x=v$ let $\mathit{EN}=\{b_{\lfloor v/10\rfloor}\}$. If $v\ge c$ then $b_{\lfloor v/10\rfloor}$ has a range $\ge$ that of $c$ and stores the subscription: the mapping intersection rule holds (at the cost of storing a subscription at up to $10-\lfloor c/10\rfloor$ brokers).
+\end{solution}
+
+\begin{solution}{exe:ch18-ra}
+After $s_1$ from $6$ and $s_2$ from $2$: tables as in \cref{fig:ch18-siena}. Broker $5$ issues $s_3\prec s_1$, $s_3\not\prec s_2$: the RA follows the tree rooted at $5$ ($5\to1$, $5\to3$, $3\to4$, $4\to2$, $4\to6$). Broker $1$: interface $5$ was empty (no entry; the table of $1$ has $3\mapsto s_1$, $2\mapsto s_2$): it stores $5\mapsto s_3$; it need not forward ($1$ is a leaf of this tree). Broker $3$: through interface $5$: no stored address for $5$ (its table only has $4\mapsto s_1$): stores $5\mapsto s_3$, forwards to $4$. Broker $4$: through interface $3$: no entry for $3$: stores $3\mapsto s_3$, forwards to $2$ and $6$. Broker $2$: through interface $4$ stored $s_1$ covers $s_3$: \emph{dropped}. Broker $6$: its entry for interface $4$ is $s_2$; $s_2$ does not cover $s_3$: stores $4\mapsto s_2\vee s_3$. If $6$ replaces $s_1$ by $s_4\prec s_1$ the old $s_1$ entries remain (inflation). A sender request issued by $1$ follows the tree rooted at $1$ ($1\to2$, $1\to3$, $1\to5$, $3\to4$, $4\to6$; by path symmetry these are the reverses of the paths used by the RAs of $2$, $6$ and $5$): the leaves reply with their current addresses ($2$: $s_2$; $5$: $s_3$; $6$: $s_4$), broker $4$ and $3$ forward $s_4$ (their own addresses are empty), and $1$ \emph{replaces} its entries: $2\mapsto s_2$, $3\mapsto s_4$, $5\mapsto s_3$. The inflated $s_1$ at interface $3$ disappears.
+\end{solution}

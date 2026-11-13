@@ -1,8 +1,520 @@
 % ============================================================
 % ch17_byzantine_consensus.tex  --  Chapter 17: Byzantine Consensus and the Generals Problem
-% Brief : plan/chapters/17-byzantine_consensus.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:byzantine_consensus  sec:ch17-*  def:/prop:/thm:/ex:/exe:  fig:ch17-*
+% Brief : plan/chapters/17-byzantine_consensus.md
 % ============================================================
 \chapter{Byzantine Consensus and the Generals Problem}\label{ch:byzantine_consensus}
 
-\stubchapter{plan/chapters/17-byzantine_consensus.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Specify weak and strong Byzantine consensus and explain why validity has to be reformulated; state the generals problem (IC1, IC2).
+  \item Execute the oral-messages algorithm $\mathrm{OM}(m)$ with $N=4$, $m=1$ (loyal and traitorous commander) and prove by induction that $N\ge3m+1$ is sufficient.
+  \item Prove that $N\ge3m+1$ is necessary, via the three-generals impossibility and the simulation argument.
+  \item Explain how signed messages change the picture ($\mathrm{SM}(m)$ tolerates any number of traitors) and run the algorithm on three generals.
+  \item Outline PBFT (pre-prepare, prepare, commit, view change), its quorum arithmetic, and why it matters for permissioned ledgers.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:consensus}: consensus specification and the crash-model properties; \cref{ch:byzantine_broadcast}: Byzantine processes, authenticated links, quorums with $N>3f$.}
+\chaptersources{Lecture on consensus in the presence of Byzantine processes (weak and strong consensus, the Byzantine generals problem, oral messages, signed messages); the blockchain-consensus lecture (generals problem, simulation argument, cost of oral messages, signed messages, PBFT).}
+
+\Cref{ch:byzantine_broadcast} showed how to broadcast a single message consistently despite Byzantine processes. Consensus is harder: \emph{all} processes have a value, and the correct ones must agree on one of them, although the faulty ones may propose anything, lie about what they proposed, or stay silent. Consensus is the heart of state-machine replication and of every blockchain, since replicas must agree on the order of requests or blocks. This chapter first adapts the consensus specification to Byzantine faults (\cref{sec:ch17-spec}), then presents the classical abstraction, the Byzantine generals problem (\cref{sec:ch17-generals}), solves it with oral messages (\cref{sec:ch17-om}) and with signed messages (\cref{sec:ch17-sm}), and finally shows how the cost of these algorithms led to PBFT (\cref{sec:ch17-pbft}) and to the blockchain consensus of the next part (\cref{sec:ch17-blockchain}).
+
+%------------------------------------------------------------
+\section{Byzantine-tolerant consensus}\label{sec:ch17-spec}
+
+\emph{Which properties of crash-fault consensus can be kept, and which must change?}
+
+Ideally the properties of the crash model (\cref{ch:consensus}) would remain: \emph{termination} (every correct process eventually decides), \emph{validity} (a decided value was proposed by some process), \emph{integrity} (no process decides twice), \emph{agreement} (no two correct processes decide differently). Two things must change:
+\begin{itemize}
+  \item nothing can be required of a Byzantine process, so every property is restricted to \emph{correct} processes (and there are no uniform variants);
+  \item \emph{validity} must be adapted: a Byzantine process may invent values or claim to have proposed different ones, so ``was proposed by some process'' is meaningless. Two versions are used, a weak and a strong one.
+\end{itemize}
+
+\begin{module}{Weak Byzantine consensus (\textit{wbc})}{wbc}
+\mhead{Events}
+\mevent{Request}{\ev{wbc}{Propose}{v}}{proposes value $v$ for consensus.}
+\mevent{Indication}{\ev{wbc}{Decide}{v}}{outputs a decided value $v$ of consensus.}
+\mhead{Properties}
+\mprop{WBC1}{Termination}{Every correct process eventually decides some value.}
+\mprop{WBC2}{Weak validity}{If all processes are correct and propose the same value $v$, then no correct process decides a value different from $v$; furthermore, if all processes are correct and some process decides $v$, then $v$ was proposed by some process.}
+\mprop{WBC3}{Integrity}{No correct process decides twice.}
+\mprop{WBC4}{Agreement}{No two correct processes decide differently.}
+\end{module}
+
+\begin{module}{(Strong) Byzantine consensus (\textit{bc})}{bc}
+\mhead{Events}
+\mevent{Request}{\ev{bc}{Propose}{v}}{proposes value $v$ for consensus.}
+\mevent{Indication}{\ev{bc}{Decide}{v}}{outputs a decided value $v$ of consensus.}
+\mhead{Properties}
+\mprop{BC1, BC3, BC4}{Termination, Integrity, Agreement}{Same as WBC1, WBC3, WBC4.}
+\mprop{BC2}{Strong validity}{If all correct processes propose the same value $v$, then no correct process decides a value different from $v$; otherwise, a correct process may only decide a value that was proposed by some correct process or the special value $\mdlgwhtsquare$.}
+\end{module}
+
+\begin{keyidea}
+Weak validity constrains the decision \emph{only when everybody is correct}: as soon as one process is Byzantine, a weak consensus may decide an arbitrary value. Strong validity also protects against Byzantine proposals when the correct processes disagree: the decision is either a value proposed by a correct process or the default $\mdlgwhtsquare$.
+\end{keyidea}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Weak} & \textbf{Strong}\\\midrule
+All processes correct, same input $v$ & decide $v$ & decide $v$\\
+Some Byzantine, all correct propose $v$ & \textbf{anything allowed} & must decide $v$\\
+Correct processes propose different values & anything (if some Byzantine); some proposed value (if all correct) & a value proposed by a correct process, or $\mdlgwhtsquare$\\
+Typical use & agreement protocols whose inputs are verified elsewhere & replicated state machines\\\bottomrule
+\end{tabularx}
+\caption{Weak versus strong validity. Strong validity implies weak validity.}\label{tab:ch17-validity}
+\end{table}
+
+\begin{example}{Which validity admits which decision?}{ch17-validity}
+Four processes, $p_4$ Byzantine. Case (a): $p_1,p_2,p_3$ propose $0$. A decision $1$ (proposed only by $p_4$) violates strong validity (all correct propose $0$) but \emph{not} weak validity, whose precondition (all processes correct) fails. Case (b): $p_1,p_2$ propose $0$, $p_3$ proposes $1$. Strong validity allows $0$, $1$ or $\mdlgwhtsquare$ (values of correct processes, or the default) and forbids $7$; weak validity allows anything, including $7$. In all cases the \emph{agreement} property demands that the correct processes decide the same value.
+\end{example}
+
+\begin{pitfall}[Validity is about correct inputs]
+In a Byzantine setting do not write ``the decision is some process's proposal'': a Byzantine process can claim to have proposed anything. Strong validity is the property worth remembering: ``the decision comes from a correct process, unless the correct ones were unanimous, in which case it is their value''.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{The Byzantine generals problem}\label{sec:ch17-generals}
+
+\emph{What is the abstract problem behind Byzantine consensus?}
+
+Several divisions of the Byzantine army are camped outside an enemy city, each commanded by a general; the generals communicate by messengers. Observing the enemy, each general may propose to attack or to retreat, but some generals are \emph{traitors}. The army wins only if all \emph{loyal} generals do the same thing (all attack or all retreat). Loyal generals correspond to correct processes and traitors to Byzantine ones.
+
+\paragraph{An intuitive algorithm, and why it needs more.} A natural scheme: (1) each general $i$ has a value $v(i)$; (2) $v(i)$ is communicated by general $i$ to the others; (3) each general combines the values $v(1),\dots,v(N)$ into one plan using a function $f(\mathit{values}_i)$. The goal is (A) \emph{all loyal generals decide on the same plan}, and (B) \emph{a small number of traitors cannot cause the loyal generals to adopt a bad plan}. Condition A is achieved by making $f$ \emph{deterministic} and equal everywhere; condition B by making it \emph{robust} (e.g.\ a majority vote on attack/retreat). But all this works only if the generals really obtain \emph{the same} vector $v(1),\dots,v(N)$: a traitor $i$ may send ``attack'' to some and ``retreat'' to others as its $v(i)$.
+
+The requirement can therefore be restated on a \emph{single} value: (1) any two loyal generals use the same value for $v(i)$; (2) if $i$ is loyal, every loyal general uses the value $i$ sent. This reduces everything to how \emph{one} general communicates \emph{one} value to the others.
+
+\begin{module}{Byzantine generals problem / interactive consistency (\textit{bgp}, with commander $c$)}{bgp}
+\mhead{Events}
+\mevent{Request}{\ev{bgp}{Order}{v}}{the commanding general $c$ sends the order $v$ (``use $v$ as my value'') to its $N-1$ lieutenants.}
+\mevent{Indication}{\ev{bgp}{Obey}{v}}{a lieutenant obeys the order $v$.}
+\mhead{Properties}
+\mprop{IC1}{Agreement}{All loyal lieutenants obey the same order.}
+\mprop{IC2}{Validity}{If the commanding general is loyal, then every loyal lieutenant obeys the order he sends.}
+\end{module}
+
+IC1 and IC2 are the \term{interactive consistency} conditions. Note that IC2 implies IC1 when the commander is loyal, so IC1 is the property that matters when he is a traitor. The problem is the Byzantine analogue of reliable broadcast with agreement, \emph{synchronous} in the classical treatment below.
+
+\begin{intuition}
+Running $N$ instances of the generals problem, one per general acting as commander, gives every loyal general the \emph{same vector} $v(1),\dots,v(N)$, with the correct entries correct. Any deterministic function of this vector then yields a consensus: the generals problem is the \emph{broadcast} problem, and consensus is obtained by combining broadcasts. The same abstraction captures replicated state machines (agree on the order of client requests, on the answer to a request, on a consistent state).
+\end{intuition}
+
+\paragraph{From interactive consistency to strong consensus.} Let each process $i$ be the commander of an instance of the generals problem with its proposal $v_i$, and let every loyal process collect the vector $(v(1),\dots,v(N))$ (the same vector for all loyal ones by IC1; the entries of loyal processes are their true proposals by IC2). Decide the value that occurs in \emph{more than $f$} entries, $\mdlgwhtsquare$ if none (ties broken by a fixed order). If all correct propose $v$, then $v$ occurs at least $N-f>f$ times while any other value occurs at most $f$ times: $v$ is decided (strong validity). Otherwise the value decided occurs more than $f$ times, hence in the entry of a correct process. Agreement is inherited from the common vector.
+
+\subsection{The impossibility with three generals}
+
+\begin{theorem}{Three generals, one traitor, oral messages}{ch17-three}
+With \emph{oral messages} (a traitor may send any content, including relayed content; the receiver knows who sent a message and detects missing messages) there is no solution to the generals problem with three generals, one of which may be a traitor. More generally, no solution exists for $N\le3m$ generals and $m$ traitors.
+\end{theorem}
+\begin{proof}
+Let the commander be $C$ and the lieutenants $L_1,L_2$ (\cref{fig:ch17-three}). \emph{Scenario 1}: $C$ is loyal and orders ``attack'' to both; $L_2$ is a traitor and tells $L_1$ ``he said retreat''. $L_1$ receives ``attack'' from $C$ and ``$C$ said retreat'' from $L_2$. IC2 requires that $L_1$ obeys \emph{attack}. \emph{Scenario 2}: $C$ is a traitor, sends ``attack'' to $L_1$ and ``retreat'' to $L_2$; $L_2$ loyally tells $L_1$ ``he said retreat''. $L_1$ receives exactly the same messages as in scenario 1 and therefore cannot distinguish the two: it obeys \emph{attack}. In scenario 2 symmetry (swap the roles in a third scenario, $C$ loyal with ``retreat'' and $L_1$ a traitor) forces $L_2$ to obey \emph{retreat}, since $L_2$ sees ``retreat'' from $C$ and, as a loyal lieutenant, hears whatever $L_1$ claims. Hence in scenario 2 the two loyal lieutenants obey different orders and IC1 fails.
+
+\emph{General $N\le3m$ (simulation).} Suppose a solution for $N\le3m$ generals and $m$ traitors existed. Partition the generals into three groups of at most $m$ and let each of three ``super-generals'' simulate one group (the commander's group contains the commander). If one super-general is a traitor, let it simulate $m$ traitors; the other two simulate loyal groups. This would solve the three-generals problem with one traitor, contradicting the first part.
+\end{proof}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % scenario 1
+  \node[font=\small\bfseries] at (0,2.6) {Scenario 1: $L_2$ traitor};
+  \node[ds node,minimum size=9mm] (c1) at (0,1.6) {$C$};
+  \node[ds node,minimum size=9mm] (a1) at (-1.8,0) {$L_1$};
+  \node[ds node,minimum size=9mm,ds byz] (b1) at (1.8,0) {$L_2$};
+  \draw[ds darrow] (c1) -- node[left,font=\scriptsize]{attack} (a1);
+  \draw[ds darrow] (c1) -- node[right,font=\scriptsize]{attack} (b1);
+  \draw[ds darrow,dashed] (b1) -- node[below,font=\scriptsize]{``he said retreat''} (a1);
+  % scenario 2
+  \begin{scope}[xshift=7.6cm]
+  \node[font=\small\bfseries] at (0,2.6) {Scenario 2: $C$ traitor};
+  \node[ds node,minimum size=9mm,ds byz] (c2) at (0,1.6) {$C$};
+  \node[ds node,minimum size=9mm] (a2) at (-1.8,0) {$L_1$};
+  \node[ds node,minimum size=9mm] (b2) at (1.8,0) {$L_2$};
+  \draw[ds darrow] (c2) -- node[left,font=\scriptsize]{attack} (a2);
+  \draw[ds darrow] (c2) -- node[right,font=\scriptsize]{retreat} (b2);
+  \draw[ds darrow] (b2) -- node[below,font=\scriptsize]{``he said retreat''} (a2);
+  \end{scope}
+\end{tikzpicture}
+\caption{The three-generals impossibility with oral messages. Lieutenant $L_1$ receives the same two messages in both scenarios (``attack'' from the commander, ``he said retreat'' from $L_2$), but IC2 forces ``attack'' in scenario 1 while in scenario 2 symmetry forces the two loyal lieutenants to differ. Traitors are shaded and drawn with a dashed message where they lie.}\label{fig:ch17-three}
+\end{figure}
+
+\begin{keyidea}
+With oral messages a loyal lieutenant cannot tell \emph{who lies}: the commander or the lieutenant that contradicts him. It needs a third opinion, i.e.\ $N\ge3m+1$.
+\end{keyidea}
+
+%------------------------------------------------------------
+\section{Oral messages: the algorithm $\mathrm{OM}(m)$}\label{sec:ch17-om}
+
+\emph{How can $3m+1$ generals reach agreement with $m$ traitors when messages are ``oral''?}
+
+\paragraph{System model.} Up to $m$ of the $N$ generals are traitors (in the lecture also written $f$), $N\ge3m+1$, the system is \emph{synchronous}, and the \term{oral message} communication model holds:
+\begin{itemize}
+  \item[A1.] Every message that is sent is delivered correctly.
+  \item[A2.] The receiver of a message knows who sent it.
+  \item[A3.] The absence of a message can be detected.
+\end{itemize}
+The default decision of a lieutenant is \textsc{retreat} ($\bot$) when no value is received. The commander does not need to be loyal; traitors may collude.
+
+\begin{algorithm}[H]
+\caption{Oral Messages $\mathrm{OM}(m)$ with commander $c$ and lieutenant set $\mathcal L$, $|\mathcal L|=N-1$}\label{alg:ch17-om}
+\textbf{$\mathrm{OM}(0)$:}\;
+\Indp
+1.\; the commander sends his value $v$ to every lieutenant\;
+2.\; each lieutenant uses the value received from the commander, or \textsc{retreat} if none is received\;
+\Indm
+\textbf{$\mathrm{OM}(m)$, $m>0$:}\;
+\Indp
+1.\; the commander sends his value $v$ to every lieutenant\;
+2.\; for each $i\in\mathcal L$: let $v_i$ be the value received from the commander (or \textsc{retreat} if none); lieutenant $i$ acts as commander in $\mathrm{OM}(m-1)$ and sends $v_i$ to the $N-2$ other lieutenants\;
+3.\; for each $i$ and each $j\ne i$: let $v_j$ be the value lieutenant $i$ received from lieutenant $j$ in step~2 (via $\mathrm{OM}(m-1)$), or \textsc{retreat} if none; lieutenant $i$ uses $\mathit{majority}(v_1,\dots,v_{N-1})$ (with $v_i$ his own value from step~1)\;
+\Indm
+\end{algorithm}
+
+The function $\mathit{majority}$ returns the value that occurs most often, and \textsc{retreat} if there is no strict majority (any fixed deterministic default works). The recursion has depth $m+1$: in the innermost call, the commander is a lieutenant of the level above acting on the value it received; in the lecture notation $\mathrm{OM}(f)$ is run with $f$ the bound on traitors.
+
+\subsection{Executions with $N=4$, $m=1$}
+
+\begin{example}{$\mathrm{OM}(1)$, loyal commander, traitorous lieutenant}{ch17-om1-loyal}
+Commander $C$ loyal with value $v$; lieutenants $L_1,L_2$ loyal, $L_3$ a traitor. Step~1: all lieutenants receive $v$. Step~2: $L_1$ forwards $v$ to $L_2,L_3$; $L_2$ forwards $v$ to $L_1,L_3$; $L_3$ sends $x$ to $L_1$ and $\bot$ (or any value) to $L_2$. Step~3:
+\begin{center}\small\begin{tabular}{@{}l l l@{}}\toprule
+Lieutenant & values collected (from $C$, $L_j$, $L_k$) & $\mathit{majority}$\\\midrule
+$L_1$ & $(v,\;v\text{ from }L_2,\;x\text{ from }L_3)$ & $v$\\
+$L_2$ & $(v,\;v\text{ from }L_1,\;\bot\text{ from }L_3)$ & $v$\\\bottomrule
+\end{tabular}\end{center}
+Both loyal lieutenants obey $v$, as IC2 requires: the single lie is outvoted. Message count: $3$ in step~1, $3\cdot2=6$ in step~2, $9$ in total.
+\end{example}
+
+\begin{example}{$\mathrm{OM}(1)$, traitorous commander}{ch17-om1-traitor}
+The commander is a traitor and sends $v_a$ to $L_1$, $v_b$ to $L_2$, $v_a$ to $L_3$; all lieutenants are loyal. Step~2: each lieutenant relays what it received. Step~3:
+\begin{center}\small\begin{tabular}{@{}l l l@{}}\toprule
+Lieutenant & values (own, from the two others) & $\mathit{majority}$\\\midrule
+$L_1$ & $(v_a;\;v_b\text{ from }L_2,\;v_a\text{ from }L_3)$ & $v_a$\\
+$L_2$ & $(v_b;\;v_a\text{ from }L_1,\;v_a\text{ from }L_3)$ & $v_a$\\
+$L_3$ & $(v_a;\;v_a\text{ from }L_1,\;v_b\text{ from }L_2)$ & $v_a$\\\bottomrule
+\end{tabular}\end{center}
+All loyal lieutenants obey $v_a$ (IC1); IC2 is vacuous. If the commander had sent three different values $v_a,v_b,v_c$, every lieutenant would collect $\{v_a,v_b,v_c\}$ with no majority and all would adopt the default \textsc{retreat}: still agreement.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5]{$C$ (traitor),$L_1$,$L_2$,$L_3$}
+  \dsbcast{1}{0.4}{send}
+  \dsmsg[$v_a$]{1}{0.4}{2}{1.6}
+  \dsmsg[$v_b$]{1}{0.4}{3}{1.9}
+  \dsmsg[$v_a$]{1}{0.4}{4}{2.2}
+  \dsvline{2.7}{step 2: relay}
+  \dsmsg{2}{3.0}{3}{4.6}\dsmsg{2}{3.0}{4}{4.9}
+  \dsmsg{3}{3.1}{2}{4.7}\dsmsg{3}{3.1}{4}{5.0}
+  \dsmsg{4}{3.2}{2}{4.8}\dsmsg{4}{3.2}{3}{5.1}
+  \dsvline{5.8}{step 3: majority}
+  \dsdeliver{2}{7}{obey $v_a$}\dsdeliver{3}{7}{obey $v_a$}\dsdeliver{4}{7}{obey $v_a$}
+\end{dsdiagram}
+\caption{$\mathrm{OM}(1)$ with $N=4$ and a traitorous commander (\cref{ex:ch17-om1-traitor}). The commander tells $v_a,v_b,v_a$; each lieutenant relays its value to the other two ($6$ messages) and applies the majority function to the three values it holds, obtaining $v_a$.}\label{fig:ch17-om1}
+\end{figure}
+
+\subsection{Correctness by induction}
+
+\begin{lemma}{Loyal commander}{ch17-om-lemma}
+For any $m\ge0$ and $k\ge0$, $\mathrm{OM}(m)$ satisfies IC2 if there are more than $2k+m$ generals and at most $k$ traitors.
+\end{lemma}
+\begin{proof}
+Induction on $m$. For $m=0$ the loyal commander sends $v$ to all, and each loyal lieutenant uses $v$. Let $m>0$ and assume the lemma for $m-1$. The loyal commander sends $v$ to the $N-1$ lieutenants (step~1). In step~2 each loyal lieutenant $j$ is the commander of $\mathrm{OM}(m-1)$ among $N-1$ generals; since $N-1>2k+(m-1)$ and there are at most $k$ traitors, the induction hypothesis gives that every loyal lieutenant $i$ obtains $v_j=v$ for every loyal $j$. At most $k$ of the $N-1$ lieutenants are traitors and $N-1>2k$, so more than $N-1-k>k$, i.e.\ a strict majority, of the values $v_1,\dots,v_{N-1}$ equal $v$: every loyal lieutenant obtains $v$.
+\end{proof}
+
+\begin{theorem}{Correctness of $\mathrm{OM}(m)$}{ch17-om-correct}
+For any $m$, $\mathrm{OM}(m)$ satisfies IC1 and IC2 if there are more than $3m$ generals and at most $m$ traitors.
+\end{theorem}
+\begin{proof}
+Induction on $m$. For $m=0$ there are no traitors and the claim is trivial. Let $m>0$ and assume the theorem for $m-1$. \emph{Case 1: the commander is loyal.} Apply \cref{lem:ch17-om-lemma} with $k=m$: $N>3m=2m+m$, so IC2 holds, and IC1 follows because IC2 forces all loyal lieutenants to obey the same value. \emph{Case 2: the commander is a traitor.} At most $m-1$ of the lieutenants are traitors, and there are $N-1>3m-1\ge3(m-1)$ of them. By the induction hypothesis, for every lieutenant $j$, loyal or not, all loyal lieutenants obtain the same value $v_j$ in the instance $\mathrm{OM}(m-1)$ commanded by $j$ (IC1 of the smaller instance). Hence all loyal lieutenants collect the \emph{same} multiset $v_1,\dots,v_{N-1}$ and compute the same majority: IC1 holds; IC2 is vacuous.
+\end{proof}
+
+\paragraph{Execution with $m=2$, $N=7$.} Commander $C$ loyal with value $v$, lieutenants $L_1,\dots,L_6$ with traitors $L_5,L_6$. In $\mathrm{OM}(2)$, $C$ sends $v$ to all; each $L_i$ then runs $\mathrm{OM}(1)$ as commander among the five other lieutenants. For a loyal $L_j$ ($j\le4$), in $\mathrm{OM}(1)_j$ each loyal recipient $i$ holds $v$ from $L_j$ plus the relays of the other four: the two other loyal lieutenants relay $v$, the two traitors anything, so at least three of five values are $v$ and $i$ computes $v_j=v$ (this is \cref{lem:ch17-om-lemma} with $k=2$, $m=1$, $N=6>5$). For the traitors $L_5,L_6$ the values $v_5,v_6$ are arbitrary but \emph{identical at all loyal lieutenants} (IC1 for $\mathrm{OM}(1)$ with $6>3$ generals and at most $1$ traitor among the other lieutenants). Final vote of a loyal lieutenant: $v_1=\dots=v_4=v$ (the value from the commander counts as its own) and two arbitrary values: at least four of six are $v$, so $v$ is obeyed. The total number of messages is $156$ (see below). (A computer simulation of this scenario, with traitors sending alternating values, confirmed that all loyal lieutenants obey $v$, and that they also agree when the commander is a traitor.)
+
+\subsection{Cost}
+
+The recursion creates a large number of messages. Let $M(N,m)$ be the total number of messages: $M(N,0)=N-1$ and $M(N,m)=(N-1)+(N-1)\,M(N-1,m-1)$. Unfolding,
+\[ M(N,m)=\sum_{k=1}^{m+1}(N-1)(N-2)\cdots(N-k)\;=\;\Theta(N^{m+1}). \]
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y Y@{}}
+\toprule
+Traitors $m$ & $0$ & $1$ & $2$ & $3$\\\midrule
+Generals $N=3m+1$ & $1$--$2$ & $4$ & $7$ & $10$\\
+Messages $M(N,m)$ & $N-1$ & $9$ & $156$ & $3609$\\
+Growth with fixed $N$ & $\Theta(N)$ & $\Theta(N^2)$ & $\Theta(N^3)$ & $\Theta(N^4)$\\
+Synchronous rounds & $1$ & $2$ & $3$ & $4$\\\bottomrule
+\end{tabularx}
+\caption{Cost of $\mathrm{OM}(m)$ with the minimum number of generals: $9=3+3\cdot2$, $156=6+6\cdot25$ (where $25=5+5\cdot4$ messages are used by an $\mathrm{OM}(1)$ among six generals), $3609=9+9\cdot400$. Some presentations quote $O(N^m)$, counting only the relays; counting every message gives $\Theta(N^{m+1})$, as the table shows.}\label{tab:ch17-om-cost}
+\end{table}
+
+OM is therefore \emph{unpractical} unless $N$ and $m$ are small, with the set of players fixed and known in advance and a synchronous network: hypotheses acceptable in a \emph{permissioned} blockchain, not on the Internet.
+
+\begin{pitfall}[Where the induction needs $N>3m$]
+A frequent slip is to state ``$\mathrm{OM}(1)$ works with $N=3$''. It does not (\cref{thm:ch17-three}): with $N=3$ the majority of $(v_1,v_2)$ for one lieutenant has no third opinion. Also, $\mathrm{OM}(m)$ run with more traitors than $m$ gives no guarantee.
+\end{pitfall}
+
+\begin{examtip}
+To run $\mathrm{OM}(1)$: (1) write what the commander sent to each lieutenant; (2) write what each lieutenant relays to each other one (a traitor may send anything, a loyal one relays faithfully); (3) for every \emph{loyal} lieutenant list its three values (own plus two relayed) and take the majority (default \textsc{retreat} on a tie). Then check IC1 (same decision) and IC2 (if commander loyal, his value). For ``why $3m+1$'': give the three-generals scenarios of \cref{fig:ch17-three}.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Signed messages: the algorithm $\mathrm{SM}(m)$}\label{sec:ch17-sm}
+
+\emph{What changes if a traitor can no longer alter the content of a relayed order?}
+
+The difficulty of $\mathrm{OM}$ is that a traitor can change the content of the messages it relays. With signatures this is no longer possible. Keep A1--A3 and add:
+\begin{itemize}
+  \item[A4.] (a) A loyal general's signature cannot be forged and any alteration of the content of a signed message is detected. (b) Anyone can verify the authenticity of a general's signature.
+\end{itemize}
+Nothing is assumed about a traitor's signature; in particular another traitor may forge it, permitting collusion among traitors. A \emph{signature list} is written $v\!:\!0\!:\!j_1\!:\!\dots\!:\!j_k$ (the value $v$ signed by the commander $0$, then countersigned by $j_1,\dots,j_k$ in order). With signatures, a solution for three generals exists.
+
+\begin{algorithm}[H]
+\caption{Signed Messages $\mathrm{SM}(m)$ (lieutenant $i$ keeps a set $V_i$, initially empty)}\label{alg:ch17-sm}
+\Upon{lieutenant $i$ receives $v{:}0$ from the commander \textbf{and} has not yet received any order}{
+  $V_i\leftarrow\{v\}$;\quad send $v{:}0{:}i$ to every other lieutenant\;
+}
+\Upon{lieutenant $i$ receives $v{:}0{:}j_1{:}\cdots{:}j_k$ \textbf{and} $v\notin V_i$}{
+  $V_i\leftarrow V_i\cup\{v\}$\;
+  \If{$k<m$}{ send $v{:}0{:}j_1{:}\cdots{:}j_k{:}i$ to every lieutenant other than $j_1,\dots,j_k$\; }
+}
+\Upon{lieutenant $i$ receives no more messages}{ obey the order $\mathit{choice}(V_i)$\; }
+\end{algorithm}
+The commander signs $v{:}0$ and sends it to every lieutenant. $\mathit{choice}$ is any deterministic function of a set of values, for example ``the value if $V_i$ is a singleton, \textsc{retreat} otherwise''. Messages with invalid or repeated signatures are discarded.
+
+\begin{example}{$\mathrm{SM}(1)$ with three generals and a traitorous commander}{ch17-sm}
+Generals $1$ (commander, traitor), $2$, $3$ (loyal). $1$ sends $\textit{attack}{:}1$ to $3$ and $\textit{retreat}{:}1$ to $2$. Lieutenant $3$ sets $V_3=\{\textit{attack}\}$ and relays $\textit{attack}{:}1{:}3$ to $2$; lieutenant $2$ sets $V_2=\{\textit{retreat}\}$ and relays $\textit{retreat}{:}1{:}2$ to $3$. On receipt $V_2=\{\textit{retreat},\textit{attack}\}$ and $V_3=\{\textit{attack},\textit{retreat}\}$ ($k=1=m$: no further relaying). Both apply $\mathit{choice}$ to the same set and obey the same order. Now a loyal commander and a traitorous $3$: the commander signed only \textit{attack}, so a message $\textit{retreat}{:}1{:}3$ cannot carry a valid signature of $1$ and is \emph{discarded}; $V_2=\{\textit{attack}\}$ and $2$ obeys \textit{attack}, as IC2 demands. The oral-message impossibility is bypassed because $3$ \emph{cannot lie about what the commander said}.
+\end{example}
+
+\begin{theorem}{Correctness of $\mathrm{SM}(m)$}{ch17-sm-correct}
+For any $m$ and any number $N$ of generals, $\mathrm{SM}(m)$ solves the generals problem if there are at most $m$ traitors. (The condition is only non-trivial when at least two lieutenants are loyal, i.e.\ $N\ge m+2$; otherwise IC1 holds vacuously.)
+\end{theorem}
+\begin{proof}
+\emph{Loyal commander.} Only $v$ carries a valid signature of the commander. Every loyal lieutenant receives $v{:}0$, so $V_i=\{v\}$ and it can never add another value; IC2 holds.
+
+\emph{Any commander (IC1).} We show that if a loyal lieutenant $i$ adds $v$ to $V_i$ then every loyal lieutenant $j$ does. If $i$ received $v{:}0$ (so $k=0<m$), it relays to everybody. If it received $v{:}0{:}j_1{:}\dots{:}j_k$ with $k<m$, it relays to all lieutenants not in the list, and those in the list had already added $v$. If $k=m$, the list contains the commander and $m$ distinct lieutenants; if the commander is a traitor, at most $m-1$ of those lieutenants are traitors, so at least one, $j_r$, is loyal, and it relayed $v$ to all lieutenants when it first added $v$ (it received the message with $r-1<m$ signatures); if the commander is loyal the previous case applies. Hence the sets $V_i$ of all loyal lieutenants are equal and $\mathit{choice}$ yields the same order.
+\end{proof}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Oral messages $\mathrm{OM}(m)$} & \textbf{Signed messages $\mathrm{SM}(m)$}\\\midrule
+Generals needed & $N>3m$ (tight) & any $N$: any number $m$ of traitors ($m+2\le N$ for IC1 to be non-vacuous)\\
+Rounds & $m+1$ & $m+1$\\
+Messages & $\Theta(N^{m+1})$ always & each lieutenant relays each distinct value once; $O(N^2)$ per value\\
+Traitor may & alter relayed content & only fail to relay, or sign several values\\
+Needs & oral model A1--A3 & A1--A4 (unforgeable signatures)\\\bottomrule
+\end{tabularx}
+\caption{Oral versus signed messages. Signatures remove the need for a ``third opinion'' but require a public-key infrastructure. In the failure-free case with a loyal commander $\mathrm{SM}$ costs one round of $N-1$ messages plus one round of relays.}\label{tab:ch17-om-sm}
+\end{table}
+
+\begin{remark}[Beyond the course]
+The proof above uses no bound relating $N$ and $m$ (the proof of the original generals paper likewise places none): $N\ge m+2$ only marks the range where IC1 says something. The guarantee holds only under the synchrony and signature assumptions A1--A4. Contrast with the asynchronous Byzantine reliable broadcast of \cref{ch:byzantine_broadcast}, which needs $N>3f$ even with authenticated links, because it must also guarantee termination without synchrony: authenticated \emph{channels} (which only say who sent a message) are weaker than \emph{signatures} (which are transferable to third parties, as discussed in \cref{sec:ch15-al}).
+\end{remark}
+
+%------------------------------------------------------------
+\section{PBFT: practical Byzantine fault tolerance}\label{sec:ch17-pbft}
+
+\emph{How is Byzantine consensus made practical in an asynchronous network?}
+
+$\mathrm{OM}$ and $\mathrm{SM}$ are synchronous, and $\mathrm{OM}$ is exponentially expensive. PBFT (\emph{practical} Byzantine fault tolerance, i.e.\ working in an \emph{asynchronous} network) \cite{castro1999practical} replicates a state machine on $N=3f+1$ replicas and keeps the cost \emph{polynomial}: $O(N^2)$ messages per request. The assumptions in the lecture are that all messages are cryptographically signed by the sender, that these signatures cannot be subverted by the adversary, and that the sender keeps transmitting a message until it is received by its destination.
+
+\begin{remark}[Beyond the course: the protocol in outline]
+In the \emph{normal case} the replicas are in a \emph{view} with a designated \emph{primary}. (1) The client sends its request to the primary (\textsc{Request}). (2) The primary assigns a sequence number and multicasts \textsc{Pre-prepare}. (3) Each backup that accepts it multicasts \textsc{Prepare}; a replica is \emph{prepared} when it holds the pre-prepare and $2f$ matching prepares from distinct backups. (4) Prepared replicas multicast \textsc{Commit}; with $2f+1$ matching commits a replica executes the request. (5) Replicas send the \textsc{Reply}; the client accepts the result when $f+1$ replicas send the same one. If the primary is faulty or slow, backups time out and start a \emph{view change}, electing the next primary and carrying over the requests that were prepared. The key quorum arithmetic is that two sets of $2f+1$ among $N=3f+1$ replicas intersect in $2(2f+1)-(3f+1)=f+1$ replicas, at least one of which is correct, exactly as in \cref{ch:byzantine_broadcast}. Safety holds in an asynchronous network; liveness (progress after a view change) requires a period of partial synchrony, since by the FLP impossibility (\cref{ch:consensus}) no deterministic asynchronous consensus can guarantee termination.
+\end{remark}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5]{client $D$,$R_0$ (primary),$R_1$,$R_2$,$R_3$}
+  \dsbcast{1}{0.4}{request}
+  \dsmsg{1}{0.4}{2}{1.4}
+  \dsvline{1.7}{pre-prepare}
+  \dsmsg{2}{1.8}{3}{3.0}\dsmsg{2}{1.8}{4}{3.2}\dsmsg{2}{1.8}{5}{3.4}
+  \dsvline{3.7}{prepare}
+  \dsmsg{3}{3.8}{4}{5.0}\dsmsg{3}{3.8}{5}{5.2}\dsmsg{4}{3.9}{3}{5.0}\dsmsg{4}{3.9}{5}{5.2}\dsmsg{5}{4.0}{3}{5.1}\dsmsg{5}{4.0}{4}{5.3}
+  \dsvline{5.6}{commit}
+  \dsmsg{3}{5.7}{2}{6.9}\dsmsg{4}{5.8}{2}{7.0}\dsmsg{5}{5.9}{2}{7.1}
+  \dsvline{7.4}{reply}
+  \dsmsg{2}{7.5}{1}{9.0}\dsmsg{3}{7.5}{1}{9.1}\dsmsg{4}{7.5}{1}{9.2}\dsmsg{5}{7.5}{1}{9.3}
+  \dsdeliver{1}{9.4}{accept}
+\end{dsdiagram}
+\caption{Normal case of PBFT with $N=4$, $f=1$ (only a sample of the all-to-all prepare and commit messages is drawn): request, pre-prepare ($N-1$ messages), prepare and commit (all-to-all, hence $O(N^2)$), reply. The client accepts after $f+1=2$ matching replies.}\label{fig:ch17-pbft}
+\end{figure}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Generals with oral messages} & \textbf{PBFT}\\\midrule
+Network & synchronous & asynchronous (liveness with partial synchrony)\\
+Replicas & $N\ge3f+1$ & $N=3f+1$\\
+Messages per decision & $\Theta(N^{f+1})$ & $O(N^2)$\\
+Crypto & none (oral) or signatures & signatures/MACs on all messages\\
+Quorum & majority of relayed values & $2f+1$ (intersection $f+1$)\\\bottomrule
+\end{tabularx}
+\caption{From generals to PBFT: the exponent of the message complexity drops from $f+1$ to $2$.}\label{tab:ch17-pbft}
+\end{table}
+
+PBFT is called \emph{practical} but still has \emph{scalability} issues: its quadratic communication limits it to tens of replicas. Many evolutions exist (the lecture lists a table comparing the message complexity per phase of PBFT and of its descendants such as Zyzzyva, PoE, SBFT, HotStuff or Tendermint, with PBFT's pre-prepare linear and its all-to-all phases quadratic, and some descendants, e.g.\ HotStuff, using only linear phases). The common intuition: \emph{if we can limit consensus to a set of nodes with a bound on the number of malicious nodes}, Byzantine fault tolerance becomes affordable.
+
+%------------------------------------------------------------
+\section{Byzantine consensus versus blockchain consensus}\label{sec:ch17-blockchain}
+
+The protocols of this chapter share three limitations. First, the protocol complexity stems from the \emph{knowledge of every node in the network}: nodes cannot join and leave at any time, because $N$ and the thresholds depend on it. Second, they use \emph{one-to-one communication}, every node talking to every other (quadratic overhead). Third, \emph{one machine, one vote}: an attacker who can create unlimited machines (a Sybil attack) obtains unlimited votes. They therefore do not scale and do not work in \emph{open, permissionless} systems, but they offer \emph{deterministic finality}: once decided, a value is never reversed, unlike the probabilistic finality of the longest-chain rule of Nakamoto consensus (\cref{ch:proof_of_work_and_nakamoto_consensus}). Permissioned ledgers, with a fixed and known set of validators, use BFT protocols of the PBFT family, while open ledgers replace one-machine-one-vote by proof of work or proof of stake (\cref{ch:proof_of_work_and_nakamoto_consensus,ch:proof_of_stake_and_modern_ledgers}).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Byzantine consensus (this chapter)} & \textbf{Nakamoto consensus}\\\midrule
+Membership & fixed, known & open\\
+Bound on faults & $f<N/3$ replicas & fraction of computing power\\
+Finality & deterministic & probabilistic\\
+Resistance to Sybil attack & none (one node one vote) & via proof of work/stake\\
+Messages & quadratic or worse & gossip\\\bottomrule
+\end{tabularx}
+\caption{Byzantine consensus versus blockchain consensus.}\label{tab:ch17-bc}
+\end{table}
+
+The following chapters turn from agreement among a known group to \emph{information dissemination} (\cref{ch:publish_subscribe}), and the blockchain part resumes this thread with consensus among an open set of participants.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Byzantine consensus restricts all properties to correct processes and adapts validity: weak (only when all are correct) or strong (decision from a correct process, or $\mdlgwhtsquare$).
+  \item The generals problem reduces consensus to one commander sending one value: IC1 (loyal lieutenants obey the same order) and IC2 (a loyal commander's order is obeyed); consensus is obtained by combining $N$ instances.
+  \item With oral messages, $N\ge3m+1$ is necessary (three generals, one traitor: indistinguishable scenarios; simulation for $N\le3m$) and sufficient ($\mathrm{OM}(m)$, proved by induction with the loyal-commander lemma).
+  \item $\mathrm{OM}(m)$ takes $m+1$ rounds and $\Theta(N^{m+1})$ messages ($9$ for $m=1$, $156$ for $m=2$): unpractical, acceptable only for small, fixed, synchronous permissioned groups.
+  \item With unforgeable signatures $\mathrm{SM}(m)$ tolerates any number $m$ of traitors, whatever $N$ (no $N>3m$ needed): traitors can only fail to relay or sign several values, and loyal lieutenants end with equal value sets.
+  \item PBFT works asynchronously with $N=3f+1$ and $O(N^2)$ messages (pre-prepare, prepare, commit, view change), but still does not scale; it is the template of permissioned blockchains.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Why can validity not simply say ``the decision was proposed by some process'' in the Byzantine model?
+  \item State weak and strong validity and give a run allowed by one and not by the other.
+  \item State IC1 and IC2 and explain why the problem is posed with a single commander.
+  \item Explain how $N$ instances of the generals problem yield consensus.
+  \item Sketch the three-generals impossibility with oral messages.
+  \item How does the simulation argument extend it to $N\le3m$?
+  \item State the three assumptions of the oral-message model.
+  \item Write $\mathrm{OM}(0)$ and $\mathrm{OM}(m)$ and state the role of the majority function.
+  \item Why does $\mathrm{OM}(1)$ with $N=4$ satisfy IC1 when the commander is a traitor?
+  \item How many messages does $\mathrm{OM}(m)$ send, and for which $N$, $m$ does it become impractical?
+  \item What does the loyal-commander lemma state, and where does the proof use $N>2k+m$?
+  \item How do signatures change the bound on the number of traitors, and why?
+  \item Describe the phases of PBFT and the quorum sizes.
+  \item Why are BFT protocols of this chapter not suited to open permissionless systems?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item A weak Byzantine consensus may decide a value that no process proposed if one process is Byzantine. \hfill\emph{(T/F)}
+  \item Strong validity forbids deciding a value proposed only by Byzantine processes when the correct processes are unanimous. \hfill\emph{(T/F)}
+  \item With $N=3$ and one traitor, $\mathrm{OM}(1)$ solves the generals problem. \hfill\emph{(T/F)}
+  \item With $N=4$ and a loyal commander, a single traitorous lieutenant can make the other two loyal lieutenants obey different orders in $\mathrm{OM}(1)$. \hfill\emph{(T/F)}
+  \item With $N=4$ and a traitorous commander sending $v_a,v_b,v_c$ to the three loyal lieutenants, in $\mathrm{OM}(1)$ they may end up obeying different orders. \hfill\emph{(T/F)}
+  \item $\mathrm{OM}(2)$ among $N=7$ generals sends $156$ messages. \hfill\emph{(T/F)}
+  \item With signed messages, three generals can tolerate one traitor. \hfill\emph{(T/F)}
+  \item In $\mathrm{SM}(m)$ a traitorous lieutenant can make a loyal lieutenant accept a value that the loyal commander never signed. \hfill\emph{(T/F)}
+  \item PBFT with $N=7$ tolerates $f=2$ Byzantine replicas and uses quorums of $5$. \hfill\emph{(T/F)}
+  \item PBFT guarantees termination in a fully asynchronous system. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{OM(1) with a traitorous lieutenant}{ch17-om1-lt}
+\exmeta{1}{Exercise seed}
+$N=4$: commander $C$ loyal, value \textit{attack}; $L_2$ is a traitor and sends \textit{retreat} to $L_1$ and \textit{attack} to $L_3$. Run $\mathrm{OM}(1)$ and give the values collected and the decisions of $L_1$ and $L_3$.
+\end{exercise}
+
+\begin{exercise}{OM(1) with a traitorous commander}{ch17-om1-cmd}
+\exmeta{2}{Exercise seed}
+$N=4$: $C$ is a traitor and sends \textit{attack} to $L_1$, \textit{retreat} to $L_2$ and \textit{retreat} to $L_3$; the lieutenants are loyal. Run $\mathrm{OM}(1)$. What if $L_3$ is also a traitor, sending \textit{attack} to $L_1$ and \textit{retreat} to $L_2$? Is the assumption $N>3m$ violated?
+\end{exercise}
+
+\begin{exercise}{Three generals cannot tolerate one traitor}{ch17-three-proof}
+\exmeta{3}{Exercise seed}
+Prove that no algorithm with oral messages solves the generals problem for $N=3$ and one traitor, and derive that $N\le3m$ is impossible for every $m$.
+\end{exercise}
+
+\begin{exercise}{Strong consensus with different inputs}{ch17-strong}
+\exmeta{2}{Exercise seed}
+Five processes, $p_5$ Byzantine; correct processes propose $0,0,1,1$. Which decisions are allowed by strong validity, and by weak validity? How does the decision rule ``decide $v$ if it occurs more than $f$ times in the vector of the agreed proposals'' behave if $f=1$?
+\end{exercise}
+
+\begin{exercise}{Message count of OM}{ch17-count}
+\exmeta{1}{Numeric}
+Compute the number of messages of $\mathrm{OM}(m)$ for $(N,m)=(4,1),(7,2),(10,3)$ and for $N=13$, $m=1$. Give the number of rounds. Compare with PBFT at $N=4,7,10$, counting pre-prepare, prepare and commit messages ($N-1$, $(N-1)^2$, $N(N-1)$).
+\end{exercise}
+
+\begin{exercise}{Signed messages with two traitors}{ch17-sm2}
+\exmeta{2}{Trace}
+Four generals: commander $1$ (traitor), lieutenants $2$ (loyal), $3$ (traitor), $4$ (loyal), $m=2$. Run $\mathrm{SM}(2)$ where $1$ signs \textit{attack} to $2$ and \textit{retreat} to $3$ and $4$; $3$ stays silent (relays nothing). Which sets $V_2,V_4$ result? Is agreement reached?
+\end{exercise}
+
+\begin{exercise}{PBFT quorums}{ch17-pbft-q}
+\exmeta{2}{Design}
+(a) For $f=2$ give $N$, the prepare and commit quorum sizes and the intersection size of two quorums. (b) Show that two commit quorums of $2f+1$ among $3f+1$ replicas always share a correct replica. (c) Why would $N=3f$ not suffice?
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Byzantine processes can claim to have proposed anything, so such a property would be vacuous or unenforceable; validity must refer to correct processes' proposals.
+  \item Weak: only constrains when all processes are correct. Strong: if correct processes are unanimous on $v$ they decide $v$, otherwise a correct process's proposal or $\mdlgwhtsquare$. Run: one Byzantine process, three correct propose $0$, decision $1$: allowed by weak, forbidden by strong.
+  \item IC1 all loyal lieutenants obey the same order; IC2 a loyal commander's order is obeyed. Both conditions concern one value sent by one general, so the whole problem reduces to a single commander.
+  \item Each process commands one instance with its proposal; every loyal process gets the same vector (IC1) with correct entries true (IC2); a deterministic rule on the vector gives the decision.
+  \item $L_1$ receives the same messages when the commander is loyal and $L_2$ lies as when the commander is a traitor; IC2 forces \textit{attack} in the first case, symmetry forces $L_2$ to differ in the second.
+  \item Group the generals into three groups of at most $m$; a solution for $N\le3m$ would solve $N=3$ with one traitor.
+  \item A1 every message sent is delivered correctly; A2 the receiver knows the sender; A3 the absence of a message can be detected.
+  \item $\mathrm{OM}(0)$: commander sends, lieutenants use it (default \textsc{retreat}). $\mathrm{OM}(m)$: commander sends; each lieutenant relays via $\mathrm{OM}(m-1)$; each takes the majority of the values. The majority makes all loyal lieutenants compute the same function of the same multiset.
+  \item All loyal lieutenants obtain the same three values (own and two relays) because the traitor's behaviour is the same toward all after relaying; hence the same majority.
+  \item $\Theta(N^{m+1})$: $9$, $156$, $3609$ messages for $m=1,2,3$ at $N=3m+1$; impractical beyond small $N$, $m$.
+  \item If $N>2k+m$ and at most $k$ traitors, $\mathrm{OM}(m)$ with a loyal commander gives IC2. The proof needs $N-1>2k$ so that loyal lieutenants form a majority of the relayed values.
+  \item Any number of traitors (no relation between $N$ and $m$ is needed; the problem is meaningful for $N\ge m+2$), because a traitor cannot forge or alter a loyal general's signed message and so cannot ``lie'' about what was said.
+  \item Request, pre-prepare, prepare, commit, reply (and view change); $N=3f+1$, quorums $2f+1$, client waits for $f+1$ equal replies.
+  \item Known and fixed membership, quadratic messages, one-machine-one-vote (Sybil).
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{True.} Weak validity constrains only runs in which all processes are correct.
+  \item \textbf{True.} If all correct processes propose the same $v$, no correct process may decide a different value, in particular not one proposed only by Byzantine processes.
+  \item \textbf{False.} $N=3\le3m=3$: impossible with oral messages.
+  \item \textbf{False.} With a loyal commander IC2 holds (\cref{ex:ch17-om1-loyal}).
+  \item \textbf{False.} Each loyal lieutenant collects $\{v_a,v_b,v_c\}$: all see the same multiset and adopt the same value (default \textsc{retreat} if no majority).
+  \item \textbf{True.} $6+6\cdot25=156$.
+  \item \textbf{True.} $\mathrm{SM}(1)$, \cref{ex:ch17-sm}.
+  \item \textbf{False.} It cannot produce the commander's signature on a different value; such a message is discarded.
+  \item \textbf{True.} $N=3f+1=7$, quorum $2f+1=5$.
+  \item \textbf{False.} Safety holds asynchronously, liveness needs partial synchrony (FLP).
+\end{enumerate}
+
+\begin{solution}{exe:ch17-om1-lt}
+Step~1: $L_1,L_2,L_3$ receive \textit{attack}. Step~2: $L_1$ sends \textit{attack} to $L_2,L_3$; $L_3$ sends \textit{attack} to $L_1,L_2$; $L_2$ sends \textit{retreat} to $L_1$ and \textit{attack} to $L_3$. Step~3: $L_1$ holds (\textit{attack} from $C$, \textit{retreat} from $L_2$, \textit{attack} from $L_3$): majority \textit{attack}. $L_3$ holds (\textit{attack}, \textit{attack} from $L_1$, \textit{attack} from $L_2$): \textit{attack}. Both loyal lieutenants obey \textit{attack} (IC2).
+\end{solution}
+
+\begin{solution}{exe:ch17-om1-cmd}
+$C$ sends (\textit{attack}, \textit{retreat}, \textit{retreat}) to $(L_1,L_2,L_3)$. Loyal relays. $L_1$: own \textit{attack}, from $L_2$ \textit{retreat}, from $L_3$ \textit{retreat}: majority \textit{retreat}. $L_2$: own \textit{retreat}, from $L_1$ \textit{attack}, from $L_3$ \textit{retreat}: \textit{retreat}. $L_3$: own \textit{retreat}, from $L_1$ \textit{attack}, from $L_2$ \textit{retreat}: \textit{retreat}. All obey \textit{retreat} (IC1). If $L_3$ is also a traitor there are two traitors with $N=4<3\cdot2+1=7$: the assumption $N>3m$ is violated for $m=2$ and no guarantee holds; with the stated lies: $L_1$ has (\textit{attack}; $L_2$: \textit{retreat}; $L_3$: \textit{attack}): \textit{attack}; $L_2$ has (\textit{retreat}; $L_1$: \textit{attack}; $L_3$: \textit{retreat}): \textit{retreat}. The loyal $L_1,L_2$ disagree: IC1 is violated, as the impossibility predicts.
+\end{solution}
+
+\begin{solution}{exe:ch17-three-proof}
+See \cref{thm:ch17-three}: scenario~1 (loyal commander \textit{attack}, traitor $L_2$ says ``he said retreat'') forces $L_1$ to \textit{attack} by IC2; scenario~2 (traitorous commander sending \textit{attack}, \textit{retreat}) gives $L_1$ the same view, so $L_1$ attacks; a symmetric scenario forces $L_2$ to retreat; hence IC1 fails in scenario~2. For general $m$: partition $N\le3m$ generals into three groups of at most $m$, each simulated by one super-general; a traitorous super-general simulates $m$ traitors. A solution for $N\le3m$ would give a solution for three generals and one traitor, contradicting the first part.
+\end{solution}
+
+\begin{solution}{exe:ch17-strong}
+Correct inputs $0,0,1,1$ (not unanimous): strong validity allows $0$, $1$ or $\mdlgwhtsquare$ and forbids any other value, including one proposed only by $p_5$. Weak validity (a Byzantine process exists) allows anything. Rule ``decide $v$ if it occurs $>f=1$ times'' on the vector: the entries of the correct processes are $0,0,1,1$ plus $p_5$'s agreed entry $x$; both $0$ and $1$ occur twice (more than once), so the rule needs a deterministic tie-break (e.g.\ smallest value, or $\mdlgwhtsquare$); the result is a value proposed by a correct process or $\mdlgwhtsquare$ and is identical at all correct processes. If $x\in\{0,1\}$ the count of that value is three; still fine.
+\end{solution}
+
+\begin{solution}{exe:ch17-count}
+$M(4,1)=3+3\cdot2=9$; $M(7,2)=6+6\cdot25=156$ (with $M(6,1)=5+5\cdot4=25$); $M(10,3)=9+9\cdot M(9,2)=9+9\cdot400=3609$ (with $M(9,2)=8+8\cdot49=400$, $M(8,1)=7+7\cdot6=49$); $M(13,1)=12+12\cdot11=144$. Rounds: $m+1$: $2,3,4,2$. PBFT: $N=4$: $3+9+12=24$; $N=7$: $6+36+42=84$; $N=10$: $9+81+90=180$ (excluding request and replies). At $N=10$: $3609$ versus $180$.
+\end{solution}
+
+\begin{solution}{exe:ch17-sm2}
+Commander $1$ signs: \textit{attack}$:1$ to $2$; \textit{retreat}$:1$ to $3,4$. $2$: $V_2=\{\textit{attack}\}$, relays \textit{attack}$:1:2$ to $3,4$. $4$: $V_4=\{\textit{retreat}\}$, relays \textit{retreat}$:1:4$ to $2,3$. On receipt: $2$ gets \textit{retreat}$:1:4$, adds \textit{retreat}, $k=1<m=2$: relays \textit{retreat}$:1:4:2$ to $3$ (not to $1,4$ already in the list; the commander is also excluded). $4$ gets \textit{attack}$:1:2$, adds \textit{attack} and relays \textit{attack}$:1:2:4$ to $3$. Final: $V_2=V_4=\{\textit{attack},\textit{retreat}\}$ (the silence of $3$ changes nothing). Agreement is reached: $\mathit{choice}$ of the same set. Two traitors are tolerated with $N=4$ (more than a third of the generals), which $\mathrm{OM}$ could not do.
+\end{solution}
+
+\begin{solution}{exe:ch17-pbft-q}
+(a) $f=2$: $N=3f+1=7$; prepare and commit quorums $2f+1=5$; two quorums of $5$ among $7$ intersect in at least $2\cdot5-7=3=f+1$ replicas. (b) Two quorums of $2f+1$ among $3f+1$ share $2(2f+1)-(3f+1)=f+1$ replicas; at most $f$ are faulty, so one is correct. (c) With $N=3f$ a quorum of $N-f=2f$ (the only number guaranteed to answer) has intersection $2\cdot2f-3f=f$, possibly all faulty: no correct replica is guaranteed in common.
+\end{solution}

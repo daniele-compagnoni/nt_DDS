@@ -2,4 +2,322 @@
 % Brief: plan/chapters/A4-formula_sheet.md
 \chapter{Formula and Threshold Sheet}\label{app:formula_sheet}
 
-\stubchapter{plan/chapters/A4-formula_sheet.md}
+This appendix collects, on a few pages, every formula, threshold and numeric rule of the book that an exam may ask for. It contains no derivations: each block names the chapter that proves the result, so that a formula can be re-derived (and its assumptions recalled) when in doubt. The four parts follow the order in which numeric questions appear: clocks and timestamps (\cref{sec:appD-time}), fault-tolerance thresholds and algorithm costs (\cref{sec:appD-thresholds}), performance models (\cref{sec:appD-perf}) and dependability (\cref{sec:appD-dep}); \cref{sec:appD-chain} adds the numbers of the blockchain chapters.
+
+\begin{examtip}[Method: any numeric question]
+(1) Write the \emph{given} quantities with their \emph{units} and convert everything to one time unit (seconds, or hours, or days) \emph{before} substituting. (2) Name the model and check its \emph{assumption} (independence, Poisson arrivals, stability $\rho<1$, symmetric delays). (3) Substitute in the formula \emph{as printed in this appendix}, keeping intermediate values with at least four significant digits. (4) Run a \emph{sanity check} (Little's law, ordering of the options, availability $\le 1$, accuracy $\ge0$). (5) State the result with its unit and a one-line interpretation.
+\end{examtip}
+
+%============================================================
+\section{Time and clocks}\label{sec:appD-time}
+
+\subsection{Physical clocks (\cref{ch:physical_time_and_clock_synchronisation})}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Quantity} & \textbf{Formula}\\\midrule
+Skew of two clocks & $|C_i(t)-C_j(t)|$\\
+Drift rate & $\mathrm dC/\mathrm dt-1$ (quartz $\approx10^{-6}$ s/s, i.e.\ $0.0864$ s per day; atomic $\approx10^{-13}$)\\
+Correct clock with bound $\rho$ & $1-\rho\le\mathrm dH/\mathrm dt\le1+\rho$, or $(1-\rho)(t'-t)\le H(t')-H(t)\le(1+\rho)(t'-t)$\\
+Worst skew after real time $\tau$ (two clocks, synchronised at $\tau=0$) & $2\rho\tau$\\
+Resynchronisation interval to keep skew $<D$ & $\tau_{\max}=D/(2\rho)$\\
+External sync within $D$ implies internal sync within & $2D$ (pair $i,j$: $D_i+D_j$); the converse is false\\\bottomrule
+\end{tabularx}
+\caption{Clock vocabulary and bounds. Example: $\rho=10^{-6}$, $D=1$\,ms gives $\tau_{\max}=10^{-3}/(2\cdot10^{-6})=500$\,s; with $\rho=10^{-8}$ it is $50\,000$\,s.}\label{tab:appD-clock}
+\end{table}
+
+\subsection{Synchronisation algorithms}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Formulas}\\\midrule
+Cristian & $\mathit{RTT}=t_1-t_0$ (local clock); set $C\leftarrow T+\mathit{RTT}/2$; accuracy $\pm(\mathit{RTT}/2-\mathit{min})$, with $\mathit{min}$ the minimum one-way delay; error $=\mathit{RTT}/2-d_{\mathrm{rep}}$ (estimate minus true time)\\
+Berkeley (slave minus master) & $\Delta_i=t_2-\dfrac{t_1+t_3}{2}$, $\Delta_m=0$; $\mathit{avg}=$ mean of the $\Delta_i$ of the \emph{non-faulty} processes (master included); $\mathit{Adj}_i=\mathit{avg}-\Delta_i$ sent to \emph{everybody}, faulty included; negative $\mathit{Adj}$ is absorbed by slowing the clock (hide $|\mathit{Adj}|/\text{tick period}$ interrupts)\\
+NTP (four timestamps $t_1,t_4$ at the client, $t_2,t_3$ at the server) & offset $\hat\theta=\dfrac{(t_2-t_1)+(t_3-t_4)}2$, delay $\delta=(t_4-t_1)-(t_3-t_2)$; error within $\pm\delta/2$ (Beyond the course)\\\bottomrule
+\end{tabularx}
+\caption{Synchronisation formulas. Cristian: external, one server; Berkeley: internal, master averages; NTP: hierarchy of strata.}\label{tab:appD-sync}
+\end{table}
+
+\begin{example}{Numbers for the three algorithms}{appD-sync}
+\emph{Cristian.} $t_0=100$, $t_1=170$ (so $\mathit{RTT}=70$), $T=130$, $\mathit{min}=30$: new clock $130+35=165$, accuracy $\pm(35-30)=\pm5$. \emph{Berkeley.} Master $3{:}05$; slaves $2{:}55$, $3{:}00$, $3{:}25$ (the last is faulty, $>$ threshold): $\Delta=(0,-10,-5,+20)$ minutes, $\mathit{avg}=(0-10-5)/3=-5$, corrections $(-5,+5,0,-25)$; every clock shows $3{:}00$. \emph{NTP.} $t_1=0$, $t_2=110$, $t_3=112$, $t_4=42$ ms: $\hat\theta=(110+70)/2=90$ ms, $\delta=42-2=40$ ms, accuracy $\pm20$ ms. Derivations: \cref{ex:ch04-cristian}, \cref{ex:ch04-berkeley}, \cref{ex:ch04-ntp}.
+\end{example}
+
+\subsection{Logical time (\cref{ch:logical_time})}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Scalar (Lamport)} & \textbf{Vector (Mattern--Fidge)}\\\midrule
+Internal event & $L\leftarrow L+1$ & $V[i]\leftarrow V[i]+1$\\
+Send & $L\leftarrow L+1$; stamp $=L$ & $V[i]\leftarrow V[i]+1$; stamp $=V$\\
+Receive with stamp $ts$ & $L\leftarrow\max(ts,L)+1$ & $V[k]\leftarrow\max(V[k],ts[k])\ \forall k$; then $V[i]\leftarrow V[i]+1$\\
+Guarantee & $e\to e'\Rightarrow L(e)<L(e')$ & $e\to e'\iff V(e)<V(e')$\\
+Total order & $(L,i)<(L',j)$ iff $L<L'$ or ($L=L'$ and $i<j$) & partial order only\\
+Concurrency test & impossible & $V\parallel V'$: neither $V\le V'$ nor $V'\le V$\\
+Size of a stamp & $O(1)$ & $N$ integers\\\bottomrule
+\end{tabularx}
+\caption{Timestamping rules. $V<V'$ means $V[j]\le V'[j]$ for all $j$ and $V\ne V'$. Component $j$ of $V(e)$ counts the events of $p_j$ in the causal past of $e$ (itself included for $j=i$).}\label{tab:appD-logical}
+\end{table}
+
+\begin{pitfall}
+Equal scalar timestamps do not mean simultaneous, and $L(e)<L(e')$ does not mean $e\to e'$ (\cref{thm:ch05-scalar-limit}). With vectors, comparing a single component is enough only to test whether the \emph{send} $e$ at $p_i$ precedes $e'$: $V(e)[i]\le V(e')[i]$.
+\end{pitfall}
+
+%============================================================
+\section{Fault-tolerance thresholds and algorithm costs}\label{sec:appD-thresholds}
+
+\subsection{Where every threshold comes from}
+
+Every quorum algorithm of the book follows one recipe. Let $N$ be the number of processes, $f$ the number of faulty ones and $Q$ the size of a quorum. A quorum must be \emph{formable} from the processes that do answer, $Q\le N-f$, and two quorums must \emph{intersect} in at least $k$ processes, $2Q-N\ge k$. Both together require $2(N-f)-N\ge k$, that is
+\[
+ N\ \ge\ 2f+k .
+\]
+For crash faults one common process suffices ($k=1$): $N\ge2f+1$. With Byzantine faults the common part must contain a correct process ($k=f+1$): $N\ge3f+1$; to outvote $f$ liars with the correct ones ($k=2f+1$): $N\ge4f+1$. The smallest quorum with intersection $k$ is $Q=\lfloor (N+k-1)/2\rfloor+1$, i.e.\ $Q>(N+k-1)/2$: more than $N/2$ for $k=1$, more than $(N+f)/2$ for $k=f+1$, more than $(N+2f)/2$ for $k=2f+1$.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}Y Y Y Y@{}}
+\toprule
+\textbf{Algorithm / problem (chapter)} & \textbf{Condition} & \textbf{Quorum / rule} & \textbf{Example}\\\midrule
+Majority-ack URB, majority register, Paxos (\cref{ch:broadcast_abstractions,ch:shared_registers,ch:paxos}) & $N>2f$ (crash) & $>N/2$; intersection $\ge1$ & $f=2\Rightarrow N\ge5$, $Q=3$\\
+Paxos acceptors for $f$ faults & $2f+1$ & majority & $f=1$: 3 acceptors\\
+Quorum sizes of a register & $Q_r+Q_w>N$ and $Q_r,Q_w\le N-f$ & read/write quorums & $N=5,f=1$: $Q_r=2,Q_w=4$\\
+Byzantine broadcast BCB, BRB (\cref{ch:byzantine_broadcast}) & $N>3f$ & echo $>\frac{N+f}2$; \textsc{Ready} amplify $>f$; deliver $>2f$ & $N=4,f=1$: $3$, $2$, $3$\\
+Byzantine regular register, signed (\cref{ch:byzantine_registers}) & $N>3f$ & $>\frac{N+f}2$ & $f=2$: $N\ge7$, $Q=5$\\
+Byzantine regular register, unsigned & $N>3f$ & write $N-f$ acks; read: $>f$ authentic & $f=2$: $N\ge7$\\
+Byzantine safe register, masking quorums & $N>4f$ & $>\frac{N+2f}2$; pairs seen $>f$ times & $f=2$: $N\ge9$, $Q=7$\\
+Generals, oral messages $\mathrm{OM}(m)$ (\cref{ch:byzantine_consensus}) & $N\ge3m+1$ & majority of relayed values & $m=1$: $4$ generals\\
+Generals, signed messages $\mathrm{SM}(m)$ & any $N$ (any $m$) & $m+1$ rounds & --\\
+PBFT (only named in the course; details Beyond the course) & $N=3f+1$ & quorum $2f+1$, client accepts $f+1$ equal replies (original protocol) & $f=1$: $N=4$, $Q=3$\\
+Algorand binary agreement (\cref{ch:proof_of_stake_and_modern_ledgers}) & $N=3t+1$ & $2t+1$ votes & $t=1$: $4$, $3$\\
+Fail-stop register/ROWA, all-ack URB (perfect $\mathcal P$) & any $f<N$ & wait for all non-detected & --\\
+Synchronous crash consensus (\cref{ch:consensus}) & any $f<N$ & $f'+1$ rounds ($f'$ actual crashes) & $N$ rounds if uniform\\\bottomrule
+\end{tabularx}
+\caption{Resilience thresholds of the book. ``Quorum'' lists the rule of the algorithm; ``Example'' recomputes it (e.g.\ $N=7,f=2$: $\lfloor(7+2)/2\rfloor+1=5$; masking, $N=9$: $\lfloor(9+4)/2\rfloor+1=7$).}\label{tab:appD-thresholds}
+\end{table}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+\textbf{Model} & \textbf{Crash, $N>2f$} & \textbf{Byzantine, $N>3f$} & \textbf{Byzantine, $N>4f$}\\\midrule
+Max $f$ for $N$ & $\lceil N/2\rceil-1$ & $\lceil N/3\rceil-1$ & $\lceil N/4\rceil-1$\\
+$N=4$ & $1$ & $1$ & $0$\\
+$N=5$ & $2$ & $1$ & $1$\\
+$N=7$ & $3$ & $2$ & $1$\\
+$N=9$ & $4$ & $2$ & $2$\\
+$N=10$ & $4$ & $3$ & $2$\\
+Min $N$ for $f=1,2,3$ & $3,5,7$ & $4,7,10$ & $5,9,13$\\\bottomrule
+\end{tabularx}
+\caption{Largest tolerated $f$ and smallest $N$ (recomputed from the conditions; $N=2f$, $3f$ or $4f$ is \emph{not} enough: for $2f$ and $3f$ see the impossibility arguments of \cref{thm:majority-necessary,thm:ch15-necessity,thm:ch17-three}; for $4f$ the intersection argument of \cref{tab:ch16-thresholds} shows that the masking quorums need $N>4f$, the book does not prove that no one-phase algorithm can do better).}\label{tab:appD-maxf}
+\end{table}
+
+\begin{pitfall}
+The three bounds belong to different \emph{problems}, not to different algorithms: $N>2f$ is needed whenever agreement or visibility relies on crashed-or-slow processes that cannot be told apart (asynchrony), $N>3f$ whenever a Byzantine process can tell different stories (and no authentication of its \emph{content} is available), and $N>4f$ for a one-phase safe register without signatures. Signatures remove the need for the third opinion in the synchronous generals problem ($\mathrm{SM}(m)$ works for any $N$) but \emph{not} in broadcast (a signer can equivocate: \cref{ch:byzantine_broadcast}).
+\end{pitfall}
+
+\subsection{Costs of the algorithms}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Messages} & \textbf{Steps / rounds}\\\midrule
+BEB (\cref{alg:ch08-beb}) & $N$ & $1$\\
+Lazy RB, no crash & $N$ & $1$ ($2$ after a crash)\\
+Eager RB, all-ack or majority-ack URB & $\approx N^2$, $O(N^2)$ & $2$\\
+Echo broadcast BCB / double echo BRB & $O(N^2)$ & $2$ / $3$\\
+Flooding consensus, no crash & $\approx2N^2$ & $1$; with $f'$ crashes $\le f'+1$ rounds\\
+Uniform flooding consensus & $N^3$ (worst case $O(N^3)$) & $N$\\
+$\mathrm{OM}(m)$, $M(N,m)=(N-1)+(N-1)M(N-1,m-1)$ & $\Theta(N^{m+1})$: $9$ ($m=1$), $156$ ($m=2$), $3609$ ($m=3$) with $N=3m+1$ & $m+1$\\
+PBFT, normal case (Beyond the course) & $O(N^2)$ (\cref{tab:ch21-compare}) & pre-prepare, prepare, commit, reply\\
+Mutual exclusion: Lamport / Ricart--Agrawala / coordinator / token / Maekawa & $3(N-1)$ / $2(N-1)$ / $3$ / $1..N-1$ / $\approx3(K-1)$ & response $2$/$2$/$2$/$0..N$/$2$ transmissions\\
+Maekawa voting sets & $K\ge\sqrt N$ ($N\le K^2-K+1$); grid $2\sqrt N-1$ & $N=9$: $|V_i|=5$, $12$ messages vs $24$\\
+Majority register: write / read; read-impose write-majority read & $\le2N$ / $\le2N$; $\le4N$ & $2$ / $2$ / $4$ transmissions\\
+Event-flooding pub/sub & $B-1$ per event ($B$ brokers) & --\\\bottomrule
+\end{tabularx}
+\caption{Cost summary (details: \cref{tab:ch09-complexity,tab:ch06-compare,tab:ch13-algs,tab:ch15-compare,tab:ch17-om-cost,tab:ch18-routing}). With $N=10$: Lamport $27$ messages, Ricart--Agrawala $18$.}\label{tab:appD-costs}
+\end{table}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Failure detector / module} & \textbf{Rule}\\\midrule
+Perfect detector $\mathcal P$ by heartbeat & timeout $\Delta\ge2\delta+\sigma$ ($\delta$ max message delay, $\sigma$ max processing time); synchronous system\\
+Eventually perfect $\mdlgwhtdiamond\mathcal P$ & start with any timeout, increase it by $\Delta$ after each false suspicion; partial synchrony\\
+Leader election $\mathrm{LE}$ / $\Omega$ & highest-ranked process not detected by $\mathcal P$ / not suspected by $\mdlgwhtdiamond\mathcal P$\\\bottomrule
+\end{tabularx}
+\caption{Timing rules of \cref{ch:failure_detectors_and_leader_election}.}\label{tab:appD-fd}
+\end{table}
+
+%============================================================
+\section{Performance}\label{sec:appD-perf}
+
+\subsection{Operational laws (\cref{sec:ch28-oplaws})}
+
+Observation over a period $T$: $A$ arrivals, $C$ completions, $B$ busy time, $W$ accumulated waiting-plus-service time of all requests.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+\textbf{Quantity} & \textbf{Formula} & \textbf{Notes}\\\midrule
+Arrival rate, throughput & $\lambda=A/T$, $X=C/T$ & $X=\lambda$ if stable\\
+Service time & $S=B/C$, $\mu=1/S$ & per completion\\
+Utilisation law & $U=B/T=XS=\lambda S$ & must be $\le1$\\
+Little's law & $N=W/T=XR$ & any stable system or subsystem\\
+Response time & $R=N/X=W/C$ & waiting plus service\\
+Stability & $\lambda\le1/S$ & saturation rate $=\mu$\\\bottomrule
+\end{tabularx}
+\caption{Operational laws, valid for every performance model (copy of \cref{tab:ch28-formulas}).}\label{tab:appD-oplaws}
+\end{table}
+
+\subsection{Single queues}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Formula} & \textbf{Condition}\\\midrule
+M/M/1 load & $\rho=\lambda/\mu=\lambda S$ & $\rho<1$\\
+M/M/1 number in system & $N=\rho/(1-\rho)$ & \\
+M/M/1 response time & $R=\dfrac{S}{1-\rho}=\dfrac1{\mu-\lambda}$; waiting $W_q=R-S$ & check $N=\lambda R$\\
+Target response time $R_{\max}$ & $\lambda\le\mu-1/R_{\max}$ & \\
+M/M/$k$ load & $\rho=\lambda/(k\mu)$ & $\rho<1$\\
+M/M/$k$ exact & $E[T]=\dfrac1\mu+\dfrac{P_Q}{k\mu-\lambda}$ ($P_Q$: Erlang C, Beyond the course) & \\
+M/M/$k$ approximation & $E[T]\approx\dfrac{D/k}{1-\rho}+D\dfrac{k-1}k$, $D=1/\mu$ & course formula\\
+$k$ separate M/M/1 (FDM) & $E[T]=\dfrac1{\mu-\lambda/k}=\dfrac k{k\mu-\lambda}$ & traffic split evenly\\
+One server $k$ times faster & $E[T]=\dfrac1{k\mu-\lambda}$ & \\\bottomrule
+\end{tabularx}
+\caption{Single-station formulas. Ordering for the same $\lambda$ and total capacity: one fast server $<$ M/M/$k$ $<$ FDM.}\label{tab:appD-queues}
+\end{table}
+
+\begin{example}{All of them with numbers}{appD-queues}
+$\lambda=8$ req/s, $\mu=10$ req/s: $\rho=0.8$, $N=4$, $R=1/(10-8)=0.5$ s, $W_q=0.5-0.1=0.4$ s, $N=\lambda R=4$ \yes{}. To keep $R\le0.25$ s: $\lambda\le10-4=6$ req/s. With $\mu=10$, $\lambda=30$, $k=4$: FDM $4/(40-30)=0.4$ s, one fast server $0.1$ s, approximation $0.1+0.075=0.175$ s (exact $0.151$ s; \cref{ex:ch28-orgs}).
+\end{example}
+
+\subsection{Open Jackson networks (\cref{sec:ch28-networks})}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Quantity} & \textbf{Formula}\\\midrule
+Visits & $V_i=C_i/C$; traffic equations $V_i=p_{0i}+\sum_jV_jp_{ji}$ (loop with return probability $p$: $V=1/(1-p)$)\\
+Service demand & $D_i=V_iS_i$\\
+Station throughput (forced flow) & $X_i=V_iX$, with $X=\lambda$\\
+Utilisation, number & $U_i=XD_i=X_iS_i$; $N_i=XR_i'=X_iR_i$\\
+Per visit (M/M/1 station) & $R_i=S_i/(1-U_i)$; $N_i=U_i/(1-U_i)$\\
+Residence time & $R_i'=V_iR_i=D_i/(1-U_i)$\\
+System & $R=\sum_iR_i'$, $N=\sum_iN_i$, $N=XR$\\
+Bottleneck, saturation & $\arg\max D_i$; $\lambda_{\max}=1/D_{\max}$\\
+Multiple classes & $U_i=\sum_r\lambda_rD_{i,r}$\\
+Closed network (Beyond the course) & $M=X(R+Z)$; $X\le\min(1/D_{\max},M/(D+Z))$; $M^*=(D+Z)/D_{\max}$\\\bottomrule
+\end{tabularx}
+\caption{Network formulas. The bottleneck is decided by the demand $D_i$, not by the service time $S_i$; $R$ sums \emph{residence} times.}\label{tab:appD-jackson}
+\end{table}
+
+\begin{example}{The three-station network, recomputed}{appD-jackson}
+CPU ($S=5$ ms) sends $0.4$ to disk 1 ($20$ ms), $0.5$ to disk 2 ($10$ ms), leaves with $0.1$; disks return to the CPU. $V_{\mathrm{CPU}}=1/(1-0.9)=10$, $V_{D1}=4$, $V_{D2}=5$; $D=(50,80,50)$ ms; bottleneck disk 1, $\lambda_{\max}=1/0.08=12.5$ req/s. At $\lambda=10$: $U=(0.5,0.8,0.5)$, $R_i'=D_i/(1-U_i)=(100,400,100)$ ms, $R=600$ ms, $N=1+4+1=6=10\times0.6$ \yes{}.
+\end{example}
+
+\subsection{Workload, simulation, capacity}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Topic} & \textbf{Formula / rule}\\\midrule
+Exponential distribution & $f(x)=\lambda e^{-\lambda x}$, $F(x)=1-e^{-\lambda x}$, mean $1/\lambda$, variance $1/\lambda^2$, memoryless; fit $\hat\lambda=1/\bar x$\\
+Coefficient of variation & $\mathrm{CV}=\sigma/\text{mean}$: $0$ constant, $1$ exponential, $>1$ bursty\\
+Poisson arrivals & mean inter-arrival time $1/\lambda$; $\Pr[\text{gap}>t]=e^{-\lambda t}$\\
+$k$-means & assign to the nearest centroid, recompute means, repeat until stable\\
+Simulation (single queue) & $d=\mathit{totDelay}/\mathit{nDelayed}$, $q=\mathit{areaQ}/T$, $u=\mathit{areaB}/T$; update areas \emph{before} each state change\\
+SLA downtime budget & $(1-A)\times\text{period}$; month (30 d) $=43\,200$ min, year $=525\,600$ min\\
+Elasticity & accuracy: $\sum O_i$, $\sum U_i$ (area $\times$ time); timing: time over-provisioned, time under-provisioned\\\bottomrule
+\end{tabularx}
+\caption{Workload and capacity-planning formulas (\cref{ch:workload_modelling,ch:simulation,ch:slas_and_capacity_planning}). Example: ten gaps with mean $0.5$ s give $\hat\lambda=2$ req/s.}\label{tab:appD-workload}
+\end{table}
+
+%============================================================
+\section{Dependability}\label{sec:appD-dep}
+
+\subsection{Single components (\cref{sec:ch30-reliability,sec:ch30-avail})}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y l@{}}
+\toprule
+\textbf{Quantity} & \textbf{Formula} & \textbf{Unit}\\\midrule
+Failure rate & $\lambda=\#\text{failures}/\text{total operating time}$ (survivors count with their full time) & $\mathrm h^{-1}$\\
+Reliability & $R(t)=1-Q(t)=\exp[-\int_0^t\lambda(s)\,\mathrm ds]$; constant $\lambda$: $e^{-\lambda t}$ & --\\
+MTTF & $\int_0^\infty R(t)\,\mathrm dt=1/\lambda$ (constant rate); $R(\mathrm{MTTF})=e^{-1}\approx0.368$; median $\ln2\cdot\mathrm{MTTF}\approx0.693\,\mathrm{MTTF}$ & h\\
+MTTR, repair rate & $\mathrm{MTTR}=1/\mu$ & h\\
+MTBF & course: up time (as MTTF); strictly $\mathrm{MTTF}+\mathrm{MTTR}$ & h\\
+Availability (steady state) & $A=\dfrac{\mu}{\lambda+\mu}=\dfrac{\mathrm{MTTF}}{\mathrm{MTTF}+\mathrm{MTTR}}=\dfrac1{1+\lambda\,\mathrm{MTTR}}$ & --\\
+Downtime per year & $525\,600\,(1-A)$ & min\\
+MTTR for a target & $\mathrm{MTTR}\le\mathrm{MTTF}\,(1-A)/A$ & h\\\bottomrule
+\end{tabularx}
+\caption{Component formulas (\cref{tab:ch30-formulas}). Example: $\mathrm{MTTF}=1000$ h, $\mathrm{MTTR}=10$ h: $A=1000/1010=0.99010$, downtime $525\,600\times0.00990=5204$ min $\approx86.7$ h per year; $\lambda\,\mathrm{MTTR}=0.01$ gives the same $1/1.01$.}\label{tab:appD-comp}
+\end{table}
+
+\begin{table}[ht]\centering\small
+\begin{tabular}{@{}c r r r@{}}
+\toprule
+\textbf{Nines} & \textbf{Availability} & \textbf{Down / year} & \textbf{Down / 30-day month}\\\midrule
+1 & $90\,\%$ & $52\,560$ min & $4320$ min\\
+2 & $99\,\%$ & $5256$ min & $432$ min $=7.2$ h\\
+3 & $99.9\,\%$ & $525.6$ min & $43.2$ min\\
+4 & $99.99\,\%$ & $52.56$ min & $4.32$ min\\
+5 & $99.999\,\%$ & $5.256$ min & $25.9$ s\\
+6 & $99.9999\,\%$ & $0.5256$ min $=31.5$ s & $2.59$ s\\\bottomrule
+\end{tabular}
+\caption{Availability classes. Each added nine divides the downtime by ten (\cref{tab:ch30-nines,tab:ch26-nines}). Also $99.95\,\%$: $21.6$ min per month; $99.5\,\%$: $216$ min per month.}\label{tab:appD-nines}
+\end{table}
+
+\subsection{Composition (\cref{sec:ch30-comb,sec:ch30-perfability})}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Reliability / availability} & \textbf{Example}\\\midrule
+Serial (all needed) & $A=\prod_iA_i$; exponential: $\lambda_s=\sum\lambda_i$ & $0.999^2=0.998001$\\
+Parallel (one needed) & $A=1-\prod_i(1-A_i)$ & $1-0.01^3=0.999999$ (three at $99\,\%$)\\
+$M$-out-of-$N$, $K=N-M$ & $A=\sum_{i=0}^{K}\binom Ni A_c^{N-i}(1-A_c)^i$ & 2-of-3 at $0.9$: $0.972$\\
+Special cases & $M=N$ serial; $M=1$ parallel & \\
+Replicate whole chain vs each stage (4 stages at $0.9$) & $1-(1-0.9^4)^2=0.8817$ vs $(1-0.1^2)^4=0.9606$ & stage level is better\\
+Performability & $\sum_s\Pr[s]\,\mathrm{perf}(s)$; $\Pr[s]=\prod$ (component up/down probabilities) & --\\
+Hot vs cold standby & hot: ready at once; cold: start-up time adds to the outage & --\\\bottomrule
+\end{tabularx}
+\caption{Combinatorial formulas; all assume independent failures and repairs (a common cause makes the parallel formula optimistic). Majority example: 3-out-of-5 at $0.9$ gives $0.99144$.}\label{tab:appD-comb}
+\end{table}
+
+\begin{example}{A numeric case from first principles}{appD-abc}
+Components $A,B,C$ with failure rates $0.2,0.5,0.3$ per day and repair times $2$, $3$, $1.5$ h; $B$ has two instances. In one unit (per day) $\mu=24/\mathrm{MTTR}_{\mathrm h}=12,8,16$ and $a=\mu/(\lambda+\mu)=0.9836,\,0.9412,\,0.9816$. Group $B$: $1-(1-0.9412)^2=0.99654$. Service: $0.9836\times0.99654\times0.9816=0.9622<0.98$. Adding one instance of $A$ or $C$ gives $0.9779$ or $0.9799$ (still $<0.98$); both together $0.9959$ (\cref{tab:ch30-abc}).
+\end{example}
+
+\begin{pitfall}
+Mixed units are the first source of wrong answers: $\lambda$ per day with MTTR in hours, ms with s, minutes with hours. Next: availability is not reliability ($R(t)$ ignores repairs), MTTF is not a guaranteed lifetime ($63\,\%$ of exponential components fail before it), and series versus parallel are easily swapped (all required $\Rightarrow$ multiply availabilities; one suffices $\Rightarrow$ multiply unavailabilities).
+\end{pitfall}
+
+%============================================================
+\section{Numbers of the blockchain chapters}\label{sec:appD-chain}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Topic} & \textbf{Formula / value}\\\midrule
+Hash collision (birthday bound) & a $k$-bit digest gives about $k/2$ bits of collision resistance (\cref{ch:blockchain_building_blocks})\\
+Block header & $80$ bytes: version, previous hash, Merkle root, time, bits, nonce\\
+Merkle proof & $\lceil\log_2n\rceil$ sibling hashes for $n$ leaves ($n=1000\Rightarrow10$; $n=8\Rightarrow3$)\\
+PoW expected block time & $D\cdot2^{32}/H$ seconds for difficulty $D$ and hash rate $H$ (\cref{ch:proof_of_work_and_nakamoto_consensus})\\
+Difficulty adjustment & $D_{\text{new}}=D_{\text{old}}\cdot\dfrac{2016\cdot600\ \mathrm s}{\text{actual time of the last 2016 blocks}}$; $12$ days instead of $14$ gives $\times1.1667$\\
+Reward & $50$ BTC halved every $210\,000$ blocks ($\approx4$ years); total $210\,000\cdot100=21\,000\,000$\\
+Catch-up probability (simplest model) & $(q/p)^z$ for an attacker of share $q<p$ starting $z$ blocks behind; Poisson refinement $1-\sum_{k=0}^{z}\frac{\lambda^ke^{-\lambda}}{k!}\bigl(1-(q/p)^{z-k}\bigr)$, $\lambda=zq/p$\\
+Nakamoto condition & safe and live if $g^2\alpha>\beta$, $g=e^{-\alpha\Delta}$; liveness rate $g\alpha$, safety rate $g^2\alpha$; tends to honest majority when $\alpha\Delta\to0$\\
+PoS longest chain & secure iff $\beta<1/(1+e)\approx0.269$\\
+Ethereum PoS & slot $12$ s; epoch $32$ slots $=6.4$ min; committee $\ge128$ validators per slot\\
+Random committee & $\Pr[X>2N/3]$, $X\sim\mathrm{Bin}(N,0.7)$: $0.608$ ($N=20$), $0.779$ ($100$), $0.989$ ($1000$)\\
+Gas & fee $=\mathit{gasUsed}\times\mathit{gasPrice}$; a plain transfer uses $21\,000$ gas (at $20$ gwei: $0.00042$ ETH); call depth $<1024$; stack $1024\times256$ bits\\
+ZK / SNARK & proof size $O(\log|C|,\lambda)$; soundness error $2^{-n}$ after $n$ repetitions\\\bottomrule
+\end{tabularx}
+\caption{Blockchain numbers. Throughput of Bitcoin: about $7$ transactions per second; finality is probabilistic ($k$ confirmations).}\label{tab:appD-chain}
+\end{table}
+
+\begin{examtip}
+Last checks before leaving a numeric exercise: units, strict versus non-strict inequality ($\rho<1$ for M/M/1, quorum $>N/2$), whether $f$ counts \emph{faulty} or \emph{correct} processes, and whether the question asks for the \emph{minimum} $N$, the \emph{maximum} $f$ or the quorum size. These three bounds and three families of formulas are reached from the exam method sheets of \cref{app:exam_handbook}.
+\end{examtip}

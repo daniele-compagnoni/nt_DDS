@@ -1,8 +1,675 @@
 % ============================================================
 % ch23_smart_contracts_and_ethereum.tex  --  Chapter 23: Smart Contracts and the Ethereum Virtual Machine
-% Brief : plan/chapters/23-smart_contracts_and_ethereum.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:smart_contracts_and_ethereum  sec:ch23-*  def:/prop:/thm:/ex:/exe:  fig:ch23-*
+% Brief : plan/chapters/23-smart_contracts_and_ethereum.md
 % ============================================================
 \chapter{Smart Contracts and the Ethereum Virtual Machine}\label{ch:smart_contracts_and_ethereum}
 
-\stubchapter{plan/chapters/23-smart_contracts_and_ethereum.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Define a smart contract and explain Ethereum as a transaction-based state machine (the ``world computer''); contrast an App with a DApp and Bitcoin with Ethereum.
+  \item Distinguish externally owned accounts from contract accounts, list the fields of an account state and of a transaction, and explain why the account nonce is needed.
+  \item Explain the world state as a modified Merkle Patricia trie: naive tree, optimised tree, insertion, update, node types, and why it is used.
+  \item Describe the EVM: stack, memory, storage, program counter, gas, bytecode; trace a short bytecode; explain the ABI and the function selector.
+  \item Compute gas fees (limit, price, refund) and read a transaction on Etherscan.
+  \item List the classical vulnerabilities (re-entrancy in particular) and explain the oracle problem.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:blockchain_building_blocks} (hash functions, Merkle trees, digital signatures, the Bitcoin data model) and \Cref{ch:proof_of_work_and_nakamoto_consensus,ch:proof_of_stake_and_modern_ledgers} (how the ledger reaches agreement).}
+\chaptersources{The introductory lecture on blockchain (smart contracts, the world computer, DApps, oracles) and the lecture on smart contracts and Ethereum (accounts, transactions, state tree, messages, EVM, gas, ABI, vulnerabilities).}
+
+Bitcoin's ledger records \emph{who owns what}, and moves value by means of transactions whose spending conditions are written in a deliberately limited script. Ethereum asks for more: a ledger that records not only balances but also \emph{programs and their data}, so that agreements, policies and rules can be encoded, replicated on every node and executed autonomously with the same guarantees of integrity and immutability as a payment. The price is a much richer state, a virtual machine that every node runs identically, and a mechanism, \emph{gas}, that prevents programs from consuming unbounded resources.
+
+\Cref{sec:ch23-intro} introduces smart contracts and the world computer; \cref{sec:ch23-accounts} accounts, transactions and messages; \cref{sec:ch23-state} the state tree; \cref{sec:ch23-evm} the EVM and the ABI; \cref{sec:ch23-gas} gas and fees; \cref{sec:ch23-vuln} vulnerabilities and oracles. The programming language side (Solidity, tokens, DApps) is the subject of \cref{ch:solidity_tokens_and_dapps}.
+
+%------------------------------------------------------------
+\section{From Bitcoin to Ethereum: smart contracts and the world computer}\label{sec:ch23-intro}
+
+\emph{What changes when the ledger stores programs?}
+
+\begin{definition}{Smart contract}{smart-contract}
+A \term{smart contract} is a computer program that may encode agreements, policies, rules and penalties that cannot be arbitrarily altered once agreed, and that runs autonomously on the blockchain. It can, for example, transfer digital assets between parties. Its code and its data (value and state) live in the replicated, shared ledger, and it interacts with the outside world only through \emph{transactions} sent to it and \emph{events} it emits.
+\end{definition}
+
+A smart contract is neither ``smart'' nor a ``contract'' in the legal sense; it is deterministic code whose execution every node repeats and verifies. Ethereum is described as a \term{world computer}: a peer-to-peer, consensus-based \emph{state machine}. Every node holds a copy of the state; transactions are the inputs; the consensus protocol (\cref{ch:proof_of_stake_and_modern_ledgers}) fixes the order in which transactions are applied; and the deterministic rules of the machine guarantee that all correct nodes compute the same successor state.
+
+\begin{definition}{Ethereum as a transaction-based state machine}{eth-sm}
+Ethereum is a state machine whose state is the \term{world state} $\sigma_t$. A valid \emph{transaction} $T$ is an arc between two states: applying it yields $\sigma_{t+1}=\Upsilon(\sigma_t,T)$ (the state-transition function). Transactions are collated into \term{blocks}, a block being a package of data; executing the transactions of block $b$ in order moves the world state from $\sigma_t$ to $\sigma_{t+3}$ (for a block of three transactions). Seen as a sequence of states, Ethereum is a \emph{state chain}.
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,node distance=9mm]
+  \node[ds box,fill=dslight] (s0) {$\sigma_t$};
+  \node[ds box,fill=dslight,right=of s0] (s1) {$\sigma_{t+1}$};
+  \node[ds box,fill=dslight,right=of s1] (s2) {$\sigma_{t+2}$};
+  \node[ds box,fill=dslight,right=of s2] (s3) {$\sigma_{t+3}$};
+  \node[ds box,fill=dslight,right=of s3] (s4) {$\sigma_{t+4}$};
+  \node[ds box,fill=dslight,right=of s4] (s5) {$\sigma_{t+5}$};
+  \draw[ds darrow] (s0) -- node[above,font=\scriptsize]{$T_1$} (s1);
+  \draw[ds darrow] (s1) -- node[above,font=\scriptsize]{$T_2$} (s2);
+  \draw[ds darrow] (s2) -- node[above,font=\scriptsize]{$T_3$} (s3);
+  \draw[ds darrow] (s3) -- node[above,font=\scriptsize]{$T_4$} (s4);
+  \draw[ds darrow] (s4) -- node[above,font=\scriptsize]{$T_5$} (s5);
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (s0.south west)++(0,-0.15) -- ($(s3.south east)+(0,-0.15)$) node[midway,below=5pt]{block $b$};
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] ($(s3.south west)+(0.35,-0.15)$) -- ($(s5.south east)+(0,-0.15)$) node[midway,below=5pt]{block $b{+}1$ (starts from $\sigma_{t+3}$)};
+\end{tikzpicture}
+\caption{Ethereum as a state chain. Each transaction $T_i$ is an arc from one world state to the next; a block is a package of consecutive transactions, and the world state at the end of block $b$ is the starting state of block $b{+}1$.}\label{fig:ch23-statechain}
+\end{figure}
+
+\subsection{Bitcoin versus Ethereum}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Bitcoin} & \textbf{Ethereum}\\\midrule
+Primary purpose & ledger of payments & general-purpose ``world computer''\\
+Ledger model & unspent transaction outputs (UTXO) & accounts with balance and, for contracts, code and storage\\
+Programmability & limited, non-Turing-complete script attached to outputs & contracts in a Turing-complete bytecode (EVM); termination enforced by gas\\
+State & set of unspent outputs & world state: mapping address $\to$ account state, committed by a Merkle Patricia trie\\
+Replay protection & each output spendable once & account \emph{nonce} in every account\\
+Resource accounting & fee per transaction size & \emph{gas} per executed instruction\\
+Consensus & proof of work & proof of stake since the Merge (previously PoW); slots of $12$ s\\\bottomrule
+\end{tabularx}
+\caption{Bitcoin and Ethereum compared. The structural difference is the state: Bitcoin keeps a set of coins; Ethereum keeps a persistent key--value state that programs can read and write.}\label{tab:ch23-btc-eth}
+\end{table}
+
+\subsection{From App to DApp}
+
+A conventional \emph{App} is a browser talking to a web server, which hosts a front-end (JavaScript, HTML, CSS), a back-end (Node.js, Python, Java, Go\dots) and a database: one organisation controls code and data. In a \term{DApp} (decentralised application, the architecture of \emph{Web3}) the back-end and the database are replaced by smart contracts and the blockchain. The front-end is still served to the browser (possibly from decentralised storage such as IPFS or Swarm) and talks through a \emph{provider} over JSON-RPC to an Ethereum node that runs the EVM. Transactions are signed by the user's \emph{signer} (a wallet such as MetaMask), because the user's key, not a server password, authorises state changes. Indexing services such as The Graph read the chain to answer queries efficiently.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,node distance=6mm]
+  \node[ds box,minimum width=3.2cm] (br) {Browser (user)};
+  \node[ds box,minimum width=3.2cm,right=14mm of br] (fe) {Front-end\\(JS, HTML, CSS)};
+  \node[ds box,minimum width=3.2cm,below=of fe] (pr) {Provider (JSON-RPC)\\+ Ethereum node};
+  \node[ds box,minimum width=3.2cm,fill=dslight,below=of pr] (ev) {EVM running\\smart contracts};
+  \node[ds box,minimum width=3.2cm,below=of ev] (bc) {blockchain (blocks)};
+  \node[ds box,minimum width=2.6cm,left=14mm of pr] (sg) {Signer\\(wallet)};
+  \node[ds box,minimum width=2.6cm,right=14mm of pr] (st) {IPFS / Swarm\\(static storage)};
+  \draw[ds darrow] (br) -- (fe);
+  \draw[ds darrow] (fe) -- (pr);
+  \draw[ds darrow] (pr) -- (ev);
+  \draw[ds darrow] (ev) -- (bc);
+  \draw[ds darrow,dashed] (sg.north) |- (br.south) ;
+  \draw[ds darrow,dashed] (fe.east) -| (st.north);
+  \node[font=\scriptsize,left=1mm of sg.north,anchor=south east] {signs tx};
+\end{tikzpicture}
+\caption{DApp architecture. Compared with an App, the back-end and database are replaced by contracts executed by the EVM on every node; the wallet signs transactions and the front-end may itself be stored in decentralised storage.}\label{fig:ch23-dapp}
+\end{figure}
+
+%------------------------------------------------------------
+\section{Accounts, transactions and messages}\label{sec:ch23-accounts}
+
+\emph{Who can act in Ethereum, and how do they act?}
+
+\subsection{The world state and the two kinds of account}
+
+\begin{definition}{World state and account}{world-state}
+The \term{world state} $\sigma$ is a mapping from \emph{addresses} to \emph{account states}. An address is a $160$-bit code identifying an account. The \term{account state} of an address consists of four fields: the \emph{nonce}, the \emph{balance} (in wei), the \emph{storage hash} (root of the account's storage trie) and the \emph{code hash} (hash of the account's EVM code).
+\end{definition}
+
+\begin{definition}{Externally owned account and contract account}{eoa-ca}
+An \term{externally owned account} (EOA) is controlled by a \emph{private key}: whoever holds the key can sign transactions on behalf of the account. An EOA contains no EVM code. A \term{contract account} (CA) contains EVM code and its own persistent storage and is controlled \emph{by its code}: it acts only when it receives a transaction or a message, and then does what the code dictates (an ``autonomous object''). A contract has no private key.
+\end{definition}
+
+For an EOA the code hash is the hash of the empty code and the storage is empty; for a contract both are meaningful. The address of an EOA is derived from its key pair: private key $\to$ public key $\to$ address (a $160$-bit value).
+
+\begin{remark}[Beyond the course]
+The address of an EOA is the last $20$ bytes of the Keccak-256 hash of its public key. The address of a contract is computed from the address of its creator and the creator's nonce, so it is known before deployment and cannot be chosen freely.
+\end{remark}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Externally owned account} & \textbf{Contract account}\\\midrule
+Controlled by & private key (an external actor) & its EVM code\\
+Has code / storage & no & yes\\
+Can start a transaction & yes (signs it, pays the gas) & no: it only reacts to a transaction or message\\
+Can send messages & only by means of a transaction & yes, from its code\\
+Created by & generating a key pair (free) & a contract-creation transaction (costs gas)\\
+Holds ether & yes & yes\\\bottomrule
+\end{tabularx}
+\caption{EOA versus contract account. The key asymmetry: only EOAs originate transactions, so every state change in Ethereum starts from a signature.}\label{tab:ch23-eoa-ca}
+\end{table}
+
+\subsection{The nonce}
+
+The word \emph{nonce} has two unrelated meanings in Ethereum: the \emph{proof-of-work nonce} that miners vary to solve the hash puzzle (old PoW, \cref{ch:proof_of_work_and_nakamoto_consensus}), and the \term{account nonce}, a counter in each account. The account nonce counts the transactions \emph{sent} by the account (not received); each time a transaction of the account is included, the nonce increases by one.
+
+It is needed for two reasons.
+\begin{enumerate}
+  \item \emph{Ordering.} In a distributed system nothing guarantees that the first transaction you send is collected first. With the nonce, the transactions of one account must be processed in nonce order.
+  \item \emph{Replay protection.} Without a nonce, a signed transaction could be rebroadcast by anybody who has seen it in the network and would be executed again: a double spend, without even needing to sign. With the nonce every transaction is unique, even with the same amount and recipient, and the network will not accept a new transaction with an already used nonce.
+\end{enumerate}
+
+\begin{example}{Nonce at work}{nonce}
+Alice's account has nonce $5$. She signs $T_a$ (nonce $5$): pay Bob $1$ ETH. Once included, her nonce becomes $6$. Bob copies $T_a$ and rebroadcasts it: its nonce $5$ is not the current one, so it is rejected, and the replay fails. Alice then signs $T_b$ with nonce $7$ before $T_c$ with nonce $6$ gets to the network: $T_b$ cannot be executed before $T_c$, so it waits; once $T_c$ is included, $T_b$ becomes executable. The nonce thus orders Alice's transactions even if the network delivers them in a different order.
+\end{example}
+
+\begin{pitfall}
+Do not confuse the nonce with a \emph{timestamp} or with the PoW nonce, and do not think it counts \emph{received} transactions: only the transactions \emph{sent} by the account increase it. A transaction with the wrong nonce is invalid, however correct its signature.
+\end{pitfall}
+
+\subsection{Transactions}
+
+\begin{definition}{Transaction}{transaction}
+A \term{transaction} is a single cryptographically signed instruction submitted by an external actor (an EOA). It has the fields: \emph{nonce} (the sender's account nonce); \emph{gasPrice} (wei paid per unit of gas); \emph{gasLimit} (the maximum amount of gas the sender allows); \emph{to} (a $160$-bit recipient address, or empty/$0$ for contract creation); \emph{value} (wei transferred); the signature $(v,r,s)$; and either \emph{init} (the initialisation code, for contract creation) or \emph{data} (the input of a message call).
+\end{definition}
+
+There are two practical types of transaction.
+\begin{itemize}
+  \item \textbf{Contract creation.} The transaction carries \emph{init code}; executing it creates a new contract account $N$ with address, balance, and the code and storage produced by the init code. The state changes from $\sigma_t$ to $\sigma_{t+1}$, which has one more entry.
+  \item \textbf{Message call.} The transaction carries \emph{input data} and a recipient; it triggers a message to account $N$ and, if $N$ is a contract, executes its code, which may update its storage (and other accounts). For an EOA recipient it is simply a transfer of value.
+\end{itemize}
+
+\begin{figure}[ht]\centering
+\includegraphics[width=0.88\linewidth]{ch23/etherscan-tx.png}
+\caption{A transaction on Etherscan, Overview tab. Fields: transaction hash, status, block and confirmations, timestamp, from/to, value ($0$ ether), transaction fee ($0.001983168$ ether), gas price ($88$ gwei), gas limit and usage ($22{,}900$ and $22{,}536$, i.e.\ $98.41\%$), base fee ($69.740286321$ gwei), type, \emph{nonce} ($24463$), position in the block and input data (hexadecimal).\figsource{Lecture on smart contracts, slide 16}}\label{fig:ch23-etherscan}
+\end{figure}
+
+\begin{example}{Reading a transaction on Etherscan}{etherscan}
+In \cref{fig:ch23-etherscan}: the transaction was included in block $13\,938\,638$, \emph{status} success, sent from an externally owned address (shown by its ENS name) to an exchange address; it transfers value $0$ (the data field carries only input bytes, here hexadecimal-encoded text). Gas price $88$ gwei, gas used $22\,536$ of the limit $22\,900$. The fee is $22\,536\times88\ \text{gwei}=1\,983\,168\ \text{gwei}=0.001983168$ ETH, exactly the figure shown. The unused $22\,900-22\,536=364$ gas is not charged ($364\times88=32\,032$ gwei are returned to the sender). The nonce $24\,463$ tells us that the sender had already sent $24\,463$ transactions before this one. The usage is $1\,536$ gas above the $21\,000$ units of a plain value transfer (\cref{sec:ch23-gas}), consistent with the cost of the input data.
+\end{example}
+
+\begin{examtip}
+``Read this transaction'': go through the fields in order and say what each tells: \emph{from}$\to$\emph{to} (EOA or contract?), \emph{value}, \emph{nonce} (the sender's counter), \emph{gas limit} vs.\ \emph{gas used} (what is refunded), \emph{gas price} and the resulting fee, \emph{input data} (a contract call starts with the $4$-byte function selector, \cref{sec:ch23-abi}) and \emph{status}.
+\end{examtip}
+
+\subsection{Messages}
+
+A \term{message} is data (a set of bytes) and a value (in ether) passed between two accounts. A transaction triggers an associated message; but the EVM code of a contract can \emph{also} send messages. Hence four cases (\cref{tab:ch23-messages}). The depth of nested message calls is limited to fewer than $1024$ levels.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{To an EOA} & \textbf{To a contract account}\\\midrule
+\textbf{From an EOA (by transaction)} & value transfer & call of the contract's code\\
+\textbf{From a contract (by EVM code)} & value transfer by the contract & the callee's code executes (possibly further calls)\\\bottomrule
+\end{tabularx}
+\caption{The four cases of message. Transactions start from EOAs; contract-to-contract calls are messages created by executing EVM code, never by a signature.}\label{tab:ch23-messages}
+\end{table}
+
+\begin{intuition}
+A transaction is the ``outer'' event that comes from a human key; messages are the ``inner'' calls. A whole cascade of contract calls therefore begins with exactly one signature, and either all its effects are committed or (on failure) none are.
+\end{intuition}
+
+%------------------------------------------------------------
+\section{The world state as a Merkle Patricia trie}\label{sec:ch23-state}
+
+\emph{How can a state with millions of accounts be stored, updated frequently and still summarised by one hash that every node can compare?}
+
+The state is a key--value store: the \emph{key} is the address, the \emph{value} the account state (balance, nonce, storage root, code hash). We need a structure that (i) is \emph{authenticated}: one root hash commits to all the data, as in a Merkle tree (\cref{ch:blockchain_building_blocks}); (ii) is \emph{easy to edit}, since values change at every block; (iii) yields the same root \emph{regardless of insertion order} for the same set of key--value pairs; and (iv) has \emph{limited depth}. A binary Merkle tree is not enough, so Ethereum uses the \term{modified Merkle Patricia trie} (MPT): a \emph{radix trie} (Patricia trie: \emph{Practical Algorithm To Retrieve Information Coded In Alphanumeric}) whose nodes are hashed. Keys are encoded in hexadecimal, so each node has up to $16$ branches (one per \emph{nibble}, $4$ bits).
+
+\subsection{The naive tree and the optimised tree}
+
+In the naive tree the key \emph{identifies the path} to the leaf that holds the value: each character of the key labels one edge, so a key of $k$ characters costs $k$ nodes.
+
+\begin{example}{Naive and optimised tree}{naive-tree}
+Keys and values: $\text{ANT}\mapsto1$, $\text{APPLE}\mapsto2$, $\text{CAT}\mapsto3$, $\text{DOG}\mapsto4$. The naive tree has the root, then the paths $A\!\to\!N\!\to\!T$, $A\!\to\!P\!\to\!P\!\to\!L\!\to\!E$, $C\!\to\!A\!\to\!T$, $D\!\to\!O\!\to\!G$: one node per letter ($13$ nodes plus the root). The \emph{optimised} tree compresses every chain of single-child nodes into one node labelled with the whole substring: root with children $A$, $\text{CAT}$, $\text{DOG}$; $A$ with children $\text{NT}$ and $\text{PPLE}$. Only branching points and leaves survive.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,
+  nd/.style={ds box,minimum height=5.5mm,inner sep=2pt,fill=dslight},
+  lf/.style={ds box,minimum height=5mm,minimum width=5mm,inner sep=2pt},
+  >=Stealth]
+  % optimised
+  \begin{scope}[xshift=0cm]
+  \node[nd] (r) at (2.2,0) {Root};
+  \node[nd] (a) at (0.5,-1.3) {A}; \node[nd] (cat) at (2.3,-1.3) {CAT}; \node[nd] (dog) at (3.9,-1.3) {DOG};
+  \node[nd] (nt) at (-0.4,-2.6) {NT}; \node[nd] (pp) at (1.4,-2.6) {PPLE};
+  \node[lf] (v1) at (-0.4,-3.6) {1}; \node[lf] (v2) at (1.4,-3.6) {2}; \node[lf] (v3) at (2.3,-2.6) {3}; \node[lf] (v4) at (3.9,-2.6) {4};
+  \foreach \a/\b in {r/a,r/cat,r/dog,a/nt,a/pp,nt/v1,pp/v2,cat/v3,dog/v4}{\draw[ds darrow] (\a)--(\b);}
+  \node[font=\footnotesize\bfseries] at (2.2,0.7) {before};
+  \end{scope}
+  % after insertion of CAR=5
+  \begin{scope}[xshift=7.2cm]
+  \node[nd,ds byz] (r) at (2.5,0) {Root$'$};
+  \node[nd] (a) at (0.2,-1.3) {A}; \node[nd,ds byz] (ca) at (2.9,-1.3) {CA}; \node[nd] (dog) at (4.8,-1.3) {DOG};
+  \node[nd] (nt) at (-0.7,-2.6) {NT}; \node[nd] (pp) at (0.9,-2.6) {PPLE};
+  \node[nd,ds byz] (cr) at (2.3,-2.6) {R}; \node[nd,ds byz] (ct) at (3.5,-2.6) {T};
+  \node[lf] (v1) at (-0.7,-3.6) {1}; \node[lf] (v2) at (0.9,-3.6) {2}; \node[lf,ds byz] (v5) at (2.3,-3.6) {5}; \node[lf,ds byz] (v3) at (3.5,-3.6) {3}; \node[lf] (v4) at (4.8,-2.6) {4};
+  \foreach \a/\b in {r/a,r/ca,r/dog,a/nt,a/pp,nt/v1,pp/v2,ca/cr,ca/ct,cr/v5,ct/v3,dog/v4}{\draw[ds darrow] (\a)--(\b);}
+  \node[font=\footnotesize\bfseries] at (2.5,0.7) {after inserting CAR $\mapsto5$};
+  \end{scope}
+\end{tikzpicture}
+\caption{Optimised Patricia trie for $\{\text{ANT},\text{APPLE},\text{CAT},\text{DOG}\}$ (left) and after insertion of $\text{CAR}\mapsto5$ (right). The shaded nodes are the ones created or changed: the node $\text{CAT}$ is split at the divergence point into the node $\text{CA}$ with children $R$ and $T$, and the root is updated. The sub-trees $A$ and $\text{DOG}$ are untouched.}\label{fig:ch23-trie-insert}
+\end{figure}
+
+\paragraph{Insertion.} Walk from the root along the key until the key diverges from the existing paths. If the new key stops in the middle of a compressed node, \emph{split} the node at the divergence point; add the new leaf; then update the hashes of the nodes on the path back to the root (they are shaded in \cref{fig:ch23-trie-insert}). Inserting $\text{CAR}\mapsto5$ splits $\text{CAT}$ into $\text{CA}$ with children $R$ (leaf $5$) and $T$ (leaf $3$).
+
+\paragraph{Update.} Updating the value of an existing key replaces the leaf and again changes only the nodes on the path to the root. Updating $\text{APPLE}$ from $2$ to $6$ changes the leaf, the node $\text{PPLE}$, the node $A$ and the root; $\text{CA}$, $\text{DOG}$ and their sub-trees keep their hashes and are shared between the old and the new trie.
+
+\begin{keyidea}
+Every node is identified by the hash of its content, and a parent contains the hashes of its children. Hence changing one value changes exactly the hashes on the path from the leaf to the root, $O(\text{depth})$ nodes, and the root hash $\mathit{stateRoot}$, stored in the block header, commits to the whole state. The same set of pairs always yields the same root.
+\end{keyidea}
+
+\subsection{Node types of the modified trie}
+
+The real trie uses hexadecimal keys and three node types.
+\begin{itemize}
+  \item A \textbf{branch node} has $16$ slots (one per nibble $0,\dots,\mathrm{f}$) plus a value slot; each non-empty slot holds the hash/reference of a child.
+  \item An \textbf{extension node} stores a run of nibbles shared by all keys below it (\emph{shared nibbles}) and the reference of the next node.
+  \item A \textbf{leaf node} stores the remaining nibbles of the key (\emph{key-end}) and the value.
+\end{itemize}
+The first nibble of the encoded path of an extension or leaf node, the \emph{prefix}, tells the type and the parity of the number of nibbles: $0$ extension, even number of nibbles; $1$ extension, odd (the first nibble follows the prefix); $2$ leaf, even; $3$ leaf, odd.
+
+\begin{example}{A modified Merkle Patricia trie}{mpt}
+Four accounts (the keys are shortened to $7$ nibbles; values are balances): $\mathtt{a711355}\mapsto45.0$ ETH, $\mathtt{a77d337}\mapsto1.00$ wei, $\mathtt{a7f9365}\mapsto1.1$ ETH, $\mathtt{a77d397}\mapsto0.12$ ETH. All keys start with $\mathtt{a7}$, so the root is an \emph{extension node} (prefix $0$, shared nibbles $\mathtt{a7}$) pointing to a \emph{branch node}. The third nibble selects the child: $\mathtt{1}$ gives a leaf with key-end $\mathtt{1355}$ (prefix $2$) and value $45.0$ ETH; $\mathtt{f}$ gives a leaf with key-end $\mathtt{9365}$ and $1.1$ ETH; $\mathtt{7}$ gives an extension node with shared nibbles $\mathtt{d3}$ leading to a second branch node, whose slots $\mathtt{3}$ and $\mathtt{9}$ hold leaves with key-end $\mathtt{7}$ (odd, prefix $3$) and values $1.00$ wei and $0.12$ ETH (\cref{fig:ch23-mpt}). Updating the balance of $\mathtt{a7f9365}$ re-hashes its leaf, the first branch node and the root extension: $3$ nodes, while the rest is shared.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\footnotesize,
+  ex/.style={rectangle,draw,thick,fill=dslight,inner sep=3pt,align=center},
+  br/.style={rectangle,draw,thick,inner sep=3pt,align=center},
+  lf/.style={rectangle,draw,thick,rounded corners=2pt,inner sep=3pt,align=center,fill=white}]
+  \node[ex] (r) at (4.5,0) {\textbf{extension}\\prefix 0 $|$ shared \texttt{a7}};
+  \node[br] (b1) at (4.5,-1.5) {\textbf{branch} (slots 0--f)\\slots used: \texttt{1}, \texttt{7}, \texttt{f}};
+  \node[lf] (l1) at (0.7,-3.2) {\textbf{leaf}\\prefix 2 $|$ \texttt{1355}\\45.0 ETH};
+  \node[ex] (e2) at (4.5,-3.2) {\textbf{extension}\\prefix 0 $|$ shared \texttt{d3}};
+  \node[lf] (l3) at (8.4,-3.2) {\textbf{leaf}\\prefix 2 $|$ \texttt{9365}\\1.1 ETH};
+  \node[br] (b2) at (4.5,-4.9) {\textbf{branch}\\slots used: \texttt{3}, \texttt{9}};
+  \node[lf] (l4) at (2.9,-6.5) {\textbf{leaf}\\prefix 3 $|$ \texttt{7}\\1.00 wei};
+  \node[lf] (l5) at (6.1,-6.5) {\textbf{leaf}\\prefix 3 $|$ \texttt{7}\\0.12 ETH};
+  \draw[ds darrow] (r)--(b1);
+  \draw[ds darrow] (b1)--node[above left,font=\scriptsize]{\texttt{1}}(l1);
+  \draw[ds darrow] (b1)--node[right,font=\scriptsize]{\texttt{7}}(e2);
+  \draw[ds darrow] (b1)--node[above right,font=\scriptsize]{\texttt{f}}(l3);
+  \draw[ds darrow] (e2)--(b2);
+  \draw[ds darrow] (b2)--node[above left,font=\scriptsize]{\texttt{3}}(l4);
+  \draw[ds darrow] (b2)--node[above right,font=\scriptsize]{\texttt{9}}(l5);
+\end{tikzpicture}
+\caption{A modified Merkle Patricia trie with the four key--value pairs of \cref{ex:mpt}. Prefix $0$: extension, even; prefix $2$: leaf, even; prefix $3$: leaf, odd (one nibble stored after the prefix). The hash of the root node is the state root.}\label{fig:ch23-mpt}
+\end{figure}
+
+\begin{pitfall}
+The naive tree above uses \emph{letters} only to explain the idea. In Ethereum the alphabet is the $16$ hexadecimal digits: a $20$-byte address is a path of at most $40$ nibbles, so the depth is bounded; and branching is $16$-ary, not binary as in a Merkle tree.
+\end{pitfall}
+
+The world state $\sigma$ is a trie keyed by address; \emph{each contract's storage} is another trie whose root is the account's storage hash. A message call executes the code against the world state and the result is a new state $\sigma_{t+1}$ and a new state root.
+
+%------------------------------------------------------------
+\section{The Ethereum Virtual Machine}\label{sec:ch23-evm}
+
+\emph{What exactly runs the contract code, and how is it specified so that every node obtains the same result?}
+
+The \term{Ethereum Virtual Machine} (EVM) is the runtime environment for smart contracts: it executes the \emph{EVM code} of the called contract. It sits between the node software (Geth, Parity\dots, which runs on the physical processor and operating system) and the contract, like the Java Virtual Machine between a Java program and the machine; it makes the contracts independent of the hardware and, crucially, makes execution deterministic and identical on all nodes.
+
+\begin{definition}{EVM architecture}{evm}
+The EVM is a simple \emph{stack-based} machine with the following components. The \term{stack} holds up to $1024$ elements of $256$ bits; every operation acts on the top of the stack (instructions such as PUSH, POP, DUP, SWAP reach the top $16$ elements). The \term{memory} is volatile, linear and byte-addressable; it is accessed by MSTORE, MSTORE8 and MLOAD, and all locations are initially zero. The \term{storage} is the \emph{persistent} key--value store of the account, mapping $256$-bit words to $256$-bit words, accessed by SSTORE and SLOAD, initially all zero; it belongs to the world state. The \term{code} is an immutable virtual ROM. The \term{program counter} (PC) points to the next instruction and the \term{gas} register holds the gas still available. The input of the call is the read-only \emph{calldata}.
+\end{definition}
+
+The machine state ($\mu$: stack, memory, PC, gas) is \emph{volatile} and discarded when the execution ends; only the changes to the world state ($\sigma$: balances and storage) persist.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,node distance=5mm]
+  \node[ds box,minimum width=3.3cm,fill=dslight] (code) {EVM code\\(immutable ROM)};
+  \node[ds box,minimum width=2.4cm,right=12mm of code] (pc) {PC};
+  \node[ds box,minimum width=2.4cm,right=4mm of pc] (gas) {gas available};
+  \node[ds box,minimum width=3.3cm,below=12mm of code] (stack) {Stack\\$1024\times256$ bits};
+  \node[ds box,minimum width=3.3cm,right=8mm of stack] (mem) {Memory\\byte-addressable, volatile};
+  \node[ds box,minimum width=3.3cm,right=8mm of mem,fill=dslight] (sto) {Storage\\256$\to$256 bits, persistent};
+  \draw[ds darrow] (code) -- node[left,font=\scriptsize]{instructions} (stack);
+  \draw[ds darrow,<->] (stack) -- (mem);
+  \draw[ds darrow,<->] (mem) -- (sto);
+  \draw[ds darrow] (pc) -- (code);
+  \node[ds box,minimum width=3.3cm,below=9mm of mem] (cd) {calldata (input, read-only)};
+  \draw[ds darrow] (cd) -- (mem);
+  \begin{scope}[on background layer]
+    \node[draw,dashed,rounded corners,fit=(stack)(mem)(pc)(gas),inner sep=5pt,label={[font=\scriptsize]above left:machine state $\mu$ (volatile)}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{EVM architecture. The code is read-only; instructions operate on the stack and access volatile memory and persistent storage; every step consumes gas. Storage is part of the world state; stack, memory, PC and gas disappear at the end of the call.}\label{fig:ch23-evm}
+\end{figure}
+
+\subsection{Instructions and execution model}
+
+EVM code is a sequence of one-byte \emph{opcodes} (some followed by immediate data). Examples with their gas cost from the opcode reference: STOP $(0x00,\,0)$, ADD $(0x01,\,3)$, MUL $(0x02,\,5)$, SUB $(0x03,\,3)$, DIV $(0x04,\,5)$, ADDMOD and MULMOD $(8)$, EXP $(0x0a)$ with a cost that depends on the exponent, comparisons LT/GT/EQ $(3)$, AND/OR/XOR $(3)$. The machine fetches the instruction at the PC, pops its operands from the stack, pushes the result, advances the PC, and subtracts the gas; if the gas runs out the execution aborts (\cref{sec:ch23-gas}).
+
+\begin{example}{Executing a tiny program}{evm-trace}
+Compute $(2+3)\times4$: $\mathtt{PUSH1\ 4;\ PUSH1\ 3;\ PUSH1\ 2;\ ADD;\ MUL}$. The stack is written top first. After the three pushes: $[2,3,4]$. ADD pops $2$ and $3$, pushes $5$: $[5,4]$. MUL pops $5$ and $4$ and pushes $20$: $[20]$. The gas is $3+3+3+3+5=17$ (a PUSH costs $3$, ADD $3$, MUL $5$).
+\end{example}
+
+\begin{example}{The first instructions of a contract}{evm-bytes}
+The bytecode starts with \texttt{0x60e060020a600035\dots}, assembled as
+\begin{center}\texttt{PUSH1 e0;\ PUSH1 02;\ EXP;\ PUSH1 00;\ CALLDATALOAD;\ \dots}\end{center}
+(\texttt{60 e0} pushes the byte \texttt{e0}, \texttt{60 02} pushes $2$, \texttt{0a} is EXP, \texttt{60 00} pushes the offset $0$, \texttt{35} is CALLDATALOAD). The stack evolves: $[\mathtt{e0}]$; $[2,\mathtt{e0}]$; EXP computes $2^{\mathtt{e0}}=2^{224}$: $[2^{224}]$; $[0,2^{224}]$; CALLDATALOAD replaces the offset by the $32$ bytes of calldata starting there: $[\mathit{word},2^{224}]$. A following division of the word by $2^{224}$ keeps its first $4$ bytes: the \emph{function selector} of the call (\cref{sec:ch23-abi}).
+\end{example}
+
+\subsection{From source code to bytecode}
+
+Nobody writes bytecode by hand. High-level languages (Solidity; Vyper, called Viper at the time; LLL, a low-level Lisp-like language) are translated by their \emph{compilers} into EVM bytecode, the low-level, machine-readable form that the nodes execute. The tool Remix compiles Solidity in the browser and shows the \emph{ABI} and the \emph{bytecode} of the contract, can deploy it to a test network and has a debugger that steps through the opcodes while showing stack, memory, storage and gas.
+
+\subsection{The ABI}\label{sec:ch23-abi}
+
+\begin{definition}{Contract ABI}{abi}
+The \term{application binary interface} (ABI) of a contract is the standard scheme describing how to call its functions and how to decode the data returned: for each function its name, the types of its inputs and outputs and its state mutability. It is used by applications (DApps) and by other contracts to interact with the contract. The compiler produces it as a JSON document alongside the bytecode.
+\end{definition}
+
+Consider the following minimal contract, which stores one number.
+
+\begin{lstlisting}[language=Solidity,caption={The \texttt{Storage} contract used as running example.}]
+contract Storage {
+    uint256 number;
+    function store(uint256 num) public { number = num; }
+    function retrieve() public view returns (uint256) { return number; }
+}
+\end{lstlisting}
+
+Its ABI contains one entry for each function (type \texttt{function}, name, inputs, outputs, state mutability), e.g.\ \texttt{retrieve} with no inputs and one \texttt{uint256} output, and \texttt{store} with one \texttt{uint256} input and no output.
+
+\paragraph{Encoding a call.} The calldata of a call is
+\[
+  \underbrace{\text{selector}}_{4\text{ bytes}}\ \Vert\ \underbrace{\text{arg}_1}_{32\text{ bytes}}\ \Vert\ \text{arg}_2\ \Vert\dots
+\]
+where the \term{function selector} is the first $4$ bytes of the Keccak-256 hash of the function's \emph{canonical signature} (name and parameter types, without spaces or names), and each static argument is padded to $32$ bytes.
+
+\begin{example}{ABI encoding of a call}{abi-ex}
+Function \texttt{function baz(uint32 x, bool y) public pure returns (bool r)}, called with $x=69$ and $y=\texttt{true}$. The signature is \texttt{baz(uint32,bool)}; its Keccak-256 hash begins with \texttt{0xcdcd77c0}, the selector. The first argument, $69=\mathtt{0x45}$, is padded to $32$ bytes: $\mathtt{0x00\dots0045}$. The second, \texttt{true}, is $\mathtt{0x00\dots01}$. The calldata has $4+32+32=68$ bytes. For the \texttt{Storage} contract, \texttt{store(uint256)} has selector \texttt{0x6057361d} and \texttt{retrieve()} has \texttt{0x2e64cec1}; the call \texttt{store(7)} is \texttt{0x6057361d} followed by $\mathtt{0x00\dots07}$ ($32$ bytes).
+\end{example}
+
+The compiled contract uses the selector as a \emph{dispatcher}: its bytecode begins with \texttt{6080604052\dots} (PUSH1 \texttt{80}, PUSH1 \texttt{40}, MSTORE: it sets the free-memory pointer) and then reads the selector with \texttt{5f 35 60e0 1c} (push $0$, CALLDATALOAD, push \texttt{e0}, shift right by $224$ bits, i.e.\ keep the first $4$ bytes) and compares it, with \texttt{DUP1, PUSH4 2e64cec1, EQ, JUMPI}, with each function's selector, jumping to the matching code. Both selectors \texttt{2e64cec1} and \texttt{6057361d} can be found in the bytecode of the \texttt{Storage} contract.
+
+\begin{pitfall}
+The selector is computed on the \emph{canonical type names}: \texttt{uint} must be written \texttt{uint256}, and parameter names and spaces do not count. A selector computed on \texttt{store(uint num)} would be wrong.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Gas and fees}\label{sec:ch23-gas}
+
+\emph{How can a network of strangers be protected from a program that never ends, and who pays for computation?}
+
+All programmable computation in Ethereum is subject to fees denominated in \term{gas}. Gas is the unit that measures the computational effort required to execute specific operations (like litres of fuel to drive from Rome to Milan). Because each transaction requires computational resources from every node, each transaction needs a fee: the \emph{amount of gas} used, multiplied by the \emph{price per unit of gas} (like euros per litre). Fees are paid in the native currency, ether; gas prices are expressed in \term{gwei}, with $1\ \text{gwei}=10^{-9}$ ETH $=10^9$ wei.
+
+\begin{definition}{Gas limit, gas price, fee and refund}{gas}
+The sender specifies in the transaction a \term{gas limit} (the maximum amount of gas the execution may consume) and a \term{gas price} (wei per unit). Before execution the sender is charged $\mathit{gasLimit}\times\mathit{gasPrice}$ (plus the value transferred) as the \emph{gas supply}. Every instruction executed by the EVM consumes gas. At the end the sender pays $\mathit{gasUsed}\times\mathit{gasPrice}$ and the \emph{unused} gas, $(\mathit{gasLimit}-\mathit{gasUsed})\times\mathit{gasPrice}$, is \emph{refunded}. If the execution needs more gas than the limit (\emph{out of gas}) it aborts: its effects on the state are reverted but the consumed gas is \emph{not} refunded.
+\end{definition}
+
+Gas thus has three roles: it \emph{bounds} every execution (the machine halts when the gas is gone, so the Halting Problem cannot be used against the network), it \emph{prices} resources according to their cost (storage writes are far more expensive than arithmetic), and it \emph{pays} whoever includes the transaction. A plain value transfer costs $21\,000$ units of gas.
+
+\begin{example}{Alice pays Bob $1$ ETH}{alice-bob}
+Gas limit $21\,000$, gas price $200$ gwei (set by the market). Fee: $21\,000\times200=4\,200\,000$ gwei $=0.0042$ ETH. Alice's account is debited $1.0042$ ETH; Bob is credited $1.0000$ ETH; the validator/miner receives $0.0042$ ETH (the situation before the London upgrade). Variant: with a gas limit of $30\,000$ and the same $21\,000$ units used, Alice is first charged $30\,000\times200=6\,000\,000$ gwei $=0.006$ ETH of supply; the fee is $0.0042$ ETH and $9\,000\times200=1\,800\,000$ gwei $=0.0018$ ETH are refunded. If the transaction were a contract call that consumed the \emph{whole} limit and ran out of gas, Alice would lose $0.006$ ETH and Bob would receive nothing.
+\end{example}
+
+\begin{remark}[Beyond the course]
+Since the London upgrade the fee has two parts: a protocol-set \emph{base fee} per unit of gas that is \emph{burned} (the ``Base'' value in \cref{fig:ch23-etherscan}), and a \emph{priority fee} (tip) that goes to the validator; the user's price is the base fee plus the tip, capped by a user-defined maximum. In the Etherscan example of \cref{fig:ch23-etherscan} (a legacy transaction) the price of $88$ gwei is the sum of the base fee $69.740286321$ gwei and a tip of about $18.26$ gwei. The principle ``fee $=$ gas used $\times$ price per unit'' is unchanged.
+\end{remark}
+
+\paragraph{Fee market.} Block space is limited, so the gas price acts as a bid: validators include the transactions that pay most per unit of gas first. When demand is high prices rise; a sender that wants fast inclusion bids more. Different operations cost different amounts of gas, according to the resources consumed, which is why the opcode table lists a gas value per instruction, and why the cost of a contract call depends on what the code does (for instance Remix estimates about $22\,490$ gas for \texttt{store}, which writes to storage, against about $2\,409$ for the \texttt{view} function \texttt{retrieve}, which only reads).
+
+\begin{examtip}
+``Compute the gas fee'': (1) fee $=\mathit{gasUsed}\times\mathit{gasPrice}$, not the limit; (2) convert units: $1\ \text{ETH}=10^9\ \text{gwei}=10^{18}$ wei; (3) the sender is debited \emph{value} $+$ fee; (4) refund $=(\mathit{limit}-\mathit{used})\times\mathit{price}$; (5) a transaction whose limit is below the intrinsic cost ($21\,000$ for a transfer) is invalid, whereas one that runs out of gas \emph{during} execution is included, reverted and still pays.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Vulnerabilities and oracles}\label{sec:ch23-vuln}
+
+\emph{What can go wrong when code is law and cannot be changed?}
+
+A deployed contract is immutable and handles value, and every attacker can read its code and call it. A bug is therefore a permanent, public, financially exploitable hole. The historical example is the 2016 exploit of the DAO contract (the timeline of the lecture lists ``Bug in Ethereum DAO code exploited and attacked''), whose root cause was the vulnerability presented next.
+
+\subsection{Re-entrancy}
+
+The attack of the lecture's figure: a contract (the DAO) lets users withdraw their balance. The function \texttt{withdrawBalance} \emph{first} sends the ether and \emph{then} updates the internal balance. A malicious contract receives the ether in its fallback function; the fallback calls \texttt{withdrawBalance} \emph{again}, before the balance was updated, and so on repeatedly (``re-entrant attack with repeated Ether withdrawal'').
+
+\begin{lstlisting}[language=Solidity,caption={A re-entrancy-vulnerable bank and an attacker (didactic code).}]
+contract Bank {
+    mapping(address => uint256) public balances;
+    function deposit() external payable { balances[msg.sender] += msg.value; }
+    function withdraw() external {
+        uint256 amount = balances[msg.sender];
+        require(amount > 0);
+        (bool ok, ) = msg.sender.call{value: amount}("");  // 1. interaction
+        require(ok);
+        balances[msg.sender] = 0;                          // 2. effect: too late!
+    }
+}
+contract Attacker {
+    Bank bank;
+    constructor(address b) { bank = Bank(b); }
+    function attack() external payable { bank.deposit{value: msg.value}(); bank.withdraw(); }
+    receive() external payable {                 // runs when Bank sends ether
+        if (address(bank).balance >= msg.value) { bank.withdraw(); }
+    }
+}
+\end{lstlisting}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,x=1cm,y=0.9cm]
+  \node[ds box,minimum width=2.6cm] (b) at (0,0) {Bank};
+  \node[ds box,minimum width=2.6cm] (a) at (7,0) {Attacker};
+  \draw[thick] (0,-0.4) -- (0,-7); \draw[thick] (7,-0.4) -- (7,-7);
+  \draw[ds darrow] (7,-1) -- node[above,font=\scriptsize]{1. withdraw()} (0,-1);
+  \draw[ds darrow] (0,-2) -- node[above,font=\scriptsize]{2. send ether (call)} (7,-2);
+  \draw[ds darrow] (7,-3) -- node[above,font=\scriptsize]{3. receive(): withdraw() again} (0,-3);
+  \draw[ds darrow] (0,-4) -- node[above,font=\scriptsize]{4. send ether again (balance not yet reset)} (7,-4);
+  \node[font=\scriptsize] at (3.5,-5) {$\vdots$ repeated until the Bank is empty or gas/depth runs out};
+  \node[font=\scriptsize] at (3.5,-6) {finally \texttt{balances[attacker] = 0}: too late};
+\end{tikzpicture}
+\caption{The re-entrancy attack. The call that sends ether hands control to the attacker's code before the Bank has updated its books; the nested call finds the old balance and pays again.}\label{fig:ch23-reentrancy}
+\end{figure}
+
+\begin{example}{Draining a bank}{reentrancy}
+The Bank holds $10$ ETH deposited by honest users. The attacker deposits $1$ ETH and calls \texttt{attack()}. Each call of \texttt{withdraw} sees \texttt{balances[attacker] = 1} and pays $1$ ETH; the \texttt{receive} function calls \texttt{withdraw} again while the balance is still $1$. The recursion continues until the Bank's balance is below $1$ ETH: the $11$ ETH of the Bank, all of it, end up in the attacker's contract, a net gain of $10$ ETH, the money of the honest users.
+\end{example}
+
+\begin{remark}[Beyond the course]
+The standard defence is the \emph{checks--effects--interactions} pattern: update the state (\texttt{balances[msg.sender] = 0}) \emph{before} the external call, or guard the function with a mutual-exclusion lock (re-entrancy guard). The remark ties back to atomicity: the nested call executes inside the outer transaction, so the invariant ``books match balance'' must hold at every point at which control can leave the contract.
+\end{remark}
+
+Other well-known classes (the repository of the lecture, ``not-so-smart-contracts'', catalogues them) include: integer overflow and underflow; unchecked return values of external calls; missing access control on sensitive functions; the use of predictable ``randomness'' such as the block timestamp; denial of service by a callee that always reverts; and the ordering of transactions that miners/validators can exploit (front-running). Their common cause: contract code is public, runs in an adversarial setting, handles real value and cannot be patched.
+
+\begin{pitfall}
+Do not conclude that ``the blockchain was hacked'': in the DAO incident the \emph{protocol} behaved exactly as specified; the bug was in the contract. ``Code is law'' means the deployed code is the specification, errors included.
+\end{pitfall}
+
+\subsection{Oracles}
+
+Blockchains are designed to be \emph{deterministic}, so that all nodes reach the same state by replaying the same transactions. A contract that needs the reading of a smart meter, a price or the weather cannot fetch it itself: the value could differ from node to node and from time to time, and consensus would break. An \term{oracle} is a component that allows a blockchain, or a smart contract, to get inputs from outside the blockchain: it injects external data into \emph{regular blockchain transactions}, so that the value becomes part of the chain history and all nodes handle it deterministically.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  \node[ds node,minimum size=1.6cm] (o) at (0,0) {Oracle};
+  \node[ds box,minimum width=2.6cm] (c) at (5,0) {Smart contract\\(on chain)};
+  \node[ds box,minimum width=2.6cm] (t) at (10,0) {Thing\\(off chain)};
+  \draw[ds darrow] (c) -- node[above,font=\scriptsize]{1. request} (o);
+  \draw[ds darrow] (o) to[bend left=25] node[above,font=\scriptsize]{2. query} (t);
+  \draw[ds darrow] (t) to[bend left=25] node[below,font=\scriptsize]{3. value} (o);
+  \draw[ds darrow] (o) to[bend right=40] node[below,font=\scriptsize]{4. transaction with the value} (c);
+\end{tikzpicture}
+\caption{The oracle pattern. The contract asks (1); the oracle, which lives outside the chain, queries the real-world source (2), obtains the value (3) and writes it into the chain with an ordinary transaction (4).}\label{fig:ch23-oracle}
+\end{figure}
+
+The oracle is a trusted component: the contract trusts what it is told. Can I prove what is in the chain is genuine, that is, true? \emph{Very simply: no.} The blockchain guarantees that the data \emph{was recorded} and cannot be altered, not that it was true when recorded. What protects the reader is accountability: whoever cheats leaves a trace that is there forever, so their reputation is at risk. This is also why the design of oracles (several independent sources, reputation) is a research and engineering topic of its own.
+
+\begin{examtip}
+Two typical questions: ``why can't a contract call a web API directly?'' (determinism and consensus: nodes would obtain different values) and ``does the blockchain make oracle data trustworthy?'' (no: it only makes the record immutable and attributable).
+\end{examtip}
+
+The next chapter moves from the machine to the language: how contracts are written in Solidity, how tokens are standardised and how DApps use them (\cref{ch:solidity_tokens_and_dapps}).
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item A smart contract is code stored in the ledger that runs autonomously and cannot be altered; Ethereum is a transaction-based state machine ($\sigma_{t+1}=\Upsilon(\sigma_t,T)$), a ``world computer'' whose DApps replace back-end and database with contracts.
+  \item The world state maps $160$-bit addresses to account states (nonce, balance, storage hash, code hash). EOAs are controlled by a private key and originate transactions; contract accounts hold code and storage and react to transactions and messages.
+  \item The account nonce counts the transactions \emph{sent}; it orders them and prevents replay. A transaction has nonce, gasPrice, gasLimit, to, value, signature and init/data; it is either a contract creation or a message call. Messages also come from EVM code (call depth $<1024$).
+  \item The state is a modified Merkle Patricia trie (hex keys, branch/extension/leaf nodes): the root hash commits to the whole state, is independent of insertion order, and an update re-hashes only the path from leaf to root.
+  \item The EVM is a stack machine ($1024\times256$ bits) with volatile memory, persistent storage, immutable code, PC and gas; contracts are compiled to bytecode; the ABI (JSON) and the $4$-byte selector (Keccak-256 of the canonical signature) plus $32$-byte padded arguments define the calldata.
+  \item Gas bounds and prices computation: fee $=\mathit{gasUsed}\times\mathit{gasPrice}$, the unused part of the limit is refunded, out-of-gas reverts but pays; a transfer costs $21\,000$ gas. Contracts are public and immutable, so bugs such as re-entrancy are fatal; oracles bring off-chain data on-chain but cannot prove it true.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Define a smart contract and explain why Ethereum is called a ``world computer''.
+  \item In what sense is Ethereum a transaction-based state machine? Write the state-transition relation.
+  \item Compare Bitcoin and Ethereum for ledger model, programmability, state and resource accounting.
+  \item What is the difference between an App and a DApp? Which components does a DApp add?
+  \item List the fields of an account state. How do the two account types differ?
+  \item Why can only an EOA start a transaction? How can a contract still cause other contracts to execute?
+  \item What is the account nonce, what does it count and why is it needed? How does it differ from the PoW nonce?
+  \item List the fields of a transaction and the two types of transaction.
+  \item Enumerate the four cases of message and the limit on call depth.
+  \item Which four requirements justify the modified Merkle Patricia trie rather than a Merkle tree?
+  \item Describe the naive and the optimised trie for $\{\text{ANT},\text{APPLE},\text{CAT},\text{DOG}\}$, and show an insertion and an update.
+  \item Name the three node types of the MPT and the meaning of the prefixes $0,1,2,3$.
+  \item Describe the EVM architecture: stack, memory, storage, code, PC, gas. Which parts are persistent?
+  \item What does the ABI specify? How is the function selector computed and how is the calldata laid out?
+  \item Define gas limit, gas price, gas used and refund. Why does Ethereum need gas?
+  \item What happens to the state and to the fee if the execution runs out of gas?
+  \item Explain the re-entrancy attack and the standard remedy.
+  \item What is the oracle problem and why can the blockchain not prove that external data are true?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item A contract account can sign and submit a transaction on its own. \hfill\emph{(T/F)}
+  \item The account nonce of Bob increases when Bob \emph{receives} a payment. \hfill\emph{(T/F)}
+  \item Without the account nonce, an observer could replay a signed transaction without knowing the sender's key. \hfill\emph{(T/F)}
+  \item The EVM storage is volatile: it is erased at the end of each message call. \hfill\emph{(T/F)}
+  \item If a transaction runs out of gas, its state changes are reverted but the gas spent is still paid. \hfill\emph{(T/F)}
+  \item A transaction with gas limit $50\,000$ that uses $21\,000$ gas at price $10$ gwei costs the sender $0.0005$ ETH in fees. \hfill\emph{(T/F)}
+  \item Inserting a key in a Merkle Patricia trie changes the hash of every node of the trie. \hfill\emph{(T/F)}
+  \item The same set of key--value pairs inserted in two different orders yields different state roots. \hfill\emph{(T/F)}
+  \item The function selector depends on the names of the parameters of the function. \hfill\emph{(T/F)}
+  \item In the re-entrancy attack of the lecture the vulnerable contract updates the balance \emph{after} sending the ether. \hfill\emph{(T/F)}
+  \item The blockchain guarantees that the data supplied by an oracle are true. \hfill\emph{(T/F)}
+  \item A message call from a contract to an EOA transfers value but executes no code. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Gas for a simple transaction}{ch23-gas}
+\exmeta{1}{Exercise seed (numeric)}
+Alice sends $2.5$ ETH to Bob (a plain transfer using $21\,000$ gas) with gas limit $25\,000$ and gas price $50$ gwei. Compute the amount deducted up front, the fee, the refund, the amount received by Bob and Alice's final debit.
+\end{exercise}
+
+\begin{exercise}{Read a transaction}{ch23-etherscan}
+\exmeta{2}{Exercise seed (Etherscan)}
+A transaction shows: gas price $40$ gwei; gas limit and usage $60\,000\mid48\,000\ (80\%)$; value $0.5$ ETH; nonce $12$. (a) Compute the fee and the refund. (b) What total is debited to the sender? (c) Is the recipient an EOA or a contract, and what can you say? (d) What was the sender's nonce just after this transaction?
+\end{exercise}
+
+\begin{exercise}{Insert keys into a Patricia trie}{ch23-trie}
+\exmeta{2}{Exercise seed}
+Build the optimised (radix) trie for $\text{BAT}\mapsto1$, $\text{BATH}\mapsto2$, $\text{BED}\mapsto3$, $\text{CAR}\mapsto4$. Then (a) insert $\text{BEDS}\mapsto5$, (b) insert $\text{BE}\mapsto6$, (c) update $\text{CAR}$ to $9$. For each operation list the nodes whose hash changes.
+\end{exercise}
+
+\begin{exercise}{A hexadecimal trie}{ch23-mpt}
+\exmeta{3}{Design}
+Account keys (hex, $4$ nibbles) $\mathtt{1a2f}\mapsto10$, $\mathtt{1a37}\mapsto20$, $\mathtt{1b00}\mapsto30$, $\mathtt{9c00}\mapsto40$. Draw the MPT with branch, extension and leaf nodes and give the prefix nibble of each extension/leaf. How many nodes change when $\mathtt{1a37}$ is updated?
+\end{exercise}
+
+\begin{exercise}{EOA versus contract}{ch23-eoa}
+\exmeta{1}{Exercise seed}
+For each action say whether an EOA, a contract account, both or neither can do it, with the reason: (a) sign a transaction; (b) hold ether; (c) store data persistently; (d) call another contract; (e) deploy a contract; (f) be the \emph{from} of a transaction.
+\end{exercise}
+
+\begin{exercise}{Why a nonce?}{ch23-nonce}
+\exmeta{2}{Exercise seed (proof)}
+(a) Show with a scenario that a system without the account nonce lets an eavesdropper repeat a payment. (b) Alice's nonce is $3$; she broadcasts transactions with nonces $5$, $4$, $3$ in this order and the network delivers them in the same order. In which order are they executed and which wait? (c) Why does the nonce not need to be secret?
+\end{exercise}
+
+\begin{exercise}{Trace EVM code}{ch23-trace}
+\exmeta{2}{Trace / numeric}
+Execute $\mathtt{PUSH1\ 5;\ PUSH1\ 7;\ MUL;\ PUSH1\ 3;\ SWAP1;\ SUB}$. (SWAP1 exchanges the top two stack elements; SUB computes top minus second.) Give the stack after each instruction and the gas, with the costs $\mathrm{PUSH}=3$, $\mathrm{MUL}=5$, $\mathrm{SWAP}=3$, $\mathrm{SUB}=3$.
+\end{exercise}
+
+\begin{exercise}{ABI encoding}{ch23-abi}
+\exmeta{2}{Exercise seed (ABI)}
+Encode the call \texttt{store(255)} of the \texttt{Storage} contract (selector \texttt{0x6057361d}). Give the length in bytes and the full calldata. Then describe how the dispatcher of the contract decides which function to run.
+\end{exercise}
+
+\begin{exercise}{Re-entrancy}{ch23-reent}
+\exmeta{3}{Design / proof}
+In the Bank of the chapter, $5$ honest users have deposited $2$ ETH each. The attacker deposits $1$ ETH. (a) How much can the attacker withdraw in total, assuming no other limits? (b) Rewrite \texttt{withdraw} so that the attack fails and argue why. (c) Is the attack possible if \texttt{withdraw} used \texttt{transfer}, which forwards only $2300$ gas? (State the assumption.)
+\end{exercise}
+
+\begin{exercise}{Oracle design}{ch23-oracle}
+\exmeta{2}{Design}
+A crop-insurance contract must pay out if the rainfall measured by a weather station is below a threshold. (a) Why can the contract not read the station? (b) Draw the oracle interaction. (c) Name two risks of the single-oracle design and one mitigation.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item A smart contract is code that encodes agreements and rules, runs autonomously on the blockchain and cannot be altered arbitrarily. Ethereum is a world computer because every node replicates the same state machine and consensus orders the inputs.
+  \item State and transaction: a valid transaction is an arc $\sigma_t\to\sigma_{t+1}=\Upsilon(\sigma_t,T)$; blocks collate transactions, so the system is a chain of states.
+  \item Bitcoin: UTXO, limited script, set of unspent outputs, fee by size. Ethereum: accounts, Turing-complete EVM with gas, world state in a trie, fee by gas.
+  \item An App has a front-end, back-end and database run by one party; a DApp replaces back-end and database with contracts on the chain; adds provider/node (JSON-RPC), signer wallet, decentralised storage and indexers.
+  \item Nonce, balance, storage hash, code hash. EOA: key-controlled, no code; contract: code and storage, controlled by its code.
+  \item Only a private-key holder can sign; contracts have no key. A contract executes when called and its code can send messages to other contracts.
+  \item The count of transactions sent by the account; it orders them and prevents replay. The PoW nonce is the value miners vary to solve the puzzle.
+  \item nonce, gasPrice, gasLimit, to, value, $(v,r,s)$, init/data; types: contract creation and message call.
+  \item EOA$\to$EOA, EOA$\to$CA (by transaction), CA$\to$EOA, CA$\to$CA (by EVM code); depth $<1024$.
+  \item Authenticated by one root hash, easy to edit, same root independent of insertion order, limited depth (hex keys, $16$ branches).
+  \item Naive: one node per letter; optimised: chains compressed, giving root$\to$\{A\{NT,PPLE\},CAT,DOG\}. Insert CAR: split CAT into CA\{R,T\}; update: new leaf and re-hash the path.
+  \item Branch (16 slots + value), extension (shared nibbles + next), leaf (key-end + value). Prefix $0$/$1$: extension even/odd; $2$/$3$: leaf even/odd.
+  \item Stack ($1024\times256$ bits), memory (volatile, byte-addressable), storage (persistent $256\to256$), code (immutable), PC, gas. Only storage is persistent.
+  \item How to call functions and decode results. Selector = first $4$ bytes of Keccak-256 of the canonical signature; calldata = selector + $32$-byte padded arguments.
+  \item Limit: maximum gas allowed; price: wei per gas; used: consumed gas; refund: $(\text{limit}-\text{used})\times\text{price}$. Gas bounds computation, prices resources and pays the validator.
+  \item State changes revert, gas consumed is still paid (no refund).
+  \item The vulnerable contract sends ether before updating the balance, so the callee re-enters and withdraws again; fix: update state first (checks--effects--interactions) or use a guard.
+  \item Deterministic chains cannot fetch external data; oracles inject it via transactions. The chain proves the record was made and is immutable, not that it is true.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} Contracts have no private key; only EOAs originate transactions.
+  \item \textbf{False.} The nonce counts transactions \emph{sent} by the account.
+  \item \textbf{True.} Without a nonce the signed transaction stays valid and anybody can resubmit it.
+  \item \textbf{False.} Storage is persistent; memory and stack are volatile.
+  \item \textbf{True.} Execution is reverted but the gas consumed is paid.
+  \item \textbf{False.} Fee $=21\,000\times10$ gwei $=210\,000$ gwei $=0.00021$ ETH, not $0.0005$.
+  \item \textbf{False.} Only the nodes on the path from the leaf to the root change; other sub-tries keep their hashes.
+  \item \textbf{False.} The trie is canonical: the same pairs always give the same root.
+  \item \textbf{False.} Only the function name and the canonical parameter types are hashed.
+  \item \textbf{True.} The balance reset comes after the external call.
+  \item \textbf{False.} The chain only guarantees that the data were recorded; their truth depends on the oracle.
+  \item \textbf{True.} An EOA has no code; the message only moves value.
+\end{enumerate}
+
+\begin{solution}{exe:ch23-gas}
+Up front: $25\,000\times50=1\,250\,000$ gwei $=0.00125$ ETH, plus the value $2.5$ ETH: $2.50125$ ETH. Fee: $21\,000\times50=1\,050\,000$ gwei $=0.00105$ ETH. Refund: $4\,000\times50=200\,000$ gwei $=0.0002$ ETH. Bob receives $2.5$ ETH. Alice's final debit: $2.5+0.00105=2.50105$ ETH ($=2.50125-0.0002$).
+\end{solution}
+
+\begin{solution}{exe:ch23-etherscan}
+(a) Fee $=48\,000\times40=1\,920\,000$ gwei $=0.00192$ ETH; refund $=12\,000\times40=480\,000$ gwei $=0.00048$ ETH. (b) Total debit $=0.5+0.00192=0.50192$ ETH. (c) The usage of $48\,000$ gas is well above the $21\,000$ of a plain transfer, so most probably code was executed and the recipient is a contract (a plain transfer to an EOA without data uses exactly $21\,000$; the excess could in principle also be the cost of input data, as in \cref{ex:etherscan}, but $27\,000$ extra gas is far too much for that unless the data are very long). (d) The sender's nonce was $12$ in the transaction and $13$ afterwards.
+\end{solution}
+
+\begin{solution}{exe:ch23-trie}
+Initial trie: root has children $B$ and $\text{CAR}$ (leaf $4$); $B$ has children $\text{AT}$ and $\text{ED}$; $\text{AT}$ holds value $1$ and a child $H$ (value $2$, a leaf), $\text{ED}$ holds $3$. (a) Insert $\text{BEDS}=5$: the node $\text{ED}$ (value $3$) gets a child $S$ with value $5$; changed: $S$ (new), $\text{ED}$, $B$, root. (b) Insert $\text{BE}=6$: the key ends inside the compressed node $\text{ED}$: split it into $E$ (value $6$) with child $D$ (value $3$, with $S$ below); changed: the new $E$, $D$, $B$, root. (c) Update $\text{CAR}\to9$: the leaf, and the root only (the root points directly to $\text{CAR}$); $B$ and its subtree keep their hashes.
+\end{solution}
+
+\begin{solution}{exe:ch23-mpt}
+Keys: $\mathtt{1a2f},\mathtt{1a37},\mathtt{1b00},\mathtt{9c00}$. The first nibbles are $1$ and $9$, so the root is a \emph{branch node}. The keys $\mathtt{1a2f},\mathtt{1a37},\mathtt{1b00}$ continue in slot $1$; after that nibble they differ immediately ($\mathtt{a}$ versus $\mathtt{b}$), so slot $1$ points to a branch node $B_1$ and no extension node is needed. Slot $\mathtt{9}$ points to a leaf with key-end $\mathtt{c00}$ (odd, prefix $3$). $B_1$: slot $\mathtt{a}$ $\to$ branch $B_2$ (keys $\mathtt{2f}$ and $\mathtt{37}$); slot $\mathtt{b}$ $\to$ leaf with key-end $\mathtt{00}$ (even, prefix $2$, value $30$). $B_2$: slot $\mathtt{2}$ $\to$ leaf key-end $\mathtt{f}$ (odd, prefix $3$, value $10$); slot $\mathtt{3}$ $\to$ leaf key-end $\mathtt{7}$ (prefix $3$, value $20$). (An extension node would appear only if all keys below a node shared at least one further nibble.) Updating $\mathtt{1a37}$: its leaf, $B_2$, $B_1$ and the root re-hash: $4$ nodes; the other leaves keep their hashes.
+\end{solution}
+
+\begin{solution}{exe:ch23-eoa}
+(a) EOA only: signing needs a private key. (b) Both: both have a balance. (c) Contract only: EOAs have no storage. (d) Both, differently: an EOA by a transaction, a contract by a message from its code. (e) Both: an EOA by a contract-creation transaction, a contract by executing a create instruction. (f) EOA only: transactions start from EOAs.
+\end{solution}
+
+\begin{solution}{exe:ch23-nonce}
+(a) Alice pays Bob $1$ ETH with a signed transaction that is broadcast; Eve copies the bytes and resubmits them: the signature is valid and nothing in the transaction distinguishes the second submission, so it is executed again and Alice pays twice, though Eve never signed anything. With the nonce the copy carries an already used nonce and is rejected. (b) The transaction with nonce $3$ is the only executable one; it runs when it arrives (last), then $4$, then $5$: the first two delivered ($5$ and $4$) wait, so the execution order is $3,4,5$, whatever the delivery order. (c) The nonce is public information in the account state and in each transaction; its protective power comes from the signature covering it and from the validity rule that it equals the account's counter, not from secrecy.
+\end{solution}
+
+\begin{solution}{exe:ch23-trace}
+Stack top first. PUSH1 5: $[5]$ (3 gas). PUSH1 7: $[7,5]$ (3). MUL: pops $7,5$, pushes $35$: $[35]$ (5). PUSH1 3: $[3,35]$ (3). SWAP1: exchanges the top two: $[35,3]$ (3). SUB: top minus second $=35-3=32$: $[32]$ (3). Gas $=3+3+5+3+3+3=20$.
+\end{solution}
+
+\begin{solution}{exe:ch23-abi}
+$255=\mathtt{0xff}$ padded to $32$ bytes: $\mathtt{0x00\dots00ff}$ ($62$ zeros hex digits followed by \texttt{ff}). Calldata: \texttt{0x6057361d} followed by $\mathtt{0x00\dots00ff}$ ($64$ hex digits), a total of $4+32=36$ bytes. The dispatcher pushes the first $4$ bytes of the calldata (\texttt{PUSH0, CALLDATALOAD, PUSH1 e0, SHR}) and compares them with the selectors it knows (\texttt{DUP1, PUSH4 2e64cec1, EQ, JUMPI} for \texttt{retrieve}; \texttt{PUSH4 6057361d, EQ, JUMPI} for \texttt{store}); the match jumps to the code of \texttt{store}, which reads its argument at calldata offset $4$ and executes SSTORE.
+\end{solution}
+
+\begin{solution}{exe:ch23-reent}
+(a) The Bank holds $5\times2+1=11$ ETH. The attacker's balance record stays $1$ until the end, so each nested call pays $1$ ETH; the recursion goes on while the Bank has at least $1$ ETH: $11$ withdrawals of $1$ ETH, so the attacker obtains $11$ ETH (net $10$ ETH), subject to the gas and the call depth $<1024$ (satisfied). (b) Reset the balance before the call: \texttt{uint256 amount = balances[msg.sender]; balances[msg.sender] = 0; (bool ok,) = msg.sender.call\{value: amount\}(""); require(ok);}. A re-entrant call now finds a zero balance and its \texttt{require(amount > 0)} fails; the invariant is restored before control leaves the contract. (c) With \texttt{transfer} (forwarding only $2300$ gas) the attacker's \texttt{receive} cannot afford another call of \texttt{withdraw}, so this attack fails in that design; but relying on a fixed gas stipend is fragile (gas costs change), and the robust solution is (b).
+\end{solution}
+
+\begin{solution}{exe:ch23-oracle}
+(a) The contract executes deterministically on every node; reading an external station would give different values at different nodes and times, breaking consensus. (b) As in \cref{fig:ch23-oracle}: the contract requests; the oracle queries the station, obtains the rainfall and sends a transaction carrying the value, which the contract uses to decide the payout. (c) Risks: the oracle can lie or be compromised (a single point of trust), and it can go offline (the contract never pays or never learns). Mitigations: several independent oracles/stations with aggregation (e.g.\ median) and reputation or stake at risk for oracles; everything they report is recorded forever.
+\end{solution}

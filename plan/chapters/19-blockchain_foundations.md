@@ -1,6 +1,6 @@
 # Chapter 19 — Blockchain Foundations: Trust, Transactions and Ledgers
 
-- **Status:** not-started   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch19_blockchain_foundations.tex`
 - **Part 7:** Blockchain and Web3
 - **Prerequisites (read their text first):** ch01, ch09
@@ -43,9 +43,9 @@ Use this as the skeleton; you may split or reorder when the pedagogy needs it, b
 
 Default: redraw in TikZ (`style/tikz-ds.sty`). Extract only screenshots/photos/charts via `tools/figure.py`.
 
-- [ ] TikZ: centralised vs decentralised ledger
-- [ ] TikZ: trilemma triangle
-- [ ] extract: screenshots/charts from B01 only if informative (e.g. slides 41, 45)
+- [x] TikZ: centralised vs decentralised ledger
+- [x] TikZ: trilemma triangle
+- [x] extract: screenshots/charts from B01 only if informative (e.g. slides 41, 45)
 
 ## Beyond the slides (the notes must be more complete than the lectures)
 
@@ -71,83 +71,94 @@ Forward/backward links to: ch20, ch21
 
 ## Coverage checklist (auto-generated from the slide titles; tick when the concept is fully covered in the chapter)
 
-- [ ] `B00` s1 — Introduction to DDS: Blockchain and Dependability
-- [ ] `B00` s2 — Network Architectures
-- [ ] `B00` s3 — Dependability in “Distributed” Systems
-- [ ] `B00` s4 — Dependability Evaluation
-- [ ] `B00` s5 — Examples of dominant distributed systems
-- [ ] `B00` s6 — (untitled / figure only)
-- [ ] `B00` s7 — Fact
-- [ ] `B00` s8 — The server is a black box
-- [ ] `B00` s9 — Consequence
-- [ ] `B00` s10 — https://www.statista.com/chart/18819/worldwide-market-share-of-leading-cloud-inf
-- [ ] `B00` s11 — Status quo in centralized services
-- [ ] `B00` s12 — Can we overcome the need of trust in third parties intrinsic in centralized serv
-- [ ] `B00` s13 — Note
-- [ ] `B01` s1 — Blockchain Introduction
-- [ ] `B01` s2 — Organization
-- [ ] `B01` s3 — GOAL
-- [ ] `B01` s4 — SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Block
-- [ ] `B01` s5 — A transaction: the exchange (or agreement for an exchange) of an asset
-- [ ] `B01` s6 — Financial Assets: the evolution of Money
-- [ ] `B01` s7-8 — (untitled / figure only)
-- [ ] `B01` s9 — Trust “individuals” … or servers ;-)
-- [ ] `B01` s10 — Consensus from the “society” … or a distributed protocol!
-- [ ] `B01` s11 — In the networking world
-- [ ] `B01` s12 — In governance
-- [ ] `B01` s13 — Creation
-- [ ] `B01` s14 — Payments
-- [ ] `B01` s15 — Correctness
-- [ ] `B01` s16 — Account: public key PKa
-- [ ] `B01` s17 — Privacy: Digital Currency
-- [ ] `B01` s18 — Privacy: Cryptocurrencies
-- [ ] `B01` s19 — SOURCE https://www.paymentscardsandmobile.com/wp-content/uploads/2016/03/Figure-
-- [ ] `B01` s20 — Transaction
-- [ ] `B01` s21 — Atomic
-- [ ] `B01` s22 — Ledger of transactions
-- [ ] `B01` s23 — Ledger of transactions: WHERE
-- [ ] `B01` s24 — WHERE CENTRALIZED EASY
-- [ ] `B01` s25 — WHERE DISTRIBUTED
-- [ ] `B01` s26 — What is blockchain?
-- [ ] `B01` s27-28 — VS
-- [ ] `B01` s29 — SIMPLE EXPERIMENT: what do you observe?
-- [ ] `B01` s30 — DELAY or MISS or …
-- [ ] `B01` s31 — Order of events
-- [ ] `B01` s32 — Order the events
-- [ ] `B01` s33 — Transaction
-- [ ] `B01` s34 — Ipse dixit
-- [ ] `B01` s35 — How to select what blocks are recorded in the blockchain and what is their order
-- [ ] `B01` s36 — A Blockchain Validator performs validation by verifying that transactions are le
-- [ ] `B01` s37 — How does a transaction get into the blockchain
-- [ ] `B01` s38 — How to achieve consensus
-- [ ] `B01` s39 — source: https://images.squarespace-cdn.com/content/v1/57cafc06893fc06c8c430b02/1
-- [ ] `B01` s40 — Blockchain Trilemma
-- [ ] `B01` s41 — SOURCE https://cdn.howmuch.net/articles/crypto-transactions-compared-ce3b.jpg
-- [ ] `B01` s42 — Technologies of a Blockchain
-- [ ] `B01` s43 — https://img.phemex.com/wp-content/uploads/2021/11/01103851/the-properties-of-dis
-- [ ] `B01` s44 — Censorship Resistant
-- [ ] `B01` s45 — DB vs Blockchain
-- [ ] `B01` s46 — Privacy and Blockchain
-- [ ] `B01` s47 — A rich, but in many case unmet narrative
-- [ ] `B01` s48 — Do WeneedBlockchain?
-- [ ] `B01` s49 — Current situation … at least in Italy
-- [ ] `B01` s50 — SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Block
-- [ ] `B01` s51 — https://inevitableeth.com/home/ethereum/evm/state-machine
-- [ ] `B01` s52 — Smart Contracts
-- [ ] `B01` s53 — The "world computer" a P2P consensus-based state machine
-- [ ] `B01` s54 — SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Block
-- [ ] `B01` s55 — From App to Dapp the "world computer": Web3
-- [ ] `B01` s56 — The need for a specific component: oracles
-- [ ] `B01` s57 — Can I prove what is in the chain is genuine (it is true)
-- [ ] `B01` s58-59 — Personal Opinion
-- [ ] `B01` s60 — https://www.youtubeeducation.com/watch?v=HzxKs-Jd0H4
-- [ ] `B03` s1 — Consensus
-- [ ] `B03` s2 — What is blockchain?
-- [ ] `B03` s3 — DELAY
-- [ ] `B03` s4 — Technologies of a Blockchain
-- [ ] `B03` s5 — Before: Keep It Simple
-- [ ] `B03` s6 — References
+- [x] `B00` s1 — Introduction to DDS: Blockchain and Dependability
+- [x] `B00` s2 — Network Architectures
+- [x] `B00` s3 — Dependability in “Distributed” Systems
+- [x] `B00` s4 — Dependability Evaluation
+- [x] `B00` s5 — Examples of dominant distributed systems
+- [x] `B00` s6 — (untitled / figure only)
+- [x] `B00` s7 — Fact
+- [x] `B00` s8 — The server is a black box
+- [x] `B00` s9 — Consequence
+- [x] `B00` s10 — https://www.statista.com/chart/18819/worldwide-market-share-of-leading-cloud-inf
+- [x] `B00` s11 — Status quo in centralized services
+- [x] `B00` s12 — Can we overcome the need of trust in third parties intrinsic in centralized serv
+- [x] `B00` s13 — Note
+- [x] `B01` s1 — Blockchain Introduction
+- [x] `B01` s2 — Organization
+- [x] `B01` s3 — GOAL
+- [x] `B01` s4 — SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Block
+- [x] `B01` s5 — A transaction: the exchange (or agreement for an exchange) of an asset
+- [x] `B01` s6 — Financial Assets: the evolution of Money
+- [x] `B01` s7-8 — (untitled / figure only)
+- [x] `B01` s9 — Trust “individuals” … or servers ;-)
+- [x] `B01` s10 — Consensus from the “society” … or a distributed protocol!
+- [x] `B01` s11 — In the networking world
+- [x] `B01` s12 — In governance
+- [x] `B01` s13 — Creation
+- [x] `B01` s14 — Payments
+- [x] `B01` s15 — Correctness
+- [x] `B01` s16 — Account: public key PKa
+- [x] `B01` s17 — Privacy: Digital Currency
+- [x] `B01` s18 — Privacy: Cryptocurrencies
+- [x] `B01` s19 — SOURCE https://www.paymentscardsandmobile.com/wp-content/uploads/2016/03/Figure-
+- [x] `B01` s20 — Transaction
+- [x] `B01` s21 — Atomic
+- [x] `B01` s22 — Ledger of transactions
+- [x] `B01` s23 — Ledger of transactions: WHERE
+- [x] `B01` s24 — WHERE CENTRALIZED EASY
+- [x] `B01` s25 — WHERE DISTRIBUTED
+- [x] `B01` s26 — What is blockchain?
+- [x] `B01` s27-28 — VS
+- [x] `B01` s29 — SIMPLE EXPERIMENT: what do you observe?
+- [x] `B01` s30 — DELAY or MISS or …
+- [x] `B01` s31 — Order of events
+- [x] `B01` s32 — Order the events
+- [x] `B01` s33 — Transaction
+- [x] `B01` s34 — Ipse dixit
+- [x] `B01` s35 — How to select what blocks are recorded in the blockchain and what is their order
+- [x] `B01` s36 — A Blockchain Validator performs validation by verifying that transactions are le
+- [x] `B01` s37 — How does a transaction get into the blockchain
+- [x] `B01` s38 — How to achieve consensus
+- [x] `B01` s39 — source: https://images.squarespace-cdn.com/content/v1/57cafc06893fc06c8c430b02/1
+- [x] `B01` s40 — Blockchain Trilemma
+- [x] `B01` s41 — SOURCE https://cdn.howmuch.net/articles/crypto-transactions-compared-ce3b.jpg
+- [x] `B01` s42 — Technologies of a Blockchain
+- [x] `B01` s43 — https://img.phemex.com/wp-content/uploads/2021/11/01103851/the-properties-of-dis
+- [x] `B01` s44 — Censorship Resistant
+- [x] `B01` s45 — DB vs Blockchain
+- [x] `B01` s46 — Privacy and Blockchain
+- [x] `B01` s47 — A rich, but in many case unmet narrative
+- [x] `B01` s48 — Do WeneedBlockchain?
+- [x] `B01` s49 — Current situation … at least in Italy
+- [x] `B01` s50 — SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Block
+- [x] `B01` s51 — https://inevitableeth.com/home/ethereum/evm/state-machine
+- [x] `B01` s52 — Smart Contracts
+- [x] `B01` s53 — The "world computer" a P2P consensus-based state machine
+- [x] `B01` s54 — SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Block
+- [x] `B01` s55 — From App to Dapp the "world computer": Web3
+- [x] `B01` s56 — The need for a specific component: oracles
+- [x] `B01` s57 — Can I prove what is in the chain is genuine (it is true)
+- [x] `B01` s58-59 — Personal Opinion
+- [x] `B01` s60 — https://www.youtubeeducation.com/watch?v=HzxKs-Jd0H4
+- [x] `B03` s1 — Consensus
+- [x] `B03` s2 — What is blockchain?
+- [x] `B03` s3 — DELAY
+- [x] `B03` s4 — Technologies of a Blockchain
+- [x] `B03` s5 — Before: Keep It Simple
+- [x] `B03` s6 — References
 
 ## Writer's log (decisions, slide ambiguities/errors found, things to ask the professor)
 
-- (empty)
+- Outline: trust vs consensus (black/white box, currency vs cryptocurrency), transactions/ledger/double spending (stepwise), blockchain definition, delay and information asymmetry, order of events/finality, validators vs consensus, classification (permissioned/public, trilemma, censorship resistance, CRAB, privacy/GDPR), technologies map, reality check (decision flow of Wüst-Gervais redrawn in TikZ, Italy, stated positions), smart contracts/oracles teaser.
+- Slides omitted deliberately: B01 s2 (organisation/links), s60 and other video/URL-only slides, decorative images (s7-8, s34 portrait, s44); B00 s2-s13 are covered by ch01 (sec:ch01-trust) and referenced, not repeated; B00 s3-s5 (dependability list, dominant systems) are ch01 content.
+- Slide issues: B01 s32 shows Fact H both confirmed and pending (picture slip, not reproduced); B03 s2 duplicates B01 s26.
+- Extras: stepwise double-spend example, validation-vs-consensus pitfall, CAP/FLP remark, ledger-order exercise (all 6 orders traced), design exercise.
+- Doubts: B01 s45 'CRAB' read as Create-Read-Append-Burn (slide shows only the Burn text). Trilemma figure placement of examples is a simplification.
+- Prose refers to the lecturer's views only as 'two stated positions'. Cross-refs to ch20-ch24 are by chapter label only.
+
+### Review 2026-11-13
+Sources re-read: B01 s5-60 (images s39-48), B00, B03 s1-6. Decision flow (B01 s48), trilemma, throughput chart (B01 s41: Visa 24,000, BTC 7, ETH 20) match the chapter.
+- No ERROR found. Definitions, double-spend example, exercise solutions (all six orders of Ex. bc-ledger-ex, f<7/3 -> 2 Byzantine banks) recomputed and correct.
+- NIT/WARN (not changed): CRAB = Create-Read-Append-Burn is the standard expansion but only 'Burn' is shown on B01 s45 (already flagged by the writer). The trilemma placement of examples is marked as a simplification (ok).
+- Lint 0/0; private build clean, no overfull.

@@ -1,8 +1,671 @@
 % ============================================================
 % ch06_distributed_mutual_exclusion.tex  --  Chapter 6: Distributed Mutual Exclusion
-% Brief : plan/chapters/06-distributed_mutual_exclusion.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:distributed_mutual_exclusion  sec:ch06-*  def:/prop:/thm:/ex:/exe:  fig:ch06-*
 % ============================================================
 \chapter{Distributed Mutual Exclusion}\label{ch:distributed_mutual_exclusion}
 
-\stubchapter{plan/chapters/06-distributed_mutual_exclusion.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Specify mutual exclusion as a module (events \textsf{Request}, \textsf{Ok}, \textsf{Release}; safety, no deadlock, no starvation) and state the system model and the performance metrics.
+  \item Describe and execute Lamport's algorithm, the Ricart--Agrawala algorithm, the coordinator-based algorithm, the token-ring algorithm and the quorum-based (Maekawa) algorithm.
+  \item Prove the safety of Lamport's and of Ricart--Agrawala's algorithm and argue their liveness and fairness.
+  \item Compute message complexity, synchronisation delay and response time of each algorithm, and compare their behaviour under crash failures.
+  \item Design voting sets for a given number of processes and show why Maekawa's algorithm can deadlock.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:logical_time}: scalar logical clocks and the total order of timestamps; \cref{ch:point_to_point_links}: perfect links.}
+\chaptersources{Lecture 5 (problem statement, Lamport's and Ricart--Agrawala's algorithms), Lecture 6 (coordinator-based, token-ring and quorum-based algorithms) and exercise sheet~2 (Ex.\,4).}
+
+Several processes share a resource that can be used by only one at a time: a file, a printer, a record in a database, a bus. In a single machine a lock does the job, because all threads see the same memory. In a distributed system processes only exchange messages, there is no shared variable to test and set, and no common clock to decide who asked first. The problem of letting processes take turns on a shared resource without a shared memory is \emph{distributed mutual exclusion}.
+
+This chapter first specifies the problem (\cref{sec:ch06-problem}) and then presents five families of solutions: based on timestamps (\cref{sec:ch06-lamport,sec:ch06-ra}), on a coordinator (\cref{sec:ch06-coord}), on a token circulating in a ring (\cref{sec:ch06-token}) and on quorums (\cref{sec:ch06-quorum}). \Cref{sec:ch06-compare} compares them. All algorithms of the first sections assume that processes never fail; how to adapt them to crashes is the subject of \cref{exe:ch06-crash} and prepares the failure detectors of \cref{ch:failure_detectors_and_leader_election}.
+
+%------------------------------------------------------------
+\section{The mutual exclusion problem}\label{sec:ch06-problem}
+
+\emph{What exactly must the processes guarantee, and how do we measure a solution?}
+
+Consider a set of processes $\Pset=\{p_1,\dots,p_n\}$ and a set of resources $R=\{r_1,\dots,r_m\}$. Processes need to access resources \emph{exclusively}, and we need to design a distributed abstraction that lets them coordinate. For simplicity we assume $|R|=1$: one resource, protected by a \term{critical section} (CS), i.e.\ the portion of code that uses it.
+
+\begin{definition}{System model for mutual exclusion}{ch06-model}
+The system is \emph{asynchronous}; processes are \emph{correct} (they never fail) and communicate by exchanging messages over \emph{perfect point-to-point links} (\cref{ch:point_to_point_links}). Each process requests the CS, eventually obtains it, uses it for a finite time and releases it.
+\end{definition}
+
+\begin{module}{Mutual exclusion (\textit{me})}{me}
+\mhead{Events}
+\mevent{Request}{\evn{me}{Request}}{a process asks to enter the critical section.}
+\mevent{Indication}{\evn{me}{Ok}}{notifies the process that it can now access the critical section.}
+\mevent{Request}{\evn{me}{Release}}{invoked by the process to leave the critical section and allow someone else to enter.}
+\mhead{Properties}
+\mprop{ME1}{Mutual exclusion}{At any time $t$, at most one process is running the critical section.}
+\mprop{ME2}{No deadlock}{There always exists a process able to enter the critical section (if some process wants to enter, some process eventually does).}
+\mprop{ME3}{No starvation}{Every \textsf{Request} operation eventually terminates, i.e.\ it is followed by the corresponding \textsf{Ok} (and every \textsf{Release} terminates).}
+\end{module}
+
+ME1 is a \emph{safety} property; ME2 and ME3 are \emph{liveness} properties. ME3 implies ME2: a deadlock-free algorithm may still let one process wait for ever while others enter again and again, whereas starvation-freedom forbids that. Some algorithms also guarantee an \emph{ordering} (fairness) property.
+
+\begin{definition}{Fairness (FIFO by causality)}{ch06-fair}
+If the request of $p_i$ \emph{happened before} the request of $p_j$ (in the sense of \cref{def:ch05-hb}), then $p_i$ enters the CS before $p_j$. Requests that are concurrent may be served in any order.
+\end{definition}
+
+\begin{intuition}
+Think of a single-lane bridge with no traffic light. ME1 says two cars never meet on the bridge; ME2 that the bridge is never blocked with cars waiting at both ends and nobody allowed in; ME3 that every car eventually crosses; fairness that a car that arrived because of another car (it was told by it, it saw it) does not overtake it.
+\end{intuition}
+
+\subsection{Performance metrics}
+
+\begin{definition}{Metrics}{ch06-metrics}
+For an algorithm that serves one CS entry:
+\begin{itemize}
+  \item \term{message complexity}: the number of messages exchanged per CS execution (request, grant, release);
+  \item \term{synchronisation delay}: the time (counted in message transmissions) between the exit of one process from the CS and the entry of the next one;
+  \item \term{response time}: the time between the \textsf{Request} of a process and its \textsf{Ok}, in the absence of other requests (``best case'', counted in message transmissions).
+\end{itemize}
+\end{definition}
+
+\subsection{Taxonomy of approaches}
+
+\begin{itemize}
+  \item \textbf{Timestamp-based} (logical-clock-based): a process asks everybody and the order of the requests is decided by their timestamps (Lamport, Ricart--Agrawala).
+  \item \textbf{Coordinator-based}: a special process grants the permission.
+  \item \textbf{Token-based}: the right to enter is a unique token, here circulating on a logical ring.
+  \item \textbf{Quorum-based}: a process needs the permission only from a subset (a quorum, or voting set) large enough to guarantee conflicts.
+\end{itemize}
+
+\begin{pitfall}
+Mutual exclusion is \emph{not} solved by ``everybody sends the request to everybody and the first one wins'': in an asynchronous system there is no global notion of ``first'' (\cref{ch:physical_time_and_clock_synchronisation}). Every algorithm below defines an order (by timestamp, by arrival at the coordinator, by position of the token) that all processes agree on.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Lamport's algorithm}\label{sec:ch06-lamport}
+
+\emph{Can processes agree on who goes next using only scalar timestamps?}
+
+\term{Lamport's algorithm} is the classic timestamp-based solution. A process that wants to enter the CS sends a request to \emph{all the others}. A history of the operations is kept using a scalar logical counter (\cref{alg:ch05-scalar}): every send and every receive event increments the counter, including messages that are not related to mutual exclusion. Requests are totally ordered by the pair $(\mathit{timestamp},\mathit{id})$, ties broken by process identifier.
+
+\paragraph{Local data structures.} $ck$ is the counter of $p_i$; $Q$ is a queue (a set ordered by $(t,j)$) of CS requests known to $p_i$; $\mathit{acks}$ is the set of processes that have acknowledged the current request of $p_i$.
+
+\begin{algorithm}[H]
+\caption{Lamport's mutual exclusion (implements \texttt{me}; uses \texttt{pl}; at $p_i$)}\label{alg:ch06-lamport}
+\Implements{MutualExclusion, \textbf{instance} \textit{me}}\;
+\Uses{PerfectLinks, \textbf{instance} \textit{pl}}\;
+\Upon{\evn{me}{Init}}{ $ck\leftarrow0$; $Q\leftarrow\emptyset$; $\mathit{acks}\leftarrow\emptyset$; $\mathit{mine}\leftarrow\bot$\; }
+\Upon{\evn{me}{Request}}{
+  $ck\leftarrow ck+1$; $\mathit{mine}\leftarrow(ck,i)$; $Q\leftarrow Q\cup\{\mathit{mine}\}$; $\mathit{acks}\leftarrow\emptyset$\;
+  \ForEach{$q\in\Pset\setminus\{\self\}$}{ \Trigger \ev{pl}{Send}{q,[\textsc{Request},ck]}\; }
+}
+\Upon{\ev{pl}{Deliver}{p_j,[\textsc{Request},t]}}{
+  $ck\leftarrow\max(ck,t)+1$; $Q\leftarrow Q\cup\{(t,j)\}$\;
+  $ck\leftarrow ck+1$; \Trigger \ev{pl}{Send}{p_j,[\textsc{Ack},ck]}\;
+}
+\Upon{\ev{pl}{Deliver}{p_j,[\textsc{Ack},t]}}{ $ck\leftarrow\max(ck,t)+1$; $\mathit{acks}\leftarrow\mathit{acks}\cup\{p_j\}$\; }
+\Upon{\ev{pl}{Deliver}{p_j,[\textsc{Release},t]}}{ $ck\leftarrow\max(ck,t)+1$; remove from $Q$ the request of $p_j$\; }
+\Upon{$\mathit{mine}\ne\bot$ \textbf{and} $\mathit{mine}=\min Q$ \textbf{and} $\mathit{acks}=\Pset\setminus\{\self\}$}{
+  \Trigger \evn{me}{Ok}\Comment*{enter the CS}
+}
+\Upon{\evn{me}{Release}}{
+  $Q\leftarrow Q\setminus\{\mathit{mine}\}$; $\mathit{mine}\leftarrow\bot$; $ck\leftarrow ck+1$\;
+  \ForEach{$q\in\Pset\setminus\{\self\}$}{ \Trigger \ev{pl}{Send}{q,[\textsc{Release},ck]}\; }
+}
+\end{algorithm}
+
+\paragraph{Walk-through.} \emph{Request:} $p_i$ takes a new timestamp $t=ck$, inserts its own request $(t,i)$ in $Q$ and sends it to everybody. \emph{Request reception:} $p_i$ inserts $(t,j)$ in its queue and answers with an acknowledgement; by the receive rule the timestamp of the acknowledgement is larger than $t$. \emph{Entry condition:} $p_i$ enters iff (1) its own request is in the queue, (2) it is the smallest request of the queue (in the order $(t,j)$), and (3) it has received an acknowledgement from \emph{every other process} for this request (the acknowledgements carry timestamps greater than $t$, which is the course's ``ack with $t'>t$''). \emph{Release:} $p_i$ removes its request and sends \textsc{Release} to everybody, who remove it too.
+
+\begin{remark}[Reading the entry condition]
+The condition is sometimes quoted as ``an ack with timestamp $t'>t$ from \emph{any} other process''. The correct reading is \emph{from every other process} (all $n-1$): the safety proof below needs the acknowledgement of each process. Acknowledgements must refer to the \emph{current} request; an old acknowledgement of an earlier round has a smaller timestamp and does not count. Lamport's original formulation also assumes \emph{FIFO} channels (messages between a pair of processes are received in sending order); the proof below uses it.
+\end{remark}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=12.4,xu=0.85cm,yu=2.1cm]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{0.5}{\scriptsize 1}
+  \dsdeliver{3}{1.2}{\scriptsize 2}
+  \dsmsg[\scriptsize prog]{1}{0.5}{3}{1.2}
+  \dsbcast{3}{2.0}{\scriptsize 3}
+  \dsdeliver{1}{3.2}{\scriptsize 4}
+  \dsdeliver{2}{3.0}{\scriptsize 4}
+  \dsmsg[\scriptsize REQ(3,3)]{3}{2.0}{1}{3.2}
+  \dsmsg{3}{2.0}{2}{3.0}
+  \dsbcast{1}{3.6}{\scriptsize 5}
+  \dsbcast{2}{3.5}{\scriptsize 5}
+  \dsdeliver{3}{5.6}{\scriptsize 6}
+  \dsdeliver{3}{7.8}{\scriptsize 9}
+  \dsmsg[\scriptsize ACK]{1}{3.6}{3}{5.6}
+  \dsmsg[\scriptsize ACK]{2}{3.5}{3}{7.8}
+  \dsbcast{1}{5.0}{\scriptsize 6}
+  \dsdeliver{2}{6.2}{\scriptsize 7}
+  \dsdeliver{3}{6.4}{\scriptsize 7}
+  \dsmsg[\scriptsize REQ(6,1)]{1}{5.0}{2}{6.2}
+  \dsmsg{1}{5.0}{3}{6.4}
+  \dsbcast{2}{6.7}{\scriptsize 8}
+  \dsbcast{3}{6.9}{\scriptsize 8}
+  \dsdeliver{1}{8.4}{\scriptsize 9}
+  \dsdeliver{1}{9.0}{\scriptsize 10}
+  \dsmsg[\scriptsize ACK]{2}{6.7}{1}{8.4}
+  \dsmsg[\scriptsize ACK]{3}{6.9}{1}{9.0}
+  \dsop[ds write]{3}{8.1}{10.2}{CS}
+  \dsbcast{3}{10.2}{\scriptsize 10}
+  \dsdeliver{2}{10.9}{\scriptsize 11}
+  \dsdeliver{1}{11.4}{\scriptsize 11}
+  \dsmsg[\scriptsize REL]{3}{10.2}{1}{11.4}
+  \dsmsg{3}{10.2}{2}{10.9}
+  \dsop[ds write]{1}{11.7}{12.5}{CS}
+\end{dsdiagram}
+\caption{Lamport's algorithm with three processes. The numbers are the values of the scalar clock after each event. $p_3$ requests with $(3,3)$ after a program message; $p_1$ requests later with $(6,1)$. Both acknowledgements arrive at $p_1$ by time $10$, but $(3,3)<(6,1)$, so $p_1$ waits for the \textsc{Release} of $p_3$ (clock $11$) before entering. Boxes mark critical sections.}\label{fig:ch06-lamport}
+\end{figure}
+
+\begin{example}{Lamport's algorithm, step by step}{ch06-lamport}
+Scenario of \cref{fig:ch06-lamport}. $p_1$ sends an application message to $p_3$ ($L_1=1$); $p_3$ receives it ($L_3=2$) and wants the CS: $L_3=3$, request $(3,3)$ to $p_1,p_2$. $p_1$ receives it ($L_1=\max(3,1)+1=4$), queues it and acknowledges ($L_1=5$); $p_2$ does the same ($L_2=4$, ack with $5$). Now $p_1$ requests: $L_1=6$, request $(6,1)$. $p_3$ receives $p_1$'s acknowledgement ($L_3=\max(5,3)+1=6$), then $(6,1)$ ($L_3=7$), acknowledges ($8$); $p_2$ receives $(6,1)$ ($L_2=\max(6,5)+1=7$), acknowledges ($8$). Finally $p_3$ receives the slow acknowledgement of $p_2$ ($\max(5,8)+1=9$): it has acks from both, and $(3,3)$ is the smallest request in its queue $[(3,3),(6,1)]$: it enters. $p_1$ also obtains both acknowledgements (clock $9$ and $10$) but its queue is $[(3,3),(6,1)]$ with $(3,3)$ first: it waits. $p_3$ leaves, sends \textsc{Release} (clock $10$); $p_1$ receives it ($11$), its request is now the smallest, and it enters.
+\end{example}
+
+\subsection{Correctness}
+
+\begin{theorem}{Safety of Lamport's algorithm (ME1)}{ch06-lamport-safety}
+With FIFO links, no two processes are in the critical section at the same time.
+\end{theorem}
+\begin{proof}
+Suppose by contradiction that $p_i$ and $p_j$ are in the CS simultaneously, with requests $(t_i,i)<(t_j,j)$ in the total order, and let $p_j$ be the one with the \emph{larger} request. Consider the moment $T$ at which $p_j$ entered the CS (its entry condition held). By condition~(3), $p_j$ had received from $p_i$ an acknowledgement $a$ to its request, with timestamp $t_a>t_j\ge t_i$. The acknowledgement was sent by $p_i$ \emph{after} receiving $p_j$'s request, i.e.\ when $p_i$'s clock was larger than $t_i$; since the clock of $p_i$ never decreases, $a$ was sent after $p_i$ sent its own request $(t_i,i)$ (the clock had the value $t_i$ when that request was sent). The links are FIFO, so $p_j$ received $p_i$'s request \emph{before} $a$; hence at time $T$ the request $(t_i,i)$ was in $Q_j$, unless removed by a \textsc{Release} of $p_i$. But $p_i$ sends its \textsc{Release} only when it leaves the CS, and by hypothesis $p_i$ is in the CS at (or after) $T$ (if $p_i$ entered after $T$ it has not even released yet; if before, it has not released yet since the two critical sections overlap). So $(t_i,i)\in Q_j$ and $(t_i,i)<(t_j,j)$: $p_j$'s request is not the smallest, contradicting condition~(2).
+\end{proof}
+
+\begin{intuition}
+The acknowledgement of $p_i$ to $p_j$ carries a timestamp larger than $p_j$'s request, so it ``certifies'' that everything $p_i$ sent earlier (in particular its own, smaller, request) has already reached $p_j$ because the channel is FIFO. The total order on timestamps then guarantees that exactly one of the two competing processes sees itself as the smallest.
+\end{intuition}
+
+\begin{theorem}{Liveness and fairness}{ch06-lamport-live}
+Under the system model, Lamport's algorithm satisfies ME2 and ME3 and the fairness property of \cref{def:ch06-fair}.
+\end{theorem}
+\begin{proof}
+\emph{Fairness.} If the request of $p_i$ happened before that of $p_j$, by the clock condition (\cref{thm:ch05-scalar-correct}) $t_i<t_j$ ; so $(t_i,i)<(t_j,j)$. By the argument of the safety proof the request of $p_i$ is in $Q_j$ when $p_j$ gathers its acknowledgements, so $p_j$ cannot be the minimum of its queue before $p_i$ has released. Concurrent requests are ordered by $(t,\mathit{id})$, any order is allowed by the property. \emph{No starvation.} Fix a request $(t,i)$. All requests with a smaller pair are finitely many (each process has at most one pending request and timestamps are integers), and by induction on this rank each of them is eventually served: the smallest pair of all becomes the minimum of every queue as soon as its request has reached everybody (perfect links), receives all acknowledgements (every process acknowledges every request immediately, since processes do not fail), enters, and releases after a finite time (by assumption); the \textsc{Release} reaches everybody and the next pair becomes minimum. Hence $(t,i)$ is eventually the minimum and $p_i$ enters. ME3 implies ME2.
+\end{proof}
+
+\subsection{Performance}
+
+A CS execution needs $(n-1)$ requests, $(n-1)$ acknowledgements and $(n-1)$ releases: $\mathbf{3(n-1)}$ messages. In the best case (nobody else requests) the response time is \emph{two message transmissions} (request, then acknowledgement). Between two consecutive entries, the synchronisation delay is one transmission (the \textsc{Release}).
+
+\begin{pitfall}
+Do not forget that every \emph{send} and \emph{receive} event increments the counter, also those of application messages unrelated to the CS. A typical exam scenario starts with a program message that changes the timestamps, as in \cref{fig:ch06-lamport}; ignoring it gives wrong timestamps (but, thanks to the max rule, usually the same winner).
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{The Ricart--Agrawala algorithm}\label{sec:ch06-ra}
+
+\emph{Can we save the release messages?}
+
+The \term{Ricart--Agrawala (RA) algorithm} merges the acknowledgement and the release: a process answers a request with a single \textsc{Reply}, \emph{immediately} if it is not interested in the CS or has a lower-priority request, and \emph{after leaving the CS} otherwise. A process enters when it has a reply from all the others. Priority is the pair (request number, process id), compared lexicographically.
+
+Local variables: \textit{state} $\in\{\mathrm{NCS},\mathrm{Requesting},\mathrm{CS}\}$ (initially NCS); \textit{num}, a counter (scalar clock restricted to requests); \textit{lastreq}, the number of the current request; $Q$, the queue of deferred requests; \textit{replies}, a counter.
+
+\begin{algorithm}[H]
+\caption{Ricart--Agrawala mutual exclusion (implements \texttt{me}; uses \texttt{pl}; at $p_i$)}\label{alg:ch06-ra}
+\Implements{MutualExclusion, \textbf{instance} \textit{me}}\;
+\Uses{PerfectLinks, \textbf{instance} \textit{pl}}\;
+\Upon{\evn{me}{Init}}{ $\mathit{state}\leftarrow\mathrm{NCS}$; $\mathit{num}\leftarrow0$; $\mathit{lastreq}\leftarrow0$; $Q\leftarrow\emptyset$; $\mathit{replies}\leftarrow0$\; }
+\Upon{\evn{me}{Request}}{
+  $\mathit{state}\leftarrow\mathrm{Requesting}$; $\mathit{num}\leftarrow\mathit{num}+1$; $\mathit{lastreq}\leftarrow\mathit{num}$; $\mathit{replies}\leftarrow0$\;
+  \ForEach{$q\in\Pset\setminus\{\self\}$}{ \Trigger \ev{pl}{Send}{q,[\textsc{Request},\mathit{num}]}\; }
+}
+\Upon{\ev{pl}{Deliver}{p_j,[\textsc{Request},t]}}{
+  \eIf{$\mathit{state}=\mathrm{CS}$ \textbf{or} ($\mathit{state}=\mathrm{Requesting}$ \textbf{and} $(\mathit{lastreq},i)<(t,j)$)}{
+    $Q\leftarrow Q\cup\{(t,j)\}$\Comment*{defer the reply}
+  }{ \Trigger \ev{pl}{Send}{p_j,[\textsc{Reply}]}\; }
+  $\mathit{num}\leftarrow\max(t,\mathit{num})$\;
+}
+\Upon{\ev{pl}{Deliver}{p_j,[\textsc{Reply}]}}{ $\mathit{replies}\leftarrow\mathit{replies}+1$\; }
+\Upon{$\mathit{state}=\mathrm{Requesting}$ \textbf{and} $\mathit{replies}=n-1$}{ $\mathit{state}\leftarrow\mathrm{CS}$; \Trigger \evn{me}{Ok}\; }
+\Upon{\evn{me}{Release}}{
+  \ForEach{$(t,r)\in Q$}{ \Trigger \ev{pl}{Send}{p_r,[\textsc{Reply}]}\; }
+  $Q\leftarrow\emptyset$; $\mathit{state}\leftarrow\mathrm{NCS}$; $\mathit{replies}\leftarrow0$\;
+}
+\end{algorithm}
+
+\paragraph{Walk-through.} On \textsf{Request}, $p_i$ increments \textit{num}, remembers it as \textit{lastreq} and asks everybody. On receiving $[\textsc{Request},t]$ from $p_j$: if $p_i$ is in the CS, or is requesting with a \emph{higher priority} $(\mathit{lastreq},i)<(t,j)$, it \emph{defers} the answer by storing $(t,j)$ in $Q$; otherwise (not interested, or $p_j$ has the priority) it replies at once. In all cases \textit{num} is updated to $\max(t,\mathit{num})$ so that later requests of $p_i$ get a number larger than all requests it has seen (this is what makes priorities consistent with causality). When $n-1$ replies have arrived, $p_i$ enters. On \textsf{Release} $p_i$ sends all deferred replies.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=11,xu=0.9cm,yu=1.6cm]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{2}{1.0}{\scriptsize num=1}
+  \dsbcast{1}{1.2}{\scriptsize num=1}
+  \dsmsg[\scriptsize REQ(1)]{2}{1.0}{1}{3.2}
+  \dsmsg{2}{1.0}{3}{2.4}
+  \dsmsg{1}{1.2}{2}{2.6}
+  \dsmsg[\scriptsize REQ(1)]{1}{1.2}{3}{3.0}
+  \dsmsg[\scriptsize REPLY]{3}{2.6}{2}{4.2}
+  \dsmsg[\scriptsize REPLY]{3}{3.1}{1}{4.6}
+  \dsmsg[\scriptsize REPLY]{2}{2.7}{1}{4.4}
+  \dsop[ds write]{1}{4.6}{7.0}{CS}
+  \dsmsg[\scriptsize deferred REPLY]{1}{7.0}{2}{8.2}
+  \dsop[ds write]{2}{8.2}{10.4}{CS}
+  \node[font=\scriptsize,align=center] at (3.8,1.45) {$Q_1=\{(1,2)\}$};
+\end{dsdiagram}
+\caption{Ricart--Agrawala with $p_1$ and $p_2$ requesting concurrently, both with number $1$, and $p_3$ idle. The pair $(1,1)$ has priority over $(1,2)$: $p_2$ replies to $p_1$ at once, $p_1$ defers its reply to $p_2$ and sends it when it leaves the CS. Eight messages in total.}\label{fig:ch06-ra}
+\end{figure}
+
+\begin{example}{Ricart--Agrawala trace}{ch06-ra}
+$p_2$ and $p_1$ request concurrently, both with $\mathit{num}=1$ (\cref{fig:ch06-ra}). $p_3$ receives both requests in the NCS state: it replies to both at once and sets $\mathit{num}=\max(1,0)=1$. $p_1$ receives $(1,2)$ while Requesting: test $(\mathit{lastreq},i)<(t,j)$: $(1,1)<(1,2)$ holds, so it \emph{defers}: $Q_1=\{(1,2)\}$. $p_2$ receives $(1,1)$ while Requesting: $(1,2)<(1,1)$ is false, so it replies at once. $p_1$ has now two replies, enters the CS; $p_2$ has only the reply of $p_3$ and waits. When $p_1$ releases it sends the deferred reply to $p_2$, which enters. Messages: $4$ requests, $3$ immediate replies, $1$ deferred reply $=8=2\cdot 2(n-1)$ for two entries.
+\end{example}
+
+\subsection{Correctness and performance}
+
+\begin{theorem}{Safety of Ricart--Agrawala (ME1)}{ch06-ra-safety}
+No two processes are in the critical section at the same time.
+\end{theorem}
+\begin{proof}
+Suppose, by contradiction, that $p_i$ is in the CS for its request $(a,i)$ while $p_j$ is in the CS for its request $(b,j)$, the two critical sections overlapping, with $(a,i)<(b,j)$ in the lexicographic order. $p_j$ entered after receiving a reply from $p_i$ to $(b,j)$, so $p_i$ received $(b,j)$ at some time $\tau$. Two cases, according to the position of $\tau$ with respect to the moment $p_i$ issued its request $(a,i)$.
+
+\emph{Case 1: $\tau$ is before $p_i$ issued $(a,i)$.} On receiving $(b,j)$, $p_i$ executed $\mathit{num}\leftarrow\max(b,\mathit{num})\ge b$; its later request then gets the number $a\ge b+1>b$, contradicting $(a,i)<(b,j)$.
+
+\emph{Case 2: $\tau$ is after $p_i$ issued $(a,i)$.} If $p_i$ had already left the CS for $(a,i)$ before $\tau$, the two critical sections would not overlap (the reply of $p_i$, hence the entry of $p_j$, comes after $\tau$). Otherwise at $\tau$ the process $p_i$ is Requesting with $(\mathit{lastreq},i)=(a,i)<(b,j)$, or is in the CS, and in both cases the test of \cref{alg:ch06-ra} defers the reply, which is sent only when $p_i$ leaves the CS. So $p_j$ enters after $p_i$ has left: again no overlap.
+\end{proof}
+
+\begin{theorem}{Liveness and fairness of Ricart--Agrawala}{ch06-ra-live}
+Under the system model, ME2 and ME3 and fairness (\cref{def:ch06-fair}) hold.
+\end{theorem}
+\begin{proof}
+The pair order is total, and a request is deferred only by a process in the CS (which replies when it leaves) or by a process with a smaller pair. By induction on the rank of the pair, the smallest pending request is never deferred by anyone with a smaller one, receives all replies, enters, and, after leaving, releases all deferred replies; the next pair then becomes the smallest. Fairness follows as for Lamport's algorithm through the update $\mathit{num}\leftarrow\max(t,\mathit{num})$: if the request of $p_i$ happened before that of $p_j$ then $p_j$ had received it and its number is larger, so $p_i$ has the priority.
+\end{proof}
+
+\paragraph{Performance.} $2(n-1)$ messages per entry ($n-1$ requests, $n-1$ replies); response time $2$ transmissions; synchronisation delay $1$ transmission (the deferred reply). The algorithm does not need FIFO channels (unlike Lamport's).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Lamport} & \textbf{Ricart--Agrawala}\\\midrule
+Message types & \textsc{Request}, \textsc{Ack}, \textsc{Release} & \textsc{Request}, \textsc{Reply}\\
+Messages per entry & $3(n-1)$ & $2(n-1)$\\
+Entry condition & smallest in own queue and ack from all & reply from all\\
+Queue & every process keeps all requests & only deferred requests\\
+Channels & FIFO assumed & any perfect link\\
+Order of service & $(t,\mathit{id})$ & $(\mathit{num},\mathit{id})$\\
+Number of requests served before my own & all smaller pairs & all smaller pairs\\\bottomrule
+\end{tabularx}
+\caption{Lamport versus Ricart--Agrawala: same order, fewer messages.}\label{tab:ch06-lamport-ra}
+\end{table}
+
+\begin{examtip}
+Lamport and RA are always asked on a concrete scenario: (1) update the counters event by event (every send/receive); (2) maintain each queue; (3) apply the entry rule; (4) count messages. For RA the key test is $(\mathit{lastreq},i)<(t,j)$: \emph{true} means \emph{defer}, \emph{false} means \emph{reply now}. See \cref{exe:ch06-lamport-sim,exe:ch06-ra-sim}.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Coordinator-based algorithm}\label{sec:ch06-coord}
+
+\emph{Is the cost of asking everybody really necessary?}
+
+The simplest idea is to elect a special process, the \term{coordinator}, that collects the requests and grants the permission, one at a time. A process sends \textsc{Req} to the coordinator and waits for \textsc{Grant}; on leaving it sends \textsc{Rel}. The coordinator keeps the set of \textit{pending} requests and the process \textit{current\_in\_CS} (or $\bot$).
+
+\begin{algorithm}[H]
+\caption{Coordinator-based mutual exclusion: process code (at $p_i$)}\label{alg:ch06-coord-proc}
+\Upon{\evn{me}{Init}}{ $\mathit{state}\leftarrow\mathrm{idle}$; $\mathit{coordinator}\leftarrow\mathrm{getCoordinatorId}()$\; }
+\Upon{\evn{me}{Request}}{ $\mathit{state}\leftarrow\mathrm{waiting}$; \Trigger \ev{pl}{Send}{\mathit{coordinator},[\textsc{Req},i]}\; }
+\Upon{\ev{pl}{Deliver}{\cdot,[\textsc{Grant}]}}{ $\mathit{state}\leftarrow\mathrm{CS}$; \Trigger \evn{me}{Ok}\; }
+\Upon{\evn{me}{Release}}{ $\mathit{state}\leftarrow\mathrm{idle}$; \Trigger \ev{pl}{Send}{\mathit{coordinator},[\textsc{Rel},i]}\; }
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{Coordinator-based mutual exclusion: coordinator code}\label{alg:ch06-coord-coord}
+\Upon{\evn{me}{Init}}{ $\mathit{pending}\leftarrow\emptyset$; $\mathit{current}\leftarrow\bot$\; }
+\Upon{\ev{pl}{Deliver}{p_j,[\textsc{Req},j]}}{ $\mathit{pending}\leftarrow\mathit{pending}\cup\{p_j\}$\; }
+\Upon{$\mathit{pending}\ne\emptyset$ \textbf{and} $\mathit{current}=\bot$}{
+  $\mathit{cand}\leftarrow\mathrm{select\_process}(\mathit{pending})$; $\mathit{pending}\leftarrow\mathit{pending}\setminus\{\mathit{cand}\}$; $\mathit{current}\leftarrow\mathit{cand}$\;
+  \Trigger \ev{pl}{Send}{\mathit{cand},[\textsc{Grant}]}\;
+}
+\Upon{\ev{pl}{Deliver}{p_j,[\textsc{Rel},j]}}{ \If{$\mathit{current}=j$}{ $\mathit{current}\leftarrow\bot$\; } }
+\end{algorithm}
+
+The function \textit{select\_process} defines the policy (FIFO arrival order, smallest identifier\dots) and hence the fairness; the coordinator may be one of the processes.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=12.4,xu=0.85cm,yu=1.9cm]{$p_1$,$p_2$ (coord.),$p_3$}
+  \dsbcast{1}{1.0}{\scriptsize request}
+  \dsbcast{3}{2.0}{\scriptsize request}
+  \dsmsg[\scriptsize REQ]{1}{1.0}{2}{6.0}
+  \dsmsg[\scriptsize REQ]{3}{2.0}{2}{3.5}
+  \dsmsg[\scriptsize GRANT]{2}{3.5}{3}{5.0}
+  \dsop[ds write]{3}{5.0}{8.0}{CS}
+  \dsmsg[\scriptsize REL]{3}{8.0}{2}{9.5}
+  \dsmsg[\scriptsize GRANT]{2}{9.5}{1}{11.0}
+  \dsop[ds write]{1}{11.0}{12.4}{CS}
+\end{dsdiagram}
+\caption{Coordinator $p_2$ serves requests in order of arrival: the request of $p_1$, sent first, reaches $p_2$ after the request of $p_3$, which is therefore granted first. $p_1$ enters after $p_3$ releases.}\label{fig:ch06-coord}
+\end{figure}
+
+\begin{example}{Coordinator example}{ch06-coord}
+In \cref{fig:ch06-coord}: $p_1$ requests first, but its message is slow. $p_2$ receives $(\textsc{Req},3)$: $\mathit{pending}=\{p_3\}$, $\mathit{current}=\bot$, so it selects $p_3$, sets $\mathit{current}=p_3$, $\mathit{pending}=\emptyset$ and sends \textsc{Grant}. When $(\textsc{Req},1)$ arrives, $\mathit{pending}=\{p_1\}$ (the current one is $p_3$). $p_3$ enters (\textsc{Ok}), releases, and $p_2$ on \textsc{Rel} sets $\mathit{current}=\bot$ and grants $p_1$.
+\end{example}
+
+\paragraph{Properties and discussion.} ME1: only the process named in \textit{current} holds a grant, and a new grant is issued only when \textit{current}$=\bot$. ME2/ME3: with a fair \textit{select\_process} (e.g.\ FIFO) every pending request is eventually selected; with an unfair policy (smallest identifier) starvation is possible. \emph{Performance:} entering requires $2$ messages (\textsc{Req}, \textsc{Grant}) taking one round trip; leaving needs $1$ (\textsc{Rel}), so $3$ messages per entry; the synchronisation delay is $2$ transmissions (\textsc{Rel} to the coordinator, then \textsc{Grant} to the next process). \emph{Pros:} lightweight, constant number of messages. \emph{Cons:} the coordinator is a \emph{single point of failure} and a potential \emph{bottleneck} (scalability). The order of service is the order of arrival \emph{at the coordinator}, which need not be the order in which the requests were issued, nor respect causality.
+
+\begin{pitfall}
+Do not claim that the coordinator algorithm is fair in the sense of \cref{def:ch06-fair}: a request that causally follows another can reach the coordinator first if the first message is slow. Fairness is by arrival order and depends on \textit{select\_process}.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Token-based algorithm on a logical ring}\label{sec:ch06-token}
+
+\emph{Can the right to enter be a physical object that is passed around?}
+
+Here the permission to enter is a unique \term{token}. A process interested in the CS can enter only when it holds the token. To guarantee fairness the processes are arranged on a \emph{logical ring} built on top of the existing point-to-point links: each process stores in a local variable the name of its \textit{next} process, $\mathit{next}=p_{(i+1)\bmod n}$, and sends messages only to it. The token is created at initialisation by a single, deterministically chosen process (it must be unique to guarantee mutual exclusion).
+
+\begin{algorithm}[H]
+\caption{Token ring mutual exclusion (implements \texttt{me}; uses \texttt{pl}; at $p_i$)}\label{alg:ch06-token}
+\Upon{\evn{me}{Init}}{
+  $\mathit{state}\leftarrow\mathrm{idle}$; $\mathit{next}\leftarrow p_{(i+1)\bmod n}$\;
+  \If{$\self=p_0$}{ \Trigger \ev{pl}{Send}{\mathit{next},[\textsc{Token}]}\; }
+}
+\Upon{\evn{me}{Request}}{ $\mathit{state}\leftarrow\mathrm{waiting}$\; }
+\Upon{\ev{pl}{Deliver}{\cdot,[\textsc{Token}]}}{
+  \eIf{$\mathit{state}=\mathrm{waiting}$}{ $\mathit{state}\leftarrow\mathrm{CS}$; \Trigger \evn{me}{Ok}\; }{ \Trigger \ev{pl}{Send}{\mathit{next},[\textsc{Token}]}\; }
+}
+\Upon{\evn{me}{Release}}{ $\mathit{state}\leftarrow\mathrm{idle}$; \Trigger \ev{pl}{Send}{\mathit{next},[\textsc{Token}]}\; }
+\end{algorithm}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small,scale=1.0]
+  \foreach \i/\a in {1/90,2/18,3/-54,4/-126,5/162}{
+    \node[ds node] (p\i) at (\a:1.9) {$p_\i$};}
+  \foreach \i/\j in {1/2,2/3,3/4,4/5,5/1}{ \draw[ds darrow] (p\i) -- (p\j);}
+  \node[ds deliver,minimum size=4mm,label=above:{token}] at ($(p1)+(0,0.6)$) {};
+  \node[font=\scriptsize,right=2pt] at (18:2.0) {$\mathit{next}_2=p_3$};
+  \node[font=\scriptsize,left=2pt] at (162:2.0) {$\mathit{next}_5=p_1$};
+\end{tikzpicture}
+\caption{Logical ring of five processes: $\mathit{next}_i=p_{i+1}$ (and $\mathit{next}_5=p_1$). The token (square) is held by $p_1$ and moves in the direction of the arrows.}\label{fig:ch06-ring}
+\end{figure}
+
+\paragraph{Walk-through.} Initially the designated process injects the token. On receiving it, a waiting process keeps it and enters the CS; any other process forwards it at once. On \textsf{Release} the token is sent to the next process (even if nobody is waiting). Only a process holding the token can be in the CS; since the token is unique, ME1 holds. If $p_i$ requests, the token reaches it after at most $n-1$ hops, each forwarding it or entering and then releasing: no starvation (ME3), and service is in ring order (round robin).
+
+\begin{example}{Token ring}{ch06-token}
+Ring $p_1\to p_2\to p_3$, token at $p_1$ (idle, forwards). $p_3$ calls \textsf{Request} while the token is travelling from $p_1$ to $p_2$: state waiting. $p_2$ forwards the token; $p_3$ receives it, finds state waiting, enters. On \textsf{Release} the token goes to $p_1$. The delay experienced by $p_3$ was two hops. If $p_3$ had requested just after forwarding the token, it would have waited for a full turn: $n=3$ hops.
+\end{example}
+
+\paragraph{Discussion.} The algorithm \emph{continuously consumes communication resources} even when nobody wants the CS (the token never stops). The delay between the request and the grant varies from $0$ (the token has just arrived) to $n$ messages (the token has just been forwarded): per entry, between $1$ message (loaded system: each entry is followed by one hop) and $n-1$ messages (idle system). Synchronisation delay between $1$ and $n-1$ transmissions. Failures are critical: the loss of the token (crash of its holder, or a lost message) blocks the system, and the crash of any ring member breaks the ring (see \cref{exe:ch06-crash}).
+
+%------------------------------------------------------------
+\section{Quorum-based algorithm (Maekawa)}\label{sec:ch06-quorum}
+
+\emph{Must a process really ask everybody?}
+
+In \term{Maekawa's voting algorithm} a process needs the permission only of a \emph{subset} of the processes large enough to guarantee conflicts. Each process $p_i$ has a \term{voting set} $V_i$ with:
+\begin{itemize}
+  \item $p_i\in V_i$;
+  \item $V_i\cap V_j\ne\emptyset$ for all $i,j$ (any two voting sets share at least one member);
+  \item $|V_i|=K$ for all $i$ (same size, \emph{same load principle});
+  \item every process $p_j$ belongs to $M$ voting sets (\emph{same responsibility principle}).
+\end{itemize}
+Each process gives its vote to \emph{one} request at a time. A process that obtains the votes of all the members of its voting set enters; the intersection property then forbids two simultaneous winners.
+
+\begin{algorithm}[H]
+\caption{Maekawa's voting algorithm (implements \texttt{me}; uses \texttt{pl}; at $p_i$)}\label{alg:ch06-maekawa}
+\Upon{\evn{me}{Init}}{ $\mathit{state}\leftarrow\mathrm{released}$; $\mathit{voted}\leftarrow\mathrm{false}$; $V_i\leftarrow\mathrm{get\_voting\_set}(i)$; $\mathit{replies}\leftarrow\emptyset$; $\mathit{pending}\leftarrow\emptyset$\; }
+\Upon{\evn{me}{Request}}{
+  $\mathit{state}\leftarrow\mathrm{wanted}$\;
+  \ForEach{$p_j\in V_i$}{ \Trigger \ev{pl}{Send}{p_j,[\textsc{Req},i]}\Comment*{including $p_i$ itself}}
+}
+\Upon{\ev{pl}{Deliver}{p_j,[\textsc{Req},j]}}{
+  \eIf{$\mathit{state}=\mathrm{held}$ \textbf{or} $\mathit{voted}$}{ $\mathit{pending}\leftarrow\mathit{pending}\cup\{j\}$\; }{ \Trigger \ev{pl}{Send}{p_j,[\textsc{Ack},i]}; $\mathit{voted}\leftarrow\mathrm{true}$\; }
+}
+\Upon{\ev{pl}{Deliver}{p_j,[\textsc{Ack},j]}}{ $\mathit{replies}\leftarrow\mathit{replies}\cup\{j\}$\; }
+\Upon{$|\mathit{replies}|=|V_i|$}{ $\mathit{state}\leftarrow\mathrm{held}$; \Trigger \evn{me}{Ok}\; }
+\Upon{\evn{me}{Release}}{
+  $\mathit{state}\leftarrow\mathrm{released}$; $\mathit{replies}\leftarrow\emptyset$\;
+  \ForEach{$p_j\in V_i$}{ \Trigger \ev{pl}{Send}{p_j,[\textsc{Rel},i]}\; }
+}
+\Upon{\ev{pl}{Deliver}{p_j,[\textsc{Rel},j]}}{
+  \eIf{$\mathit{pending}\ne\emptyset$}{
+    $\mathit{cand}\leftarrow\mathrm{select\_next}(\mathit{pending})$; $\mathit{pending}\leftarrow\mathit{pending}\setminus\{\mathit{cand}\}$; \Trigger \ev{pl}{Send}{p_{\mathit{cand}},[\textsc{Ack},i]}; $\mathit{voted}\leftarrow\mathrm{true}$\;
+  }{ $\mathit{voted}\leftarrow\mathrm{false}$\; }
+}
+\end{algorithm}
+
+\paragraph{Walk-through.} A process wanting the CS asks all members of $V_i$ for the vote (including itself: its own vote is a message to itself handled like the others). A member that has not yet voted, and is not itself in the CS, sends \textsc{Ack} and records $\mathit{voted}$; otherwise it queues the request in \textit{pending}. When the process has $|V_i|$ votes it enters. On release it sends \textsc{Rel} to all members; a member receiving \textsc{Rel} gives its vote to the next pending request, if any, or becomes free again.
+
+\begin{remark}[Own vote]
+The course's pseudo-code sends requests to $V_i\setminus\{p_i\}$ and waits for $|V_i|-1$ replies, i.e.\ it ignores the process's own vote. That is only safe if $p_i$ is guaranteed to have voted for itself while requesting; otherwise $p_i$ can still vote for another process while being in the CS race. With the grid sets of \cref{fig:ch06-grid} for $n=4$: $V_1=\{p_1,p_2,p_3\}$, $V_2=\{p_1,p_2,p_4\}$ intersect exactly in $\{p_1,p_2\}$; if $p_1$ and $p_2$ each vote for the other (not counting their own vote) and both collect the other members' votes ($p_3$ and $p_4$ respectively), both enter. The version above (own vote counted) is the one of the course textbook and is the one to use.
+\end{remark}
+
+\begin{theorem}{Safety of Maekawa's algorithm (ME1)}{ch06-maekawa-safety}
+No two processes are in the critical section at the same time.
+\end{theorem}
+\begin{proof}
+If $p_i$ and $p_j$ were both in the CS, each would hold the votes of all its voting set. By the intersection property there is $p_k\in V_i\cap V_j$ whose vote was given to both. A process gives a vote only when $\mathit{voted}$ is false and sets $\mathit{voted}$ to true; it becomes false again only after receiving a \textsc{Rel} from the process it voted for. So $p_k$ voted for, say, $p_i$ first, and gave the second vote (to $p_j$) only after $p_i$ released; but $p_i$ sends \textsc{Rel} when it leaves the CS, so $p_i$ was no longer in the CS when $p_j$ entered. Contradiction.
+\end{proof}
+
+\subsection{Voting sets: grid quorums and size}
+
+How large must $K$ be? Let every set have size $K$ and every process belong to $M$ sets; counting pairs (process, set containing it) gives $nK=nM$, so $M=K$. Fix $V_i$: every one of the $n$ voting sets intersects $V_i$, hence contains one of its $K$ members; each member lies in $M=K$ sets, so there are $K\cdot M=K^2$ incidences between members of $V_i$ and sets containing them. The set $V_i$ itself is counted $K$ times (once for each of its members), and each of the other $n-1$ sets is counted at least once: $K^2\ge K+(n-1)$, i.e.
+\begin{equation}
+ n\ \le\ K^2-K+1\ \le\ K^2,\qquad\text{hence}\quad K\ \ge\ \sqrt n .\label{eq:ch06-kbound}
+\end{equation}
+Maekawa showed that optimal solutions have $K\approx\sqrt n$ and $M=K$. A simple construction approximating it, with $|V_i|\approx 2\sqrt n-1$: place the $n$ processes in a $\sqrt n\times\sqrt n$ matrix; $V_i$ is the union of the row and the column containing $p_i$. Any two sets intersect: the row of $p_i$ meets the column of $p_j$ in one cell, and that process belongs to both $V_i$ and $V_j$. The size is $\sqrt n+\sqrt n-1$ (the cell of $p_i$ is counted once).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  \foreach \r in {0,1,2}{\foreach \c in {0,1,2}{
+    \pgfmathtruncatemacro{\n}{3*\r+\c+1}
+    \node[draw,minimum size=8mm,inner sep=0] (g\n) at (\c*1.1,-\r*1.1) {$p_{\n}$};}}
+  \foreach \n in {4,5,6,2,8}{\node[draw,fill=black!18,minimum size=8mm,inner sep=0] at ($(g\n)$) {$p_{\n}$};}
+  \foreach \n in {1,2,3,6,9}{\draw[very thick] ($(g\n)+(-0.38,-0.38)$) rectangle ($(g\n)+(0.38,0.38)$);}
+  \node[right=10mm,align=left,font=\small] at (2.4,-1.1) {shaded: $V_5=\{p_2,p_4,p_5,p_6,p_8\}$\\thick frame: $V_3=\{p_1,p_2,p_3,p_6,p_9\}$\\$V_5\cap V_3=\{p_2,p_6\}$};
+\end{tikzpicture}
+\caption{Grid voting sets for $n=9$ (matrix $3\times3$): $V_i$ is the row plus the column of $p_i$, so $|V_i|=5=2\sqrt9-1$. The sets $V_5$ (shaded) and $V_3$ (framed) share $p_2$ and $p_6$.}\label{fig:ch06-grid}
+\end{figure}
+
+\begin{example}{Voting sets for $n=4$ and $n=9$}{ch06-vsets}
+$n=4$: matrix $\begin{smallmatrix}p_1&p_2\\p_3&p_4\end{smallmatrix}$: $V_1=\{p_1,p_2,p_3\}$, $V_2=\{p_1,p_2,p_4\}$, $V_3=\{p_1,p_3,p_4\}$, $V_4=\{p_2,p_3,p_4\}$ ($K=M=3$). $n=9$ (\cref{fig:ch06-grid}): $V_1=\{p_1,p_2,p_3,p_4,p_7\}$, $V_2=\{p_1,p_2,p_3,p_5,p_8\}$, $V_3=\{p_1,p_2,p_3,p_6,p_9\}$, $V_4=\{p_4,p_5,p_6,p_1,p_7\}$, $V_5=\{p_4,p_5,p_6,p_2,p_8\}$, $V_6=\{p_4,p_5,p_6,p_3,p_9\}$, $V_7=\{p_7,p_8,p_9,p_1,p_4\}$, $V_8=\{p_7,p_8,p_9,p_2,p_5\}$, $V_9=\{p_7,p_8,p_9,p_3,p_6\}$. Each set has $5$ members and each process belongs to $5$ sets ($K=M=5$). The lower bound \eqref{eq:ch06-kbound} gives $K^2-K+1\ge9$, i.e.\ $K\ge4$; the grid uses $5$.
+\end{example}
+
+\begin{remark}[Beyond the course]
+The bound $n\le K^2-K+1$ is attained with equality by finite projective planes ($n=q^2+q+1$ with $q$ a prime power, $K=q+1$), for instance $n=7$ with $K=3$ (the Fano plane). The grid is the simple, general construction; the course states $|V_i|\approx2\sqrt n$.
+\end{remark}
+
+\subsection{Performance and the deadlock warning}
+
+A process sends $K-1$ requests (its own vote is local), receives $K-1$ votes, sends $K-1$ releases: about $3(K-1)$ messages, $\approx3\sqrt n$ with optimal sets, $3(2\sqrt n-2)$ with grid sets (e.g.\ $12$ messages for $n=9$, against $3(n-1)=24$ for Lamport). Response time $2$ transmissions; synchronisation delay $2$ (\textsc{Rel} to the arbiter, then its \textsc{Ack}).
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.5,xu=1cm,yu=1.3cm]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsbcast{1}{1.0}{\scriptsize request}
+  \dsbcast{4}{1.2}{\scriptsize request}
+  \dsmsg{1}{1.0}{2}{3.0}
+  \dsmsg{1}{1.0}{3}{5.5}
+  \dsmsg{4}{1.2}{3}{2.8}
+  \dsmsg{4}{1.2}{2}{5.2}
+  \dsmsg[\scriptsize ACK]{2}{3.1}{1}{4.8}
+  \dsmsg[\scriptsize ACK]{3}{2.9}{4}{4.6}
+  \node[font=\scriptsize,right=2pt] at (5.6,2) {$\mathit{pending}=\{p_4\}$};
+  \node[font=\scriptsize,right=2pt] at (5.6,3.2) {$\mathit{pending}=\{p_1\}$};
+  \node[font=\scriptsize,align=left] at (7.8,1.0) {waits for $p_3$};
+  \node[font=\scriptsize,align=left] at (7.8,4.0) {waits for $p_2$};
+\end{dsdiagram}
+\caption{Deadlock of Maekawa's algorithm with $V_1=\{p_1,p_2,p_3\}$, $V_4=\{p_2,p_3,p_4\}$. $p_2$ votes for $p_1$, $p_3$ votes for $p_4$ (each also voted for itself). The late requests are queued. Each of $p_1,p_4$ misses one vote, held by the other; nobody can ever release.}\label{fig:ch06-deadlock}
+\end{figure}
+
+\begin{pitfall}[Maekawa's algorithm is not deadlock-free]
+\Cref{fig:ch06-deadlock}: $p_1$ and $p_4$ request concurrently; $p_2$ receives the request of $p_1$ first and votes for it, $p_3$ receives that of $p_4$ first and votes for it. $p_1$ now waits for the vote of $p_3$ (given to $p_4$), $p_4$ waits for the vote of $p_2$ (given to $p_1$): a cycle. Neither enters, neither releases: deadlock (so ME2 is violated). The algorithm is therefore safe (ME1) but only live in the absence of such interleavings.
+\end{pitfall}
+
+\begin{remark}[Beyond the course]
+Deadlock-free versions exist: requests are ordered by Lamport timestamps and a process that has voted for a later request can withdraw its vote when an earlier request arrives (extra messages such as \textsc{Failed}, \textsc{Inquire}, \textsc{Relinquish}). Processing requests in happened-before order is the idea mentioned in the course textbook.
+\end{remark}
+
+%------------------------------------------------------------
+\section{Comparison}\label{sec:ch06-compare}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y Y Y@{}}
+\toprule
+ & \textbf{Lamport} & \textbf{Ricart--Agrawala} & \textbf{Coordinator} & \textbf{Token ring} & \textbf{Maekawa}\\\midrule
+Messages/entry & $3(n-1)$ & $2(n-1)$ & $3$ & $1$ to $n-1$ & $\approx3(K-1)$\\
+Response time & $2$ & $2$ & $2$ & $0$ to $n$ & $2$\\
+Synch.\ delay & $1$ & $1$ & $2$ & $1$ to $n-1$ & $2$\\
+Order & timestamp & timestamp & arrival at coord. & ring position & arbitrary (arrival)\\
+Fairness (FIFO by causality) & yes & yes & no (policy) & no (round robin) & no\\
+Deadlock & no & no & no & no & \textbf{possible}\\
+Crash tolerance & none (waits for all) & none (waits for all) & coordinator is SPOF & token/ring loss & none (a voter blocks)\\
+Bottleneck & none, but $n$ messages each & none & coordinator & token always moving & none\\
+Channels & FIFO & any & any & any & any\\\bottomrule
+\end{tabularx}
+\caption{The five mutual exclusion algorithms. Message counts per critical-section execution; delays in message transmissions. With $n=10$: Lamport $27$, RA $18$, coordinator $3$, token ring $1$--$9$.}\label{tab:ch06-compare}
+\end{table}
+
+\begin{keyidea}
+The trade-off is between \emph{message cost} and \emph{coordination}: asking everybody (Lamport, RA) is symmetric and fair but expensive and fragile (every process must answer); a coordinator or a token is cheap but centralises (or makes unique) the right to enter; quorums reduce the number of processes to ask at the price of possible deadlock.
+\end{keyidea}
+
+\begin{examtip}
+Which algorithm tolerates a crash? None of the algorithms of this chapter as written. Lamport and RA wait for \emph{all} the other processes: one crash blocks every requester. The coordinator algorithm blocks if the coordinator crashes; the token ring blocks if the token holder crashes or the ring is broken; Maekawa blocks if a voter in the voting set of a requester crashes. With a \emph{perfect failure detector} each of them can be repaired (\cref{exe:ch06-crash}); the accuracy of a perfect detector is essential to avoid two processes in the CS.
+\end{examtip}
+
+The coordinator and the token ring rely on a single special object (a process, a token) that can be lost; a natural question is how the processes can agree on a \emph{new} coordinator, which is the leader election studied in \cref{ch:failure_detectors_and_leader_election}.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Mutual exclusion: events \textsf{Request}, \textsf{Ok}, \textsf{Release}; ME1 mutual exclusion (safety), ME2 no deadlock, ME3 no starvation; metrics: messages per entry, synchronisation delay, response time.
+  \item Lamport: scalar clock, queue ordered by $(t,\mathit{id})$, enter when smallest and acked by all; $3(n-1)$ messages; FIFO by causality; needs FIFO channels.
+  \item Ricart--Agrawala: replies deferred while in the CS or with higher priority; $2(n-1)$ messages; safety uses $\mathit{num}\leftarrow\max(t,\mathit{num})$.
+  \item Coordinator: $3$ messages per entry, a single point of failure; token ring: unique token, continuous traffic, delay $0$ to $n$ hops, token loss.
+  \item Quorum (Maekawa): voting sets pairwise intersecting, $K\ge\sqrt n$, grid gives $2\sqrt n-1$; safe but can deadlock.
+  \item No algorithm tolerates crashes as is; with a perfect failure detector each can be adapted.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item State the events and the properties ME1--ME3 of the mutual exclusion abstraction and say which are safety and which liveness.
+  \item Define message complexity, synchronisation delay and response time.
+  \item State the entry condition of Lamport's algorithm and explain the role of each of its three parts.
+  \item Why does Lamport's algorithm need $3(n-1)$ messages? What is its best-case delay?
+  \item Prove the safety of Lamport's algorithm. Where is FIFO used?
+  \item In Ricart--Agrawala's algorithm when does a process defer a reply?
+  \item Why is the update $\mathit{num}\leftarrow\max(t,\mathit{num})$ necessary?
+  \item Compare Lamport's and Ricart--Agrawala's algorithms.
+  \item Describe the coordinator-based algorithm and its pros and cons.
+  \item How does the token ring guarantee mutual exclusion and what is its delay range?
+  \item State the properties of the voting sets of Maekawa's algorithm and derive $K\ge\sqrt n$ (indeed $n\le K^2-K+1$).
+  \item Why is Maekawa's algorithm not deadlock-free? Give a scenario.
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item In Lamport's algorithm a process may enter the CS as soon as it has received an acknowledgement from one other process. \hfill\emph{(T/F)}
+  \item In Ricart--Agrawala's algorithm a process that is Requesting always defers the replies to requests it receives. \hfill\emph{(T/F)}
+  \item Ricart--Agrawala's algorithm needs fewer messages than Lamport's because it has no \textsc{Release} message. \hfill\emph{(T/F)}
+  \item The coordinator-based algorithm serves requests in the order in which they were issued. \hfill\emph{(T/F)}
+  \item In the token ring algorithm the token is passed on even if no process wants the critical section. \hfill\emph{(T/F)}
+  \item In Maekawa's algorithm any two voting sets must be disjoint. \hfill\emph{(T/F)}
+  \item Maekawa's algorithm with grid voting sets and $n=16$ needs voting sets of size $7$. \hfill\emph{(T/F)}
+  \item If $p_i$ requests in Lamport's algorithm and then crashes without releasing, the other processes can continue to use the CS. \hfill\emph{(T/F)}
+  \item For $n=10$ and an idle system, the token ring never needs more than $3$ messages per entry (the cost of the coordinator algorithm). \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Crash-tolerant mutual exclusion}{ch06-crash}
+\exmeta{3}{Exercise sheet 2, Ex.\,4}
+Consider $n$ processes $\{p_1,\dots,p_n\}$ identified by unique integers. Processes communicate over perfect point-to-point links; links exist between every pair of processes. Processes may fail by crash and every process has access to a perfect failure detector. Modify the algorithms implementing distributed mutual exclusion discussed during the lectures to allow them to tolerate crash failures. (A solution for the leader-based algorithm is given and must be understood; then adapt Ricart--Agrawala's algorithm and the token ring.)
+\end{exercise}
+
+\begin{exercise}{Lamport's algorithm with three concurrent requests}{ch06-lamport-sim}
+\exmeta{2}{Simulation}
+Three processes $p_1,p_2,p_3$ with all clocks at $0$ call \textsf{Request} at the same time, and all messages are delivered promptly. Simulate Lamport's algorithm: give the requests, the queues, the entry order, and count the messages for the three entries.
+\end{exercise}
+
+\begin{exercise}{Ricart--Agrawala on the same scenario}{ch06-ra-sim}
+\exmeta{2}{Simulation}
+Same scenario as \cref{exe:ch06-lamport-sim} with Ricart--Agrawala's algorithm. Say for each process which replies it sends immediately and which it defers, the entry order and the number of messages.
+\end{exercise}
+
+\begin{exercise}{Message counts for $n=10$}{ch06-counts}
+\exmeta{1}{Numeric}
+For $n=10$ processes compute the number of messages per CS entry (a) with Lamport's algorithm, (b) with Ricart--Agrawala's, (c) with a coordinator that is not the requesting process, (d) with the token ring when the system is idle and the token is at the worst position, (e) with Maekawa using grid sets for $n=9$ and $n=16$. Also the number of messages for $n=10$ if all $10$ processes each make one request and they are served one after the other with Lamport and with RA.
+\end{exercise}
+
+\begin{exercise}{Who survives a crash?}{ch06-which}
+\exmeta{2}{Justification}
+Processes are correct except that exactly one process $p_c$ crashes (at an arbitrary time, without a failure detector). For each of the five algorithms say whether the remaining processes can still use the CS in every run, and justify (give a scenario when not).
+\end{exercise}
+
+\begin{exercise}{Voting sets for $n=9$}{ch06-quorum9}
+\exmeta{2}{Design}
+Design voting sets for $n=9$ processes for Maekawa's algorithm. Give $K$ and $M$, check the intersection property for $V_1$ and $V_9$, state the message complexity per entry, and show that equal-size sets need $K\ge4$.
+\end{exercise}
+
+\begin{exercise}{A deadlock in Maekawa's algorithm}{ch06-maekawa-dl}
+\exmeta{2}{Trace}
+Using the voting sets of $n=4$ processes of \cref{ex:ch06-vsets} describe an execution of \cref{alg:ch06-maekawa} in which $p_2$ and $p_3$ request concurrently and deadlock, and an execution in which they do not.
+\end{exercise}
+
+\begin{exercise}{The role of the max update}{ch06-ra-max}
+\exmeta{3}{Proof / counter-example}
+Remove the update $\mathit{num}\leftarrow\max(t,\mathit{num})$ from \cref{alg:ch06-ra}. Show a run with three processes in which mutual exclusion is violated.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Events \textsf{Request}, \textsf{Ok}, \textsf{Release}. ME1 at most one process in the CS (safety); ME2 no deadlock; ME3 no starvation (liveness).
+  \item Messages per CS execution; time between one exit and the next entry; time from request to \textsf{Ok} without contention.
+  \item Own request in the queue, smallest in the queue, acknowledgement from all others for it: ordering, no earlier request pending, and all queues contain every smaller request (FIFO).
+  \item $n-1$ requests + $n-1$ acks + $n-1$ releases. Best case: request and ack, two transmissions.
+  \item See \cref{thm:ch06-lamport-safety}; FIFO ensures that the ack of $p_i$ arrives after $p_i$'s own (smaller) request.
+  \item When it is in the CS, or it is Requesting with $(\mathit{lastreq},i)<(t,j)$.
+  \item Without it a process that has already replied could issue a request with a smaller number than the one it replied to and both could enter (\cref{exe:ch06-ra-max}); it also gives causal fairness.
+  \item Same order $(t,\mathit{id})$; RA has $2(n-1)$ messages, no release, no FIFO, only deferred requests stored.
+  \item A coordinator grants one at a time; $3$ messages/entry, but it is a single point of failure and a bottleneck; fairness depends on the selection policy.
+  \item Only the token holder can be in the CS and the token is unique; delay from $0$ to $n-1$ hops (up to $n$ messages).
+  \item $p_i\in V_i$, $V_i\cap V_j\ne\emptyset$, equal sizes $K$, each process in $M$ sets; counting gives $M=K$, and then $n\le K^2-K+1\le K^2$.
+  \item Concurrent requests can obtain votes in different orders at the shared members, creating a wait cycle (\cref{fig:ch06-deadlock}).
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} It needs acknowledgements from all other processes (and to be the smallest request).
+  \item \textbf{False.} It defers only if its own request has priority $(\mathit{lastreq},i)<(t,j)$ (or it is in the CS); otherwise it replies at once.
+  \item \textbf{True.} $2(n-1)$ against $3(n-1)$: the deferred reply plays the role of the release.
+  \item \textbf{False.} Requests are served in order of arrival at the coordinator (and the selection policy), which can differ from issue order.
+  \item \textbf{True.} The token circulates continuously and consumes communication resources.
+  \item \textbf{False.} They must pairwise intersect.
+  \item \textbf{True.} $2\sqrt{16}-1=7$.
+  \item \textbf{False.} Its request stays in every queue and, as it never releases, nobody else becomes the smallest; also the others wait for its acks.
+  \item \textbf{False.} In an idle system the token may have to travel up to $n-1=9$ hops to reach the requester, while the coordinator always needs $3$ messages (the token ring wins only when the system is loaded: about $1$ message per entry).
+\end{enumerate}
+
+\begin{solution}{exe:ch06-crash}
+\emph{The given coordinator solution (\cref{alg:ch06-coord-proc,alg:ch06-coord-coord} plus failure handling).} Each process keeps $\mathit{correct}$, the set of processes not yet reported crashed by the perfect failure detector $P$, and the coordinator is chosen deterministically from it: $\mathrm{getCoordinatorId}(\mathit{correct})$ (e.g.\ the smallest identifier). \emph{When a client crashes}, the coordinator removes it from $\mathit{pending}$ and, if it was in the CS ($\mathit{current}=p_j$), sets $\mathit{current}\leftarrow\bot$, so the CS is freed. \emph{When the coordinator crashes}: every process updates $\mathit{correct}$ and computes the new coordinator. A waiting process re-sends its \textsc{Req} to the new coordinator. The new coordinator $c'$ must rebuild the lost state: it sets $\mathit{transition}\leftarrow\mathrm{true}$, $\mathit{pending}\leftarrow\emptyset$, $\mathit{current}\leftarrow\bot$ and sends \textsc{Check\_cs} to all correct processes; a process in state CS answers \textsc{Ack}, any other \textsc{Nack}. On the \textsc{Ack} of $p_j$, $c'$ sets $\mathit{current}\leftarrow p_j$ and ends the transition; if all correct processes answered \textsc{Nack} ($\mathit{correct}\subseteq\mathit{NACK}$) it ends the transition with $\mathit{current}=\bot$. While $\mathit{transition}$ holds, the rule that grants the CS is disabled, so no second process can be given the CS while one may still be inside it. \emph{Why it is correct:} (ME1) at most one process is in the CS before the crash; the new coordinator discovers it (if any) and does not grant before; with a perfect failure detector the old coordinator is really crashed (strong accuracy), so there are never two coordinators issuing grants. (Liveness) strong completeness ensures every correct process eventually elects the same coordinator and the census ends: every correct process answers \textsc{Ack}/\textsc{Nack} or is detected as crashed (it is removed from $\mathit{correct}$, which re-evaluates the condition $\mathit{correct}\subseteq\mathit{NACK}$).
+
+\emph{Observation (beyond the sheet).} A process in the CS that calls \textsf{Release} between the census and its own detection of the old coordinator's crash would still send \textsc{Rel} to the crashed coordinator, and the new coordinator would wait for ever. A simple hardening is to let every process set $\mathit{coordinator}$ to the sender of the \textsc{Check\_cs} it receives; and the coordinator should treat \textsc{Req} idempotently.
+
+\emph{Ricart--Agrawala with $P$.} Every process keeps $\mathit{correct}$. (i) On \ev{P}{Crash}{p_j}: $\mathit{correct}\leftarrow\mathit{correct}\setminus\{p_j\}$; remove $p_j$'s deferred request from $Q$ (no reply is needed). (ii) The entry condition becomes: $\mathit{state}=\mathrm{Requesting}$ and a reply has been received from every $p_j\in\mathit{correct}\setminus\{\self\}$ (use a \emph{set} $\mathit{replies}$ of senders, not a counter, and test $\mathit{correct}\setminus\{\self\}\subseteq\mathit{replies}$, re-evaluated at every crash event). (iii) Replies of the process itself and of crashed processes are ignored. \emph{Correctness:} a crashed process is not in the CS, so removing it from the set of required replies cannot cause overlap (strong accuracy: nobody is removed unless it really crashed). Strong completeness guarantees that a requester waiting for a reply from a crashed process stops waiting; the other arguments of \cref{thm:ch06-ra-safety,thm:ch06-ra-live} are unchanged. Lamport's algorithm is adapted in the same way (also delete the crashed process's request from $Q$, required acks only from $\mathit{correct}$).
+
+\emph{Token ring with $P$.} (i) \emph{Skip crashed processes:} $\mathit{next}\leftarrow$ the first process after $\self$ in ring order that is in $\mathit{correct}$, recomputed at each crash event. (ii) \emph{No loss on the way:} the sender keeps the token until the receiver answers with \textsc{Token\_ack}; if the receiver is reported crashed first, the sender passes the token to the new $\mathit{next}$. (iii) \emph{Loss of the token} happens when the holder crashes. A leader (smallest correct identifier, as above) runs a census: it sends \textsc{Check} to all correct processes; a process receiving \textsc{Check} \emph{freezes} (does not accept the token any more, and does not forward it if it holds it) and answers \textsc{Has} if it holds the token (including a sender still waiting for the acknowledgement) or \textsc{No} otherwise. When all correct processes have answered (crashed ones are removed from the wait by $P$): if some answered \textsc{Has} the census ends, everyone resumes; if all answered \textsc{No} the token was lost with a crashed holder and the leader generates a new token and passes it. \emph{Correctness:} a frozen process never acquires the token, so the process holding the token when the last reply is collected must have held it when it froze and answered \textsc{Has}; hence the leader regenerates only if the token really is lost, and the uniqueness of the token (ME1) is preserved thanks to the accuracy of $P$. Liveness follows from completeness (every census terminates) and the ring order among correct processes.
+\end{solution}
+
+\begin{solution}{exe:ch06-lamport-sim}
+All three clocks $0$: each request gets timestamp $1$: $(1,1),(1,2),(1,3)$, each process sending its request to the other two ($6$ messages). Each receiver puts the other requests in its queue and acknowledges; the queues all become $[(1,1),(1,2),(1,3)]$ after the requests have arrived (timestamps of acks larger than $1$). $p_1$ has the smallest request and, after the two acks, enters. $p_2$ and $p_3$ also have all acks but are not minimal. $p_1$ releases: \textsc{Release} to $p_2,p_3$; both remove $(1,1)$: now $(1,2)$ is minimal in all queues, $p_2$ enters, releases; $p_3$ enters last. Messages: per entry $2$ requests + $2$ acks + $2$ releases $=6$; for three entries $18=3\cdot3(n-1)$.
+\end{solution}
+
+\begin{solution}{exe:ch06-ra-sim}
+All $\mathit{num}=1$, priorities $(1,1)<(1,2)<(1,3)$. $p_1$: defers $p_2$'s and $p_3$'s requests (its own has priority). $p_2$: replies at once to $p_1$ ($(1,2)<(1,1)$ false), defers $p_3$ ($(1,2)<(1,3)$ true). $p_3$: replies at once to $p_1$ and $p_2$. $p_1$ receives $2$ replies and enters; $p_2$ has the reply of $p_3$ but waits for $p_1$; $p_3$ waits for $p_1$ and $p_2$. On release $p_1$ sends the deferred replies to $p_2$ and $p_3$: $p_2$ enters, $p_3$ still misses $p_2$'s. $p_2$ releases and replies to $p_3$, which enters. Messages: $6$ requests, $3$ immediate replies, $3$ deferred replies $=12=3\cdot2(n-1)$, against $18$ for Lamport.
+\end{solution}
+
+\begin{solution}{exe:ch06-counts}
+(a) $3(n-1)=27$. (b) $2(n-1)=18$. (c) $3$. (d) idle system, token just forwarded away from the requester: it needs up to $n-1=9$ token transmissions to reach it (in a loaded system about $1$ message per entry). (e) $n=9$: $K=5$, $3(K-1)=12$; $n=16$: $K=7$, $3\cdot6=18$ (against $3\cdot15=45$ for Lamport). Ten entries one after the other: Lamport $10\cdot27=270$, RA $10\cdot18=180$.
+\end{solution}
+
+\begin{solution}{exe:ch06-which}
+\emph{Lamport, RA:} \textbf{no}. If $p_c$ crashes (even in the NCS state) it never acknowledges/replies, so any requester waits for ever for its acknowledgement; if $p_c$ crashed after requesting, its request stays first in the queues of Lamport's algorithm. \emph{Coordinator:} survives the crash of a client only if the coordinator is told (otherwise $\mathit{current}=p_c$ forever if $p_c$ crashed inside the CS); if $p_c$ is the coordinator, nobody can enter: \textbf{no}. \emph{Token ring:} \textbf{no}: the ring is broken at $p_c$ and the token is lost if $p_c$ held it or crashed on receiving it. \emph{Maekawa:} \textbf{no}: if $p_c$ belongs to $V_i$ of a requester $p_i$, the vote of $p_c$ never comes (and if it crashed holding a vote, that vote is never released). The only case where the CS keeps working is a crash of a process that is not involved (e.g.\ a non-coordinator that holds no state), which is not guaranteed in every run.
+\end{solution}
+
+\begin{solution}{exe:ch06-quorum9}
+Grid: place $p_1,\dots,p_9$ in a $3\times3$ matrix; $V_i$ is the row plus the column of $p_i$, listed in \cref{ex:ch06-vsets}. $K=5=2\sqrt9-1$; each process belongs to the row set of its row mates (3) and the column set of its column mates (3) overlapping in itself: $3+3-1=5=M$. Intersection of $V_1=\{p_1,p_2,p_3,p_4,p_7\}$ and $V_9=\{p_7,p_8,p_9,p_3,p_6\}$: $\{p_3,p_7\}$ (row of $p_1$ meets column of $p_9$ in $p_3$; column of $p_1$ meets row of $p_9$ in $p_7$). Messages: $3(K-1)=12$ per entry. Lower bound: with equal sizes $K$ and $M=K$, \eqref{eq:ch06-kbound} gives $n\le K^2-K+1$; for $K=3$ this is $7<9$, so $K\ge4$ (for $K=4$: $13\ge9$). The grid gives $K=5$, a factor $5/4$ above this simple bound.
+\end{solution}
+
+\begin{solution}{exe:ch06-maekawa-dl}
+$V_2=\{p_1,p_2,p_4\}$ and $V_3=\{p_1,p_3,p_4\}$ intersect in $\{p_1,p_4\}$. \emph{Deadlock:} $p_2$ and $p_3$ request concurrently; each votes for itself; $p_1$ receives $p_2$'s request first and votes for $p_2$, $p_4$ receives $p_3$'s first and votes for $p_3$; the other requests are queued. Now $p_2$ misses $p_4$'s vote (given to $p_3$) and $p_3$ misses $p_1$'s vote (given to $p_2$): neither completes. \emph{No deadlock:} if both $p_1$ and $p_4$ receive the request of $p_2$ first, $p_2$ collects all votes, enters, releases, and the queued request of $p_3$ is served after the \textsc{Rel}.
+\end{solution}
+
+\begin{solution}{exe:ch06-ra-max}
+$n=3$. $p_2$ requests: $\mathit{num}_2=1$, request $(1,2)$ sent to $p_1,p_3$. $p_1$ (NCS) replies at once; \emph{without the update} its $\mathit{num}_1$ stays $0$. The reply of $p_3$ is delayed. Now $p_1$ requests: $\mathit{num}_1=1$, request $(1,1)$ to $p_2,p_3$. $p_2$ is Requesting with $(1,2)$: the test $(1,2)<(1,1)$ is false, so it replies at once. $p_3$ replies to both. $p_1$ holds replies from $p_2,p_3$ and enters. $p_2$ holds the reply of $p_1$ (given earlier) and now the delayed one of $p_3$: it enters too. Both are in the CS. With the update, $p_1$ would have set $\mathit{num}_1=\max(1,0)=1$ and its request would be $(2,1)>(1,2)$, so $p_2$ would defer it.
+\end{solution}

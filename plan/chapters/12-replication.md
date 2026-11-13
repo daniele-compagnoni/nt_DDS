@@ -1,6 +1,6 @@
 # Chapter 12 — Replication and Consistency Criteria
 
-- **Status:** not-started   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch12_replication.tex`
 - **Part 4:** Replication, Registers and Consistency
 - **Prerequisites (read their text first):** ch08, ch11
@@ -42,9 +42,9 @@ Use this as the skeleton; you may split or reorder when the pedagogy needs it, b
 
 Default: redraw in TikZ (`style/tikz-ds.sty`). Extract only screenshots/photos/charts via `tools/figure.py`.
 
-- [ ] TikZ: linearizable vs non-linearizable queue histories
-- [ ] TikZ: primary-backup scenarios 1-3
-- [ ] TikZ: active replication message flow
+- [x] TikZ: linearizable vs non-linearizable queue histories
+- [x] TikZ: primary-backup scenarios 1-3
+- [x] TikZ: active replication message flow
 
 ## Beyond the slides (the notes must be more complete than the lectures)
 
@@ -70,34 +70,44 @@ Forward/backward links to: ch11, ch13, ch14
 
 ## Coverage checklist (auto-generated from the slide titles; tick when the concept is fully covered in the chapter)
 
-- [ ] `L15` p1 — Dependable Distributed Systems
-- [ ] `L15` p2 — Motivation
-- [ ] `L15` p3 — System Model
-- [ ] `L15` p4 — Replication: requirements
-- [ ] `L15` p5 — Consistency criteria
-- [ ] `L15` p6 — Linearizability
-- [ ] `L15` p7 — Example: simple variable
-- [ ] `L15` p8-9 — Example: FIFO Queue
-- [ ] `L15` p10 — A Sufficient Condition for
-- [ ] `L15` p11 — Replication Techniques
-- [ ] `L15` p12 — Passive Replication
-- [ ] `L15` p13 — Primary Backup
-- [ ] `L15` p14 — Primary Backup Scenario
-- [ ] `L15` p15-16 — Primary Backup:
-- [ ] `L15` p17-19 — Scenario 1
-- [ ] `L15` p20-24 — Active Replication
-- [ ] `L15` p25 — References
-- [ ] `L18` p10 — Replication
-- [ ] `L18` p11 — Replication as a way to scale up
-- [ ] `L18` p12 — Replication Model
-- [ ] `L18` p13 — Requirements
-- [ ] `L18` p14 — Consistency: Linearizability
-- [ ] `L18` p15 — Linearizability: Idea
-- [ ] `L18` p16 — Basic Replication Techniques
-- [ ] `L18` p17 — Passive Replication
-- [ ] `L18` p18 — Active Replication
-- [ ] `XB` (Past exam B) — every exercise assigned to this chapter above (pages 3)
+- [x] `L15` p1 — Dependable Distributed Systems
+- [x] `L15` p2 — Motivation
+- [x] `L15` p3 — System Model
+- [x] `L15` p4 — Replication: requirements
+- [x] `L15` p5 — Consistency criteria
+- [x] `L15` p6 — Linearizability
+- [x] `L15` p7 — Example: simple variable
+- [x] `L15` p8-9 — Example: FIFO Queue
+- [x] `L15` p10 — A Sufficient Condition for
+- [x] `L15` p11 — Replication Techniques
+- [x] `L15` p12 — Passive Replication
+- [x] `L15` p13 — Primary Backup
+- [x] `L15` p14 — Primary Backup Scenario
+- [x] `L15` p15-16 — Primary Backup:
+- [x] `L15` p17-19 — Scenario 1
+- [x] `L15` p20-24 — Active Replication
+- [x] `L15` p25 — References
+- [x] `L18` p10 — Replication
+- [x] `L18` p11 — Replication as a way to scale up
+- [x] `L18` p12 — Replication Model
+- [x] `L18` p13 — Requirements
+- [x] `L18` p14 — Consistency: Linearizability
+- [x] `L18` p15 — Linearizability: Idea
+- [x] `L18` p16 — Basic Replication Techniques
+- [x] `L18` p17 — Passive Replication
+- [x] `L18` p18 — Active Replication
+- [x] `XB` (Past exam B) — every exercise assigned to this chapter above (pages 3)
 
 ## Writer's log (decisions, slide ambiguities/errors found, things to ask the professor)
 
-- (empty)
+- Outline: Why replicate (availability 1-p^n numeric example, model, requirements, criteria) / Linearizability (def, variable + queue examples, method, sufficient condition as property) / Passive replication (scenarios 1-3 figure, full primary-backup algorithm with URB + perfect FD, linearizability proof, why acks, idempotence) / Active replication (state machine, algorithm with TO including clients, linearizability proof from WUTO, pitfalls) / comparison table / design method + XB Ex5 solved / end matter (7 exercises).
+- Design choices (not on the slides, flagged): the primary-backup pseudocode is my own design consistent with the slide description; updates carry the whole state + reply table + version (epoch = primary rank, counter) so a new primary can overwrite partial updates; acknowledgements are needed even with URB (URB gives only eventual delivery).
+- Slide issues: L15 sufficient-condition slide says replicas "handle" invocations (atomicity/ordering) without stating the real-time requirement; proved it for active replication via TO. L15 does not say how atomicity in Scenario 3 is obtained; solved via URB + versions.
+- Beyond the course: sequential consistency/causal consistency remark; idempotence discussion.
+- Not done: L18 slides add no content beyond L15 (replication model, requirements, linearizability idea): merged. Grey build (make print) not run (concurrent builds forbidden); checked partial private build only.
+
+### Review 2026-11-13 (independent reviewer)
+- Checked vs L15/L18 slide images: linearizability definition, variable and queue examples (S=O2,O1,O3,O4; both deq->b not legal), sufficient condition, passive scenarios 1-3, active replication; XB Ex5 statement matches the exam page (clients/replicas partition, P for all, URB for replicas). Exercise answers re-derived: hist (1) not lin., (2) first part lin. extended part not, (3) not lin.; numeric n=4 (0.05^3=1.25e-4 > 1e-5 >= 6.25e-6); seq. consistency exercise correct.
+- ERROR fixed (own-design primary-backup, linearizability): a new primary answered duplicates and Gets from its state without making that state known to all replicas. Counter-run: p1 crashes during Add(v) after p2 adopted the update; p2 (new primary) answers the client's retransmission, crashes; p3, which has not yet URB-delivered the update, becomes primary and serves a Get without v after Add(v) completed. Fix: a new primary first runs a synchronisation round (broadcast of its current state under a fresh version, wait for acks of all non-crashed replicas) before serving anything; added variable synced and rules to Alg. ch12-pb, to the proof (in-flight paragraph rewritten), to the XB Ex5 correctness text and the solution code. Proof remains a sketch.
+- Remaining design notes: the algorithm is the writer's own (flagged); version=(rank,counter) is sound because primaries are lowest-alive and hence have increasing ranks; active-replication theorem needs TO(UA,WUTO) and is correct.
+- WARN: grey build (make print) not run (private builds only); ch12 is about 17 pages (within cap 23). Lint 0 errors, no overfull.

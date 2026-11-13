@@ -2,4 +2,312 @@
 % Brief: plan/chapters/A3-catalogue_of_abstractions.md
 \chapter{Catalogue of Abstractions and Algorithms}\label{app:catalogue_of_abstractions}
 
-\stubchapter{plan/chapters/A3-catalogue_of_abstractions.md}
+This appendix is the reference sheet of the book: every \emph{module} (abstraction with its events and labelled properties), every \emph{algorithm} with the module it implements, the modules it uses, the system model it needs, its resilience bound and its cost.
+It does not repeat definitions or proofs: each row points to the chapter that contains them.
+Use it in three ways: to \emph{recall a specification} before writing it on the exam (events, then the properties in order); to \emph{choose the weakest model} in which an abstraction can be built; and to \emph{find the algorithm} that implements a given abstraction.
+
+\paragraph{Conventions.}
+(S) marks a safety property, (L) a liveness property (\cref{sec:ch02-safety-liveness}).
+``Async'' is the asynchronous model, ``part.\ sync.'' partial synchrony (bounds exist but are unknown, and hold only after an unknown time), ``sync'' the synchronous model (known bounds).
+$n$ or $N$ is the number of processes, $f$ the number of faulty ones; ``crash-stop'' is the default failure model.
+Properties are quoted by the labels of the course (BEB1, RB1\dots); the full wording is in the module of the chapter.
+
+%==========================================================
+\section{Module catalogue}\label{sec:appC-modules}
+
+\subsection{Point-to-point links}
+
+\begin{table}[!ht]\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{2.5cm} L{3.0cm} Y Y@{}}
+\toprule
+\textbf{Module} & \textbf{Events} & \textbf{Properties} & \textbf{Implemented by; model; cost}\\\midrule
+Fair-loss link \textit{fll} (\cref{mod:fll}) & Req.\ $\langle\textit{fll},\mathrm{Send}\mid q,m\rangle$; Ind.\ $\langle\textit{fll},\mathrm{Deliver}\mid p,m\rangle$ & FLL1 fair-loss (L); FLL2 finite duplication (liveness-type); FLL3 no creation (S) & The network itself: the weakest link; messages may be lost and duplicated\\
+Stubborn link \textit{sl} (\cref{mod:sl}) & same events & SL1 stubborn delivery (L); SL2 no creation (S) & Retransmit Forever (\cref{alg:ch03-retransmit}) over \textit{fll}; sends infinitely many messages, not quiescent\\
+Perfect link \textit{pl} (\cref{mod:pl}) & same events & PL1 reliable delivery (L); PL2 no duplication (S); PL3 no creation (S) & Eliminate Duplicates (\cref{alg:ch03-eliminate}) over \textit{sl}; memory grows with delivered messages; with acknowledgements the sender stops retransmitting once the receiver answers, but never when the receiver has crashed (\cref{sec:ch03-quiescent}); perfect link between non-neighbours on a line: \cref{alg:ch03-line}\\
+Authenticated perfect link \textit{al} (\cref{mod:byz-al}) & same events & AL1 reliable delivery (L); AL2 no duplication (S); AL3 authenticity (S) & Authenticate and Filter (\cref{alg:ch15-auth-filter}) over \textit{pl}, with MACs or signatures; the link of every Byzantine algorithm\\\bottomrule
+\end{tabularx}
+\caption{Link abstractions. Each is built on the previous one: $\textit{fll}\to\textit{sl}\to\textit{pl}\to\textit{al}$.}\label{tab:appC-links}
+\end{table}
+
+\subsection{Failure detection and leader election}
+
+\begin{table}[!ht]\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{2.5cm} L{3.0cm} Y Y@{}}
+\toprule
+\textbf{Module} & \textbf{Events} & \textbf{Properties} & \textbf{Implemented by; model; cost}\\\midrule
+Perfect failure detector $\mathcal{P}$ (\cref{mod:pfd}) & Ind.\ $\langle\mathcal{P},\mathrm{Crash}\mid p\rangle$ & PFD1 strong completeness (L); PFD2 strong accuracy (S) & Exclude on Timeout (\cref{alg:ch07-pfd}); \emph{synchronous}, perfect links; $2n(n-1)$ messages per period; detection within $t_q+\delta+2\Delta$\\
+Eventually perfect $\mdlgwhtdiamond\mathcal{P}$ (\cref{mod:epfd}) & Ind.\ $\langle\mdlgwhtdiamond\mathcal{P},\mathrm{Suspect}\mid p\rangle$, $\langle\mdlgwhtdiamond\mathcal{P},\mathrm{Restore}\mid p\rangle$ & EPFD1 strong completeness (L); EPFD2 eventual strong accuracy (L) & Increasing Timeout (\cref{alg:ch07-epfd}); \emph{partial synchrony}; same message cost, timeout grows at each false suspicion\\
+Leader election \textit{le} (\cref{mod:le}) & Ind.\ $\langle\textit{le},\mathrm{Leader}\mid p\rangle$ & LE1 eventual detection (L); LE2 accuracy (S) & Monarchical Leader Election (\cref{alg:ch07-le}) over $\mathcal{P}$; synchronous; no message of its own\\
+Eventual leader detector $\Omega$ (\cref{mod:omega}) & Ind.\ $\langle\Omega,\mathrm{Trust}\mid p\rangle$ & ELD1 eventual accuracy (L); ELD2 eventual agreement (L); no safety property & Monarchical Eventual Leader Detection (\cref{alg:ch07-omega}) over $\mdlgwhtdiamond\mathcal{P}$; partial synchrony. Crash-recovery: Elect Lower Epoch (\cref{alg:ch07-cr}), fair-loss links, stable storage, epochs\\\bottomrule
+\end{tabularx}
+\caption{Failure detectors and leader election: the detectors differ in the synchrony they need.}\label{tab:appC-fd}
+\end{table}
+
+\subsection{Broadcast abstractions}
+
+\begin{table}[!ht]\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{2.5cm} L{3.0cm} Y Y@{}}
+\toprule
+\textbf{Module} & \textbf{Events} & \textbf{Properties} & \textbf{Implemented by; model; cost}\\\midrule
+Best-effort \textit{beb} (\cref{mod:beb}) & Req.\ $\langle\textit{beb},\mathrm{Broadcast}\mid m\rangle$; Ind.\ $\langle\textit{beb},\mathrm{Deliver}\mid p,m\rangle$ & BEB1 validity (L); BEB2 no duplication (S); BEB3 no creation (S) & Basic Broadcast (\cref{alg:ch08-beb}) over \textit{pl}; async, any $f$; $n$ messages, 1 step\\
+Regular reliable \textit{rb} (\cref{mod:rb}) & same events & RB1 validity (L); RB2, RB3 (S); RB4 agreement among correct processes (L) & Lazy (\cref{alg:ch08-lazy}): \textit{beb}$+\mathcal{P}$, sync, $n$ messages if no crash; Eager (\cref{alg:ch08-eager}): \textit{beb}, async, $O(n^2)$ messages, 2 steps\\
+Uniform reliable \textit{urb} (\cref{mod:urb}) & same events & URB1--URB3 = RB1--RB3; URB4 uniform agreement (L) & All-Ack (\cref{alg:ch08-allack}): \textit{beb}$+\mathcal{P}$, any $f<n$, $O(n^2)$; Majority-Ack (\cref{alg:ch08-majority}): \textit{beb}, async, $f<n/2$\\
+Probabilistic \textit{pb} (\cref{mod:pb}) & same events & PB1 probabilistic validity (L); PB2, PB3 (S) & Eager Probabilistic Broadcast (\cref{alg:ch08-pb}) over \textit{fll}, gossip with fanout $k$ and $R$ rounds; $O(k)$ messages per process\\
+FIFO reliable \textit{frb} (\cref{mod:ch11-frb}) & same events & FRB1--FRB4 = RB1--RB4; FRB5 FIFO delivery, constrains \emph{correct} processes (S) & Sequence numbers (\cref{alg:ch11-frb}) over \textit{rb}; one integer per message, no extra messages\\
+Causal reliable \textit{crb} (\cref{mod:ch11-crb}) & same events & CRB1--CRB4 = RB1--RB4; CRB5 causal delivery, constrains \emph{all} processes (S) & Waiting (\cref{alg:ch11-wcb}): vector of $n$ integers per message, messages may wait; non-waiting (\cref{alg:ch11-nwcb}): causal past attached, no waiting\\
+Total order \textit{tob} $\mathrm{TO}(A,O)$ (\cref{mod:ch11-tob}) & same events & TO1 validity (L); TO2 integrity (S); TO3 agreement $A\in\{$UA, NUA$\}$ (L); TO4 ordering $O\in\{$SUTO, WUTO, SNUTO, WNUTO$\}$ (S) & Consensus-based (\cref{alg:ch11-tob}): \textit{rb} and one consensus per round; async needs additional assumptions (FLP); (UA, SUTO) needs \textit{urb} and \emph{uniform} consensus\\
+Byzantine consistent \textit{bcb} (\cref{mod:bcb}) & Req.\ Broadcast (sender $s$ only); Ind.\ Deliver & BCB1 validity (L); BCB2 no duplication (S); BCB3 integrity (S); BCB4 consistency (S) & Authenticated Echo (\cref{alg:ch15-echo}) over \textit{al}; $N>3f$; 2 steps, $O(N^2)$\\
+Byzantine reliable \textit{brb} (\cref{mod:brb}) & same events & BRB1--BRB4 = BCB1--BCB4; BRB5 totality (L) & Authenticated Double-Echo (\cref{alg:ch15-double-echo}) over \textit{al}; $N>3f$; 3 steps, $O(N^2)$\\\bottomrule
+\end{tabularx}
+\caption{Broadcast abstractions. Strength increases downwards within the crash family: BEB $\Leftarrow$ RB $\Leftarrow$ URB; the ordering properties are added to reliable broadcast.}\label{tab:appC-bcast}
+\end{table}
+
+\subsection{Agreement}
+
+\begin{table}[!ht]\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{2.5cm} L{3.0cm} Y Y@{}}
+\toprule
+\textbf{Module} & \textbf{Events} & \textbf{Properties} & \textbf{Implemented by; model; cost}\\\midrule
+Consensus \textit{c} (\cref{mod:consensus}) & Req.\ $\langle c,\mathrm{Propose}\mid v\rangle$; Ind.\ $\langle c,\mathrm{Decide}\mid v\rangle$ & C1 termination (L); C2 validity (S); C3 integrity (S); C4 agreement among correct processes (S) & Flooding Consensus (\cref{alg:flooding-consensus}): \textit{beb}$+\mathcal{P}$, sync, $f<N$; $\le f'+1$ rounds, $O(N^3)$ messages worst case\\
+Uniform consensus \textit{uc} (\cref{mod:uniform-consensus}) & same events & C1--C3; C4$'$ uniform agreement (S) & Flooding Uniform Consensus (\cref{alg:uniform-consensus}): $N$ rounds ($f+1$ if $f$ is known), $N^3$ messages; no early decision. FLP: impossible in async with one crash (\cref{thm:ch09-flp})\\
+Paxos (\cref{mod:paxos}) & Req.\ $\langle px,\mathrm{Propose}\mid v\rangle$; Ind.\ $\langle px,\mathrm{Learn}\mid v\rangle$ & S1 non-triviality, S2 consistency, S3 learner safety (S); L1 liveness (L) & Proposer/acceptor/learner (\cref{alg:paxos-proposer,alg:paxos-acceptor,alg:paxos-learner}); async crash-recovery with stable acceptor state, $f<|A|/2$, safety always, liveness only with one stable leader; 4 message delays to learn\\
+Weak Byzantine consensus \textit{wbc} (\cref{mod:wbc}) & Propose; Decide & WBC1 termination (L); WBC2 weak validity; WBC3 integrity; WBC4 agreement (S) & Definition only; the strong variant below is the one used\\
+Byzantine consensus \textit{bc} (\cref{mod:bc}) & Propose; Decide & BC1, BC3, BC4 as WBC; BC2 strong validity (S) & Stated in \cref{ch:byzantine_consensus}; PBFT: $N=3f+1$, $O(N^2)$ messages per request\\
+Byzantine generals \textit{bgp} (\cref{mod:bgp}) & Req.\ Order$(v)$ at the commander; Ind.\ Obey$(v)$ & IC1 agreement (loyal lieutenants); IC2 validity (loyal commander) & Oral Messages $\mathrm{OM}(m)$ (\cref{alg:ch17-om}): sync, $N>3m$, $m+1$ rounds, $\Theta(N^{m+1})$ messages. Signed Messages $\mathrm{SM}(m)$ (\cref{alg:ch17-sm}): unforgeable signatures, any number of traitors\\\bottomrule
+\end{tabularx}
+\caption{Agreement abstractions. Crash resilience: $f<N$ (synchronous, with $\mathcal{P}$), $f<N/2$ (Paxos); Byzantine: $N>3f$.}\label{tab:appC-agree}
+\end{table}
+
+\subsection{Shared registers and coordination services}
+
+\begin{table}[!ht]\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{2.5cm} L{3.0cm} Y Y@{}}
+\toprule
+\textbf{Module} & \textbf{Events} & \textbf{Properties} & \textbf{Implemented by; model; cost}\\\midrule
+$(1,N)$ regular register \textit{onrr} (\cref{mod:regular-register}) & Req.\ Read, Write$(v)$; Ind.\ ReadReturn$(v)$, WriteReturn & RR1 termination (L); RR2 validity: last or concurrent value (S) & ROWA (\cref{alg:rowa}): fail-stop with $\mathcal{P}$, write $\le2N$, read $0$ messages. Majority voting (\cref{alg:majority-regular}): $f<N/2$, $\le2N$ each\\
+$(1,N)$ atomic register \textit{onar} (\cref{mod:atomic-register}) & same events & AR1 termination (L); AR2 validity (S); AR3 ordering: no new/old inversion (S) & Read-Impose Write-All (\cref{alg:riwa}): $\mathcal{P}$, read $2N$. Read-Impose Write-Majority (\cref{alg:riwm}): $f<N/2$, read $4N$. Constructions \cref{alg:regular-to-11,alg:11-to-1N}; ring version with $\mathcal{P}$ (\cref{alg:ring-atomic})\\
+Byzantine safe register \textit{bonsr} (\cref{mod:bonsr}) & same events (writer $w$) & BONSR1 termination (L); BONSR2 validity for reads not concurrent with a write (S) & Masking quorum (\cref{alg:ch16-masking}): $N>4f$, $2N$ messages per operation\\
+Byzantine regular register \textit{bonrr} (\cref{mod:bonrr}) & same events & BONRR1 termination (L); BONRR2 validity (S) & Authenticated data (\cref{alg:ch16-auth}): signatures, $N>3f$. Double write (\cref{alg:ch16-dw-write,alg:ch16-dw-read}): no signatures, $N>3f$, read termination if finitely many writes\\
+Mutual exclusion \textit{me} (\cref{mod:me}) & Req.\ Request, Release; Ind.\ Ok & ME1 mutual exclusion (S); ME2 no deadlock (L); ME3 no starvation (L) & Lamport, Ricart--Agrawala, coordinator, token ring, Maekawa (\cref{alg:ch06-lamport,alg:ch06-ra,alg:ch06-coord-proc,alg:ch06-coord-coord,alg:ch06-token,alg:ch06-maekawa}); costs in \cref{tab:appC-me}\\
+Topic-based pub/sub \textit{tps} (\cref{mod:tps}) & Req.\ Publish$(e,t)$, Subscribe$(t)$, Unsubscribe$(t)$; Ind.\ Notify$(e,t)$ & TPS1 no creation, TPS2 no duplication, TPS5 FIFO (S); TPS3 subscription validity, TPS4 unsubscription validity (L) & Publisher, broker, subscriber (\cref{alg:ch18-pub,alg:ch18-broker,alg:ch18-sub}); crash faults, at least one correct broker; per event $|\mathcal{B}|$ messages $+$ up to $|\mathcal{B}|(|\mathcal{B}|-1)$ relays $+$ notifications\\\bottomrule
+\end{tabularx}
+\caption{Registers and coordination services.}\label{tab:appC-reg}
+\end{table}
+
+The warm-up modules of \cref{ch:modelling_distributed_systems} complete the catalogue: the job handler (JH1 guaranteed response), the transformation handler (TH1 guaranteed response, TH2 soundness) and the ticket dispenser (TD1 guaranteed response, TD2 uniqueness, TD3 monotonicity); they are implemented by \cref{alg:ch02-jh-sync,alg:ch02-jh-async,alg:ch02-th}.
+
+\begin{pitfall}
+Three look-alike properties are frequently swapped: \textbf{RB4} (regular agreement: a message delivered by a \emph{correct} process is delivered by all correct ones) versus \textbf{URB4} (uniform: delivered by \emph{any} process, even a faulty one); \textbf{FRB5} (FIFO, quantified over correct processes) versus \textbf{CRB5} (causal, over all processes); \textbf{C4} (agreement among correct processes) versus \textbf{C4$'$} (uniform agreement).
+Each time the difference is one quantifier on the faulty processes.
+\end{pitfall}
+
+%==========================================================
+\section{Hierarchies}\label{sec:appC-hier}
+
+The following figures place the abstractions in their implication orders.
+An arrow $A\to B$ means ``every run satisfying $A$ also satisfies $B$'' (for specifications) or ``$B$ can be built on top of $A$'' (for building blocks); the caption says which.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=8mm and 17mm, every node/.style={font=\small}]
+  \node[ds box] (fll) {fair-loss\\\textit{fll}};
+  \node[ds box, right=of fll] (sl) {stubborn\\\textit{sl}};
+  \node[ds box, right=of sl] (pl) {perfect\\\textit{pl}};
+  \node[ds box, right=of pl] (al) {authenticated\\\textit{al}};
+  \draw[ds darrow] (fll) -- node[above,font=\scriptsize]{retransmit} (sl);
+  \draw[ds darrow] (sl) -- node[above,font=\scriptsize]{dedupe} (pl);
+  \draw[ds darrow] (pl) -- node[above,font=\scriptsize]{MAC} (al);
+\end{tikzpicture}
+\caption{Link hierarchy (``can be built on''): retransmission turns losses into stubborn delivery, duplicate elimination turns it into a perfect link, authentication handles Byzantine senders.}\label{fig:appC-links}
+\end{figure}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=12mm and 24mm, every node/.style={font=\small}]
+  \node[ds box, fill=dslight] (p) {$\mathcal{P}$\\{\scriptsize sync}};
+  \node[ds box, right=of p] (ep) {$\mdlgwhtdiamond\mathcal{P}$\\{\scriptsize part.\ sync}};
+  \node[ds box, right=of ep] (om) {$\Omega$\\{\scriptsize part.\ sync}};
+  \node[ds box, below=of p] (le) {leader election \textit{le}};
+  \node[ds box, below=of ep, xshift=0mm] (cons) {consensus, Paxos};
+  \draw[ds darrow] (p) -- node[above,font=\scriptsize]{weaker} (ep);
+  \draw[ds darrow] (ep) -- node[above,font=\scriptsize]{weaker} (om);
+  \draw[ds darrow] (p) -- node[left,font=\scriptsize]{monarchy} (le);
+  \draw[ds darrow] (om) |- node[above right,font=\scriptsize,pos=0.8]{liveness} (cons);
+\end{tikzpicture}
+\caption{Failure detectors: $\mathcal{P}$ is strongest (accurate always, needs synchrony), $\mdlgwhtdiamond\mathcal{P}$ is accurate only eventually, $\Omega$ names one correct process; $\Omega$ suffices for consensus with a correct majority. An arrow $A\to B$ reads ``$B$ can be implemented from $A$''.}\label{fig:appC-fd}
+\end{figure}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=12mm and 24mm, every node/.style={font=\small}]
+  \node[ds box] (beb) {BEB};
+  \node[ds box, right=of beb] (rb) {RB};
+  \node[ds box, right=of rb, fill=dslight] (urb) {URB};
+  \node[ds box, below=of rb] (fifo) {FIFO RB};
+  \node[ds box, below=of fifo] (crb) {Causal RB};
+  \node[ds box, right=of fifo] (tob) {TO$(\mathrm{UA},\cdot)$\\{\scriptsize needs consensus}};
+  \node[ds box, below=of beb] (brb) {BRB};
+  \node[ds box, below=of brb] (bcb) {BCB};
+  \draw[ds darrow] (urb) -- node[above,font=\scriptsize]{implies} (rb);
+  \draw[ds darrow] (rb) -- node[above,font=\scriptsize]{implies} (beb);
+  \draw[ds darrow] (fifo) -- node[right,font=\scriptsize]{$+$FIFO} (rb);
+  \draw[ds darrow] (crb) -- node[right,font=\scriptsize]{$+$causal} (fifo);
+  \draw[ds darrow] (tob) -- (rb);
+  \draw[ds darrow] (brb) -- node[left,font=\scriptsize]{totality $+$ value agreement} (bcb);
+\end{tikzpicture}
+\caption{Broadcast specifications (arrow: ``every run of the source satisfies the target''). Crash family: URB $\Rightarrow$ RB $\Rightarrow$ BEB, ordered variants add an ordering property to RB (the uniform variants of FIFO, causal and total order use URB in place of RB). Byzantine family: BRB $\Rightarrow$ BCB.}\label{fig:appC-bcast}
+\end{figure}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=12mm and 24mm, every node/.style={font=\small}]
+  \node[ds box] (safe) {safe};
+  \node[ds box, right=of safe] (reg) {regular};
+  \node[ds box, right=of reg, fill=dslight] (atom) {atomic\\{\scriptsize linearizable}};
+  \node[ds box, below=of safe] (bsafe) {Byzantine safe\\{\scriptsize $N>4f$}};
+  \node[ds box, below=of reg] (breg) {Byzantine regular\\{\scriptsize $N>3f$}};
+  \draw[ds darrow] (atom) -- node[above,font=\scriptsize]{$+$ordering} (reg);
+  \draw[ds darrow] (reg) -- node[above,font=\scriptsize]{$+$concurrent value} (safe);
+  \draw[ds darrow] (breg) -- (bsafe);
+\end{tikzpicture}
+\caption{Register semantics: atomic $\Rightarrow$ regular $\Rightarrow$ safe (arrow: ``implies''). Atomic is regular plus AR3 (no new/old inversion). The Byzantine registers weaken nothing in the semantics but need more servers: crash $N>2f$, Byzantine $N>3f$ or $N>4f$.}\label{fig:appC-reg}
+\end{figure}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=9mm and 12mm, every node/.style={font=\small}]
+  \node[ds box, fill=dslight] (a) {$\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$\\[-1pt]{\scriptsize strongest}};
+  \node[ds box, below left=of a] (b) {$\mathrm{TO}(\mathrm{UA},\mathrm{WUTO})$};
+  \node[ds box, below right=of a] (c) {$\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$};
+  \node[ds box, below=of b] (d) {$\mathrm{TO}(\mathrm{UA},\mathrm{WNUTO})$};
+  \node[ds box, below=of c] (e) {$\mathrm{TO}(\mathrm{NUA},\mathrm{WUTO})$};
+  \node[ds box, below right=of d] (f) {$\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$\\[-1pt]{\scriptsize weakest}};
+  \foreach \x/\y in {a/b, a/c, b/d, b/e, c/e, d/f, e/f} \draw[ds darrow] (\x) -- (\y);
+\end{tikzpicture}
+\caption{The six distinct total-order specifications (arrow: ``implies''); the same lattice as \cref{fig:ch11-lattice}. The $2\times2$ table of \cref{thm:ch11-tob-matrix} maps the consensus-based algorithm onto it: URB and uniform consensus give the strongest, non-uniform broadcast and consensus the weakest.}\label{fig:appC-to}
+\end{figure}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=12mm and 24mm, every node/.style={font=\small}]
+  \node[ds box] (c) {consensus\\{\scriptsize C4}};
+  \node[ds box, right=of c] (uc) {uniform consensus\\{\scriptsize C4$'$}};
+  \node[ds box, right=of uc, fill=dslight] (px) {Paxos\\{\scriptsize async, $f<|A|/2$}};
+  \node[ds box, below=of c] (bc) {Byzantine consensus};
+  \node[ds box, below=of uc] (bgp) {generals\\{\scriptsize OM, SM}};
+  \draw[ds darrow] (uc) -- node[above,font=\scriptsize]{implies} (c);
+  \draw[ds darrow] (px) -- node[above,font=\scriptsize]{solves} (uc);
+\end{tikzpicture}
+\caption{Agreement problems. Uniform consensus implies consensus (C4$'$ implies C4); Paxos decides one value in the asynchronous crash-recovery model with majorities; Byzantine consensus and the generals problem (second row, Byzantine model) need $N>3f$, or signatures for the generals.}\label{fig:appC-cons}
+\end{figure}
+
+%==========================================================
+\section{System models and thresholds at a glance}\label{sec:appC-models}
+
+\begin{table}[!ht]\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+\textbf{Abstraction (algorithm)} & \textbf{Failure model} & \textbf{Timing / detector} & \textbf{Resilience}\\\midrule
+Basic broadcast & crash & async, perfect links & any $f$ (no agreement)\\
+Lazy RB & crash & sync, $\mathcal{P}$ (completeness used) & any $f<n$\\
+Eager RB & crash & async, no detector & any $f<n$\\
+All-ack URB & crash & sync, $\mathcal{P}$ & any $f<n$\\
+Majority-ack URB & crash & async, no detector & $f<n/2$\\
+Flooding (uniform) consensus & crash & sync, $\mathcal{P}$ & $f<N$\\
+Paxos & crash-recovery, stable storage & async (safety), stable leader (liveness) & $f<|A|/2$ acceptors\\
+Consensus-based TOB & crash & needs consensus & as the consensus used\\
+ROWA register & crash & $\mathcal{P}$ & $f<N$\\
+Majority registers & crash & async & $f<N/2$, i.e.\ $N>2f$\\
+Authenticated echo / double echo & Byzantine & async, authenticated links & $N>3f$\\
+Byzantine masking quorum & Byzantine servers & async & $N>4f$\\
+Byzantine regular (signed / double write) & Byzantine servers & async & $N>3f$\\
+$\mathrm{OM}(m)$ & Byzantine & sync, oral messages & $N>3m$\\
+$\mathrm{SM}(m)$ & Byzantine & sync, signatures & any $m$\\
+PBFT & Byzantine & asynchronous (liveness under partial synchrony) & $N=3f+1$\\
+Crash-tolerant pub/sub & crash & async, perfect links & at least one correct broker\\
+$\Omega$ (crash-stop) & crash & partial synchrony & any $f<n$\\\bottomrule
+\end{tabularx}
+\caption{Assumptions and thresholds of the algorithms. A quorum in the crash model is a majority ($>N/2$); in the Byzantine model the quorums intersect in at least $f+1$ (or $2f+1$) servers so that one correct server is always in the intersection.}\label{tab:appC-models}
+\end{table}
+
+\begin{table}[!ht]\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}l Y Y Y Y Y@{}}
+\toprule
+ & \textbf{Lamport} & \textbf{Ricart--Agrawala} & \textbf{Coordinator} & \textbf{Token ring} & \textbf{Maekawa}\\\midrule
+Messages per entry & $3(n-1)$ & $2(n-1)$ & $3$ & $1$ to $n-1$ & $\approx3(K-1)$\\
+Synchronisation delay & $1$ & $1$ & $2$ & $1$ to $n-1$ & $2$\\
+Deadlock possible & no & no & no & no & \textbf{yes}\\
+Crash tolerance & none & none & coordinator is a single point of failure & token loss & none\\\bottomrule
+\end{tabularx}
+\caption{Mutual exclusion algorithms (from \cref{tab:ch06-compare}); delays in message transmissions.}\label{tab:appC-me}
+\end{table}
+
+%==========================================================
+\section{Algorithm index}\label{sec:appC-algs}
+
+Algorithms are listed in the order of the book.
+``Impl./uses'' gives the abstraction implemented and the abstractions it relies on.
+Algorithms of the quantitative parts of the book are listed at the end.
+
+\begin{table}[!ht]\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{5.0cm} L{3.3cm} Y l@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Impl./uses} & \textbf{Assumptions; cost} & \textbf{Page}\\\midrule
+Synchronous / asynchronous job handler (\cref{alg:ch02-jh-sync,alg:ch02-jh-async}) & \textit{jh} & warm-up of the model chapter & \pageref{alg:ch02-jh-sync}\\
+Job transformation by buffering (\cref{alg:ch02-th}) & \textit{th}; \textit{jh} & as above & \pageref{alg:ch02-th}\\
+Retransmit Forever (\cref{alg:ch03-retransmit}) & \textit{sl}; \textit{fll} & timer; infinitely many sends, not quiescent & \pageref{alg:ch03-retransmit}\\
+Eliminate Duplicates (\cref{alg:ch03-eliminate}) & \textit{pl}; \textit{sl} & memory of delivered messages & \pageref{alg:ch03-eliminate}\\
+Perfect link over a line (\cref{alg:ch03-line}) & \textit{pl}; neighbour links & forwarding, $|d-s|$ hops & \pageref{alg:ch03-line}\\
+Cristian (\cref{alg:ch04-cristian}) & external clock synchronisation & error $\le\mathit{RTT}/2-\mathit{min}$; one request/reply & \pageref{alg:ch04-cristian}\\
+Berkeley (\cref{alg:ch04-berkeley}) & internal clock synchronisation & master polls and sends corrections & \pageref{alg:ch04-berkeley}\\
+Scalar clock (\cref{alg:ch05-scalar}) & Lamport timestamps & $O(1)$ per message; $e\to e'\Rightarrow L(e)<L(e')$ only & \pageref{alg:ch05-scalar}\\
+Vector clock (\cref{alg:ch05-vector}) & vector timestamps & $O(N)$ per message; characterises $\to$ & \pageref{alg:ch05-vector}\\
+Lamport, Ricart--Agrawala, coordinator, token ring, Maekawa (\cref{alg:ch06-lamport,alg:ch06-ra,alg:ch06-coord-proc,alg:ch06-token,alg:ch06-maekawa}) & \textit{me}; \textit{pl} & see \cref{tab:appC-me}; page of the first: & \pageref{alg:ch06-lamport}\\
+Exclude on Timeout (\cref{alg:ch07-pfd}) & $\mathcal{P}$; \textit{pl} & sync; $O(n^2)$ messages per period & \pageref{alg:ch07-pfd}\\
+Increasing Timeout (\cref{alg:ch07-epfd}) & $\mdlgwhtdiamond\mathcal{P}$; \textit{pl} & part.\ sync; $O(n^2)$ per period & \pageref{alg:ch07-epfd}\\
+Monarchical Leader Election (\cref{alg:ch07-le}) & \textit{le}; $\mathcal{P}$ & sync; local & \pageref{alg:ch07-le}\\
+Monarchical Eventual Leader Detection (\cref{alg:ch07-omega}) & $\Omega$; $\mdlgwhtdiamond\mathcal{P}$ & part.\ sync; local & \pageref{alg:ch07-omega}\\
+Elect Lower Epoch (\cref{alg:ch07-cr}) & $\Omega$; \textit{fll} & crash-recovery, stable storage & \pageref{alg:ch07-cr}\\
+Basic Broadcast (\cref{alg:ch08-beb}) & \textit{beb}; \textit{pl} & $n$ messages, 1 step & \pageref{alg:ch08-beb}\\
+Lazy RB (\cref{alg:ch08-lazy}) & \textit{rb}; \textit{beb}, $\mathcal{P}$ & sync; $n$ messages if no crash & \pageref{alg:ch08-lazy}\\
+Eager RB (\cref{alg:ch08-eager}) & \textit{rb}; \textit{beb} & async; $O(n^2)$, 2 steps & \pageref{alg:ch08-eager}\\
+All-Ack URB (\cref{alg:ch08-allack}) & \textit{urb}; \textit{beb}, $\mathcal{P}$ & sync; $O(n^2)$, 2 steps & \pageref{alg:ch08-allack}\\
+Majority-Ack URB (\cref{alg:ch08-majority}) & \textit{urb}; \textit{beb} & async; $f<n/2$ & \pageref{alg:ch08-majority}\\
+Eager Probabilistic Broadcast (\cref{alg:ch08-pb}) & \textit{pb}; \textit{fll} & gossip, parameters $k$, $R$ & \pageref{alg:ch08-pb}\\
+Flooding on a topology (\cref{alg:ch08-flood,alg:ch15-flood}) & exam broadcast; \textit{pp2p} & threshold $f+1$; liveness depends on connectivity & \pageref{alg:ch15-flood}\\
+Flooding Consensus (\cref{alg:flooding-consensus}) & \textit{c}; \textit{beb}, $\mathcal{P}$ & sync, $f<N$; $\le f'+1$ rounds & \pageref{alg:flooding-consensus}\\
+Flooding Uniform Consensus (\cref{alg:uniform-consensus}) & \textit{uc}; \textit{beb}, $\mathcal{P}$ & sync; $N$ rounds, $N^3$ messages & \pageref{alg:uniform-consensus}\\
+Paxos: proposer, acceptor, learner (\cref{alg:paxos-proposer,alg:paxos-acceptor,alg:paxos-learner}) & Paxos; \textit{pl} & async, stable storage, $f<|A|/2$ & \pageref{alg:paxos-proposer}\\
+Sequence numbers (\cref{alg:ch11-frb}) & \textit{frb}; \textit{rb} & one integer per message & \pageref{alg:ch11-frb}\\
+Waiting / no-waiting causal broadcast (\cref{alg:ch11-wcb,alg:ch11-nwcb}) & \textit{crb}; \textit{rb} & vector of $n$ integers / causal past & \pageref{alg:ch11-wcb}\\
+Consensus-based TOB (\cref{alg:ch11-tob}) & \textit{tob}; \textit{rb}, consensus & one consensus per round & \pageref{alg:ch11-tob}\\
+Primary-backup (\cref{alg:ch12-pb}) & linearizable object; URB, $\mathcal{P}$ & one URB and $l$ acknowledgements per update & \pageref{alg:ch12-pb}\\
+Active replication (\cref{alg:ch12-active}) & linearizable object; \textit{tob} & deterministic replicas & \pageref{alg:ch12-active}\\
+ROWA (\cref{alg:rowa}) & \textit{onrr}; \textit{beb}, \textit{pl}, $\mathcal{P}$ & write $\le2N$, read $0$ & \pageref{alg:rowa}\\
+Majority voting regular (\cref{alg:majority-regular}) & \textit{onrr}; \textit{beb}, \textit{pl} & $f<N/2$; $\le2N$ each & \pageref{alg:majority-regular}\\
+Regular $\to$ $(1,1)$ atomic $\to$ $(1,N)$ atomic (\cref{alg:regular-to-11,alg:11-to-1N}) & \textit{ooar}, \textit{onar} & constructions; $N^2$ instances & \pageref{alg:regular-to-11}\\
+Read-Impose Write-All (\cref{alg:riwa}) & \textit{onar}; $\mathcal{P}$ & read and write $\le2N$ & \pageref{alg:riwa}\\
+Read-Impose Write-Majority (\cref{alg:riwm}) & \textit{onar}; \textit{beb}, \textit{pl} & $f<N/2$; read $\le4N$ & \pageref{alg:riwm}\\
+Atomic register on a ring (\cref{alg:ring-atomic}) & \textit{onar}; FIFO links, $\mathcal{P}$ & one lap per operation & \pageref{alg:ring-atomic}\\
+Authenticate and Filter (\cref{alg:ch15-auth-filter}) & \textit{al}; \textit{pl} & MAC / signature & \pageref{alg:ch15-auth-filter}\\
+Authenticated Echo (\cref{alg:ch15-echo}) & \textit{bcb}; \textit{al} & $N>3f$; 2 steps, $O(N^2)$ & \pageref{alg:ch15-echo}\\
+Authenticated Double-Echo (\cref{alg:ch15-double-echo}) & \textit{brb}; \textit{al} & $N>3f$; 3 steps, $O(N^2)$ & \pageref{alg:ch15-double-echo}\\
+Byzantine masking quorum (\cref{alg:ch16-masking}) & \textit{bonsr}; \textit{al} & $N>4f$; $2N$ messages & \pageref{alg:ch16-masking}\\
+Authenticated-data quorum (\cref{alg:ch16-auth}) & \textit{bonrr}; \textit{al} & $N>3f$, signatures & \pageref{alg:ch16-auth}\\
+Double-write quorum (\cref{alg:ch16-dw-write,alg:ch16-dw-read}) & \textit{bonrr} & $N>3f$, no signatures & \pageref{alg:ch16-dw-write}\\
+Oral Messages $\mathrm{OM}(m)$ (\cref{alg:ch17-om}) & \textit{bgp} & sync; $N>3m$; $\Theta(N^{m+1})$ messages & \pageref{alg:ch17-om}\\
+Signed Messages $\mathrm{SM}(m)$ (\cref{alg:ch17-sm}) & \textit{bgp} & sync; signatures; any $m$ & \pageref{alg:ch17-sm}\\
+Publisher, broker, subscriber (\cref{alg:ch18-pub,alg:ch18-broker,alg:ch18-sub}) & \textit{tps}; \textit{pl} & crash; one correct broker & \pageref{alg:ch18-pub}\\\bottomrule
+\end{tabularx}
+\caption{Algorithm index, distributed-systems part (chapters 2--18). Algorithms that solve exam or exercise-sheet items and are not in the table (\cref{alg:ch07-sys2,alg:ch07-line-le,alg:ch07-line-pfd,alg:ch08-ring}) are located by the exercise index of \cref{app:solved_past_exams}.}\label{tab:appC-algs}
+\end{table}
+
+\begin{table}[!ht]\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{5.5cm} Y l@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Purpose} & \textbf{Page}\\\midrule
+Merkle proof verification (\cref{alg:merkle-verify}) & check that a transaction belongs to a block with $O(\log n)$ hashes & \pageref{alg:merkle-verify}\\
+Binary Byzantine agreement, one iteration (\cref{alg:ch22-ba}) & committee agreement in a proof-of-stake ledger & \pageref{alg:ch22-ba}\\
+$k$-means clustering (\cref{alg:kmeans}) & workload characterisation & \pageref{alg:kmeans}\\
+Next-event simulation loop and single-server queue (\cref{alg:ch29-main,alg:ch29-queue}) & discrete-event simulation & \pageref{alg:ch29-main}\\\bottomrule
+\end{tabularx}
+\caption{Algorithm index, blockchain and performance parts.}\label{tab:appC-algs2}
+\end{table}
+
+\begin{examtip}[Using the catalogue to write a specification]
+When the exam asks for the specification of an abstraction, write: (i) the module name and \emph{both} events (request and indication) with their parameters; (ii) the properties in the order of \cref{sec:appC-modules}, each with its label, quantifying explicitly over correct processes; (iii) one line saying which are safety and which liveness; (iv) the model in which it is implemented (\cref{tab:appC-models}).
+\end{examtip}

@@ -1,6 +1,6 @@
 # Appendix C — Catalogue of Abstractions and Algorithms
 
-- **Status:** not-started   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** written   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `appendices/appC_catalogue_of_abstractions.tex`
 - **Target size:** 12-30 pages
 
@@ -27,4 +27,4 @@ Write this appendix **last**, after all chapters it refers to are `written`. It 
 
 ## Writer's log (decisions, slide ambiguities/errors found, things to ask the professor)
 
-- (empty)
+- Written. Module catalogue (links, FD/leader, broadcast, agreement, registers/coordination; S/L marks), six hierarchy figures, thresholds table, mutual-exclusion cost table, algorithm index with pages. Entries checked against module boxes and cost paragraphs/tables of ch02-ch18. Not catalogued as modules: ch19-ch30 abstractions (blockchain, performance), except four algorithms in a short index; FLL2 marked liveness-type as agreed. ch11/ch12/ch17/ch18 labels (mod:ch11-*, mod:tps, alg:ch17-*, alg:ch18-*, thm:ch11-tob-matrix) to re-check after their review.

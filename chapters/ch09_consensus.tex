@@ -1,8 +1,675 @@
 % ============================================================
 % ch09_consensus.tex  --  Chapter 9: Consensus and the FLP Impossibility
-% Brief : plan/chapters/09-consensus.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:consensus  sec:ch09-*  def:/prop:/thm:/ex:/exe:  fig:ch09-*
 % ============================================================
 \chapter{Consensus and the FLP Impossibility}\label{ch:consensus}
 
-\stubchapter{plan/chapters/09-consensus.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Specify \emph{consensus} and \emph{uniform consensus} property by property (termination, validity, integrity, agreement / uniform agreement) and tell them apart on a given execution.
+  \item Run the flooding consensus algorithm on a scenario with crashes and prove validity, integrity, termination and agreement, with its round and message complexity.
+  \item Explain why flooding consensus is \emph{not} uniform, and run and prove the $N$-round uniform variant.
+  \item State the FLP impossibility result, sketch its bivalence argument, and explain why it does not contradict the synchronous algorithms of this chapter.
+  \item List the standard ways of circumventing FLP (failure detectors, partial synchrony, randomisation, stronger primitives) and relate consensus to total-order broadcast.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:failure_detectors_and_leader_election}: the perfect failure detector $\mathcal P$ and its completeness and accuracy properties. \Cref{ch:broadcast_abstractions}: best-effort broadcast.}
+\chaptersources{Lecture 11 (consensus, flooding consensus, uniform consensus), the first two slides of Lecture 12 (impossibility result), and the consensus part of the blockchain lecture on consensus in synchronous and asynchronous systems and on circumventing FLP.}
+
+Replicated databases must agree on whether a transaction commits or aborts; the replicas of a service must agree on which request is executed next; the nodes of a blockchain must agree on which block extends the chain. All these are instances of one problem: a group of processes, each starting with its own opinion, must converge on \emph{one} of those opinions even though some of them may crash. \term{Consensus} is that problem. It is arguably the most fundamental problem of dependable distributed computing: many other abstractions (total-order broadcast, atomic commit, leader election, replicated state machines) can be built from it, and it marks the exact border between what can and cannot be done in an asynchronous system.
+
+This chapter studies consensus in two very different worlds. In \emph{synchronous} systems, where a perfect failure detector is available, simple algorithms exist (\cref{sec:ch09-sync,sec:ch09-uniform}). In \emph{asynchronous} systems no deterministic algorithm can solve it if even one process may crash: this is the FLP impossibility (\cref{sec:ch09-flp}). The rest of the book, starting with Paxos in \cref{ch:paxos}, is largely the story of how practical systems live with that result. All processes in this chapter fail only by \emph{crashing}; Byzantine behaviour is treated in \cref{ch:byzantine_consensus}.
+
+%------------------------------------------------------------
+\section{The consensus problem}\label{sec:ch09-problem}
+
+\emph{What exactly must a group of processes achieve when it ``agrees''?}
+
+Consider four generals who besiege a city, each commanding an army. They can win only if all attack together (or all stay back): each general has a preference, and they must all end up with \emph{the same} decision, which must be one that somebody actually wanted. In computer terms, every process $p_i$ starts with a proposal $v_i$ (for simplicity $v_i\in\{0,1\}$, but any value domain works) and every process must decide a value.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=5mm]
+  \node[ds box, minimum width=5.4cm, minimum height=1.1cm] (c) {Consensus \textit{c}};
+  \coordinate (pin) at ([xshift=-1.9cm]c.north);
+  \coordinate (pout) at ([xshift=1.9cm]c.north);
+  \draw[ds darrow] ($(pin)+(0,1.0)$) -- (pin) node[pos=0,above,font=\small]{$\langle c,\mathrm{Propose}\,|\,v\rangle$};
+  \draw[ds darrow] (pout) -- ($(pout)+(0,1.0)$) node[above,font=\small]{$\langle c,\mathrm{Decide}\,|\,v'\rangle$};
+  % example
+  \begin{scope}[xshift=6.7cm, yshift=0.6cm, font=\small]
+    \node[anchor=east] at (-0.2,0.5) {proposals};
+    \node[anchor=east] at (-0.2,-0.5) {decisions};
+    \foreach \i/\a/\b in {1/0/1, 2/1/1, 3/0/1, 4/1/1, 5/0/{$\times$}, 6/0/1}{
+      \node at (\i*0.9,1.2) {$p_\i$};
+      \node[ds box,minimum width=6mm] at (\i*0.9,0.5) {\a};
+      \node[ds box,minimum width=6mm] at (\i*0.9,-0.5) {\b};}
+  \end{scope}
+\end{tikzpicture}
+\caption{The consensus interface (left) and an example (right): six processes with mixed binary proposals all decide $1$; $p_5$ has crashed (\textsf{$\times$}) and decides nothing. Deciding $1$ is allowed because $1$ was proposed.}\label{fig:ch09-interface}
+\end{figure}
+
+\begin{module}{Consensus (\textit{c})}{consensus}
+\mhead{Events}
+\mevent{Request}{\ev{c}{Propose}{v}}{proposes value $v$ for consensus.}
+\mevent{Indication}{\ev{c}{Decide}{v}}{outputs a decided value $v$ of consensus.}
+\mhead{Properties}
+\mprop{C1}{Termination}{Every correct process eventually decides some value.}
+\mprop{C2}{Validity}{If a process decides $v$, then $v$ was proposed by some process.}
+\mprop{C3}{Integrity}{No process decides twice.}
+\mprop{C4}{Agreement}{No two \emph{correct} processes decide differently.}
+\end{module}
+
+\noindent C1 is the only \emph{liveness} property; C2--C4 are \emph{safety} properties. The system model for the algorithms of this chapter is the crash-stop model: processes fail only by crashing and never recover, links are perfect (\cref{ch:point_to_point_links}).
+
+\begin{intuition}
+C4 is the heart of the problem (everybody ends up with the same value), C2 prevents trivial solutions (``always decide 0'' is not allowed if everybody proposed 1), C3 says a decision is final, and C1 says that the group must really decide, not wait for ever. Each property alone is trivial to satisfy: decide your own value (C2, C3, C1 but not C4); decide nothing (C2, C3, C4 but not C1). Only all four together are hard.
+\end{intuition}
+
+\begin{remark}[Variants of validity]
+The course uses the validity of C2: the decision is the proposal of \emph{some} process, not necessarily a correct one. Other textbooks use \emph{strong validity} (if all processes propose $v$, they decide $v$), which is weaker in the binary case and is the one used for the Byzantine setting in \cref{ch:byzantine_consensus}. Using C2 is what exam answers expect.
+\end{remark}
+
+\subsection{Regular versus uniform agreement}
+
+C4 only constrains \emph{correct} processes: a process that decides and then crashes may have decided anything. For a replicated database this is dangerous: a replica could apply an update, answer the client and crash, while the surviving replicas agree on a different outcome. The remedy is to also constrain faulty processes.
+
+\begin{module}{Uniform consensus (\textit{uc})}{uniform-consensus}
+\mhead{Events}
+\mevent{Request}{\ev{uc}{Propose}{v}}{proposes value $v$ for consensus.}
+\mevent{Indication}{\ev{uc}{Decide}{v}}{outputs a decided value $v$ of consensus.}
+\mhead{Properties}
+\mprop{C1}{Termination}{Every correct process eventually decides some value.}
+\mprop{C2}{Validity}{If a process decides $v$, then $v$ was proposed by some process.}
+\mprop{C3}{Integrity}{No process decides twice.}
+\mprop{C4$'$}{Uniform agreement}{No two processes (correct \emph{or} faulty) decide differently.}
+\end{module}
+
+\noindent Uniform consensus differs from consensus in exactly one property: C4$'$ replaces C4. Hence every uniform consensus algorithm is a consensus algorithm, but not conversely. We shall see a concrete counterexample in \cref{sec:ch09-uniform}.
+
+\begin{pitfall}[Uniform is about what \emph{crashed} processes decided]
+``Uniform'' does not mean ``all processes decide''; a process that crashes before deciding decides nothing, which is fine. C4$'$ only forbids that a process decides $v$, then crashes, while somebody else decides $v'\ne v$. In a run without crashes the two specifications coincide.
+\end{pitfall}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Consensus} & \textbf{Uniform consensus}\\\midrule
+Agreement property & C4: no two \emph{correct} processes differ & C4$'$: no two processes differ\\
+A process decides $v$ and crashes; others decide $v'\neq v$ & allowed & forbidden\\
+Typical need & replicas whose crashed members are discarded & decisions with external effects (commit, reply to client)\\
+Flooding algorithm of \cref{sec:ch09-sync} & satisfies it & does \emph{not} satisfy it\\\bottomrule
+\end{tabularx}
+\caption{Consensus versus uniform consensus: only the agreement property changes.}\label{tab:ch09-spec}
+\end{table}
+
+\begin{examtip}
+Spec questions follow a fixed pattern: ``algorithm $X$ is modified so that\ldots{} which of C1--C4 is violated?'' Method: (1) build a small run where the modified behaviour shows; (2) test the four properties in the order termination, validity, integrity, agreement; (3) for agreement, check separately whether the two disagreeing processes are \emph{correct} (violates C4) or one of them crashes later (violates only C4$'$). See \cref{exe:ch09-variants}.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Consensus in synchronous systems: flooding}\label{sec:ch09-sync}
+
+\emph{How can processes agree when messages are timely and crashes can be detected perfectly?}
+
+\paragraph{Warm-up: no failures.} If no process fails and communication is synchronous, one round suffices. Every process sends its proposal to everybody; after the round each process knows \emph{all} proposals; all apply the same deterministic function (for instance the minimum) and decide. They decide the same value because they hold the same set of values.
+
+\paragraph{Crashes spoil this.} A process that crashes \emph{while} broadcasting may reach only some processes: some of them know its value, the others do not, so applying the minimum to what each one holds can yield different values. The solution is to decide only when a round was \emph{clean} from the viewpoint of the deciding process, and to keep exchanging values until then.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsbcast{1}{0.5}{$1$}\dsbcast{2}{0.5}{$1$}\dsbcast{3}{0.5}{$1$}\dsbcast{4}{0.5}{$0$}
+  \dsmsg{4}{0.7}{1}{2.6}
+  \draw[ds msg,dashed] (0.7,4) -- (1.8,3); \node[sapienzared] at (1.4,3.45) {$\times$};
+  \draw[ds msg,dashed] (0.7,4) -- (2.0,2); \node[sapienzared] at (1.55,2.9) {$\times$};
+  \dscrash{4}{1.9}
+  \dsvline{3.4}{end of round 1}
+  \dsmsg{1}{4}{2}{6}\dsmsg{1}{4}{3}{6.4}
+  \dsvline{7}{end of round 2}
+  \dsnote{1}{2.9}{$\{0,1\}$}\dsnote{2}{2.9}{$\{1\}$}\dsnote{3}{2.9}{$\{1\}$}
+  \dsnote{1}{8.4}{$\{0,1\}$}\dsnote{2}{8.4}{$\{0,1\}$}\dsnote{3}{8.4}{$\{0,1\}$}
+\end{dsdiagram}
+\dslegend
+\caption{Why one round is not enough with crashes: $p_4$ (proposing $0$) crashes during its broadcast and reaches only $p_1$. After round~1 only $p_1$ knows $0$; a second round, in which $p_1$ forwards what it knows, restores a common view. If $p_1$ also crashed in round~2, a third round would be needed: $f$ crashes require $f{+}1$ rounds.}\label{fig:ch09-fplus1}
+\end{figure}
+
+\subsection{The algorithm}
+
+Flooding consensus works in rounds. In round $r$ every process broadcasts the set of proposals it knows; it collects the sets of all processes it still considers correct, merging them. If the set of processes it heard from did not change with respect to the previous round, nobody can have crashed in a way that hides a value, so it decides. Otherwise it starts a new round.
+
+\begin{algorithm}[H]
+\caption{Flooding Consensus (implements \texttt{c}; uses \texttt{beb}, $\mathcal P$)}\label{alg:flooding-consensus}
+\Implements{Consensus, \textbf{instance} \textit{c}}\;
+\Uses{BestEffortBroadcast, \textbf{instance} \textit{beb}; PerfectFailureDetector, \textbf{instance} $\mathcal P$}\;
+\Upon{\evn{c}{Init}}{
+  $\mathit{correct} \leftarrow \Pset$\;\label{ln:fc-correct}
+  $\mathit{round} \leftarrow 1$;\quad $\mathit{decision} \leftarrow \bot$\;
+  $\mathit{receivedfrom} \leftarrow [\emptyset]^N$;\quad $\mathit{proposals} \leftarrow [\emptyset]^N$\;
+  $\mathit{receivedfrom}[0] \leftarrow \Pset$\;\label{ln:fc-rf0}
+}
+\Upon{\ev{P}{Crash}{p}}{ $\mathit{correct} \leftarrow \mathit{correct}\setminus\{p\}$\;\label{ln:fc-crash} }
+\Upon{\ev{c}{Propose}{v}}{
+  $\mathit{proposals}[1] \leftarrow \mathit{proposals}[1] \cup \{v\}$\;\label{ln:fc-prop}
+  \Trigger \ev{beb}{Broadcast}{[\textsc{Proposal},1,\mathit{proposals}[1]]}\;
+}
+\Upon{\ev{beb}{Deliver}{p,[\textsc{Proposal},r,\mathit{ps}]}}{
+  $\mathit{receivedfrom}[r] \leftarrow \mathit{receivedfrom}[r] \cup \{p\}$\;\label{ln:fc-recv}
+  $\mathit{proposals}[r] \leftarrow \mathit{proposals}[r] \cup \mathit{ps}$\;
+}
+\Uponc{$\mathit{correct} \subseteq \mathit{receivedfrom}[\mathit{round}] \wedge \mathit{decision} = \bot$}{\label{ln:fc-check}
+  \eIf{$\mathit{receivedfrom}[\mathit{round}] = \mathit{receivedfrom}[\mathit{round}-1]$}{\label{ln:fc-same}
+    $\mathit{decision} \leftarrow \min(\mathit{proposals}[\mathit{round}])$\;\label{ln:fc-min}
+    \Trigger \ev{beb}{Broadcast}{[\textsc{Decided},\mathit{decision}]}\;
+    \Trigger \ev{c}{Decide}{\mathit{decision}}\;
+  }{
+    $\mathit{round} \leftarrow \mathit{round}+1$\;\label{ln:fc-next}
+    \Trigger \ev{beb}{Broadcast}{[\textsc{Proposal},\mathit{round},\mathit{proposals}[\mathit{round}-1]]}\;
+  }
+}
+\Upon{\ev{beb}{Deliver}{p,[\textsc{Decided},v]} \textbf{ such that } $p\in\mathit{correct} \wedge \mathit{decision}=\bot$}{\label{ln:fc-decided}
+  $\mathit{decision} \leftarrow v$\;
+  \Trigger \ev{beb}{Broadcast}{[\textsc{Decided},\mathit{decision}]}\;
+  \Trigger \ev{c}{Decide}{\mathit{decision}}\;
+}
+\end{algorithm}
+
+\paragraph{Line-by-line.}
+\begin{itemize}
+  \item \emph{State} (lines~\ref{ln:fc-correct}--\ref{ln:fc-rf0}). $\mathit{correct}$ is the set of processes not yet reported crashed by $\mathcal P$. For each round $r$, $\mathit{receivedfrom}[r]$ is the set of senders heard in round $r$ and $\mathit{proposals}[r]$ the union of the sets they sent. The fictitious round~0 has $\mathit{receivedfrom}[0]=\Pset$: round~1 is ``clean'' only if \emph{everybody} was heard.
+  \item \emph{Crash} (line~\ref{ln:fc-crash}) only shrinks $\mathit{correct}$.
+  \item \emph{Propose} (line~\ref{ln:fc-prop}) starts round~1: the process puts its own value into $\mathit{proposals}[1]$ and broadcasts it. Since a process also best-effort delivers its own broadcast, its own id and set always enter round~1.
+  \item \emph{Delivery of a proposal} (line~\ref{ln:fc-recv}) records the sender and merges the set. Messages carry their round number so that late messages of earlier rounds are filed in the right slot.
+  \item \emph{Round end} (line~\ref{ln:fc-check}). A process leaves round $r$ when it has heard from \emph{every process it believes correct}. A crashed process is eventually removed from $\mathit{correct}$ (strong completeness of $\mathcal P$), so the process never waits for ever; a correct process is never removed (strong accuracy), so its value is never missed.
+  \item \emph{Clean round test} (line~\ref{ln:fc-same}). If the set of senders is the same as in the previous round, no process disappeared and no value can be hidden: the process decides the minimum (any deterministic function of the set would do) and announces its decision with \textsc{Decided}.
+  \item \emph{Otherwise} (line~\ref{ln:fc-next}) it advances to round $r{+}1$ and re-broadcasts everything it knows.
+  \item \emph{Decided message} (line~\ref{ln:fc-decided}). A process that receives a decision from a process still believed correct adopts it and relays it. This lets processes that never see a clean round of their own finish, and it is the reason why the decision of a correct process is eventually imposed on all.
+\end{itemize}
+
+\subsection{Executions}
+
+\begin{example}{Decide(3): no crash}{ch09-decide3}
+Three processes propose $5,3,7$. In round~1 every process hears everybody: $\mathit{receivedfrom}[1]=\{p_1,p_2,p_3\}=\mathit{receivedfrom}[0]$ and $\mathit{proposals}[1]=\{5,3,7\}$. The test of line~\ref{ln:fc-same} succeeds immediately, each decides $\min\{3,5,7\}=3$ and broadcasts \textsc{Decided}(3). One round, $N^2$ \textsc{Proposal} messages plus $N^2$ \textsc{Decided} messages.
+\end{example}
+
+\begin{example}{Decide(3): $p_2$ crashes after its broadcast completes}{ch09-decide3-crash}
+Same proposals, but $p_2$ crashes just after round~1, \emph{after} its proposal has reached $p_1$ and $p_3$. In round~1, $p_1$ and $p_3$ still hear from all three, because $p_2$'s message is delivered before its crash is reported; they decide $3$. The crash does not matter: $p_2$'s value was successfully flooded. Had $p_2$'s message reached \emph{nobody}, the value $3$ would simply be lost, see the next example. If it had reached only $p_1$, then $p_1$ would decide $3$ at once and $p_3$ would adopt $3$ from the \textsc{Decided} relay (\cref{exe:ch09-trace}).
+\end{example}
+
+\begin{example}{Decide(5): $p_2$ crashes while broadcasting}{ch09-decide5}
+Proposals $p_1{:}5$, $p_2{:}3$, $p_3{:}7$. $p_2$ crashes during its round-1 broadcast so that its message reaches nobody except $p_2$ itself; $p_2$ still receives the messages of $p_1$ and $p_3$.
+\begin{center}\small
+\begin{tabular}{@{}l l l l l@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{round 1}} & \multicolumn{2}{c}{\textbf{round 2}}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+process & $\mathit{receivedfrom}[1]$ & $\mathit{proposals}[1]$ & $\mathit{receivedfrom}[2]$ & outcome\\\midrule
+$p_1$ & $\{p_1,p_3\}\neq\Pset$ & $\{5,7\}$ & $\{p_1,p_3\}=\mathit{rf}[1]$ & decides $\min\{5,7\}=5$\\
+$p_3$ & $\{p_1,p_3\}\neq\Pset$ & $\{5,7\}$ & $\{p_1,p_3\}=\mathit{rf}[1]$ & decides $5$\\
+$p_2$ & $\{p_1,p_2,p_3\}=\Pset$ & $\{3,5,7\}$ & (crashes after round 1) & decides $3$ at the end of round 1\\\bottomrule
+\end{tabular}
+\end{center}
+$p_1$ and $p_3$ wait until $\mathcal P$ reports $p_2$; then $\mathit{correct}=\{p_1,p_3\}\subseteq\mathit{receivedfrom}[1]$ but $\mathit{receivedfrom}[1]\ne\Pset$, so they enter round~2. There both are heard, the sets coincide with round~1 and they decide $5$. \Cref{fig:ch09-decide5} shows the run. Note that $p_2$ decided $3$ \emph{before} crashing: this is allowed by C4 (the \emph{correct} processes $p_1,p_3$ agree) but violates uniform agreement.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=11]{$p_1$ {\small(5)},$p_2$ {\small(3)},$p_3$ {\small(7)}}
+  \dsbcast{1}{0.5}{}\dsbcast{2}{0.5}{}\dsbcast{3}{0.5}{}
+  \draw[ds msg,dashed] (0.5,2) -- (2.0,1); \node[sapienzared] at (1.4,1.4) {$\times$};
+  \draw[ds msg,dashed] (0.5,2) -- (2.6,3); \node[sapienzared] at (1.7,2.6) {$\times$};
+  \dsmsg{1}{0.5}{3}{2.4}\dsmsg{1}{0.5}{2}{1.6}
+  \dsmsg{3}{0.5}{1}{2.9}\dsmsg{3}{0.5}{2}{2.2}
+  \dsvline{3.6}{round 1}
+  \dsdeliver{2}{3.6}{decide(3)}
+  \dscrash{2}{4.6}
+  \dsmsg{1}{4}{3}{5.6}\dsmsg{3}{4}{1}{5.3}
+  \dsvline{6.6}{round 2}
+  \dsdeliver{1}{6.8}{decide(5)}\dsdeliver{3}{6.8}{decide(5)}
+  \dsnote{1}{1.5}{$\{5,7\}$}\dsnote{2}{3.0}{$\{3,5,7\}$}
+  \dsnote{3}{1.5}{$\{5,7\}$}
+\end{dsdiagram}
+\dslegend
+\caption{Flooding consensus where $p_2$ crashes during its round-1 broadcast (crossed dashed arrows: lost). $p_2$ hears everybody, so it decides $3$ at the end of round~1 and crashes; $p_1$ and $p_3$ never learn $3$ and decide $5$ in round~2. C4 holds, uniform agreement C4$'$ does not.}\label{fig:ch09-decide5}
+\end{figure}
+
+\subsection{Correctness and performance}
+
+\begin{theorem}{Flooding consensus is correct}{ch09-flooding-correct}
+In the crash-stop model with perfect links, best-effort broadcast and a perfect failure detector $\mathcal P$, \cref{alg:flooding-consensus} implements consensus (C1--C4).
+\end{theorem}
+
+\noindent The proof uses two observations on the sets $S_p[r]:=\mathit{receivedfrom}_p[r]$.
+
+\begin{lemma}{Sender sets only shrink}{ch09-shrink}
+If $p$ completes rounds $r-1$ and $r$, then $S_p[r]\subseteq S_p[r-1]$. Moreover, $p\in S_p[r]$ for every round it completes.
+\end{lemma}
+\begin{proof}
+A process $x$ sends its round-$r$ message only after it has completed round $r-1$, hence only after its round-$(r-1)$ broadcast has been fully performed. If $p$ is alive, that earlier message reached $p$ (perfect links), so $x\in S_p[r-1]$. The second claim holds because every process delivers its own broadcast.
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:ch09-flooding-correct}]
+\emph{Validity (C2) and integrity (C3).} The values in $\mathit{proposals}$ originate from \textsf{Propose} calls and are only copied by links that do not create messages, so the decided value is a proposed one. The guard $\mathit{decision}=\bot$ in both decision handlers ensures that a process decides at most once.
+
+\emph{Termination (C1).} Let $p$ be correct. By strong completeness of $\mathcal P$, crashed processes eventually leave $\mathit{correct}_p$, and by strong accuracy correct processes never do; by the properties of $\mathit{beb}$ a correct sender is eventually delivered, so $p$ does not wait for ever in a round. Whenever $p$ does \emph{not} decide at the end of round $r$, we have $S_p[r]\ne S_p[r-1]$, hence by \cref{lem:ch09-shrink} $S_p[r]\subsetneq S_p[r-1]$. A process leaves $S_p$ only because it crashed before completing its round-$r$ broadcast, and once out it never comes back. Since $S_p[0]=\Pset$ has $N$ elements and $p\in S_p[r]$ always, $p$ can be refused at most $N-1$ times: it decides at the latest in round $N$. More precisely, the number of rounds is at most $f'+1$ where $f'$ is the number of processes that actually crash.
+
+\emph{Agreement (C4).} Say that a process decides \emph{by rule} if it decides at line~\ref{ln:fc-min} and \emph{by relay} if it decides at line~\ref{ln:fc-decided}.
+
+\emph{Step 1: two processes that decide by rule in the same round $r$ decide the same value.} Let both be alive until the end of round $r$, with $S_p[r]=S_p[r-1]$ and $S_q[r]=S_q[r-1]$. Take $x\in S_p[r]$. Then $x$ sent a round-$r$ message, so it completed its round-$(r-1)$ broadcast and $q$ received that message: $x\in S_q[r-1]=S_q[r]$. By symmetry $S_p[r]=S_q[r]=:S$. Each $x\in S$ sent \emph{the same} round-$r$ message to all, so $\mathit{proposals}_p[r]=\bigcup_{x\in S}(\text{set sent by }x)=\mathit{proposals}_q[r]$, and the minimum is the same.
+
+\emph{Step 2: the first correct decision fixes the value.} Let $q$ be the first correct process to decide, in round $r$ (the model is synchronous, so rounds are totally ordered in time). \emph{(a)} If $q$ decides by rule with value $d$, it broadcasts $\textsc{Decided}(d)$; being correct it is never removed from any $\mathit{correct}$ set and sends no further \textsc{Proposal}, so no correct process can complete a round after $r$ before it has received $\textsc{Decided}(d)$ and adopted $d$. A correct process that decides by rule in round $r$ decides $d$ by Step~1; none can decide earlier ($q$ is first). A relay message from a faulty process that decided by rule in a round $r'<r$ cannot have reached a correct process (otherwise that process would have decided earlier than $q$), and one with $r'=r$ carries $d$ by Step~1. \emph{(b)} If $q$ decides by relay, the value comes from a process that decided by rule in round $r$ and $q$ relays it to everybody, so Step~2(a) applies with $q$'s relay playing the role of the announcement.
+
+Combining the steps, all correct processes decide the same value.
+\end{proof}
+
+\begin{keyidea}
+Agreement comes from a \emph{clean round}: a round in which the set of heard-from processes does not change guarantees that every process that goes on holds the same information. The perfect failure detector is what lets a process know that a missing message means a crash, and not just a slow message.
+\end{keyidea}
+
+\paragraph{Performance.} Each round costs $N^2$ best-effort messages (every process sends to everybody, itself included).
+\begin{itemize}
+  \item \emph{Best case, no failure:} one round and $N^2$ \textsc{Proposal} plus at most $N^2$ \textsc{Decided} messages, i.e.\ about $2N^2$.
+  \item \emph{Worst case, $f'\le N-1$ crashes:} at most $f'+1\le N$ rounds, hence $O(N^3)$ messages. \Cref{tab:ch09-complexity} compares it with the uniform variant.
+\end{itemize}
+
+\begin{remark}[Beyond the course: the $f{+}1$ bound is tight]
+It is known that any synchronous consensus algorithm tolerating $f$ crashes needs at least $f{+}1$ rounds in the worst case, so the round complexity of flooding is optimal in the worst case. The statement is taken from the literature and is not proved here.
+\end{remark}
+
+\begin{pitfall}[The failure detector must be perfect]
+If $\mathcal P$ wrongly suspects a correct process (violating accuracy), the suspecting process stops waiting for that process, may miss its proposal and decide on a smaller set: agreement breaks. If $\mathcal P$ is incomplete, a process may wait for ever for a crashed process: termination breaks. A perfect failure detector can only be implemented in a synchronous system (\cref{ch:failure_detectors_and_leader_election}); this is precisely why the algorithm does not contradict FLP.
+\end{pitfall}
+
+\begin{examtip}
+To trace flooding consensus: per process keep a small table $(\mathit{round},\ \mathit{receivedfrom}[\mathit{round}],\ \mathit{proposals}[\mathit{round}])$. A process advances only when it has heard from \emph{all} processes in its $\mathit{correct}$ set; it decides iff the set of senders equals the previous round's set (round~1 is compared with $\Pset$). Remember that a process crashing \emph{during} a broadcast may reach a subset of the processes, chosen by the exercise.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Uniform consensus in synchronous systems}\label{sec:ch09-uniform}
+
+\emph{Does flooding consensus satisfy uniform agreement?} No: \cref{fig:ch09-decide5} is a counterexample, since $p_2$ decides $3$ and the correct processes decide $5$. The culprit is that $p_2$ decides in round~1 on information that the others never see, and crashes before it can pass it on. A process must therefore not decide until it is sure that, whatever happens afterwards, everybody still alive holds the same information.
+
+\begin{algorithm}[H]
+\caption{Flooding Uniform Consensus (implements \texttt{uc}; uses \texttt{beb}, $\mathcal P$)}\label{alg:uniform-consensus}
+\Implements{UniformConsensus, \textbf{instance} \textit{uc}}\;
+\Uses{BestEffortBroadcast, \textbf{instance} \textit{beb}; PerfectFailureDetector, \textbf{instance} $\mathcal P$}\;
+\Upon{\evn{uc}{Init}}{
+  $\mathit{correct} \leftarrow \Pset$;\quad $\mathit{round} \leftarrow 1$;\quad $\mathit{decision} \leftarrow \bot$\;
+  $\mathit{proposalset} \leftarrow \emptyset$;\quad $\mathit{receivedfrom} \leftarrow \emptyset$\;\label{ln:uc-init}
+}
+\Upon{\ev{P}{Crash}{p}}{ $\mathit{correct} \leftarrow \mathit{correct}\setminus\{p\}$\; }
+\Upon{\ev{uc}{Propose}{v}}{
+  $\mathit{proposalset} \leftarrow \mathit{proposalset} \cup \{v\}$\;
+  \Trigger \ev{beb}{Broadcast}{[\textsc{Proposal},1,\mathit{proposalset}]}\;
+}
+\Upon{\ev{beb}{Deliver}{p,[\textsc{Proposal},r,\mathit{ps}]} \textbf{ such that } $r=\mathit{round}$}{\label{ln:uc-recv}
+  $\mathit{receivedfrom} \leftarrow \mathit{receivedfrom} \cup \{p\}$\;
+  $\mathit{proposalset} \leftarrow \mathit{proposalset} \cup \mathit{ps}$\;
+}
+\Uponc{$\mathit{correct} \subseteq \mathit{receivedfrom} \wedge \mathit{decision} = \bot$}{
+  \eIf{$\mathit{round} = N$}{\label{ln:uc-N}
+    $\mathit{decision} \leftarrow \min(\mathit{proposalset})$\;
+    \Trigger \ev{uc}{Decide}{\mathit{decision}}\;
+  }{
+    $\mathit{round} \leftarrow \mathit{round}+1$;\quad $\mathit{receivedfrom} \leftarrow \emptyset$\;\label{ln:uc-clean}
+    \Trigger \ev{beb}{Broadcast}{[\textsc{Proposal},\mathit{round},\mathit{proposalset}]}\;
+  }
+}
+\end{algorithm}
+
+\paragraph{What changed with respect to \cref{alg:flooding-consensus}.}
+\begin{itemize}
+  \item There is a single $\mathit{proposalset}$ and a single $\mathit{receivedfrom}$: they are no longer indexed by round (line~\ref{ln:uc-init}). $\mathit{receivedfrom}$ is emptied at the beginning of each round (line~\ref{ln:uc-clean}); only messages of the current round are accepted (line~\ref{ln:uc-recv}).
+  \item There is no clean-round test and no \textsc{Decided} message. A process \emph{always} runs exactly $N$ rounds and decides \emph{only at the end of round $N$} (line~\ref{ln:uc-N}).
+\end{itemize}
+
+\begin{example}{Decide(5), uniform version}{ch09-uc-trace}
+$N=3$, proposals $p_1{:}5$, $p_2{:}3$, $p_3{:}7$. As before $p_2$'s round-1 message reaches nobody else. $p_2$ completes round~1 holding $\{3,5,7\}$ but crashes at the end of round~1, before it broadcasts in round~2 (so it never reaches round $N=3$, and never decides). $p_1$ and $p_3$ run three rounds:
+\begin{center}\small
+\begin{tabular}{@{}l l l l@{}}
+\toprule
+process & end of round 1 & end of round 2 & end of round 3\\\midrule
+$p_1$ & $\{5,7\}$, from $\{p_1,p_3\}$ & $\{5,7\}$, from $\{p_1,p_3\}$ & $\{5,7\}$: decides $5$\\
+$p_3$ & $\{5,7\}$, from $\{p_1,p_3\}$ & $\{5,7\}$, from $\{p_1,p_3\}$ & $\{5,7\}$: decides $5$\\
+$p_2$ & $\{3,5,7\}$ & crashed & never decides\\\bottomrule
+\end{tabular}
+\end{center}
+The value $3$ is lost, but it does no harm: the only process that knew it never decided. \Cref{fig:ch09-uc} depicts the run.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=11.5]{$p_1$ {\small(5)},$p_2$ {\small(3)},$p_3$ {\small(7)}}
+  \dsbcast{1}{0.5}{}\dsbcast{2}{0.5}{}\dsbcast{3}{0.5}{}
+  \draw[ds msg,dashed] (0.5,2) -- (2.0,1); \node[sapienzared] at (1.4,1.4) {$\times$};
+  \draw[ds msg,dashed] (0.5,2) -- (2.6,3); \node[sapienzared] at (1.7,2.6) {$\times$};
+  \dsmsg{1}{0.5}{3}{2.4}\dsmsg{3}{0.5}{1}{2.9}
+  \dsmsg{1}{0.5}{2}{1.6}\dsmsg{3}{0.5}{2}{2.2}
+  \dsvline{3.4}{round 1}
+  \dscrash{2}{3.8}
+  \dsmsg{1}{4}{3}{5.4}\dsmsg{3}{4}{1}{5.1}
+  \dsvline{6.3}{round 2}
+  \dsmsg{1}{6.6}{3}{8.0}\dsmsg{3}{6.6}{1}{7.7}
+  \dsvline{9}{round 3}
+  \dsdeliver{1}{9.3}{decide(5)}\dsdeliver{3}{9.3}{decide(5)}
+\end{dsdiagram}
+\dslegend
+\caption{Uniform consensus, same crash as in \cref{fig:ch09-decide5}. $p_2$ crashes before round~2 and decides nothing, so uniform agreement holds; the survivors decide only at the end of round $N=3$.}\label{fig:ch09-uc}
+\end{figure}
+
+\subsection{Correctness and performance}
+
+\begin{theorem}{Uniform flooding consensus is correct}{ch09-uc-correct}
+\Cref{alg:uniform-consensus} implements uniform consensus in the crash-stop synchronous model with $\mathcal P$.
+\end{theorem}
+\begin{proof}
+\emph{Validity and integrity} are as in \cref{thm:ch09-flooding-correct}: values come from proposals, and the guard $\mathit{decision}=\bot$ together with the $\mathit{round}=N$ test makes the decision unique.
+
+\emph{Termination.} A correct process never waits for ever in a round (strong completeness: crashed processes leave $\mathit{correct}$; strong accuracy and BEB validity: correct ones are heard). Hence all correct processes reach round $N$ and decide there.
+
+\emph{Uniform agreement.} Call a round \emph{crash-free} if no process crashes during it. At most $N-1$ processes can crash (at least one process is correct in order to talk about termination), and each crash happens in exactly one round, so among the $N$ rounds at least one is crash-free; call it $r^*$. In a crash-free round every process that starts the round broadcasts to everybody and everybody receives all messages, so at the end of $r^*$ all processes alive hold \emph{the same} $\mathit{proposalset}$, say $V$. In each later round all senders send equal sets and every receiver unions equal sets with its own, so all sets remain equal to $V$. A process that decides, correct or not, has completed round $N\ge r^*$, hence holds $V$ and decides $\min V$. Thus no two processes decide differently.
+\end{proof}
+
+\begin{intuition}
+The $N$ rounds are a safety margin: with at most $N-1$ crashes there must be a round in which nobody crashes, and after that round information is perfectly shared. A process that decides before round $N$ may be one that holds information others will never get (as $p_2$ in \cref{fig:ch09-decide5}). A process that reaches round $N$ must already have survived the clean round, so what it knows, everybody knows.
+\end{intuition}
+
+\begin{remark}[Using the number of crashes]
+If at most $f$ processes can crash ($f<N$ known in advance), the same pigeonhole argument works with $f{+}1$ rounds, so the algorithm can decide at round $f+1$ instead of $N$. The course states the $N$-round version.
+\end{remark}
+
+\paragraph{Performance.} $N$ communication steps always, even without failures, and $N^2$ messages per round: $O(N^3)$ messages. Compare with flooding, which finishes in one round when nothing fails.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Flooding consensus} (\cref{alg:flooding-consensus}) & \textbf{Uniform flooding} (\cref{alg:uniform-consensus})\\\midrule
+Agreement & C4 (correct processes) & C4$'$ (all processes)\\
+Decides when & receivedfrom unchanged (clean round) & end of round $N$\\
+Rounds, no crash & $1$ & $N$\\
+Rounds, $f'$ crashes & $\le f'+1$ & $N$ (or $f{+}1$ if $f$ is known)\\
+Messages, no crash & $\approx 2N^2$ & $N^3$\\
+Messages, worst case & $O(N^3)$ & $O(N^3)$\\
+Extra message type & \textsc{Decided} relay & none\\\bottomrule
+\end{tabularx}
+\caption{Round and message complexity of the two synchronous algorithms. Uniformity costs the possibility of deciding early.}\label{tab:ch09-complexity}
+\end{table}
+
+\begin{pitfall}[Deciding at round $N-1$]
+Stopping one round earlier breaks uniform agreement: with $N=3$ and two crashes, a round-1 crash that reaches only $p_2$ followed by a round-2 crash of $p_2$ (after $p_2$ has decided but before it relays) leaves $p_2$ and $p_3$ with different sets. See \cref{exe:ch09-nm1}.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{The FLP impossibility}\label{sec:ch09-flp}
+
+\emph{Can the algorithms above be adapted to asynchronous systems?} The answer, one of the most celebrated results in distributed computing, is no.
+
+\begin{theorem}{FLP impossibility}{ch09-flp}
+There is no deterministic algorithm that solves consensus (validity, agreement, termination) in an asynchronous message-passing system in which at most one process may crash.
+\end{theorem}
+\noindent Fischer, Lynch and Paterson proved it in 1985 \cite{fischer1985impossibility}. Equivalently: no algorithm can \emph{guarantee} to reach consensus in an asynchronous system, even if all links are reliable and only a \emph{single} process may fail by crashing.
+
+\subsection{Why: the receiver cannot tell}
+
+In an asynchronous system message delays are unbounded and process speeds are arbitrary. A process $p$ waiting for a message from $q$ faces two indistinguishable situations: \emph{case~1}, $q$ has crashed; \emph{case~2}, $q$ is alive but its message, or $q$ itself, is very slow. If $p$ waits for $q$ and case~1 holds, it waits for ever (termination is violated). If $p$ gives up on $q$ and case~2 holds, $q$ will later act on information $p$ has not taken into account and may decide differently (agreement is violated). With a perfect failure detector, case~1 and case~2 could be told apart, and this is exactly what asynchrony forbids.
+
+\subsection{Proof idea: bivalence}
+
+The proof is long; here is its skeleton, enough to discuss it in an exam. A \term{configuration} is the global state: the local state of every process plus the messages in transit. Because the algorithm is deterministic, a run is just a sequence of \emph{events} (``deliver message $m$ to process $p$''), and any schedule of events is possible as long as every message is eventually delivered to every non-crashed process (reliable links).
+
+\begin{definition}{Valency}{ch09-valency}
+A configuration $C$ is \emph{$v$-valent} if, in every run starting from $C$ in which a decision is made, the decision is $v$; it is \emph{univalent} if it is $0$-valent or $1$-valent, and \emph{bivalent} if both decisions can still be reached from $C$ (depending on the schedule).
+\end{definition}
+
+\noindent A decision is only possible once the configuration has become univalent: before that the outcome is still undetermined. The proof shows that an adversarial scheduler can keep the system bivalent for ever.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  \foreach \i/\lab/\val in {0/{$000$}/{0-valent}, 1/{$100$}/{?}, 2/{$110$}/{?}, 3/{$111$}/{1-valent}}{
+    \node[ds box, minimum width=1.5cm] (c\i) at (2.3*\i,0) {\lab};
+    \node[font=\scriptsize,below=1pt of c\i] {\val};}
+  \foreach \i/\j in {0/1,1/2,2/3}{\draw[ds link] (c\i) -- (c\j);}
+  \node[font=\scriptsize,above=4pt of c0] {proposals of $p_1p_2p_3$};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}] ($(c1.south)+(-0.2,-0.5)$) -- ($(c2.south)+(0.2,-0.5)$) node[midway,below=5pt,font=\scriptsize] {some adjacent pair of different valency exists};
+\end{tikzpicture}
+\caption{Step~1 of the proof: initial configurations ordered so that neighbours differ in the proposal of one process. The extremes are $0$-valent and $1$-valent by validity, so two neighbours of different valency exist and, via the crash of the process that differs, one of them must be bivalent.}\label{fig:ch09-valency-chain}
+\end{figure}
+
+\paragraph{Step 1: a bivalent initial configuration exists.} Order the initial configurations $C_0,\dots,C_N$ so that in $C_i$ the first $i$ processes propose $1$ and the others $0$ (\cref{fig:ch09-valency-chain}). By validity $C_0$ is $0$-valent and $C_N$ is $1$-valent. Hence there are neighbours $C_i$ (0-valent) and $C_{i+1}$ (1-valent) that differ only in the proposal of one process $p$. Consider a run from $C_i$ in which $p$ crashes at the very beginning (one crash is allowed); the others must still decide, say $0$. The same schedule from $C_{i+1}$ is \emph{indistinguishable} for the others (they cannot tell what $p$ proposed) and decides $0$ as well. Therefore $C_{i+1}$ can reach decision $0$, contradicting that it is $1$-valent; so one of the two is bivalent.
+
+\paragraph{Step 2: from a bivalent configuration one can always reach another bivalent one.} Let $C$ be bivalent and $e$ any event applicable in $C$ (the delivery of the oldest pending message to a process $p$, say). The proof shows that there is a configuration reachable from $C$, in which $e$ is applied \emph{last}, that is again bivalent. Suppose not: then everything reachable by schedules ending with $e$ is univalent. Among those one finds neighbouring configurations $D_0,D_1$ of different valency that differ by a single event $e'$ at a process $p'$. If $p'\neq p$ the events $e,e'$ commute (they touch different processes), which forces both valencies to coincide, a contradiction; if $p'=p$, let $p$ crash (or become very slow) after the critical step: the other processes cannot distinguish the two continuations and would have to decide both $0$ and $1$.
+
+\paragraph{Conclusion.} Starting from a bivalent initial configuration (Step~1), the scheduler repeatedly delivers the pending event, always choosing the schedule given by Step~2 so that the configuration stays bivalent. Every message is delivered in the end, so the run is legal (\emph{admissible}), yet no process ever decides. Termination fails, even though at most one process (in fact, possibly none) has crashed.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small, node distance=1.6cm]
+  \node[ds node, minimum size=1.0cm, fill=dslight] (b0) {$C_0$};
+  \node[ds node, minimum size=1.0cm, fill=dslight, right=of b0] (b1) {$C_1$};
+  \node[ds node, minimum size=1.0cm, fill=dslight, right=of b1] (b2) {$C_2$};
+  \node[right=1.1cm of b2] (dots) {$\cdots$};
+  \node[ds box, above right=0.1cm and 2.3cm of b2, fill=dsgreen!12] (v0) {0-valent: decide $0$};
+  \node[ds box, below right=0.1cm and 2.3cm of b2, fill=sapienzared!12] (v1) {1-valent: decide $1$};
+  \draw[ds darrow] (b0) -- node[above,font=\scriptsize]{$e_1$} (b1);
+  \draw[ds darrow] (b1) -- node[above,font=\scriptsize]{$e_2$} (b2);
+  \draw[ds darrow] (b2) -- (dots);
+  \draw[ds darrow,dashed] (b0) to[bend left=35] node[above,font=\scriptsize]{an event that would decide $0$ is never scheduled last} (v0.west);
+  \draw[ds darrow,dashed] (b0) to[bend right=35] (v1.west);
+\end{tikzpicture}
+\caption{The adversarial run of the FLP proof: from a bivalent configuration $C_0$ the scheduler always has a delivery order that leads to another bivalent configuration, avoiding the univalent (deciding) region for ever. Every message is eventually delivered, so the run is fair.}\label{fig:ch09-flp-run}
+\end{figure}
+
+\begin{intuition}
+There is always one process whose next step could ``tip'' the system towards $0$ or $1$; the scheduler delays exactly that process (or its message), which in an asynchronous system looks no different from a crash. Everybody else waits, or decides without it and risks being wrong. The impossibility is about \emph{guarantees}: an algorithm may well terminate in most runs; it just cannot do so in all of them.
+\end{intuition}
+
+\begin{pitfall}[What FLP does and does not say]
+FLP does \emph{not} say that consensus is impossible in practice, nor that an algorithm must violate safety. It says: no deterministic algorithm can guarantee agreement, validity \emph{and} termination in an asynchronous system with even one crash. Algorithms that give up \emph{guaranteed} termination (as Paxos, \cref{ch:paxos}) or change the model (partial synchrony, failure detectors, randomisation) are not contradicted. Likewise FLP does not contradict flooding consensus: the latter assumes a synchronous system and a perfect failure detector, which is exactly what FLP removes.
+\end{pitfall}
+
+\begin{examtip}
+Typical question: ``Why does FLP not contradict flooding consensus?'' Answer in three lines: FLP is about asynchronous systems; flooding relies on $\mathcal P$, which needs bounded delays; the asynchronous assumption of FLP makes a slow process indistinguishable from a crashed one. Another typical question: ``which of the three properties is sacrificed in an asynchronous system?'' Termination (liveness); safety can always be preserved.
+\end{examtip}
+
+\subsection{Circumventing FLP}\label{sec:ch09-circumvent}
+
+Since the impossibility holds for deterministic algorithms in a purely asynchronous model, every way around it must change one of those two ingredients, or weaken the problem.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Approach} & \textbf{What is added to the model} & \textbf{Examples / remark}\\\midrule
+Failure detectors & unreliable detectors with eventual accuracy, e.g.\ $\mdlgwhtdiamond\mathcal P$ or $\Omega$ (a leader that eventually is stable); timeouts that adapt & consensus is solvable with $\mdlgwhtdiamond\mathcal P$/$\Omega$ if a majority of processes is correct; Paxos (\cref{ch:paxos}) and Raft use timeouts and a majority\\
+Partial synchrony & delays are bounded but the bound is unknown, or the bound holds only after an unknown time $T$ & safety always, termination after $T$\\
+Randomisation (non-determinism) & processes flip coins & Ben-Or's protocol tolerates $t<N/2$ crashes in a message-passing system, with expected exponential time in the worst case\\
+Stronger primitives & shared-memory objects stronger than registers & some objects, unlike read/write registers, can solve consensus (beyond the course)\\\bottomrule
+\end{tabularx}
+\caption{Standard ways of circumventing FLP. All of them give up the pure asynchronous deterministic model, or the guarantee of termination in \emph{all} runs.}\label{tab:ch09-circumvent}
+\end{table}
+
+\paragraph{Timeouts and failure detectors.} The most practical approach: if no progress is made for a while, wait for a timeout and start the attempt again (possibly with a new leader). The detector may be wrong for a long time, and then the algorithm makes no progress, but it never decides wrongly; once the detector behaves ($\mdlgwhtdiamond\mathcal P$, or a leader elected by $\Omega$), progress resumes. This is the pattern of Paxos and Raft: simple majority, crash faults only, Byzantine behaviour excluded. The needed failure detectors are those of \cref{ch:failure_detectors_and_leader_election}.
+
+\paragraph{A general pattern.} Most practical consensus protocols follow three steps: \emph{elect} a leader who proposes the next value; the non-faulty nodes \emph{vote}, i.e.\ validate and adopt the proposal; a value is \emph{decided} when a threshold number of non-faulty nodes validated it, otherwise the steps start over (with a new leader). Paxos instantiates this pattern with a majority as threshold.
+
+\begin{remark}[Beyond the course: sources for the above]
+The algorithm of Chandra and Toueg shows how consensus is solved with an eventually-accurate failure detector and a majority of correct processes \cite{chandra1996unreliable}; the model of partial synchrony is due to Dwork, Lynch and Stockmeyer \cite{dwork1988partial}; Ben-Or's randomised protocol is from \cite{benor1983another}.
+\end{remark}
+
+\subsection{Consensus and total-order broadcast}
+
+In a replicated service all replicas must execute the same operations in the same order. This amounts to repeatedly agreeing on \emph{which request comes next}: given a consensus module, total-order broadcast is obtained by running a sequence of consensus instances, each deciding the next batch of messages; conversely, a total-order broadcast gives consensus by deciding on the first delivered value (\cref{exe:ch09-to}). The two problems are equivalent in the crash model, and so FLP also forbids deterministic total-order broadcast in asynchronous systems (\cref{ch:ordered_broadcast}).
+
+%------------------------------------------------------------
+\section{Preview: consensus in blockchains}\label{sec:ch09-blockchain}
+
+Blockchains must also solve agreement, on the next block of the ledger, but in a much harder setting: the set of participants is large, \emph{open} and unknown, identities are cheap, and some participants are malicious. The protocols seen here cannot be used as they are: flooding needs to know $N$ and all the participants, and every round has all-to-all communication ($O(N^2)$ messages, hence $O(N^3)$ in total), which does not scale to thousands of anonymous nodes, and Paxos-like protocols assume crash faults only. The \emph{Nakamoto consensus} of Bitcoin gives up deterministic finality: the decision is only probabilistic (a block becomes final with growing probability as more blocks are appended) and agreement is achieved by making proposals costly (proof of work) instead of counting votes. Byzantine-fault-tolerant protocols, in permissioned settings, follow in \cref{ch:byzantine_consensus}; Nakamoto consensus is analysed in \cref{ch:proof_of_work_and_nakamoto_consensus}.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Flooding (this chapter)} & \textbf{Paxos} (\cref{ch:paxos}) & \textbf{Nakamoto} (\cref{ch:proof_of_work_and_nakamoto_consensus})\\\midrule
+System model & synchronous, $\mathcal P$ & asynchronous, $\Omega$ / timeouts & open, partially synchronous network\\
+Failures & crash, $f<N$ & crash, minority & Byzantine, minority of computing power\\
+Membership & known, fixed & known, fixed & open\\
+Finality & deterministic & deterministic & probabilistic\\
+Termination & always & only when stable & chain grows with time\\\bottomrule
+\end{tabularx}
+\caption{Consensus protocols at a glance: the weaker the model assumptions, the weaker or costlier the guarantees.}\label{tab:ch09-compare}
+\end{table}
+
+The next chapter presents Paxos, the protocol that gives consensus a safe and, under reasonable stability, live solution in precisely the asynchronous model where FLP forbids a guarantee.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Consensus: processes propose, and decide the same value among the proposed ones. Properties: termination (liveness), validity, integrity, agreement (safety). Uniform consensus strengthens agreement to \emph{all} processes, correct or crashed.
+  \item Flooding consensus (synchronous, $\mathcal P$): rounds of exchanging sets of proposals; decide the minimum as soon as a round hears from the same set of processes as the previous one. At most $f'+1$ rounds for $f'$ crashes, $O(N^3)$ messages worst case, $\approx 2N^2$ without crashes.
+  \item Flooding is \emph{not} uniform: a process may decide in round~1 on information nobody else sees and then crash.
+  \item Uniform flooding: always $N$ rounds and a decision only at round $N$; a crash-free round among the $N$ rounds equalises all sets. $N$ steps, $O(N^3)$ messages.
+  \item FLP: no deterministic algorithm solves consensus in an asynchronous system with one crash; proof by a perpetually bivalent run; a slow process cannot be told from a crashed one.
+  \item FLP is circumvented by changing the model: failure detectors/timeouts (Paxos, Raft), partial synchrony, randomisation, stronger primitives; safety is kept always, termination is sacrificed or conditional.
+  \item Consensus and total-order broadcast are equivalent; in blockchains consensus is probabilistic and open-membership (Nakamoto).
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item State the four properties of consensus and say which are safety and which liveness.
+  \item What is the difference between C4 and C4$'$? Give a run that satisfies one but not the other.
+  \item Why is ``always decide $0$'' not a valid consensus algorithm? Which property does it violate?
+  \item Why does flooding consensus need a \emph{perfect} failure detector? What goes wrong with an unreliable one?
+  \item When does a process decide in flooding consensus, and what is the meaning of $\mathit{receivedfrom}[0]=\Pi$?
+  \item Why does flooding consensus terminate within $N$ rounds? Within how many if only $f'$ processes actually crash?
+  \item What is the role of the \textsc{Decided} message in flooding consensus?
+  \item Why does uniform flooding consensus decide only at round $N$? Why would round $N-1$ not suffice?
+  \item State the FLP result. Which assumptions are essential?
+  \item What is a bivalent configuration, and what role does it play in the proof?
+  \item Why does FLP not contradict flooding consensus?
+  \item List four ways of circumventing FLP and say what each gives up.
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item Every algorithm that satisfies uniform consensus also satisfies consensus. \hfill\emph{(T/F)}
+  \item In flooding consensus a process that decides and crashes can have decided a value different from the one decided by the correct processes. \hfill\emph{(T/F)}
+  \item In a run of flooding consensus without crashes every process decides in round~1. \hfill\emph{(T/F)}
+  \item Uniform flooding consensus may terminate in fewer than $N$ rounds if no process crashes. \hfill\emph{(T/F)}
+  \item If at most one process may crash, consensus can be solved deterministically in an asynchronous system. \hfill\emph{(T/F)}
+  \item Flooding consensus remains correct in an asynchronous system if the failure detector is replaced by timeouts that are ``large enough''. \hfill\emph{(T/F)}
+  \item The FLP result says that an asynchronous consensus algorithm can never violate agreement. \hfill\emph{(T/F)}
+  \item A consensus algorithm in which every process decides the value proposed by $p_1$, if $p_1$ is correct, and its own proposal otherwise, satisfies agreement. \hfill\emph{(T/F)}
+  \item Flooding consensus never needs to decide a value proposed by a crashed process. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Trace flooding consensus}{ch09-trace}
+\exmeta{2}{Exercise seed: trace with a crash pattern}
+Four processes $p_1,\dots,p_4$ run \cref{alg:flooding-consensus} with proposals $8,7,9,3$. In round~1, $p_4$ crashes \emph{during} its broadcast so that its message reaches only $p_3$ (and itself); $p_3$ then does \emph{not} crash. All other messages are delivered. Give, for every process, the content of $\mathit{receivedfrom}$ and $\mathit{proposals}$ per round and the decision. Which role does the \textsc{Decided} message play?
+\end{exercise}
+
+\begin{exercise}{A run that is consensus but not uniform}{ch09-nonuniform}
+\exmeta{2}{Exercise seed: flooding is not uniform}
+Using the same proposals, now let $p_3$ crash right after deciding in round~1, so that its \textsc{Decided} message reaches nobody. What do $p_1,p_2$ decide? Does the run satisfy C4? C4$'$? Which values are decided by whom?
+\end{exercise}
+
+\begin{exercise}{Why FLP does not contradict flooding}{ch09-flp-flooding}
+\exmeta{2}{Exercise seed: FLP versus flooding}
+Flooding consensus is correct and always terminates. How is this compatible with the FLP impossibility? Identify the exact assumption of \cref{alg:flooding-consensus} that fails in an asynchronous system, and show, with a run, which property is lost if the algorithm is executed with a failure detector that suspects slow processes.
+\end{exercise}
+
+\begin{exercise}{Which property does the variation violate?}{ch09-variants}
+\exmeta{2}{Exercise seed: spec questions}
+For each variation say which of C1--C4$'$ is violated and give a minimal run. (a) Every process decides its own proposal immediately. (b) Every process decides $0$ at once. (c) Every process decides the proposal of $p_1$ after receiving it; if $p_1$ crashes before sending, nobody decides. (d) In \cref{alg:flooding-consensus}, the test of line~\ref{ln:fc-same} is removed and every process decides at the end of round~1.
+\end{exercise}
+
+\begin{exercise}{Deciding at round $N-1$}{ch09-nm1}
+\exmeta{3}{Proof / counterexample}
+Modify \cref{alg:uniform-consensus} so that a process decides at the end of round $N-1$. Take $N=3$, proposals $p_1{:}1$, $p_2{:}2$, $p_3{:}3$. Construct a run with two crashes in which uniform agreement is violated. Does regular agreement still hold in that run?
+\end{exercise}
+
+\begin{exercise}{Consensus from total-order broadcast}{ch09-to}
+\exmeta{3}{Design}
+Assume a total-order broadcast abstraction \textit{to}: if a correct process broadcasts $m$, all correct processes eventually deliver it; no process delivers the same message twice; and all processes (correct ones, and faulty ones up to their crash) deliver messages in the same order. Give pseudocode that implements consensus on top of \textit{to}, prove C1--C4 and say whether the result is uniform.
+\end{exercise}
+
+\begin{exercise}{Counting messages}{ch09-count}
+\exmeta{1}{Numeric}
+$N=10$ processes use \cref{alg:flooding-consensus} and \cref{alg:uniform-consensus}. Count messages (a process also sends to itself) in the best case, and give an upper bound for flooding when $f'=3$ processes actually crash. How many messages does uniform flooding need if $f=3$ is known and $f{+}1$ rounds are used?
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Termination (every correct process eventually decides; liveness), validity (a decided value was proposed), integrity (no process decides twice), agreement (no two correct processes decide differently); the last three are safety.
+  \item C4 constrains correct processes only, C4$'$ all processes. A run where a process decides $5$ and crashes, while the correct processes decide $3$, satisfies C4 but not C4$'$.
+  \item It violates validity (C2) when all processes propose $1$: $0$ was not proposed.
+  \item It must (i) never suspect a correct process, otherwise a value may be missed (agreement) and (ii) eventually suspect crashed ones, otherwise processes wait for ever (termination).
+  \item It decides when it has heard from all processes in $\mathit{correct}$ and the sender set equals that of the previous round. $\mathit{receivedfrom}[0]=\Pi$ makes round~1 clean only if everybody was heard.
+  \item Every non-deciding round strictly shrinks the sender set, which has $N$ elements initially and at least one at the end: at most $N-1$ refusals, so at most $N$ rounds; each refusal is due to a distinct crash, so at most $f'+1$ rounds.
+  \item It propagates a decision to processes that have not seen a clean round, and it guarantees that the decision of a correct process is eventually adopted by all.
+  \item To be sure that a crash-free round has occurred (at most $N-1$ crashes in $N$ rounds), after which all alive processes hold the same set. With $N-1$ rounds, $N-1$ crashes may fill all rounds.
+  \item No deterministic algorithm solves consensus in an asynchronous system with a single possible crash; asynchrony (unbounded delays), determinism and the possibility of a crash are essential.
+  \item A configuration from which both $0$ and $1$ can still be decided; the proof keeps the system bivalent for ever by an adversarial but fair schedule.
+  \item Flooding assumes a synchronous system with a perfect failure detector, which can distinguish crashed from slow processes; FLP assumes asynchrony.
+  \item Failure detectors/timeouts (guaranteed termination is lost until the system is stable), partial synchrony (termination only after the stabilisation time), randomisation (termination only with probability~1, possibly slowly), stronger primitives (the shared-memory model is stronger than pure messages).
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{True.} C4$'$ implies C4, since it constrains a superset of the pairs of processes.
+  \item \textbf{True.} C4 only compares correct processes; the decider of \cref{fig:ch09-decide5} is the example.
+  \item \textbf{True.} With no crash, $\mathit{receivedfrom}[1]=\Pi=\mathit{receivedfrom}[0]$ for everybody.
+  \item \textbf{False.} The uniform algorithm always decides at round $N$, whatever happens.
+  \item \textbf{False.} This is exactly FLP. Termination cannot be guaranteed.
+  \item \textbf{False.} In an asynchronous system no timeout bound is guaranteed; a timeout-based detector can suspect a correct process (breaking agreement) or, if the timeout is infinite, wait for ever (breaking termination). This is FLP.
+  \item \textbf{False.} FLP concerns termination; safety can always be preserved, and algorithms like Paxos do exactly that.
+  \item \textbf{False.} If $p_1$ is correct but slow, or crashes after sending to a subset, the other processes may take their own proposal while some already adopted $p_1$'s: agreement is violated.
+  \item \textbf{False.} A process that crashes after its broadcast completed may well have its value decided, e.g.\ $p_2$'s proposal $3$ in \cref{ex:ch09-decide3-crash}.
+\end{enumerate}
+
+\begin{solution}{exe:ch09-trace}
+Round~1 (proposals $p_1{:}8,p_2{:}7,p_3{:}9,p_4{:}3$): $p_1$ and $p_2$ receive from $p_1,p_2,p_3$ but not from $p_4$; $p_3$ receives from all four.
+\begin{center}\small
+\begin{tabular}{@{}l l l l@{}}
+\toprule
+process & $\mathit{receivedfrom}[1]$ & $\mathit{proposals}[1]$ & outcome\\\midrule
+$p_1$ & $\{p_1,p_2,p_3\}$ & $\{7,8,9\}$ & $\neq\Pi$: round 2 (once $\mathcal P$ reports $p_4$)\\
+$p_2$ & $\{p_1,p_2,p_3\}$ & $\{7,8,9\}$ & $\neq\Pi$: round 2\\
+$p_3$ & $\{p_1,p_2,p_3,p_4\}=\Pi$ & $\{3,7,8,9\}$ & decides $\min=3$, broadcasts \textsc{Decided}(3)\\\bottomrule
+\end{tabular}
+\end{center}
+$p_3$ is correct, so its \textsc{Decided}(3) reaches $p_1,p_2$. They are in round~2 waiting for $p_3$'s round-2 proposal, which never comes (it decided); instead they deliver \textsc{Decided}(3) from $p_3\in\mathit{correct}$ and decide $3$. (Had they not received it, nothing would be lost either: $p_3$ would never enter round~2.) Final decisions: all of $p_1,p_2,p_3$ decide $3$, a value that $p_1,p_2$ \emph{never saw} in their proposal sets. This is the role of the \textsc{Decided} message: transfer the decision to processes whose own view is incomplete. $p_4$ does not decide.
+\end{solution}
+
+\begin{solution}{exe:ch09-nonuniform}
+Round~1 is as in \cref{exe:ch09-trace}: $p_3$ decides $3$ and crashes, its \textsc{Decided} is lost. $p_1,p_2$ wait for $\mathcal P$ to report $p_3,p_4$; then $\mathit{correct}=\{p_1,p_2\}\subseteq\mathit{receivedfrom}[1]=\{p_1,p_2,p_3\}$ but $\ne\Pi$: round~2. In round~2, $\mathit{receivedfrom}[2]=\{p_1,p_2\}\ne\mathit{receivedfrom}[1]$ because $p_3$ is no longer heard: round~3, then $\mathit{receivedfrom}[3]=\{p_1,p_2\}=\mathit{receivedfrom}[2]$: decide $\min\{7,8,9\}=7$. So $p_3$ decided $3$, $p_1,p_2$ decide $7$. Validity (both were proposed), integrity, termination hold. C4 holds ($p_1,p_2$ correct and agree), C4$'$ is violated ($p_3$ and $p_1$ decide differently).
+\end{solution}
+
+\begin{solution}{exe:ch09-flp-flooding}
+FLP concerns asynchronous systems. Flooding relies on $\mathcal P$ (strong completeness and strong accuracy) to decide when a missing message means a crash. In an asynchronous system $\mathcal P$ cannot be implemented: a slow process is indistinguishable from a crashed one. If the detector suspects a slow $p_3$ that is in fact correct, a process $p_1$ stops waiting for it and decides $\min$ of what it has, e.g.\ $5$, while $p_3$, having heard everybody including $p_2$'s value $3$ in its round~1, decides $3$: both are correct, so C4 is violated. Conversely, if $p_1$ waits for $p_3$ (no suspicion), $p_3$ may have crashed and $p_1$ waits for ever: C1 is violated. This is FLP's dilemma.
+\end{solution}
+
+\begin{solution}{exe:ch09-variants}
+(a) Agreement (C4 and C4$'$) violated whenever two processes propose different values; validity, integrity and termination hold. (b) Validity (C2) violated if all processes propose $1$. Agreement holds. (c) Termination (C1) violated when $p_1$ crashes before sending, as the correct processes never decide; safety holds. (d) Every process decides the minimum of the set it holds at the end of round~1. Run: $p_2$ (proposing $3$) crashes during its broadcast and reaches only $p_1$. $p_1$ holds $\{3,5,7\}$ and decides $3$; $p_3$ holds $\{5,7\}$ and decides $5$. Both are correct, so agreement C4 (and C4$'$) is violated; the other properties hold.
+\end{solution}
+
+\begin{solution}{exe:ch09-nm1}
+Round~1: $p_1$ crashes during its broadcast and reaches only $p_2$ (and itself). $p_2$ and $p_3$ complete round~1 after $\mathcal P$ reports $p_1$: $p_2$ holds $\{1,2,3\}$, $p_3$ holds $\{2,3\}$. Round~2: $p_2$ broadcasts $\{1,2,3\}$ but crashes during it, reaching only itself; $p_3$ receives from $p_3$ only and, once $p_2$ is reported, completes round~2 with $\{2,3\}$. At the end of round~2 $=N-1$: $p_2$ (having received from $p_2,p_3$) decides $\min\{1,2,3\}=1$ and then crashes; $p_3$ decides $2$. Two processes decide differently: uniform agreement violated. $p_2$ is faulty, so regular agreement (only correct processes compared) is not violated: the run is a legal run of consensus. With the original decision at round $N=3$, $p_2$ has already crashed and never decides; $p_3$ decides $2$ alone.
+\end{solution}
+
+\begin{solution}{exe:ch09-to}
+\begin{algorithm}[H]
+\caption{Consensus from total-order broadcast (implements \texttt{uc}; uses \texttt{to})}
+\Upon{\evn{uc}{Init}}{ $\mathit{decided} \leftarrow \textbf{false}$\; }
+\Upon{\ev{uc}{Propose}{v}}{ \Trigger \ev{to}{Broadcast}{v}\; }
+\Upon{\ev{to}{Deliver}{p,v} \textbf{ such that } $\mathit{decided}=\textbf{false}$}{
+  $\mathit{decided} \leftarrow \textbf{true}$\;
+  \Trigger \ev{uc}{Decide}{v}\;
+}
+\end{algorithm}
+\emph{Validity}: $v$ was broadcast by a proposer. \emph{Integrity}: the flag allows one decision. \emph{Termination}: a correct process proposes, so by validity of \textit{to} every correct process delivers at least one message; it decides on the first. \emph{Agreement}: all processes deliver messages in the same order, so the first delivered message is the same at every process that delivers at least one. If the order property holds also for faulty processes, as stated, the algorithm is uniform; the decision of a process that crashes after deciding is the first message of the common sequence.
+\end{solution}
+
+\begin{solution}{exe:ch09-count}
+\emph{Flooding, best case:} one round, $N^2=100$ \textsc{Proposal} messages, plus $N^2=100$ \textsc{Decided} broadcasts (each of the $10$ processes broadcasts once to $10$ processes): $200=2N^2$. \emph{Upper bound with $f'=3$:} at most $f'+1=4$ rounds of at most $N^2=100$ messages: $400$, plus at most $N^2=100$ \textsc{Decided} messages (each process broadcasts its decision at most once): $\le 500$. \emph{Uniform flooding with $f{+}1=4$ rounds:} $4\cdot 100=400$ messages and 4 communication steps; with the course's $N=10$ rounds it needs $1000$ messages and $10$ steps, even with no crashes.
+\end{solution}

@@ -1,6 +1,6 @@
 # Chapter 7 — Failure Detectors and Leader Election
 
-- **Status:** not-started   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch07_failure_detectors_and_leader_election.tex`
 - **Part 2:** Time, Order and Coordination
 - **Prerequisites (read their text first):** ch03
@@ -44,9 +44,9 @@ Use this as the skeleton; you may split or reorder when the pedagogy needs it, b
 
 Default: redraw in TikZ (`style/tikz-ds.sty`). Extract only screenshots/photos/charts via `tools/figure.py`.
 
-- [ ] TikZ: heartbeat/timeouts with false suspicion and timeout increase
-- [ ] TikZ: leader election example runs (4 examples)
-- [ ] TikZ: topologies with channel types for EX2
+- [x] TikZ: heartbeat/timeouts with false suspicion and timeout increase
+- [x] TikZ: leader election example runs (4 examples)
+- [x] TikZ: topologies with channel types for EX2
 
 ## Beyond the slides (the notes must be more complete than the lectures)
 
@@ -73,37 +73,52 @@ Forward/backward links to: ch09, ch10
 
 ## Coverage checklist (auto-generated from the slide titles; tick when the concept is fully covered in the chapter)
 
-- [ ] `L07` p1 — Dependable Distributed Systems
-- [ ] `L07` p2-3 — Recap on Timing Assumptions
-- [ ] `L07` p4 — Failure Detector Abstraction
-- [ ] `L07` p5-7 — Failure Detectors Classification
-- [ ] `L07` p8-10 — Perfect Failure detectors (P)
-- [ ] `L07` p11 — Correctness
-- [ ] `L07` p12-13 — Eventually perfect failure
-- [ ] `L07` p14 — Basic constructions rules of an eventually
-- [ ] `L07` p15 — Eventually perfect failure
-- [ ] `L07` p16 — Correctness
-- [ ] `L07` p17 — References
-- [ ] `L07` p18 — Dependable Distributed Systems
-- [ ] `L07` p19-20 — Recap on Timing Assumptions
-- [ ] `L07` p21 — An alternative
-- [ ] `L07` p22 — Leader Election Specification
-- [ ] `L07` p23 — Leader Election Implementation
-- [ ] `L07` p24-27 — Example
-- [ ] `L07` p28 — Correctness
-- [ ] `L07` p29 — Eventual leader election ()
-- [ ] `L07` p30 — Observation on 
-- [ ] `L07` p31 — Eventual leader election ()
-- [ ] `L07` p32 —  Implementation
-- [ ] `L07` p33-34 — Example
-- [ ] `L07` p35 — Eventual leader election ()
-- [ ] `L07` p36-37 —  With crash-recovery, fair lossy links and timeouts
-- [ ] `L07` p38 — Example
-- [ ] `L07` p39 — candidates1={<1, 2>, <1, 3>, <2, 1>}
-- [ ] `L07` p40 — References
-- [ ] `EX2` (Lecture 10 - Exercise sheet 2) — every exercise assigned to this chapter above (pages 1-2)
-- [ ] `EX3` (Lecture 17 - Exercise sheet 3) — every exercise assigned to this chapter above (pages 1)
+- [x] `L07` p1 — Dependable Distributed Systems
+- [x] `L07` p2-3 — Recap on Timing Assumptions
+- [x] `L07` p4 — Failure Detector Abstraction
+- [x] `L07` p5-7 — Failure Detectors Classification
+- [x] `L07` p8-10 — Perfect Failure detectors (P)
+- [x] `L07` p11 — Correctness
+- [x] `L07` p12-13 — Eventually perfect failure
+- [x] `L07` p14 — Basic constructions rules of an eventually
+- [x] `L07` p15 — Eventually perfect failure
+- [x] `L07` p16 — Correctness
+- [x] `L07` p17 — References
+- [x] `L07` p18 — Dependable Distributed Systems
+- [x] `L07` p19-20 — Recap on Timing Assumptions
+- [x] `L07` p21 — An alternative
+- [x] `L07` p22 — Leader Election Specification
+- [x] `L07` p23 — Leader Election Implementation
+- [x] `L07` p24-27 — Example
+- [x] `L07` p28 — Correctness
+- [x] `L07` p29 — Eventual leader election ()
+- [x] `L07` p30 — Observation on 
+- [x] `L07` p31 — Eventual leader election ()
+- [x] `L07` p32 —  Implementation
+- [x] `L07` p33-34 — Example
+- [x] `L07` p35 — Eventual leader election ()
+- [x] `L07` p36-37 —  With crash-recovery, fair lossy links and timeouts
+- [x] `L07` p38 — Example
+- [x] `L07` p39 — candidates1={<1, 2>, <1, 3>, <2, 1>}
+- [x] `L07` p40 — References
+- [x] `EX2` (Lecture 10 - Exercise sheet 2) — every exercise assigned to this chapter above (pages 1-2)
+- [x] `EX3` (Lecture 17 - Exercise sheet 3) — every exercise assigned to this chapter above (pages 1)
 
 ## Writer's log (decisions, slide ambiguities/errors found, things to ask the professor)
 
-- (empty)
+- Outline followed: sec 1 FD abstraction + classes table (Chandra-Toueg flagged Beyond); 2 P (Alg 2.5, proof, timing delta/sigma made explicit); 3 diamond-P (Alg 2.7, proof via finitely-many-suspicions lemma, delay-jump trace); 4 LE (Alg 2.6, 4 runs, proofs); 5 Omega (Alg 2.8, runs, model answer for Exam B Ex1); 6 crash-recovery Omega (Alg 2.9, epochs/candidates, slide 38-39 examples); 7 EX2 Ex1 channels A/B + line oracle (EX2 Ex2, EX3 Ex2).
+- Slide/book inconsistencies: (i) slide 38 example draws initial Trust(p1) while Alg 2.9 Recovery says leader := maxrank(Pi) (with highest id = p3 that would be Trust(p3)); initial value is arbitrary, overwritten at first timeout; noted in text. (ii) LE2 read globally can fail for Alg 2.6 (different crash-detection order at different processes); proof is per-process; flagged as Beyond the course remark. (iii) EX2 Ex2 solution has typos (get_lright) and relies on ids increasing left to right; restated cleanly. (iv) EX2 Ex1 figure has unlabelled nodes: named p1..p4 (TL,TR,BL,BR); in System 2 the only node with all-A channels is bottom-left (p3).
+- Extras: Chandra-Toueg table; proof of EPFD2; Omega vs LE comparison; impossibility proof for channels B by indistinguishable runs; PFD on a line algorithm (EX3 Ex2) written from scratch.
+- Omitted deliberately: reference slides (textbook chapter/URL list). Bibliography: chandra1996unreliable (already present), chandra1996weakest (added).
+- Chapter is long (about 26 pages incl. end matter) due to many exam-style items; cross refs to ch02/03/09/10/08 are chapter-level only.
+
+### Review 2026-11-13
+Independent re-read of L07 (module/algorithm images 9-10, 13-15, 22-27, 29-39), EX2 Ex1-2, EX3 Ex2. Modules P, diamond-P, LE, Omega and Algorithms 2.5-2.9 match the course; the four LE runs and the crash-recovery runs match the slides. Lint 0/0; private build clean.
+- ERROR (fixed) Example `epfd-trace`, last sentence: "p2 crashes at 12 -> reply to request of 10 never comes, suspected at 14" was wrong (reply due at 11 arrives; correct: suspected at 18). Rewritten.
+- ERROR (fixed) Rendering bug: `\ev{\Omega}` / `\evn{\Omega}` printed `< , Trust | p >` (math-italic Omega U+1D6FA missing in Libertinus italic/upright text fonts) in module, Alg 2.8/2.9 and captions. Replaced with `\text{Ω}` in this chapter. SHARED-STYLE ISSUE: `\ev`/`\evn` use `\mathit{#1}`; any other chapter that passes `\Omega` (or other Greek capitals) as module name has the same silent glyph loss; check `Missing character` in the full build log.
+- WARN (fixed) T/F 2 "unbounded number of times" ambiguous; now "infinitely many times in the same run".
+- WARN (fixed) Complexity paragraph "2*Delta+delta-ish" replaced by the derived bound t_q+delta+2*Delta; example numbers updated (110 ms).
+- NIT (fixed) crash-recovery figure: candidate note was drawn before the recovery event; moved after it.
+- Verified independently (no change): PFD/EPFD proofs; EPFD trace and exercise trace (suspect at 4, restore at 8, delay 4); LE traces (le-trace exercise: p1 p4,p3,p2; p2 p4,p2); crash-recovery exercise; classify exercise (S/eventual-S/W, not P/Q); EX2 Ex1 verdicts (yes/no/no) and the indistinguishability argument; EX2 Ex2 and EX3 Ex2 solutions (ids assumed increasing along the line, stated). EX2 Ex1 figure: System 2 solid = TL-BL, BL-BR, BL-TR (only bottom-left has all-A channels), matches p3.
+- Bib `chandra1996weakest` (Chandra, Hadzilacos, Toueg, JACM 43(4), 685-722, 1996) is correct.
+- Remaining remarks: (a) LE2 global-reading remark is the writer's own analysis (sound: Beyond-the-course flag is right). (b) Model answer item (iii) 'stubborn-link layer' sentence is loose but harmless. (c) crash-recovery correctness is only a sketch (as on the slides).

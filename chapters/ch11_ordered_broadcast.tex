@@ -1,8 +1,1380 @@
 % ============================================================
 % ch11_ordered_broadcast.tex  --  Chapter 11: Ordered Broadcast: FIFO, Causal and Total Order
-% Brief : plan/chapters/11-ordered_broadcast.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:ordered_broadcast  sec:ch11-*  def:/prop:/thm:/ex:/exe:  fig:ch11-*
 % ============================================================
 \chapter{Ordered Broadcast: FIFO, Causal and Total Order}\label{ch:ordered_broadcast}
 
-\stubchapter{plan/chapters/11-ordered_broadcast.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Specify FIFO broadcast, causal-order broadcast and the whole family of total-order broadcasts $\mathrm{TO}(A,O)$, with $A\in\{\mathrm{UA},\mathrm{NUA}\}$ and $O\in\{\mathrm{SUTO},\mathrm{WUTO},\mathrm{SNUTO},\mathrm{WNUTO}\}$, property by property.
+  \item Implement FIFO broadcast (sequence numbers), waiting and non-waiting causal broadcast, and consensus-based total-order broadcast, and trace each of them on a run.
+  \item Prove the safety of waiting causal broadcast (by induction on the causal chain) and argue its liveness.
+  \item Decide which specifications a given execution history satisfies, evaluate ``what if'' modifications of a history, and enumerate all delivery sequences compatible with causal and total order.
+  \item Explain how the uniformity of reliable broadcast and of consensus determines the agreement and ordering guarantees of the consensus-based algorithm.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:broadcast_abstractions} (best-effort, reliable and uniform reliable broadcast, properties RB1--RB4 and URB), \Cref{ch:consensus} (the consensus abstraction, uniform and non-uniform) and \Cref{ch:logical_time} (happened-before, vector clocks).}
+\chaptersources{Lecture 13 (ordered communication: FIFO, causal and total order, relationships), Lecture 14 (specifications of total-order broadcast and its implementation with consensus), exercise sheets 3 and 4 (causal and total-order sequences, FIFO algorithm analysis), and the broadcast exercise of the written exams of 29/01/2025 and 19/02/2025.}
+
+\Cref{ch:broadcast_abstractions} gave us \emph{reliable} broadcast: it controls \emph{which} messages are delivered (all correct processes deliver the same set), but says nothing about \emph{in which order}.
+This is enough for a notification service, and not enough for almost everything else: a reservation system, a replicated bank account or a chat room all depend on the order in which messages are seen.
+This chapter adds ordering guarantees on top of reliable broadcast, from the cheapest (FIFO: messages of one sender keep their order), through the cause--effect order (causal), to the strongest (total order: all processes see the same sequence).
+The last guarantee is the heart of replication (\cref{ch:replication}) and, as we shall see, it requires consensus.
+
+Because the exam asks to classify execution histories with specifications named $\mathrm{TO}(\cdot,\cdot)$, a large part of the chapter is devoted to reading the \emph{exact} meaning of every property and to a systematic method to check them on a history.
+
+%------------------------------------------------------------
+\section{Why ordering matters}\label{sec:ch11-why}
+
+\begin{recall}[Recall: reliable broadcast]
+Regular reliable broadcast (RB) satisfies: \textbf{RB1} validity (a correct sender delivers its own message), \textbf{RB2} no duplication, \textbf{RB3} no creation, \textbf{RB4} agreement (if a \emph{correct} process delivers $m$, every correct process delivers $m$). \emph{Uniform} reliable broadcast (URB) replaces RB4 by \textbf{URB4}: if \emph{any} process (correct or faulty) delivers $m$, every correct process delivers $m$.
+\end{recall}
+
+Reliability is \emph{orthogonal} to ordering: RB constrains the \emph{set} of delivered messages and puts no constraint on the \emph{sequence}.
+Two anomalies show why this is a problem.
+
+\paragraph{The cancelled reservation.} A client sends ``reserve a seat'' and later ``cancel my reservation'' to a replicated server.
+If a replica delivers the second message first, it cancels a reservation that does not yet exist, and the later reservation then stays in place: the replica ends up in the \emph{wrong} state although every message was delivered. The two messages are related (the second was sent after the first), and a broadcast that respects this relation would have prevented the anomaly.
+
+\paragraph{The replicated bank account.} Two replicas $R_1,R_2$ hold an account with $\pounds100$. $R_1$ broadcasts ``deposit $\pounds20$'', concurrently $R_2$ broadcasts ``add 10\,\% interest''. If every replica applies the operations in the order in which it delivers them, we get the run of \cref{fig:ch11-bank}: $R_1$ computes $(100+20)\cdot1.1=132$, $R_2$ computes $100\cdot1.1+20=130$.
+The two operations are \emph{concurrent}: no cause--effect relation links them, so FIFO and even causal order allow both sequences, and the replicas diverge.
+Only an order that is \emph{the same at all replicas} avoids the problem.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.5,yu=1.3cm,axis=0]{$R_1$,$R_2$}
+  \dsbcast{1}{0.8}{$+20$}
+  \dsdeliver{1}{1.2}{$+20$}
+  \dsdeliver{1}{5.4}{$\times1.1$}
+  \dsbcast{2}{0.8}{$\times1.1$}
+  \dsdeliver{2}{1.2}{$\times1.1$}
+  \dsdeliver{2}{5.4}{$+20$}
+  \dsnote{1}{7.2}{$100\to120\to132$}
+  \dsnote{2}{7.2}{$100\to110\to130$}
+
+\end{dsdiagram}
+\caption{Two concurrent operations delivered in different orders by two replicas of a bank account. The final states differ (\pounds132 against \pounds130) although both messages are delivered everywhere: reliable, FIFO and causal broadcast all allow this run; total-order broadcast does not.}\label{fig:ch11-bank}
+\end{figure}
+
+The three orderings of this chapter answer these anomalies at increasing cost.
+
+\begin{definition}{Ordered broadcast guarantees}{ordering-levels}
+Let $m_1,m_2$ be messages. We use three delivery-order conditions, each added to reliable broadcast.
+\begin{itemize}
+  \item \term{FIFO order}: messages \emph{of the same sender} are delivered in the order in which they were broadcast.
+  \item \term{Causal order}: if $m_1$ \emph{may have caused} $m_2$ (\cref{def:ch11-causal-prec}), then $m_2$ is delivered only after $m_1$.
+  \item \term{Total order}: the processes deliver the messages in the \emph{same order}, whatever their senders and whatever the relation between the messages.
+\end{itemize}
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=9mm and 22mm, every node/.style={font=\small}]
+  \node[ds box, minimum width=3.2cm] (rb) {Reliable broadcast};
+  \node[ds box, minimum width=3.2cm, below=of rb] (fifo) {FIFO broadcast};
+  \node[ds box, minimum width=3.2cm, below=of fifo] (co) {Causal broadcast};
+  \node[ds box, minimum width=3.4cm, right=of rb, fill=dslight] (ab) {Atomic (total-order) broadcast};
+  \node[ds box, minimum width=3.4cm, right=of fifo, fill=dslight] (fab) {FIFO atomic broadcast};
+  \node[ds box, minimum width=3.4cm, right=of co, fill=dslight] (cab) {Causal atomic broadcast};
+  \draw[ds darrow] (rb) -- node[left,font=\scriptsize]{+FIFO order} (fifo);
+  \draw[ds darrow] (fifo) -- node[left,font=\scriptsize]{+local order} (co);
+  \draw[ds darrow] (ab) -- node[right,font=\scriptsize]{+FIFO order} (fab);
+  \draw[ds darrow] (fab) -- node[right,font=\scriptsize]{+local order} (cab);
+  \draw[ds darrow] (rb) -- node[above,font=\scriptsize]{+total order} (ab);
+  \draw[ds darrow] (fifo) -- node[above,font=\scriptsize]{+total order} (fab);
+  \draw[ds darrow] (co) -- node[above,font=\scriptsize]{+total order} (cab);
+\end{tikzpicture}
+\caption{The hierarchy of ordered broadcast specifications. Moving down strengthens the delivery order of \emph{related} messages; moving right adds a \emph{global} agreement on the sequence. The two axes are independent.}\label{fig:ch11-hierarchy}
+\end{figure}
+
+\begin{keyidea}
+Ordering is a property of the \emph{sequence} of deliveries; reliability is a property of the \emph{set} of deliveries. A ``reliable ordered broadcast'' is obtained by \emph{adding} an ordering property to reliable broadcast, and the two can be mixed freely (\cref{fig:ch11-hierarchy}).
+\end{keyidea}
+
+%------------------------------------------------------------
+\section{FIFO broadcast}\label{sec:ch11-fifo}
+
+How can a receiver restore the sending order of one process when the network may reorder messages?
+The answer is the oldest trick in networking: number the messages.
+
+\begin{module}{FIFO reliable broadcast (\textit{frb})}{ch11-frb}
+\mhead{Events}
+\mevent{Request}{\ev{frb}{Broadcast}{m}}{broadcasts a message $m$ to all processes.}
+\mevent{Indication}{\ev{frb}{Deliver}{p,m}}{delivers a message $m$ broadcast by process $p$.}
+\mhead{Properties}
+\mprop{FRB1--FRB4}{RB1--RB4}{Same as the properties RB1--RB4 of (regular) reliable broadcast. For \emph{uniform} FIFO broadcast, FRB4 is replaced by the uniform agreement URB4.}
+\mprop{FRB5}{FIFO delivery}{If some process broadcasts $m_1$ before it broadcasts $m_2$, then no \emph{correct} process delivers $m_2$ unless it has already delivered $m_1$.}
+\end{module}
+
+FRB5 is a safety property. Note the quantifier: it constrains \emph{correct} processes only. A faulty process may deliver out of FIFO order and the run still satisfies FIFO broadcast (see \cref{sec:ch11-relationships}, Execution~3, and the causal counterpart in \cref{mod:ch11-crb}, which says ``no process'').
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=8,yu=1.1cm]{$p_1$,$p_2$}
+  \dsbcast{1}{0.8}{$m_1$}\dsdeliver{1}{1.2}{$m_1$}\dsbcast{1}{2.4}{$m_2$}\dsdeliver{1}{2.8}{$m_2$}
+  \dsdeliver{2}{4.5}{$m_2$}\dsdeliver{2}{6.0}{$m_1$}
+\end{dsdiagram}
+\caption{Minimal violation of FRB5: $p_1$ broadcasts $m_1$ before $m_2$, but the correct process $p_2$ delivers $m_2$ first. Reliable broadcast alone allows this run.}\label{fig:ch11-fifo-viol}
+\end{figure}
+
+\subsection{Reading FIFO histories}
+
+\begin{figure}[ht]\centering
+\begin{minipage}{0.48\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.62cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{1.87}{$m_1$}
+  \dsdeliver{1}{2.59}{$m_2$}
+  \dsdeliver{1}{3.31}{$m_3$}
+  \dsdeliver{2}{1.87}{$m_1$}
+  \dsdeliver{2}{2.59}{$m_3$}
+  \dsdeliver{2}{3.31}{$m_2$}
+  \dsdeliver{3}{1.87}{$m_3$}
+  \dsdeliver{3}{2.59}{$m_1$}
+  \dsdeliver{3}{3.31}{$m_2$}
+  \dsbcast{1}{0.29}{$m_1$}
+  \dsbcast{1}{0.94}{$m_2$}
+  \dsbcast{3}{0.65}{$m_3$}
+
+\end{dsdiagram}
+{\small (a) FIFO \emph{uniform} reliable}
+\end{minipage}\hfill
+\begin{minipage}{0.48\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.62cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{1.87}{$m_1$}
+  \dsdeliver{1}{2.59}{$m_2$}
+  \dsdeliver{2}{1.87}{$m_1$}
+  \dsdeliver{2}{2.59}{$m_2$}
+  \dsdeliver{3}{1.87}{$m_3$}
+  \dsdeliver{3}{2.59}{$m_1$}
+  \dsdeliver{3}{3.31}{$m_2$}
+  \dsbcast{1}{0.29}{$m_1$}
+  \dsbcast{1}{0.94}{$m_2$}
+  \dsbcast{3}{0.65}{$m_3$}
+  \dscrash{3}{4.54}
+
+\end{dsdiagram}
+{\small (b) FIFO (regular) reliable, not uniform}
+\end{minipage}\\[6pt]
+\begin{minipage}{0.48\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.62cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{1.87}{$m_1$}
+  \dsdeliver{1}{2.59}{$m_2$}
+  \dsdeliver{2}{1.87}{$m_1$}
+  \dsdeliver{2}{2.59}{$m_2$}
+  \dsdeliver{3}{1.87}{$m_3$}
+  \dsdeliver{3}{2.59}{$m_1$}
+  \dsdeliver{3}{3.31}{$m_2$}
+  \dsbcast{1}{0.29}{$m_1$}
+  \dsbcast{1}{0.94}{$m_2$}
+  \dsbcast{3}{0.65}{$m_3$}
+
+\end{dsdiagram}
+{\small (c) not reliable, but FIFO order holds}
+\end{minipage}\hfill
+\begin{minipage}{0.48\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.62cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{1.87}{$m_1$}
+  \dsdeliver{1}{2.59}{$m_2$}
+  \dsdeliver{1}{3.31}{$m_3$}
+  \dsdeliver{2}{1.87}{$m_2$}
+  \dsdeliver{2}{2.59}{$m_3$}
+  \dsdeliver{3}{1.87}{$m_3$}
+  \dsdeliver{3}{2.59}{$m_2$}
+  \dsbcast{1}{0.29}{$m_1$}
+  \dsbcast{1}{0.94}{$m_2$}
+  \dsbcast{3}{0.65}{$m_3$}
+  \dscrash{1}{4.25}
+
+\end{dsdiagram}
+{\small (d) reliable (regular), not FIFO}
+\end{minipage}
+\dslegend
+\caption{Four histories in which $p_1$ broadcasts $m_1,m_2$ and $p_3$ broadcasts $m_3$ (the three sequences listed in each panel are the deliveries of $p_1,p_2,p_3$; a cross is a crash). Verdicts: (a) all three processes are correct and deliver the same set; only messages of the \emph{same} sender are ordered, so $p_2$ may deliver $m_3$ between $m_1$ and $m_2$. (b) $p_3$ crashes after delivering $m_3$, which no correct process delivers: regular agreement holds (the deliverer is faulty), uniform agreement does not. (c) $p_3$ is correct, delivers its own $m_3$ but $p_1,p_2$ never do: agreement is violated, FRB5 holds. (d) $p_1$ crashes after delivering $m_1,m_2,m_3$; the correct $p_2,p_3$ deliver $m_2$ but never $m_1$: regular agreement holds ($m_1$ is delivered only by the faulty $p_1$), but FRB5 is violated.}\label{fig:ch11-fifo-gallery}
+\end{figure}
+
+\begin{pitfall}
+FIFO order says nothing about messages of \emph{different} senders. In \cref{fig:ch11-fifo-gallery}(a) the three processes deliver $m_3$ at three different positions and the run is still FIFO. Likewise a violation of FIFO needs two messages of the \emph{same} sender delivered in the wrong order, or the later one delivered without the earlier one.
+\end{pitfall}
+
+\subsection{Implementation: broadcast with sequence numbers}
+
+\begin{algorithm}[H]
+\caption{Broadcast with sequence numbers (implements \texttt{frb}, uses \texttt{rb})}\label{alg:ch11-frb}
+\Implements{FIFOReliableBroadcast, \textbf{instance} \textit{frb}}\;
+\Uses{ReliableBroadcast, \textbf{instance} \textit{rb}}\;
+\Upon{\evn{frb}{Init}}{
+  $\mathit{lsn} \leftarrow 0$\;
+  $\mathit{pending} \leftarrow \emptyset$\;
+  $\mathit{next} \leftarrow [1]^{n}$\Comment*[r]{one entry per process}
+}
+\Upon{\ev{frb}{Broadcast}{m}}{
+  $\mathit{lsn} \leftarrow \mathit{lsn}+1$\;
+  \Trigger \ev{rb}{Broadcast}{[\textsc{Data},\self,m,\mathit{lsn}]}\;
+}
+\Upon{\ev{rb}{Deliver}{p,[\textsc{Data},s,m,\mathit{sn}]}}{
+  $\mathit{pending} \leftarrow \mathit{pending} \cup \{(s,m,\mathit{sn})\}$\;
+  \While{$\exists\,(s,m',\mathit{sn}')\in \mathit{pending}$ \textbf{such that} $\mathit{sn}'=\mathit{next}[s]$}{
+    $\mathit{next}[s] \leftarrow \mathit{next}[s]+1$\;
+    $\mathit{pending} \leftarrow \mathit{pending}\setminus\{(s,m',\mathit{sn}')\}$\;
+    \Trigger \ev{frb}{Deliver}{s,m'}\;
+  }
+}
+\end{algorithm}
+
+\paragraph{Idea.} Every process numbers its own broadcasts $1,2,3,\dots$ (\textit{lsn}, ``local sequence number''). A receiver keeps, for each sender $s$, the number $\mathit{next}[s]$ of the next message of $s$ it is willing to deliver, and parks every message that arrives early in \textit{pending}.
+
+\paragraph{Walk-through.} Lines 3--6 initialise: $\mathit{lsn}=0$ (no message sent yet), no pending message, and $\mathit{next}[s]=1$ for every $s$. On \ev{frb}{Broadcast}{m} (lines 7--9) the sender increments \textit{lsn} \emph{first}, so that its first message carries number $1$, and hands the tagged message to reliable broadcast. On every \textit{rb}-delivery (line 10) the message is stored in \textit{pending} (line 11). The \textbf{while} loop (lines 12--15) then delivers, in a row, every pending message of \emph{any} sender $s$ whose number equals $\mathit{next}[s]$, incrementing $\mathit{next}[s]$ each time: a delivery may unblock the following one, which is why a loop and not an \textbf{if} is needed.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.0,yu=1.15cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{0.5}{$m_1$}
+  \dsdeliver{1}{0.9}{$m_1$}
+  \dsbcast{1}{2.2}{$m_2$}
+  \dsdeliver{1}{2.6}{$m_2$}
+  \dsdeliver{2}{6.0}{$m_1$}
+  \dsdeliver{2}{6.6}{$m_2$}
+  \dsdeliver{3}{2.0}{$m_1$}
+  \dsdeliver{3}{4.2}{$m_2$}
+  \dsmsg{1}{0.5}{3}{2.0}
+  \dsmsg{1}{0.5}{2}{6.0}
+  \dsmsg{1}{2.2}{2}{3.6}
+  \dsmsg{1}{2.2}{3}{4.2}
+  \dsnote{2}{3.6}{\scriptsize pending}
+
+\end{dsdiagram}
+\caption{Trace of \cref{alg:ch11-frb} (three processes). $p_1$ broadcasts $m_1=\langle p_1,m_1,1\rangle$ and $m_2=\langle p_1,m_2,2\rangle$. At $p_3$ the messages arrive in order and are delivered immediately. At $p_2$ the message with number $2$ arrives first: $\mathit{next}[p_1]=1$, so $(p_1,m_2,2)$ stays in \textit{pending}; when $m_1$ arrives ($\mathit{sn}=1=\mathit{next}[p_1]$) the loop delivers $m_1$, sets $\mathit{next}[p_1]=2$, finds $(p_1,m_2,2)$ and delivers it too.}\label{fig:ch11-frb-trace}
+\end{figure}
+
+\begin{example}{Three runs of the FIFO algorithm}{ch11-frb-runs}
+Initially every process has $\mathit{next}=[1,1,1]$ and $\mathit{pending}=\emptyset$; $p_1$ broadcasts $m_1$ (number 1) then $m_2$ (number 2).
+\begin{enumerate}
+  \item \emph{Messages overtake each other at $p_2$} (\cref{fig:ch11-frb-trace}). $p_1$ delivers its own $m_1$ ($\mathit{next}_1=[2,1,1]$) and $m_2$ ($[3,1,1]$); $p_3$ the same. $p_2$ receives $m_2$ first: \textit{pending} $=\{(p_1,m_2,2)\}$, nothing delivered; then $m_1$: it delivers $m_1$ then $m_2$, $\mathit{next}_2=[3,1,1]$, $\mathit{pending}=\emptyset$.
+  \item \emph{The sender crashes after delivering both messages, but $m_1$ is lost.} The copies of $m_1$ sent to $p_2,p_3$ are lost (only possible because $p_1$ is faulty), while $m_2$ reaches both. $p_2$ and $p_3$ store $(p_1,m_2,2)$ and wait for $\mathit{sn}=1$ for ever: they deliver \emph{nothing}. $p_1$, faulty, delivered $m_1,m_2$. The run satisfies FIFO \emph{regular} reliable broadcast (no correct process delivers anything out of order, correct processes agree) but not the \emph{uniform} variant.
+  \item \emph{$m_2$ is lost.} $p_2$ and $p_3$ receive $m_1$ and deliver it; $m_2$ never reaches them, $p_1$ crashes. Correct processes agree on $\{m_1\}$, $p_1$ delivered $\{m_1,m_2\}$: regular but not uniform again.
+\end{enumerate}
+\end{example}
+
+\paragraph{Correctness.} Assume \textit{rb} is regular reliable broadcast.
+\begin{itemize}
+  \item \emph{FRB3 (no creation).} Only messages \textit{rb}-delivered are put in \textit{pending}, hence (RB3) they were broadcast by their sender, i.e.\ by an \ev{frb}{Broadcast}{m} event.
+  \item \emph{FRB2 (no duplication).} A message $(s,\cdot,\mathit{sn})$ is delivered only when $\mathit{sn}=\mathit{next}[s]$ and $\mathit{next}[s]$ is incremented at the same time, so the value $\mathit{sn}$ can match \emph{once}; a copy arriving later has $\mathit{sn}<\mathit{next}[s]$ and stays in \textit{pending}, never delivered.
+  \item \emph{FRB5 (FIFO delivery).} Let $m_1,m_2$ be broadcast by $s$ in this order, with numbers $k_1<k_2$. $m_2$ is delivered when $\mathit{next}[s]=k_2$; $\mathit{next}[s]$ starts at $1$ and increases by exactly one at each delivery of a message of $s$, so it reaches $k_2>k_1$ only after the delivery of the message numbered $k_1$, i.e.\ $m_1$. This holds at \emph{every} process, correct or not.
+  \item \emph{FRB1 (validity).} A correct sender $s$ \textit{rb}-delivers all its own messages (RB1), hence $(s,m,k)$ for every $k\le\mathit{lsn}$ eventually is in \textit{pending}; by induction on $k$, when $m_k$'s predecessors have been delivered the loop delivers $m_k$.
+  \item \emph{FRB4 (agreement).} Let a correct $q$ deliver $m=(s,\cdot,k)$. Then $q$ delivered the messages numbered $1,\dots,k-1$ of $s$ before $m$, so by RB4 every correct process \textit{rb}-delivers all of them (and $m$); the loop of each correct process delivers them in turn.
+\end{itemize}
+Using \emph{uniform} reliable broadcast below gives \emph{uniform} agreement in the same way (the argument for FRB4 starts from \emph{any} process that delivers $m$).
+
+\paragraph{Cost.} One \textit{rb} broadcast per message; one integer added to every message; $O(n)$ integers of local state plus the \textit{pending} buffer. No extra message is exchanged and no process ever waits for another: the delay is that of buffering out-of-order messages.
+
+\begin{examtip}
+Typical questions: (i) ``is this history FIFO?'' -- for every sender, list its broadcasts in order and check that every \emph{correct} process delivers them in that order and without holes; (ii) ``trace the algorithm'' -- keep $\mathit{lsn}$, $\mathit{next}[\cdot]$ and \textit{pending} per process, as in \cref{ex:ch11-frb-runs}; (iii) ``what changes if the links are fair-loss, or the first message gets number $0$?'' -- see \cref{exe:ch11-ex3-5}.
+\end{examtip}
+
+
+%------------------------------------------------------------
+\section{Causal-order broadcast}\label{sec:ch11-causal}
+
+FIFO order is not enough when the cause of a message is another process's message.
+In \cref{fig:ch11-co-viol} $p_2$ broadcasts $m_2$ \emph{after delivering} $m_1$, so $m_1$ is a possible cause of $m_2$ (think of $m_2$ as a reply to $m_1$); yet $p_3$ delivers the reply before the question. FIFO does not forbid this, because $m_1$ and $m_2$ have different senders.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=8.0,yu=1.1cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{0.8}{$m_1$}
+  \dsdeliver{1}{1.2}{$m_1$}
+  \dsdeliver{1}{4.6}{$m_2$}
+  \dsdeliver{2}{2.4}{$m_1$}
+  \dsbcast{2}{3.0}{$m_2$}
+  \dsdeliver{2}{3.4}{$m_2$}
+  \dsdeliver{3}{5.0}{$m_2$}
+  \dsdeliver{3}{6.4}{$m_1$}
+
+\end{dsdiagram}
+\caption{Minimal violation of causal order that is nevertheless FIFO. $p_2$ delivers $m_1$ and then broadcasts $m_2$, so $m_1\to m_2$; $p_3$ delivers $m_2$ before $m_1$.}\label{fig:ch11-co-viol}
+\end{figure}
+
+\begin{definition}{Potential causality between messages}{ch11-causal-prec}
+Message $m_1$ \term{may have potentially caused} message $m_2$, written $m_1\to m_2$, if one of the following holds:
+\begin{enumerate}[label=(\alph*)]
+  \item some process $p$ broadcasts $m_1$ before it broadcasts $m_2$;
+  \item some process $p$ delivers $m_1$ and subsequently broadcasts $m_2$;
+  \item there exists a message $m'$ such that $m_1\to m'$ and $m'\to m_2$.
+\end{enumerate}
+Two messages with neither $m_1\to m_2$ nor $m_2\to m_1$ are \term{concurrent}.
+\end{definition}
+
+This is the happened-before relation of \cref{ch:logical_time} restricted to broadcast and delivery events: (a) is the program order of one process, (b) is a ``message'' step (the delivery of $m_1$ makes the broadcast of $m_2$ depend on it), (c) is transitivity. The relation is a strict partial order on the broadcast messages; concurrent messages are exactly the unordered pairs.
+
+
+\begin{module}{Causal-order reliable broadcast (\textit{crb})}{ch11-crb}
+\mhead{Events}
+\mevent{Request}{\ev{crb}{Broadcast}{m}}{broadcasts a message $m$ to all processes.}
+\mevent{Indication}{\ev{crb}{Deliver}{p,m}}{delivers a message $m$ broadcast by process $p$.}
+\mhead{Properties}
+\mprop{CRB1--CRB4}{RB1--RB4}{Same as RB1--RB4 of (regular) reliable broadcast (URB1--URB4 for the \emph{uniform} causal broadcast).}
+\mprop{CRB5}{Causal delivery}{For any message $m_1$ that potentially caused a message $m_2$, i.e.\ $m_1\to m_2$, no process delivers $m_2$ unless it has already delivered $m_1$.}
+\end{module}
+
+CRB5 is a safety property. Note that, differently from FRB5, it says \emph{no process} (not ``no correct process''): a faulty process must respect causal order too.
+
+\begin{theorem}{Causal order versus FIFO order}{ch11-co-fifo}
+\begin{enumerate}
+  \item Causal order implies FIFO order.
+  \item FIFO order does not imply causal order.
+  \item Causal order is equivalent to FIFO order together with \term{local order}: \emph{if a process delivers $m_a$ before broadcasting $m_b$, then no process delivers $m_b$ unless it has already delivered $m_a$} (all quantifiers over all processes).
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) If $p$ broadcasts $m_1$ before $m_2$ then $m_1\to m_2$ by case (a), so CRB5 gives the FIFO condition. (2) \Cref{fig:ch11-co-viol} is FIFO (each sender broadcasts one message) but violates CRB5. (3) FIFO delivery and local order are CRB5 restricted to cases (a) and (b), hence implied by it. Conversely let $m_1\to m_2$ and let $m_1=\mu_0\to\mu_1\to\dots\to\mu_k=m_2$ be a chain in which each step is of type (a) or (b) (by (c) any causal relation unfolds to such a chain). A process that delivers $\mu_{i+1}$ has delivered $\mu_i$ before, by FIFO (a) or by local order (b); by induction on $i$ it has delivered $\mu_0,\dots,\mu_{k-1}$ in this order before $\mu_k$.
+\end{proof}
+
+\begin{figure}[ht]\centering
+\begin{minipage}{0.32\linewidth}\centering
+\begin{dsdiagram}[len=3.47,yu=0.85cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{0.17}{$m_1$}
+  \dsbcast{1}{0.5}{$m_2$}
+  \dsdeliver{1}{1.34}{$m_3$}
+  \dsdeliver{1}{1.85}{$m_1$}
+  \dsdeliver{1}{2.35}{$m_2$}
+  \dsdeliver{2}{1.34}{$m_1$}
+  \dsdeliver{2}{1.85}{$m_2$}
+  \dsdeliver{2}{2.35}{$m_3$}
+  \dsdeliver{3}{0.78}{$m_1$}
+  \dsbcast{3}{1.06}{$m_3$}
+  \dsdeliver{3}{1.79}{$m_2$}
+  \dsdeliver{3}{2.3}{$m_3$}
+
+\end{dsdiagram}
+{\small (1) FIFO, not causal}
+\end{minipage}\hfill
+\begin{minipage}{0.32\linewidth}\centering
+\begin{dsdiagram}[len=3.47,yu=0.85cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{0.17}{$m_1$}
+  \dsbcast{1}{0.5}{$m_2$}
+  \dsdeliver{1}{1.34}{$m_1$}
+  \dsdeliver{1}{1.85}{$m_3$}
+  \dsdeliver{1}{2.35}{$m_2$}
+  \dsdeliver{2}{1.34}{$m_1$}
+  \dsdeliver{2}{1.85}{$m_2$}
+  \dsdeliver{2}{2.35}{$m_3$}
+  \dsdeliver{3}{0.78}{$m_1$}
+  \dsbcast{3}{1.06}{$m_3$}
+  \dsdeliver{3}{1.79}{$m_2$}
+  \dsdeliver{3}{2.3}{$m_3$}
+
+\end{dsdiagram}
+{\small (2) causal}
+\end{minipage}\hfill
+\begin{minipage}{0.32\linewidth}\centering
+\begin{dsdiagram}[len=3.47,yu=0.85cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{0.17}{$m_1$}
+  \dsbcast{1}{0.5}{$m_2$}
+  \dsdeliver{1}{1.34}{$m_1$}
+  \dsdeliver{1}{1.85}{$m_2$}
+  \dsdeliver{1}{2.35}{$m_3$}
+  \dsdeliver{2}{1.34}{$m_1$}
+  \dsdeliver{2}{1.85}{$m_2$}
+  \dsdeliver{2}{2.35}{$m_3$}
+  \dsdeliver{3}{0.67}{$m_1$}
+  \dsdeliver{3}{1.01}{$m_2$}
+  \dsbcast{3}{1.29}{$m_3$}
+  \dsdeliver{3}{1.51}{$m_3$}
+
+\end{dsdiagram}
+{\small (3) causal}
+\end{minipage}
+\dslegend
+\caption{Three reliable runs ($p_1$ broadcasts $m_1,m_2$; $p_3$ broadcasts $m_3$). (1) $p_3$ delivers $m_1$ before broadcasting $m_3$, so $m_1\to m_3$ (local order), and $m_1\to m_2$ (FIFO); $p_1$ delivers $m_3$ before $m_1$: FIFO holds, causal order does not. (2) Same causal relations, but $p_1$ delivers $m_1,m_3,m_2$: allowed because $m_2$ and $m_3$ are concurrent. (3) $p_3$ delivers $m_1,m_2$ before broadcasting $m_3$: $m_1\to m_2\to m_3$, the only admissible sequence is $m_1,m_2,m_3$.}\label{fig:ch11-co-gallery}
+\end{figure}
+
+\begin{example}{Valid delivery sequences of a causal broadcast}{ch11-co-seq}
+In \cref{fig:ch11-co-gallery}(2) the relations are $m_1\to m_2$ and $m_1\to m_3$, with $m_2,m_3$ concurrent; the sequences admitted by CRB5 are the \emph{linear extensions} of this partial order: $m_1,m_2,m_3$ and $m_1,m_3,m_2$. In (3) the relations form a chain and only $m_1,m_2,m_3$ is admitted. In (1) the sequences admitted are again $m_1,m_2,m_3$ and $m_1,m_3,m_2$, and $p_1$'s sequence $m_3,m_1,m_2$ is not among them.
+\end{example}
+
+\subsection{Waiting causal broadcast}
+
+\paragraph{Idea.} Every message carries a vector $W$ that says, for each process $q$, \emph{how many messages of $q$ must be delivered before this one}: the messages the sender had delivered when it broadcast (plus its own earlier broadcasts). A receiver \emph{delays} (``waits'' with) a message until its own vector $V$ of delivered counts dominates $W$.
+
+\begin{algorithm}[H]
+\caption{Waiting causal broadcast (implements \texttt{crb}, uses \texttt{rb})}\label{alg:ch11-wcb}
+\Implements{CausalOrderReliableBroadcast, \textbf{instance} \textit{crb}}\;
+\Uses{ReliableBroadcast, \textbf{instance} \textit{rb}}\;
+\Upon{\evn{crb}{Init}}{
+  $V \leftarrow [0]^{n}$\Comment*[r]{$V[\mathit{rank}(q)]$: messages of $q$ delivered so far}
+  $\mathit{lsn} \leftarrow 0$\;
+  $\mathit{pending} \leftarrow \emptyset$\;
+}
+\Upon{\ev{crb}{Broadcast}{m}}{
+  $W \leftarrow V$\;
+  $W[\mathit{rank}(\self)] \leftarrow \mathit{lsn}$\;
+  $\mathit{lsn} \leftarrow \mathit{lsn}+1$\;
+  \Trigger \ev{rb}{Broadcast}{[\textsc{Data},W,m]}\;
+}
+\Upon{\ev{rb}{Deliver}{p,[\textsc{Data},W,m]}}{
+  $\mathit{pending} \leftarrow \mathit{pending} \cup \{(p,W,m)\}$\;
+  \While{$\exists\,(p',W',m')\in \mathit{pending}$ \textbf{such that} $W' \le V$}{
+    $\mathit{pending} \leftarrow \mathit{pending}\setminus\{(p',W',m')\}$\;
+    $V[\mathit{rank}(p')] \leftarrow V[\mathit{rank}(p')]+1$\;
+    \Trigger \ev{crb}{Deliver}{p',m'}\;
+  }
+}
+\end{algorithm}
+
+Here $\mathit{rank}(q)\in\{1,\dots,n\}$ associates an entry of the vector to each process, and $W'\le V$ means $W'[x]\le V[x]$ for \emph{every} entry $x$. Note that $W[\mathit{rank}(\self)]$ is the number of messages already \emph{broadcast} by the sender (its \textit{lsn}), not delivered; for all other entries $W$ copies the \emph{delivered} counts. Hence, if $m$ is the $k$-th message broadcast by $p_i$, then $m.W[i]=k-1$.
+
+\paragraph{Walk-through.} Initially no message has been delivered ($V=0$) and none broadcast ($\mathit{lsn}=0$). To broadcast, the process copies $V$ into $W$ (the \emph{causal past} it has seen), overwrites its own entry with the number of messages it already broadcast (to enforce FIFO among its own messages), increments the counter and uses reliable broadcast (also to itself). On \textit{rb}-delivery the message is parked in \textit{pending}; the loop delivers every pending message whose requirements $W'$ are covered, and each delivery increases the counter of the sender, which may enable further messages (hence the loop).
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.5,yu=1.2cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{0.5}{$m_1$}
+  \dsdeliver{1}{1.0}{$m_1$}
+  \dsdeliver{1}{6.0}{$m_2$}
+  \dsdeliver{3}{2.4}{$m_1$}
+  \dsbcast{3}{3.2}{$m_2$}
+  \dsdeliver{3}{3.7}{$m_2$}
+  \dsdeliver{2}{6.6}{$m_1$}
+  \dsdeliver{2}{7.2}{$m_2$}
+  \dsmsg{1}{0.5}{3}{2.4}
+  \dsmsg{1}{0.5}{2}{6.6}
+  \dsmsg{3}{3.2}{1}{6.0}
+  \dsmsg{3}{3.2}{2}{4.6}
+  \dsnote{1}{1.4}{\scriptsize$V{=}[1,0,0]$}
+  \dsnote{3}{4.2}{\scriptsize$V{=}[1,0,1]$}
+  \dsnote{2}{4.6}{\scriptsize$W{=}[1,0,0]\not\le V{=}[0,0,0]$: wait}
+  \dsnote{1}{6.5}{\scriptsize$[1,0,1]$}
+
+\end{dsdiagram}
+\caption{Trace of \cref{alg:ch11-wcb}. $p_1$ broadcasts $m_1$ with $W=[0,0,0]$ and delivers it ($V=[1,0,0]$). $p_3$ delivers $m_1$ and broadcasts $m_2$ with $W=[1,0,0]$ (its own entry is $\mathit{lsn}=0$). At $p_2$ the message $m_2$ arrives first: $W=[1,0,0]\not\le V=[0,0,0]$, so it waits in \textit{pending}; when $m_1$ ($W=[0,0,0]\le V$) arrives, $p_2$ delivers $m_1$ ($V=[1,0,0]$) and then, in the same loop, $m_2$ ($V=[1,0,1]$). $p_1$ delivers $m_2$ directly, since its $V=[1,0,0]$ already covers $W$.}\label{fig:ch11-wcb}
+\end{figure}
+
+\begin{example}{Why waiting is necessary}{ch11-wcb-run}
+Take \cref{fig:ch11-wcb} and drop the check $W'\le V$ (deliver as soon as a message arrives): $p_2$ would deliver $m_2$ at once and then $m_1$, violating CRB5, as in \cref{fig:ch11-co-viol}. With the check, $p_2$ \emph{blocks} the reply $m_2$ until its cause $m_1$ has been delivered.
+\end{example}
+
+\paragraph{Safety (CRB5).} We prove: \emph{if $m\to m'$ then every process delivers $m$ before $m'$.} Write $W_m$ for the vector attached to $m$, and let $V_p(t)$ be the vector of process $p$ at time $t$.
+
+\begin{lemma}{Prefix property of $V$}{ch11-v-prefix}
+At every process $p$ and time $t$, $V_p[q]=j$ if and only if $p$ has delivered exactly the first $j$ messages broadcast by $q$ (those with $W[q]=0,\dots,j-1$).
+\end{lemma}
+\begin{proof}
+By induction on the deliveries at $p$. $V_p[q]$ is incremented by one at each delivery of a message of $q$, so it counts them. Suppose $p$ has delivered exactly the first $j$ messages of $q$ and now delivers a message $\mu$ of $q$ with $W_\mu[q]=k-1$ ($\mu$ is the $k$-th message of $q$). The delivery condition gives $k-1\le V_p[q]=j$; RB2 excludes $k\le j$ (it would be a duplicate); hence $k=j+1$.
+\end{proof}
+
+\begin{lemma}{Vectors grow along causality}{ch11-w-grow}
+Let $m$ be the $k$-th message broadcast by $q$. If $m\to m'$ then $W_{m'}[q]\ge k$. Moreover, if $m''\to m'$ by a single step of type (a) or (b), then $W_{m'}\ge W_{m''}$ componentwise.
+\end{lemma}
+\begin{proof}
+\emph{Single steps.} Type (a): $m''$ and $m'$ have the same sender $s$; $W_{m'}[s]=\mathit{lsn}\ge W_{m''}[s]+1$ since \textit{lsn} only grows, and for $x\ne s$, $W_{m'}[x]=V_s[x]$ is read later than $W_{m''}[x]$ and $V$ never decreases. Type (b): the sender $s$ of $m'$ delivered $m''$ first; the delivery condition gave $W_{m''}\le V_s$ at that time, so for $x\ne s$, $W_{m'}[x]=V_s[x]\ge W_{m''}[x]$ at broadcast time; for $x=s$, $W_{m'}[s]=\mathit{lsn}\ge V_s[s]\ge W_{m''}[s]$ (a process cannot have delivered more of its own messages than it has broadcast).
+\emph{First claim.} Unfold $m\to m'$ into a chain $m=\mu_0\to\mu_1\to\dots\to\mu_t=m'$ of single steps. For the first step: if type (a), $q$ broadcast $\mu_1$ after $m$, so $W_{\mu_1}[q]=\mathit{lsn}\ge k$; if type (b), the sender $s$ of $\mu_1$ delivered $m$ before broadcasting, so $V_s[q]\ge k$ by \cref{lem:ch11-v-prefix}; if $s\ne q$ then $W_{\mu_1}[q]=V_s[q]\ge k$, and if $s=q$ then $W_{\mu_1}[q]=\mathit{lsn}\ge V_q[q]\ge k$. The remaining steps preserve the bound by the second claim.
+\end{proof}
+
+\begin{theorem}{Safety of waiting causal broadcast}{ch11-wcb-safety}
+\Cref{alg:ch11-wcb} satisfies CRB5: if $m\to m'$, no process delivers $m'$ unless it has already delivered $m$.
+\end{theorem}
+\begin{proof}
+Let $m$ be the $k$-th message of $q$ and let $r$ deliver $m'$. At that moment the delivery condition holds: $V_r\ge W_{m'}$. By \cref{lem:ch11-w-grow}, $V_r[q]\ge W_{m'}[q]\ge k$. By \cref{lem:ch11-v-prefix}, $r$ has delivered the first $V_r[q]\ge k$ messages of $q$, among them $m$, \emph{before} delivering $m'$.
+\end{proof}
+
+\paragraph{Liveness (CRB1, CRB4).} Assume: finitely many messages causally precede any message, and \textit{rb} is reliable (RB1--RB4).
+\begin{enumerate}
+  \item \emph{Needed messages are predecessors.} $W_{m'}[x]=j$ means that the first $j$ messages of $x$ causally precede $m'$: for $x\ne s$ the sender delivered them before broadcasting (case (b)); for $x=s$ it broadcast them earlier (case (a)). So $m'$ waits only for its own causal predecessors.
+  \item \emph{Validity.} Let a correct $p$ broadcast $m'$. All predecessors of $m'$ were \textit{rb}-delivered by $p$, which is correct, so by RB4 every correct process \textit{rb}-delivers them and $m'$ itself. By induction on the (finite) number of predecessors, every correct process delivers all predecessors and then $m'$, since then $V\ge W_{m'}$.
+  \item \emph{Agreement.} Let a correct $p$ deliver $m'$. By safety it delivered all predecessors first, hence \textit{rb}-delivered them; by RB4 all correct processes do so, and the induction of step~2 applies.
+\end{enumerate}
+Using \emph{uniform} reliable broadcast below gives the uniform version of agreement, as for FIFO broadcast. The assumption ``finitely many predecessors'' is true in every run of finite length at any point in time.
+
+\paragraph{Cost.} A vector of $n$ integers per message (so $O(n\log \mathit{msgs})$ bits), $O(n)$ state, $O(n)$ test per pending message; messages may \emph{wait}: the delay of a message grows with the time to receive its predecessors.
+
+\subsection{Non-waiting causal broadcast}
+
+\paragraph{Idea.} Instead of making the receiver wait for the causes, the sender \emph{ships the causes with the message}: every message carries the whole ordered list \textit{past} of messages the sender has delivered or broadcast. The receiver first delivers the unseen messages of the list, in list order, and then the message itself.
+
+\begin{algorithm}[H]
+\caption{No-waiting causal broadcast (implements \texttt{crb}, uses \texttt{rb})}\label{alg:ch11-nwcb}
+\Implements{CausalOrderReliableBroadcast, \textbf{instance} \textit{crb}}\;
+\Uses{ReliableBroadcast, \textbf{instance} \textit{rb}}\;
+\Upon{\evn{crb}{Init}}{
+  $\mathit{delivered} \leftarrow \emptyset$\;
+  $\mathit{past} \leftarrow [\,]$\Comment*[r]{ordered list of pairs $(\text{sender},\text{message})$}
+}
+\Upon{\ev{crb}{Broadcast}{m}}{
+  \Trigger \ev{rb}{Broadcast}{[\textsc{Data},\mathit{past},m]}\;
+  $\mathit{append}(\mathit{past},(\self,m))$\;
+}
+\Upon{\ev{rb}{Deliver}{p,[\textsc{Data},\mathit{mpast},m]}}{
+  \If{$m\notin \mathit{delivered}$}{
+    \ForEach{$(s,n)\in \mathit{mpast}$\hfill\textnormal{\emph{(in list order)}}}{
+      \If{$n\notin \mathit{delivered}$}{
+        \Trigger \ev{crb}{Deliver}{s,n}\;
+        $\mathit{delivered} \leftarrow \mathit{delivered}\cup\{n\}$\;
+        \If{$(s,n)\notin \mathit{past}$}{ $\mathit{append}(\mathit{past},(s,n))$\; }
+      }
+    }
+    \Trigger \ev{crb}{Deliver}{p,m}\;
+    $\mathit{delivered} \leftarrow \mathit{delivered}\cup\{m\}$\;
+    \If{$(p,m)\notin \mathit{past}$}{ $\mathit{append}(\mathit{past},(p,m))$\; }
+  }
+}
+\end{algorithm}
+
+Implicit assumption: no two processes broadcast the same message $m$ (messages are unique), and $\mathit{append}(L,x)$ adds $x$ at the end of list $L$.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.5,yu=1.2cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{0.5}{$m_1$}
+  \dsdeliver{1}{1.0}{$m_1$}
+  \dsdeliver{1}{6.4}{$m_2$}
+  \dsdeliver{3}{2.4}{$m_1$}
+  \dsbcast{3}{3.2}{$m_2$}
+  \dsdeliver{3}{3.7}{$m_2$}
+  \dsdeliver{2}{4.6}{$m_1$}
+  \dsdeliver{2}{5.0}{$m_2$}
+  \dsmsg{1}{0.5}{3}{2.4}
+  \dsmsg{1}{0.5}{2}{8.2}
+  \dsmsg{3}{3.2}{1}{6.4}
+  \dsmsg{3}{3.2}{2}{4.6}
+  \dsnote{3}{3.2}{\scriptsize\ \ past$=[(p_1,m_1)]$}
+  \dsnote{2}{8.2}{\scriptsize$m_1$ already delivered: discard}
+
+\end{dsdiagram}
+\caption{Trace of \cref{alg:ch11-nwcb} on the same scenario as \cref{fig:ch11-wcb}. $p_3$ appends $(p_1,m_1)$ to \textit{past} when it delivers $m_1$ and attaches it to $m_2$. $p_2$, which has not seen $m_1$, delivers $m_1$ (taken from the attached past) and then $m_2$; it does \emph{not} wait. When the original copy of $m_1$ arrives, $m_1\in\mathit{delivered}$ and it is discarded. $p_1$ already has $m_1$ and delivers only $m_2$.}\label{fig:ch11-nwcb}
+\end{figure}
+
+\paragraph{Correctness.} At every process, \textit{past} lists messages in the order in which they were delivered (or broadcast) there, and this order is compatible with $\to$: a message is appended after all messages that were already in the list when it was delivered or broadcast, i.e.\ after its causes known to that process. A message is attached with its whole list, so the receiver gets \emph{all} causes it may be missing, in a causally valid order, and delivers them \emph{before} the message. This gives CRB5 without any waiting; validity and agreement follow from RB, because every delivery needs only messages carried by the received message. As \textit{past} only grows, the messages become longer and longer.
+
+\begin{intuition}
+Causal broadcast is the distributed version of ``you cannot read the answer before the question''. A vector clock records, for each process, how much of its history I have seen; the waiting algorithm refuses to deliver a message whose sender had seen more than I have. The non-waiting algorithm solves the same problem by pushing the missing history through the message itself.
+\end{intuition}
+
+\begin{pitfall}
+Concurrent messages may be delivered in \emph{different} orders at different processes by a causal broadcast (\cref{fig:ch11-co-gallery}(2) is a legal run: $p_1$ delivers $m_3$ before $m_2$, the others after). Causal order is therefore \emph{not} a total order, and the bank account of \cref{fig:ch11-bank} is still unsafe.
+\end{pitfall}
+
+\begin{examtip}
+To list all causal-order sequences of a partial execution: (1) list every broadcast and every delivery drawn; (2) derive the relations $m_1\to m_2$ from rules (a)--(c) (same sender; delivered-then-broadcast; transitivity); (3) every other pair is concurrent; (4) the admissible sequences are the linear extensions of the partial order. Do not forget transitivity, and do not add relations between messages that are merely \emph{delivered} near each other.
+\end{examtip}
+
+
+%------------------------------------------------------------
+\section{Total-order broadcast: the specification family}\label{sec:ch11-to-spec}
+
+Causal order still lets two replicas apply two \emph{concurrent} updates in different orders (\cref{fig:ch11-bank}).
+\term{Total-order broadcast} (also \term{atomic broadcast}) removes the problem: all processes agree on the \emph{same sequence} of messages, regardless of senders and of causality. Delivery looks like an indivisible action: a message is delivered to all or to none of the processes and, if it is delivered, every other message is ordered either before or after it.
+Total order is \emph{orthogonal} to FIFO and causal order: a run in which every process delivers the messages of a sender in the reverse order of their broadcast is totally ordered but not FIFO.
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=8.0,yu=1.1cm,axis=0]{$p_1$,$p_2$}
+  \dsbcast{1}{0.8}{$m_1$}
+  \dsdeliver{1}{1.2}{$m_1$}
+  \dsdeliver{1}{4.5}{$m_2$}
+  \dsbcast{2}{0.8}{$m_2$}
+  \dsdeliver{2}{1.2}{$m_2$}
+  \dsdeliver{2}{4.5}{$m_1$}
+
+\end{dsdiagram}
+\caption{Minimal violation of total order: $p_1$ and $p_2$ broadcast the concurrent messages $m_1,m_2$ and deliver them in opposite orders. FIFO and causal order hold (the messages are unrelated), every total-order specification fails.}\label{fig:ch11-to-viol}
+\end{figure}
+
+\paragraph{System model.} In this section and the next the system is: a static set $\Pset=\{p_1,\dots,p_n\}$; message passing over perfect links; asynchronous; crash-stop failures. A \emph{run} $r$ is one possible execution; specifications are sets of runs. The interface is \ev{tob}{Broadcast}{m} (a request) and \ev{tob}{Deliver}{p,m} (an indication, ``$m$ broadcast by $p$ is delivered'').
+
+\subsection{The four building blocks}
+
+A total-order broadcast is characterised by four properties, $\mathrm{TO}(V,I,A,O)$: \textbf{V}alidity (messages of correct senders are delivered), \textbf{I}ntegrity (no spurious or duplicate messages), \textbf{A}greement (constraint on the \emph{set} of delivered messages) and \textbf{O}rdering (constraint on the \emph{sequence}). Each can be formulated in a \emph{uniform} way, which constrains also the behaviour of faulty processes before they crash, or in a \emph{non-uniform} way, which constrains only correct processes. Validity and integrity are fixed; the course varies agreement and ordering, so we write $\mathrm{TO}(A,O)$.
+
+\begin{definition}{Fixed properties: validity and integrity}{ch11-nuv-ui}
+\begin{description}
+  \item[NUV (non-uniform validity)] If a correct process broadcasts $m$, then some correct process eventually delivers $m$.
+  \item[UI (uniform integrity)] For any message $m$, every process delivers $m$ at most once, and only if $m$ was previously broadcast by some (correct or faulty) process.
+\end{description}
+\end{definition}
+
+\begin{definition}{Agreement: UA and NUA}{ch11-agreement}
+\begin{description}
+  \item[Uniform agreement (UA)] If a process (correct or not) delivers $m$, then all correct processes eventually deliver $m$.
+  \item[Non-uniform agreement (NUA)] If a \emph{correct} process delivers $m$, then all correct processes eventually deliver $m$.
+\end{description}
+\end{definition}
+
+Let $M$ be the set of messages delivered by correct processes. Both agreements make all correct processes deliver the \emph{same} set $M$. They differ on faulty processes: if $M_p$ is the set delivered by a faulty $p$, UA forces $M_p\subseteq M$; NUA allows $M_p\setminus M\neq\emptyset$ (a faulty process may deliver a message that nobody correct ever delivers).
+
+\begin{definition}{Ordering: SUTO, WUTO, SNUTO, WNUTO}{ch11-ordering}
+\begin{description}
+  \item[Strong uniform total order (SUTO)] If \emph{some} process delivers a message $m$ before a message $m'$, then \emph{a process} delivers $m'$ only after it has delivered $m$.
+  \item[Weak uniform total order (WUTO)] If processes $p$ and $q$ both deliver $m$ and $m'$, then $p$ delivers $m$ before $m'$ if and only if $q$ delivers $m$ before $m'$.
+  \item[Strong non-uniform total order (SNUTO)] If some \emph{correct} process delivers $m$ before $m'$, then a \emph{correct} process delivers $m'$ only after it has delivered $m$.
+  \item[Weak non-uniform total order (WNUTO)] If \emph{correct} processes $p$ and $q$ both deliver $m$ and $m'$, then $p$ delivers $m$ before $m'$ if and only if $q$ does.
+\end{description}
+\end{definition}
+
+``Uniform'' = all processes (correct or faulty) are constrained; ``non-uniform'' = only correct ones. ``Weak'' = the property speaks only about messages that \emph{both} processes deliver, so the sets of delivered messages are unrestricted; ``strong'' = it also rules out \emph{holes}: a process cannot skip a message that another process delivers earlier.
+
+\begin{module}{Total-order broadcast $\mathrm{TO}(A,O)$ (\textit{tob})}{ch11-tob}
+\mhead{Events}
+\mevent{Request}{\ev{tob}{Broadcast}{m}}{broadcasts a message $m$ to all processes.}
+\mevent{Indication}{\ev{tob}{Deliver}{p,m}}{delivers a message $m$ broadcast by process $p$.}
+\mhead{Properties}
+\mprop{TO1}{Validity (NUV)}{If a correct process broadcasts $m$, then some correct process eventually delivers $m$.}
+\mprop{TO2}{Integrity (UI)}{Every process delivers $m$ at most once, and only if $m$ was previously broadcast by some process.}
+\mprop{TO3}{Agreement $A\in\{\mathrm{UA},\mathrm{NUA}\}$}{\Cref{def:ch11-agreement}: it constrains the \emph{set} of delivered messages.}
+\mprop{TO4}{Ordering $O\in\{\mathrm{SUTO},\mathrm{WUTO},\mathrm{SNUTO},\mathrm{WNUTO}\}$}{\Cref{def:ch11-ordering}: it constrains the \emph{sequence} of delivered messages.}
+\end{module}
+
+Validity and agreement are liveness properties (``eventually''); integrity and ordering are safety properties. Because agreement makes all correct processes deliver the same set (via NUV a message of a correct sender is delivered by one correct process, hence by all), the \emph{reliable broadcast} part is built into every $\mathrm{TO}(A,O)$: ``atomic broadcast $=$ reliable broadcast $+$ total order''.
+
+\subsection{Understanding strong versus weak order}
+
+\begin{lemma}{Prefix form of SUTO}{ch11-suto-prefix}
+Let $\sigma_p,\sigma_q$ be the sequences of messages delivered by two processes, and let $\pi$ be their longest common prefix, $\sigma_p=\pi\alpha$, $\sigma_q=\pi\beta$. SUTO holds for $p,q$ if and only if $\alpha$ and $\beta$ have \emph{no message in common}. In words: delivered sequences agree on a common prefix and, after the first difference, they deliver disjoint sets.
+\end{lemma}
+\begin{proof}
+($\Rightarrow$) Suppose $\alpha,\beta$ share a message; both are then non-empty, with first elements $x\ne y$. Let $m$ be the first element of $\alpha$ that occurs in $\beta$. If $m=x$, then $q$ delivers $y$ before $x$ but $p$ delivers $x$ without having delivered $y$ (the first element after $\pi$), contradicting SUTO. If $m\ne x$, then $p$ delivers $x$ before $m$, but $x\notin\beta$: $q$ delivers $m$ without $x$, again a contradiction. ($\Leftarrow$) Let $p$ deliver $m$ before $m'$ and $q$ deliver $m'$. If $m'\in\pi$, then $m$ is before it in $\pi$ and $q$ has the same prefix, so $q$ delivers $m$ first. If $m'\in\alpha$, then $q$ cannot deliver it: $m'\notin\pi$ (no duplicates) and $m'\notin\beta$ (disjointness); there is nothing to prove.
+\end{proof}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \foreach \i/\n in {0/1,1/2} {\node[ds deliver,minimum size=5mm] at (\i*1.2,1.6) {$m_\n$};\node[ds deliver,minimum size=5mm] at (\i*1.2,0.8) {$m_\n$};\node[ds deliver,minimum size=5mm] at (\i*1.2,0) {$m_\n$};}
+  \node[left] at (-0.6,1.6) {$p_1$}; \node[left] at (-0.6,0.8) {$p_2$}; \node[left] at (-0.6,0) {$p_3$};
+  \draw[dsgray,dashed] (2.1,-0.4) -- (2.1,2.0); \node[above,font=\scriptsize,dsgray] at (2.1,2.0) {first difference};
+  \node[ds deliver,minimum size=5mm] at (3.0,1.6) {$m_3$}; \node[ds deliver,minimum size=5mm] at (4.2,1.6) {$m_6$};
+  \node[ds deliver,minimum size=5mm] at (3.0,0.8) {$m_3$}; \node[ds deliver,minimum size=5mm] at (4.2,0.8) {$m_7$};
+  \node[ds deliver,minimum size=5mm] at (3.0,0) {$m_4$}; \node[ds deliver,minimum size=5mm] at (4.2,0) {$m_5$};
+  \node[right,align=left,font=\scriptsize] at (5.0,0.8) {$\pi=m_1m_2$ common;\\after it $p_1,p_2$ share $m_3$\\(they have not diverged),\\$p_3$ diverges: $\{m_4,m_5\}$\\disjoint from $\{m_3,m_6,m_7\}$};
+\end{tikzpicture}
+\caption{A run satisfying SUTO (sequences listed left to right). All three share the prefix $m_1m_2$; $p_3$ then diverges with messages that nobody else delivers, and the remaining sets are disjoint. The same run satisfies WUTO (no common pair is inverted), but it would stop being SUTO if $p_3$ also delivered $m_6$ after $m_4$.}\label{fig:ch11-suto}
+\end{figure}
+
+\begin{example}{The ``a process delivers a message that no one else delivers'' scenario}{ch11-weak-strong}
+Let $p_1,p_2$ be correct and $p_3$ faulty. Compare the three runs below (deliveries listed in order).
+\begin{center}\small\begin{tabular}{@{}lll@{}}
+\toprule
+ & \textbf{Run A} & \textbf{Run B}\\\midrule
+$p_1$ & $m_1\,m_2$ & $m_1\,m_2$\\
+$p_2$ & $m_1\,m_2$ & $m_1\,m_2$\\
+$p_3$ (crashes) & $m_2$ & $m_5\,m_2$ \\\bottomrule
+\end{tabular}\end{center}
+In Run~A $p_3$ delivers $m_2$ \emph{skipping} $m_1$ although $p_1$ delivered $m_1$ before $m_2$: SUTO is violated ($p_3$ delivers $m_2$ without $m_1$), while WUTO holds, because $p_3$ and $p_1$ have only $m_2$ in common. Agreement is UA (the faulty $p_3$ delivers only messages that the correct ones deliver). In Run~B, $p_3$ additionally delivers $m_5$, which nobody else delivers, before $m_2$: after the common (empty) prefix, $\alpha=m_5\,m_2$ and $\beta=m_1\,m_2$ share $m_2$, so SUTO fails again; here UA fails too ($m_5$), so Run~B satisfies only $\mathrm{TO}(\mathrm{NUA},\mathrm{WUTO})$. Had $p_3$ delivered \emph{only} $m_5$, the run would satisfy $\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$: the sequences are $m_5$ against $m_1m_2$, with disjoint remainders.
+\end{example}
+
+\subsection{The lattice of specifications}
+
+\begin{theorem}{Implications among the properties}{ch11-implications}
+\begin{enumerate}
+  \item $\mathrm{UA}\Rightarrow\mathrm{NUA}$.
+  \item $\mathrm{SUTO}\Rightarrow\mathrm{WUTO}$, $\ \mathrm{SNUTO}\Rightarrow\mathrm{WNUTO}$, $\ \mathrm{SUTO}\Rightarrow\mathrm{SNUTO}$, $\ \mathrm{WUTO}\Rightarrow\mathrm{WNUTO}$.
+  \item Consequently $\mathrm{TO}(A,O)$ implies $\mathrm{TO}(A',O')$ whenever $A\Rightarrow A'$ and $O\Rightarrow O'$.
+\end{enumerate}
+No other implication holds (\cref{tab:ch11-to-variants} gives a separating run for each).
+\end{theorem}
+\begin{proof}
+(1) and the last two of (2) hold because the weaker property quantifies over fewer processes. $\mathrm{SUTO}\Rightarrow\mathrm{WUTO}$: if $p$ and $q$ both deliver $m,m'$ and $p$ delivers $m$ first, SUTO says $q$ delivers $m'$ only after $m$, so $q$ delivers $m$ first (and symmetrically). $\mathrm{SNUTO}\Rightarrow\mathrm{WNUTO}$ is the same argument restricted to correct processes.
+\end{proof}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=9mm and 12mm, every node/.style={font=\small}]
+  \node[ds box, fill=dslight] (a) {$\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$\\[-1pt]{\scriptsize strongest}};
+  \node[ds box, below left=of a] (b) {$\mathrm{TO}(\mathrm{UA},\mathrm{WUTO})$};
+  \node[ds box, below right=of a] (c) {$\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$};
+  \node[ds box, below=of b] (d) {$\mathrm{TO}(\mathrm{UA},\mathrm{WNUTO})$};
+  \node[ds box, below=of c] (e) {$\mathrm{TO}(\mathrm{NUA},\mathrm{WUTO})$};
+  \node[ds box, below right=of d] (f) {$\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$\\[-1pt]{\scriptsize weakest}};
+  \foreach \x/\y in {a/b, a/c, b/d, b/e, c/e, d/f, e/f} \draw[ds darrow] (\x) -- (\y);
+\end{tikzpicture}
+\caption{The lattice of total-order specifications (an arrow means ``implies''): uniform agreement or strong/uniform order give the stronger specifications. The strongest is $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$, the weakest $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$. $\mathrm{SNUTO}$ does not appear: with an agreement property it coincides with WNUTO (\cref{thm:ch11-snuto}).}\label{fig:ch11-lattice}
+\end{figure}
+
+\begin{theorem}{SNUTO and WNUTO coincide under agreement}{ch11-snuto}
+In a run in which NUA (or UA) holds and every correct process has delivered all the messages it ever delivers, SNUTO holds if and only if WNUTO holds, and both hold if and only if all correct processes deliver exactly the same sequence.
+\end{theorem}
+\begin{proof}
+By NUA all correct processes deliver the same set $M$. WNUTO makes any two correct processes agree on the relative order of every pair of $M$; a sequence over $M$ without duplicates is determined by the relative order of all its pairs, so the sequences are identical. Identical sequences satisfy SNUTO trivially; and SNUTO implies WNUTO (\cref{thm:ch11-implications}).
+\end{proof}
+
+\noindent This is why the eight combinations $\{\mathrm{UA},\mathrm{NUA}\}\times\{\mathrm{SUTO},\mathrm{WUTO},\mathrm{SNUTO},\mathrm{WNUTO}\}$ collapse to the six distinct specifications of \cref{fig:ch11-lattice}. (SUTO and WUTO do \emph{not} coincide: they differ on faulty processes, which may skip or reorder.) The statement is derived here; the specification names $\mathrm{TO}(\cdot,\mathrm{SNUTO})$ may still appear in exercises and mean ``all correct processes deliver the same sequence''.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Specification} & \textbf{One-line meaning} & \textbf{Run that satisfies it but not the next stronger one}\\\midrule
+$\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$ & Everybody, even a process that later crashes, delivers a \emph{prefix of one common sequence}. & --- (strongest)\\
+$\mathrm{TO}(\mathrm{UA},\mathrm{WUTO})$ & Same set everywhere; no pair is ever inverted, but a faulty process may skip messages. & Correct $p_1,p_2$: $m_1m_2$; faulty $p_3$: $m_2$. (SUTO fails: hole.)\\
+$\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$ & Faulty processes deliver prefix of the common sequence plus possibly \emph{extra} messages with disjoint tail. & Correct $p_1,p_2$: $m_1$; faulty $p_3$: $m_1m_2$. (UA fails.)\\
+$\mathrm{TO}(\mathrm{UA},\mathrm{WNUTO})$ & Same set everywhere; \emph{correct} processes deliver the same sequence; a faulty one may use another order. & Correct $p_1,p_2$: $m_1m_2$; faulty $p_3$: $m_2m_1$. (WUTO fails.)\\
+$\mathrm{TO}(\mathrm{NUA},\mathrm{WUTO})$ & Faulty processes may deliver extra messages, never invert a pair. & Correct: $m_1m_2$; faulty: $m_5m_2$. (SUTO fails; UA fails.)\\
+$\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$ & Only the \emph{correct} processes are constrained: same set, same sequence. & Correct: $m_1m_2$; faulty: $m_5\,m_2m_1$. (WUTO and UA fail.)\\
+none (not totally ordered) & Two correct processes disagree on a pair. & Correct $p_1$: $m_1m_2$, correct $p_2$: $m_2m_1$.\\\bottomrule
+\end{tabularx}
+\caption{The six distinct total-order specifications, from the strongest to the weakest, with the minimal run that separates each from the stronger specification above it. In every run the correct processes deliver the sequence given first and the faulty process crashes after its listed deliveries.}\label{tab:ch11-to-variants}
+\end{table}
+
+\begin{pitfall}
+Three frequent mistakes. (i) Reading ``uniform'' as ``all processes deliver everything'': it only means that faulty processes are \emph{also} constrained. (ii) Believing that a process with a \emph{shorter} sequence always satisfies SUTO: it does only if its sequence is a prefix, or diverges into messages that no one else delivers (\cref{lem:ch11-suto-prefix}). (iii) Concluding ``not total'' when only a \emph{faulty} process is out of order: that run still satisfies the non-uniform and weak specifications.
+\end{pitfall}
+
+\begin{intuition}
+Think of the correct processes as reading the same book. Agreement says which pages each reader reads; the ordering says in which order. A faulty reader is allowed to read a strange sequence before dying only if the specification is \emph{uniform}: UA forbids him to read a page nobody else reads, SUTO forces him to read in book order without skipping, WUTO only forbids swapping two pages he reads, WNUTO ignores him altogether.
+\end{intuition}
+
+
+\begin{remark}[Beyond the course]
+The $\mathrm{TO}(V,I,A,O)$ taxonomy (with the strong and weak ordering variants) is the one of Cimmino, Marchetti and Baldoni, ``A guided tour on total order specifications'' (WORDS 2003), cited in the course material. The textbook \texttt{cachin2011introduction} (Section 6.1) gives its own, shorter formulation of total order.
+\end{remark}
+
+
+%------------------------------------------------------------
+\section{Implementing total-order broadcast}\label{sec:ch11-to-impl}
+
+How can processes agree on a single sequence although they receive messages in different orders?
+This is exactly what \emph{consensus} does (\cref{ch:consensus}): processes propose values and decide on one of them. The algorithm below runs a sequence of consensus instances, each deciding the \emph{next batch} of messages.
+
+\begin{algorithm}[H]
+\caption{Consensus-based total-order broadcast (implements \texttt{tob}; uses \texttt{rb} and a sequence of consensus instances)}\label{alg:ch11-tob}
+\Implements{TotalOrderBroadcast, \textbf{instance} \textit{tob}}\;
+\Uses{ReliableBroadcast, \textbf{instance} \textit{rb};\ Consensus (multiple instances, one per round)}\;
+\Upon{\evn{tob}{Init}}{
+  $\mathit{unordered} \leftarrow \emptyset$;\ $\mathit{delivered} \leftarrow \emptyset$\;
+  $\mathit{round} \leftarrow 1$;\ $\mathit{wait} \leftarrow \textsc{false}$\;
+}
+\Upon{\ev{tob}{Broadcast}{m}}{
+  \Trigger \ev{rb}{Broadcast}{m}\;
+}
+\Upon{\ev{rb}{Deliver}{p,m}}{
+  \If{$(p,m)\notin \mathit{delivered}$}{ $\mathit{unordered} \leftarrow \mathit{unordered}\cup\{(p,m)\}$\; }
+}
+\Uponc{$\mathit{unordered}\neq\emptyset\ \wedge\ \mathit{wait}=\textsc{false}$}{
+  $\mathit{wait} \leftarrow \textsc{true}$\;
+  Initialise a new instance $c.\mathit{round}$ of consensus\;
+  \Trigger \ev{c.\mathit{round}}{Propose}{\mathit{unordered}}\;
+}
+\Uponc{\ev{c.r}{Decide}{\mathit{decided}} \textbf{ such that } $r=\mathit{round}$}{
+  \ForEach{$(s,m)\in \mathit{sort}(\mathit{decided})$\hfill\textnormal{\emph{(in the order of the sorted list)}}}{
+    \Trigger \ev{tob}{Deliver}{s,m}\;
+  }
+  $\mathit{delivered} \leftarrow \mathit{delivered}\cup\mathit{decided}$\;
+  $\mathit{unordered} \leftarrow \mathit{unordered}\setminus\mathit{decided}$\;
+  $\mathit{round} \leftarrow \mathit{round}+1$;\ $\mathit{wait} \leftarrow \textsc{false}$\;
+}
+\end{algorithm}
+
+\paragraph{Idea.} Messages are first spread with reliable broadcast, which gives no order. Each process collects the messages it has received but not yet ordered in the set \textit{unordered}. Whenever \textit{unordered} is non-empty and no consensus is running, it proposes this set to the consensus instance of the current round. The \emph{decided} set of round $r$ is the same for every process that decides (to the extent the consensus is uniform), is sorted by a \emph{deterministic rule} (e.g.\ by sender identifier and message identifier), and delivered in that order; then round $r+1$ starts. The sequence of rounds fixes the global order.
+
+\paragraph{Walk-through.} \emph{Init:} no message ordered, round counter $1$, no consensus running. \emph{Broadcast:} just reliable broadcast; the ordering happens later. \emph{\textit{rb}-delivery:} the message joins \textit{unordered}, unless it was already ordered by a previous round. \emph{Trigger of a round:} when something is to be ordered and the previous round is over (flag \textit{wait}), the process proposes its whole \textit{unordered} set. \emph{Decision:} the process delivers the decided messages in the sorted order, removes them from \textit{unordered}, advances the round. Messages not in the decision stay in \textit{unordered} for the next round.
+
+\begin{example}{A run of the consensus-based algorithm}{ch11-tob-run}
+Four processes. $p_1$ broadcasts $m_1$ and $p_4$ broadcasts $m_2$ at about the same time; the reliable broadcast delivers the messages in different orders.
+\begin{center}\scriptsize
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+\textbf{Round} & \textbf{Proposals of $p_1,p_2,p_3,p_4$} & \textbf{Decision of consensus} & \textbf{Delivered at every process}\\\midrule
+1 & $\{m_1\},\{m_2\},\{m_1\},\{m_1,m_2\}$ & $\{m_1\}$ (the proposal of $p_1$ or $p_3$) & $m_1$\\
+2 (after $m_3$ from $p_2$, $m_4$ from $p_3$) & $\{m_2,m_3\},\{m_2,m_3\},\{m_2\},\{m_2\}$ & $\{m_2,m_3\}$ & $m_2$ then $m_3$ (sorted)\\
+3 & $\{m_4\}$ at everybody & $\{m_4\}$ & $m_4$\\\bottomrule
+\end{tabularx}
+\end{center}
+All processes obtain $m_1,m_2,m_3,m_4$. In round 1 the proposals differ, but consensus picks \emph{one} of them; $m_2$, left over, stays in \textit{unordered} and is proposed again. Note that a message proposed by few processes can be ordered before another that arrived earlier at most processes: total order says \emph{nothing} about the real-time or the sending order.
+\end{example}
+
+\paragraph{Correctness.} We write $D_r$ for the list decided in round $r$ at a process.
+\begin{itemize}
+  \item \emph{TO2 (integrity).} A message is added to \textit{unordered} only when $\textit{rb}$-delivered, so (RB3) it was broadcast; after its round it is in \textit{delivered} and never proposed again, and consensus validity (the decided value was proposed) keeps the decided messages within proposed ones; a message appears in at most one decided list because decided messages leave \textit{unordered} and are filtered by \textit{delivered}, hence it is delivered at most once.
+  \item \emph{Same sequence of batches.} Round $r$ is a consensus instance: consensus agreement (uniform or not) makes the processes decide the same $D_r$; since \textit{sort} is deterministic, they deliver the same sequence.
+  \item \emph{Liveness (TO1, agreement).} Every message \textit{rb}-delivered by a correct process $p$ is eventually delivered by $p$: by RB4 all correct processes \textit{rb}-deliver it, and from some round on they all keep it in \textit{unordered} while they propose; since faulty processes stop proposing, from some round on every proposal contains the message and so does the decision (a decision is some proposal). Hence the message is decided and delivered.
+\end{itemize}
+The delivered sets and the \emph{ordering} guarantees depend on how uniform \textit{rb} and consensus are, as we show now.
+
+\subsection{Interplay of uniformity: what is $\mathrm{TO}(A,O)$ for each combination?}
+
+\begin{theorem}{Specification provided by \cref{alg:ch11-tob}}{ch11-tob-matrix}
+Let URB/NURB denote uniform/non-uniform reliable broadcast, UC/NUC uniform/non-uniform consensus.
+\begin{center}\small
+\begin{tabular}{@{}l c c@{}}
+\toprule
+ & \textbf{UC} & \textbf{NUC}\\\midrule
+\textbf{URB} & $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$ & $\mathrm{TO}(\mathrm{UA},\mathrm{WNUTO})$\\
+\textbf{NURB} & $\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$ & $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$\\\bottomrule
+\end{tabular}
+\end{center}
+The \emph{agreement} is determined by the row (broadcast), the \emph{ordering} by the column (consensus).
+\end{theorem}
+\begin{proof}
+\emph{Ordering, UC.} With uniform consensus all processes that decide round $r$, faulty included, decide the same $D_r$ (uniform agreement). A faulty process delivers the batches of the first rounds completely and a prefix of the batch in which it crashes. Hence every process delivers a \emph{prefix} of the common sequence: SUTO (\cref{lem:ch11-suto-prefix}).\\
+\emph{Ordering, NUC.} Correct processes decide the same $D_r$, hence deliver the same sequence (WNUTO, and SNUTO). A faulty process may decide a \emph{different} list in some round, before crashing, hence deliver in a different order: only WNUTO is guaranteed.\\
+\emph{Agreement, URB.} Let a process $p$, even a faulty one, deliver $m$. Then $m\in D_r$ for some $r$, and $m$ was proposed by some process, thus \textit{rb}-delivered by it. By URB4 every correct process \textit{rb}-delivers $m$, hence (liveness above) delivers it: UA. (With UC this holds all the more.)\\
+\emph{Agreement, NURB.} Let a \emph{correct} $p$ deliver $m\in D_r$. Every correct process takes part in rounds $1,\dots,r$: $p$ started round $r$ because it \textit{rb}-delivered some message, hence (RB4) all correct processes do, and the argument is repeated for every earlier round. By agreement of consensus among correct processes, all of them decide $D_r$ and deliver $m$: NUA. UA is not guaranteed: with NURB a faulty process can \textit{rb}-deliver a message that no correct process receives, propose it, and (the consensus specification does not forbid it, since correct processes never start the instance) deliver it before crashing.
+\end{proof}
+
+\begin{remark}
+The proof of the NURB row is delicate in the formal details (it relies on termination of the consensus instance among the correct processes). The \emph{answer} expected in the course's table is the one above. The ordering part of the table is, in a stronger form, also valid for correct processes: with non-uniform consensus the correct processes deliver exactly the same sequence (SNUTO $=$ WNUTO under agreement, \cref{thm:ch11-snuto}).
+\end{remark}
+
+\begin{figure}[ht]\centering
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.77,yu=0.85cm,axis=0]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsdeliver{1}{0.78}{$m_1$}
+  \dsdeliver{1}{2.34}{$m_3$}
+  \dsdeliver{1}{4.06}{$m_2$}
+  \dsdeliver{1}{4.68}{$m_4$}
+  \dsdeliver{2}{0.78}{$m_1$}
+  \dsdeliver{2}{1.87}{$m_2$}
+  \dsdeliver{2}{2.34}{$m_3$}
+  \dscrash{2}{2.81}
+  \dsdeliver{3}{0.78}{$m_1$}
+  \dsdeliver{3}{2.34}{$m_3$}
+  \dsdeliver{3}{4.06}{$m_2$}
+  \dsdeliver{3}{4.68}{$m_4$}
+  \dsdeliver{4}{0.78}{$m_1$}
+  \dsdeliver{4}{2.34}{$m_3$}
+  \dsdeliver{4}{4.06}{$m_2$}
+  \dsdeliver{4}{4.68}{$m_4$}
+  \dsvline{1.56}{C2}
+  \dsvline{3.28}{C3}
+  \dsvline{0.16}{C1}
+
+\end{dsdiagram}
+{\small (a) NUC with URB: $\mathrm{TO}(\mathrm{UA},\mathrm{WNUTO})$}
+\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.77,yu=0.85cm,axis=0]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsdeliver{1}{0.78}{$m_1$}
+  \dsdeliver{1}{2.34}{$m_4$}
+  \dsdeliver{1}{3.59}{$m_3$}
+  \dsdeliver{1}{4.68}{$m_5$}
+  \dsdeliver{2}{0.78}{$m_1$}
+  \dsdeliver{2}{1.72}{$m_2$}
+  \dsdeliver{2}{2.18}{$m_3$}
+  \dsdeliver{2}{2.65}{$m_4$}
+  \dscrash{2}{3.04}
+  \dsdeliver{3}{0.78}{$m_1$}
+  \dsdeliver{3}{2.34}{$m_4$}
+  \dsdeliver{3}{3.59}{$m_3$}
+  \dsdeliver{3}{4.68}{$m_5$}
+  \dsdeliver{4}{0.78}{$m_1$}
+  \dsdeliver{4}{2.34}{$m_4$}
+  \dsdeliver{4}{3.59}{$m_3$}
+  \dsdeliver{4}{4.68}{$m_5$}
+
+\end{dsdiagram}
+{\small (b) NUC with NURB: $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$}
+\end{minipage}
+\dslegend
+\caption{Runs of \cref{alg:ch11-tob} with non-uniform consensus. (a) In round 2 the faulty $p_2$ decides $[m_2,m_3]$ while the correct processes decide $[m_3]$, and then $m_2$ is ordered in round 3: $p_2$ delivers $m_2,m_3$ in the opposite order of the others. All its messages are delivered by the correct processes (UA via URB), but the order differs (WUTO fails, WNUTO holds). (b) With non-uniform reliable broadcast, $p_2$ also delivers $m_2$, which no correct process ever delivers (NUA only), and $m_3,m_4$ in the opposite order.}\label{fig:ch11-tob-runs}
+\end{figure}
+
+\begin{examtip}
+``Which total-order specification is satisfied by the consensus-based algorithm?'' -- \emph{It depends on the assumptions}: UA needs a \emph{uniform} reliable broadcast, SUTO needs a \emph{uniform} consensus. Memorise the $2\times2$ table of \cref{thm:ch11-tob-matrix}: URB/UC $=$ (UA,SUTO), URB/NUC $=$ (UA,WNUTO), NURB/UC $=$ (NUA,SUTO), NURB/NUC $=$ (NUA,WNUTO).
+\end{examtip}
+
+\paragraph{Cost and assumptions.} One reliable broadcast plus one consensus instance per \emph{round} (a batch of messages), so the cost per message decreases when many messages arrive together; latency is that of the broadcast plus the consensus. In an asynchronous crash system consensus is not solvable without additional assumptions (FLP, \cref{ch:consensus}); the same holds for total-order broadcast, and the algorithm inherits the failure-detector assumption of the consensus used.
+
+\begin{remark}[Why total order matters: replication]
+If every replica of a deterministic service applies the operations in the order of a total-order broadcast, all replicas go through the same sequence of states: this is \emph{active replication} (\cref{ch:replication}). In the bank example of \cref{fig:ch11-bank} total order forces both replicas to apply deposit and interest in the same order.
+\end{remark}
+
+%------------------------------------------------------------
+\section{Relationships among broadcast specifications}\label{sec:ch11-relationships}
+
+\Cref{fig:ch11-hierarchy} organises the specifications along two independent axes. \Cref{fig:ch11-venn} places four histories on the Venn diagram of reliable, FIFO, causal and totally ordered runs, and \cref{fig:ch11-executions} shows them.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[font=\small]
+  \draw[thick] (0,0) ellipse (4.2 and 2.2); \node[anchor=south east,font=\scriptsize] at (3.6,-1.9) {Reliable};
+  \draw[thick] (0,0) ellipse (2.9 and 1.5); \node[anchor=south west,font=\scriptsize] at (1.4,0.9) {FIFO reliable};
+  \draw[thick] (0,0) ellipse (1.5 and 0.8); \node[font=\scriptsize] at (0.7,0) {Causal};
+  \draw[thick,dashed] (-1.5,0) ellipse (1.7 and 2.1); \node[font=\scriptsize] at (-2.6,1.7) {Total order};
+  \node[ds node,fill=white,minimum size=5mm] at (-1.5,1.8) {1};
+  \node[ds node,fill=white,minimum size=5mm] at (3.4,-0.9) {2};
+  \node[ds node,fill=white,minimum size=5mm] at (-2.3,0.1) {3};
+  \node[ds node,fill=white,minimum size=5mm] at (-0.7,-0.1) {4};
+\end{tikzpicture}
+\caption{Where Executions 1--4 of \cref{fig:ch11-executions} sit: (1) reliable and total, not FIFO; (2) reliable, neither total nor FIFO; (3) FIFO and total, not causal; (4) causal and total. The nesting reliable $\supset$ FIFO $\supset$ causal is strict; total order cuts across all levels.}\label{fig:ch11-venn}
+\end{figure}
+
+\begin{figure}[ht]\centering
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.44,yu=0.8cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{1.92}{$m_2$}
+  \dsdeliver{1}{2.68}{$m_1$}
+  \dsdeliver{1}{3.44}{$m_4$}
+  \dsdeliver{1}{4.2}{$m_3$}
+  \dsdeliver{2}{1.92}{$m_2$}
+  \dsdeliver{2}{2.68}{$m_1$}
+  \dsdeliver{2}{3.44}{$m_4$}
+  \dsdeliver{2}{4.2}{$m_3$}
+  \dsdeliver{3}{1.92}{$m_2$}
+  \dsdeliver{3}{2.68}{$m_1$}
+  \dsdeliver{3}{3.44}{$m_4$}
+  \dsdeliver{3}{4.2}{$m_3$}
+  \dsbcast{1}{0.24}{$m_1$}
+  \dsbcast{1}{0.8}{$m_2$}
+  \dsbcast{3}{0.24}{$m_3$}
+  \dsbcast{3}{0.8}{$m_4$}
+
+\end{dsdiagram}
+{\small Execution 1}
+\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.44,yu=0.8cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsdeliver{1}{1.92}{$m_2$}
+  \dsdeliver{1}{2.68}{$m_1$}
+  \dsdeliver{1}{3.44}{$m_4$}
+  \dsdeliver{1}{4.2}{$m_3$}
+  \dsdeliver{2}{1.92}{$m_2$}
+  \dsdeliver{2}{2.68}{$m_1$}
+  \dsdeliver{2}{3.44}{$m_4$}
+  \dsdeliver{2}{4.2}{$m_3$}
+  \dsdeliver{3}{1.92}{$m_4$}
+  \dsdeliver{3}{2.68}{$m_3$}
+  \dsdeliver{3}{3.44}{$m_2$}
+  \dsdeliver{3}{4.2}{$m_1$}
+  \dsbcast{1}{0.24}{$m_1$}
+  \dsbcast{1}{0.8}{$m_2$}
+  \dsbcast{3}{0.24}{$m_3$}
+  \dsbcast{3}{0.8}{$m_4$}
+
+\end{dsdiagram}
+{\small Execution 2}
+\end{minipage}\\[4pt]
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.44,yu=0.8cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{0.24}{$m_1$}
+  \dsbcast{1}{0.72}{$m_2$}
+  \dsdeliver{1}{1.92}{$m_3$}
+  \dsdeliver{1}{2.72}{$m_1$}
+  \dsdeliver{1}{3.52}{$m_2$}
+  \dsdeliver{2}{1.12}{$m_1$}
+  \dsbcast{2}{1.52}{$m_3$}
+  \dscrash{2}{4.32}
+  \dsdeliver{3}{1.92}{$m_3$}
+  \dsdeliver{3}{2.72}{$m_1$}
+  \dsdeliver{3}{3.52}{$m_2$}
+
+\end{dsdiagram}
+{\small Execution 3}
+\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.44,yu=0.8cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{0.24}{$m_1$}
+  \dsbcast{1}{0.72}{$m_2$}
+  \dsdeliver{1}{1.92}{$m_1$}
+  \dsdeliver{1}{2.72}{$m_2$}
+  \dsdeliver{1}{3.52}{$m_3$}
+  \dsdeliver{2}{1.12}{$m_1$}
+  \dsbcast{2}{1.52}{$m_3$}
+  \dsdeliver{2}{2.72}{$m_2$}
+  \dsdeliver{2}{3.52}{$m_3$}
+  \dsdeliver{3}{1.92}{$m_1$}
+  \dsdeliver{3}{2.72}{$m_2$}
+  \dsdeliver{3}{3.52}{$m_3$}
+
+\end{dsdiagram}
+{\small Execution 4}
+\end{minipage}
+\dslegend
+\caption{Four executions to classify. In 1 and 2, $p_1$ broadcasts $m_1,m_2$ and $p_3$ broadcasts $m_3,m_4$ (no crash). In 3 and 4, $p_1$ broadcasts $m_1,m_2$ and $p_2$ broadcasts $m_3$ after delivering $m_1$; in 3 the process $p_2$ crashes after its first delivery.}\label{fig:ch11-executions}
+\end{figure}
+
+\begin{example}{Classifying the four executions}{ch11-executions}
+\emph{Execution 1.} All three processes deliver $m_2,m_1,m_4,m_3$: reliable, same sequence everywhere, so $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$; but $p_1$ broadcast $m_1$ before $m_2$ and everybody delivers $m_2$ first: not FIFO (hence not causal). Total order does not imply FIFO.\\
+\emph{Execution 2.} $p_1,p_2$ deliver $m_2m_1m_4m_3$, $p_3$ delivers $m_4m_3m_2m_1$: the pair $m_1,m_2$ is delivered in opposite orders by correct processes, so not total; and $m_2$ before $m_1$ violates FIFO. Reliable only.\\
+\emph{Execution 3.} $p_1,p_3$ (correct) deliver $m_3m_1m_2$; $p_2$ (faulty) delivers $m_1$ and crashes (it never delivers its own $m_3$). FIFO holds ($m_1$ before $m_2$ everywhere; the quantifier of FRB5 is on \emph{correct} processes anyway). Causal order fails: $p_2$ delivered $m_1$ before broadcasting $m_3$, so $m_1\to m_3$, yet $p_1$ delivers $m_3$ before $m_1$. The correct processes agree on the sequence, $p_2$ delivers $m_1$, a message that all deliver (UA); but $p_1$ delivers $m_3$ before $m_1$ while $p_2$ delivers $m_1$ without $m_3$ (a hole): SUTO fails, WUTO holds. The run is $\mathrm{TO}(\mathrm{UA},\mathrm{WUTO})$.\\
+\emph{Execution 4.} All deliver $m_1m_2m_3$: total (UA, SUTO), FIFO, causal (the relations $m_1\to m_2$ and $m_1\to m_3$ admit $m_1m_2m_3$).
+\end{example}
+
+\begin{pitfall}
+``Total order $\Rightarrow$ FIFO'' and ``total order $\Rightarrow$ causal'' are false (Execution 1 and Execution 3); conversely FIFO and causal do not imply total (\cref{fig:ch11-co-gallery}(2) with a second process delivering $m_2,m_3$ in a different order; \cref{fig:ch11-to-viol}). Stronger \emph{combined} specifications exist: FIFO atomic broadcast, causal atomic broadcast (\cref{fig:ch11-hierarchy}).
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Exam skills}\label{sec:ch11-exam}
+
+\begin{examtip}[Method: which total-order specification does this run satisfy?]
+\begin{enumerate}[label=\textbf{Step \arabic*.}, leftmargin=*, itemsep=1pt]
+  \item Mark which processes are \emph{correct} (no crash drawn) and which are \emph{faulty}; write each process's delivery sequence.
+  \item \emph{Agreement.} Compare the sets: do the correct processes deliver the same set? If not, \emph{no} TO specification holds. Then: is there a message delivered by a faulty process and by no correct process? If yes: NUA only; otherwise UA.
+  \item \emph{Ordering among correct processes.} Is any pair delivered in opposite order by two correct processes? If yes, \emph{no} TO specification holds (not even WNUTO).
+  \item \emph{Ordering involving faulty processes.} Is any pair inverted between a faulty and another process? Then not WUTO/SUTO. Is there a hole (the faulty process delivers $m'$ without the $m$ that others delivered before $m'$) or a divergence into overlapping tails (\cref{lem:ch11-suto-prefix})? Then not SUTO.
+  \item Report the strongest specification of \cref{fig:ch11-lattice} that holds, and check FIFO/causal separately.
+\end{enumerate}
+\end{examtip}
+
+\begin{examtip}[Method: ``what if'' questions]
+A hypothetical changes the run, so \emph{redraw the sequences} and redo the method. Typical effects: (i) removing a delivery at a \emph{faulty} process may create a hole (breaking SUTO) or remove the only extra message (restoring UA); (ii) removing a delivery at a \emph{correct} process breaks agreement; (iii) ``assume $p$ does not crash'' makes $p$ correct and subjects it to validity and agreement: it must deliver everything the others deliver, so such a run is usually \emph{worse}; (iv) ``assume $p$ crashes'' removes obligations on $p$: the run usually gets \emph{better}.
+\end{examtip}
+
+\begin{example}{A fresh history with hypotheticals}{ch11-whatif}
+$p_1,p_2$ are correct and deliver $m_1m_2m_3$; $p_3$ delivers $m_2m_1$ and crashes.
+\begin{enumerate}
+  \item Agreement: correct sets $\{m_1,m_2,m_3\}$; $p_3$'s messages are among them: UA. Order: correct processes identical, but $p_3$ inverts the pair $(m_1,m_2)$: WUTO fails, WNUTO holds. Verdict $\mathrm{TO}(\mathrm{UA},\mathrm{WNUTO})$.
+  \item \emph{If $p_3$ does not deliver $m_1$:} $p_3=[m_2]$: no inversion (WUTO) but a hole ($p_1$ delivers $m_1$ before $m_2$): $\mathrm{TO}(\mathrm{UA},\mathrm{WUTO})$, not SUTO.
+  \item \emph{If $p_3$ also delivers $m_4$ and nobody else does:} NUA, not UA; order still WNUTO: $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$.
+  \item \emph{If $p_3$ does not crash:} it is correct and has delivered only $m_2,m_1$, so NUA fails ($m_3$ missing): no TO specification.
+\end{enumerate}
+\end{example}
+
+\begin{examtip}[Method: all delivery sequences of a partial execution]
+(1) Derive $\to$ from the drawn broadcasts and deliveries (rules (a)--(c), \cref{def:ch11-causal-prec}); (2) causal order $=$ linear extensions of this partial order; (3) with total order every process delivers the \emph{same} linear extension (assuming all messages are delivered), so list the extensions once; (4) check that the extension respects the order of the deliveries \emph{already drawn} on each line (a drawn delivery is fixed; the missing ones may be inserted anywhere that respects the causal and total constraints). A completion that must \emph{violate} a property is built by choosing a single process that deliver two related messages in the wrong order, or a faulty process (for FIFO or weak total order) -- remember that FRB5 constrains only correct processes while CRB5 constrains all.
+\end{examtip}
+
+Total order closes the part of the book on agreement among crash-prone processes. The next chapter uses it: replicating a service on several machines so that the service survives crashes while clients see a single, consistent object.
+
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Reliable broadcast fixes the \emph{set} of delivered messages; \emph{ordering} properties fix the \emph{sequence}. FIFO order $\subset$ causal order $\subset$ (can be combined with) total order along independent axes (\cref{fig:ch11-hierarchy}).
+  \item FIFO broadcast (FRB5): per-sender order, for \emph{correct} processes; implemented with sequence numbers, a \textit{next} array and a \textit{pending} buffer on top of reliable broadcast.
+  \item Causal broadcast (CRB5): if $m_1\to m_2$ no process delivers $m_2$ before $m_1$; $\to$ is generated by sender order, delivery-then-broadcast and transitivity; CO $=$ FIFO $+$ local order. Implemented by vector clocks (\emph{waiting}) or by shipping the causal past (\emph{non-waiting}).
+  \item Total order: all processes deliver the same sequence. Family $\mathrm{TO}(A,O)$ with $A\in\{\mathrm{UA},\mathrm{NUA}\}$, $O\in\{\mathrm{SUTO},\mathrm{WUTO},\mathrm{SNUTO},\mathrm{WNUTO}\}$: uniform = faulty processes constrained too; strong = no holes (prefix property); weak = no inverted pair. Strongest is $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$, weakest $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$.
+  \item Consensus-based total-order broadcast: reliable broadcast $+$ one consensus per batch $+$ deterministic sort. Row (URB/NURB) gives UA/NUA, column (UC/NUC) gives SUTO/WNUTO.
+  \item Total order does not imply FIFO or causal order, and vice versa; to answer exam items: tabulate the sequences, mark faulty processes, check agreement, then pairs, then holes.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item State property FRB5 (FIFO delivery). Which processes does it constrain?
+  \item Define ``potentially caused'' ($m_1\to m_2$) with its three cases.
+  \item State CRB5 and show with a run why FIFO order does not imply causal order.
+  \item Why is causal order equal to FIFO order plus local order?
+  \item What does the vector $W$ attached to a message by the waiting causal broadcast contain, and what is the delivery condition?
+  \item Compare waiting and non-waiting causal broadcast (message size, waiting, state).
+  \item Define UA and NUA; what can a faulty process do under NUA that it cannot under UA?
+  \item Define SUTO and WUTO. What is a ``hole'' and which of the two forbids it?
+  \item Order the six total-order specifications by strength and give a separating run for two of them.
+  \item Outline the consensus-based total-order algorithm. Why is a deterministic \textit{sort} necessary and why is only one consensus instance active at a time?
+  \item Which specification is obtained with non-uniform consensus and uniform reliable broadcast? With uniform consensus and non-uniform reliable broadcast?
+  \item Why is total order orthogonal to FIFO order?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item A run in which a faulty process delivers a message that no correct process delivers can satisfy $\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$. \hfill\emph{(T/F)}
+  \item $\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$ implies $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$. \hfill\emph{(T/F)}
+  \item Every run in which all correct processes deliver the same sequence satisfies $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$ (assuming the other TO properties). \hfill\emph{(T/F)}
+  \item Every run satisfying total order is FIFO. \hfill\emph{(T/F)}
+  \item If a \emph{faulty} process delivers two messages of the same sender in the wrong order, the run can still satisfy FIFO reliable broadcast. \hfill\emph{(T/F)}
+  \item If a \emph{faulty} process delivers a message before its cause, the run can still satisfy causal broadcast. \hfill\emph{(T/F)}
+  \item Correct $p$ delivers $m_1m_5m_2$ and correct $q$ delivers $m_1m_2m_5$: the run satisfies WUTO. \hfill\emph{(T/F)}
+  \item Faulty $p$ delivers $m_1m_5m_2$ and the correct processes deliver $m_1m_2$ (and nobody delivers $m_5$): the run satisfies $\mathrm{TO}(\mathrm{NUA},\mathrm{WUTO})$ but not $\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$. \hfill\emph{(T/F)}
+  \item Using non-uniform reliable broadcast and non-uniform consensus, the consensus-based algorithm guarantees $\mathrm{TO}(\mathrm{UA},\mathrm{WNUTO})$. \hfill\emph{(T/F)}
+  \item In waiting causal broadcast, a process may deliver a message as soon as it \textit{rb}-delivers it. \hfill\emph{(T/F)}
+  \item In non-waiting causal broadcast the size of the messages is bounded by a function of $n$ alone. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Exam A, broadcast history}{ch11-xa}
+\exmeta{3}{Exam 19/02/2025, Ex.\,2}
+Consider the execution history of \cref{fig:ch11-xa}. Assess the truthfulness of every statement and motivate.
+\begin{enumerate}
+  \item The proposed run satisfies the Best Effort Broadcast specification.
+  \item The strongest specification satisfied by the proposed run is Uniform Reliable Broadcast.
+  \item If $p_3$ does not deliver $m_5$, then the resulting run satisfies the Uniform Reliable Broadcast specification.
+  \item If $p_3$ does not deliver $m_5$ and it remains correct (the failure will not happen), then the resulting run satisfies Uniform Reliable Broadcast.
+  \item If $p_3$ does not crash, then the resulting run satisfies Best Effort Broadcast.
+  \item The run satisfies $\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$.
+  \item The run satisfies $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$ but not $\mathrm{TO}(\mathrm{NUA},\mathrm{WUTO})$.
+  \item Let us assume $p_3$ does not deliver $m_5$; then the resulting run satisfies $\mathrm{TO}(\mathrm{UA},\mathrm{WNUTO})$.
+  \item Let us assume $p_2$ crashes; then the resulting run satisfies $\mathrm{TO}(\mathrm{NUA},\mathrm{WUTO})$.
+  \item If $p_3$ does not deliver $m_3$ and $m_4$, then the resulting run satisfies $\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$.
+\end{enumerate}
+\end{exercise}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.5,yu=1.0cm,axis=0]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsdeliver{1}{2.3}{$m_2$}
+  \dsdeliver{1}{4.0}{$m_3$}
+  \dsbcast{1}{4.8}{$m_4$}
+  \dsdeliver{1}{5.7}{$m_4$}
+  \dsdeliver{2}{5.3}{$m_2$}
+  \dsdeliver{2}{6.2}{$m_3$}
+  \dsdeliver{2}{7.0}{$m_4$}
+  \dsbcast{3}{0.2}{$m_1$}
+  \dsbcast{3}{3.0}{$m_5$}
+  \dsdeliver{3}{3.5}{$m_5$}
+  \dsdeliver{3}{5.2}{$m_3$}
+  \dsdeliver{3}{6.0}{$m_4$}
+  \dscrash{3}{7.6}
+  \dsbcast{4}{1.6}{$m_2$}
+  \dsdeliver{4}{2.6}{$m_2$}
+  \dsbcast{4}{3.7}{$m_3$}
+  \dsdeliver{4}{5.9}{$m_3$}
+  \dsdeliver{4}{6.5}{$m_4$}
+
+\end{dsdiagram}
+\dslegend
+\caption{Execution history of Exam A (19/02/2025), Ex.\,2. $p_3$ crashes at the end; $p_1,p_2,p_4$ are correct.}\label{fig:ch11-xa}
+\end{figure}
+
+\begin{exercise}{Exam B, broadcast history}{ch11-xb}
+\exmeta{3}{Exam 29/01/2025, Ex.\,2}
+Consider the history of \cref{fig:ch11-xb}. Assess the truthfulness and motivate.
+\begin{enumerate}
+  \item The proposed run satisfies Best Effort Broadcast.
+  \item The strongest specification satisfied is Uniform Reliable Broadcast.
+  \item If $p_3$ does not deliver $m_5$, the resulting run satisfies Uniform Reliable Broadcast.
+  \item If $p_2$ does not deliver $m_1$, the resulting run satisfies Uniform Reliable Broadcast.
+  \item If $p_3$ does not crash, the resulting run satisfies Best Effort Broadcast.
+  \item The run satisfies $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$.
+  \item The run satisfies the FIFO Broadcast specification.
+  \item Let us assume $p_3$ does not deliver $m_5$; then the run satisfies $\mathrm{TO}(\mathrm{UA},\mathrm{WUTO})$.
+  \item Let us assume $p_3$ does not crash; then the run satisfies $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$.
+  \item If $p_2$ does not deliver $m_2$ and $m_3$, then the resulting run satisfies $\mathrm{TO}(\mathrm{NUA},\mathrm{WUTO})$.
+\end{enumerate}
+\end{exercise}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=9.5,yu=1.0cm,axis=0]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsdeliver{1}{2.4}{$m_2$}
+  \dsdeliver{1}{4.0}{$m_3$}
+  \dsbcast{1}{4.7}{$m_4$}
+  \dsdeliver{1}{5.4}{$m_4$}
+  \dsdeliver{2}{2.8}{$m_1$}
+  \dsdeliver{2}{5.1}{$m_2$}
+  \dsdeliver{2}{5.8}{$m_3$}
+  \dsdeliver{2}{6.5}{$m_4$}
+  \dsbcast{3}{0.6}{$m_1$}
+  \dsbcast{3}{3.0}{$m_5$}
+  \dsdeliver{3}{3.5}{$m_5$}
+  \dscrash{3}{6.9}
+  \dsbcast{4}{1.6}{$m_2$}
+  \dsdeliver{4}{2.2}{$m_2$}
+  \dsbcast{4}{3.2}{$m_3$}
+  \dsdeliver{4}{5.2}{$m_3$}
+  \dsdeliver{4}{5.8}{$m_4$}
+
+\end{dsdiagram}
+\dslegend
+\caption{Execution history of Exam B (29/01/2025), Ex.\,2. $p_3$ crashes; $p_1,p_2,p_4$ are correct. Note that $m_1$ is delivered only by $p_2$.}\label{fig:ch11-xb}
+\end{figure}
+
+\begin{exercise}{All causal sequences; FIFO but not causal}{ch11-ex3-1}
+\exmeta{2}{Exercise sheet 3, Ex.\,1}
+For the partial execution of \cref{fig:ch11-ex3-1}: (1) provide all the possible sequences satisfying causal order; (2) complete the execution so that it satisfies FIFO order but not causal order.
+\end{exercise}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=7.2,yu=0.95cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{0.6}{$m_1$}
+  \dsdeliver{1}{1.6}{$m_1$}
+  \dsbcast{1}{2.6}{$m_2$}
+  \dsdeliver{1}{4.6}{$m_3$}
+  \dsdeliver{2}{3.6}{$m_2$}
+  \dsbcast{2}{4.6}{$m_4$}
+  \dsbcast{3}{1.4}{$m_3$}
+
+\end{dsdiagram}
+\dslegend
+\caption{Partial execution of exercise sheet 3, Ex.\,1.}\label{fig:ch11-ex3-1}
+\end{figure}
+
+\begin{exercise}{Causal and strongest total-order sequences, three completions}{ch11-ex4-1}
+\exmeta{3}{Exercise sheet 4, Ex.\,1}
+For the partial execution of \cref{fig:ch11-ex4-1}: (1) provide \emph{all} the delivery sequences that satisfy causal order and $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$; (2) complete the execution to obtain a run satisfying $\mathrm{TO}(\mathrm{UA},\mathrm{WNUTO})$ and FIFO order broadcast but not causal order broadcast; (3) complete the execution to obtain a run satisfying regular reliable broadcast but not uniform reliable broadcast and not satisfying total order. \emph{Only broadcasts, deliveries and failures may be added.}
+\end{exercise}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=7.6,yu=0.95cm,axis=0]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsbcast{1}{1.0}{$m_3$}
+  \dsdeliver{1}{1.8}{$m_1$}
+  \dsbcast{1}{2.8}{$m_2$}
+  \dsdeliver{2}{3.4}{$m_2$}
+  \dsbcast{2}{4.4}{$m_4$}
+  \dsbcast{3}{0.8}{$m_1$}
+  \dsdeliver{3}{3.2}{$m_2$}
+  \dsdeliver{3}{4.6}{$m_4$}
+  \dscrash{3}{5.6}
+  \dsdeliver{4}{1.8}{$m_3$}
+  \dsdeliver{4}{4.6}{$m_4$}
+
+\end{dsdiagram}
+\dslegend
+\caption{Partial execution of exercise sheet 4, Ex.\,1; $p_3$ crashes.}\label{fig:ch11-ex4-1}
+\end{figure}
+
+\begin{exercise}{Causal and total order sequences}{ch11-ex4-2}
+\exmeta{2}{Exercise sheet 4, Ex.\,2}
+Given the partial execution of \cref{fig:ch11-ex4-2}, provide all the delivery sequences such that both total order and causal order are satisfied.
+\end{exercise}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=7.0,yu=0.95cm,axis=0]{$p_1$,$p_2$,$p_3$}
+  \dsbcast{1}{0.8}{$m_1$}
+  \dsdeliver{2}{1.8}{$m_1$}
+  \dsbcast{2}{2.6}{$m_2$}
+  \dsbcast{3}{1.2}{$m_3$}
+  \dsdeliver{3}{3.6}{$m_2$}
+  \dsbcast{3}{4.8}{$m_4$}
+
+\end{dsdiagram}
+\dslegend
+\caption{Partial execution of exercise sheet 4, Ex.\,2.}\label{fig:ch11-ex4-2}
+\end{figure}
+
+\begin{exercise}{Total and causal order, completions}{ch11-ex4-6}
+\exmeta{3}{Exercise sheet 4, Ex.\,6}
+For the partial execution of \cref{fig:ch11-ex4-6}: (1) list all the possible delivery sequences that satisfy both total order and causal order; (2) complete the history by adding the missing deliveries so that it satisfies total order but not causal order; (3) complete it so that it satisfies FIFO order but neither causal nor total order.
+\end{exercise}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=7.6,yu=0.95cm,axis=0]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsdeliver{1}{1.8}{$m_1$}
+  \dsbcast{1}{2.8}{$m_2$}
+  \dsbcast{2}{1.6}{$m_3$}
+  \dsdeliver{2}{3.4}{$m_2$}
+  \dsbcast{2}{4.4}{$m_4$}
+  \dsdeliver{3}{1.2}{$m_1$}
+  \dsdeliver{3}{3.2}{$m_2$}
+  \dscrash{3}{5.6}
+  \dsbcast{4}{0.6}{$m_1$}
+  \dsdeliver{4}{4.0}{$m_3$}
+  \dsdeliver{4}{4.8}{$m_4$}
+
+\end{dsdiagram}
+\dslegend
+\caption{Partial execution of exercise sheet 4, Ex.\,6; $p_3$ crashes.}\label{fig:ch11-ex4-6}
+\end{figure}
+
+\begin{exercise}{The FIFO algorithm over perfect and fair-loss links}{ch11-ex3-5}
+\exmeta{3}{Exercise sheet 3, Ex.\,5}
+Consider the algorithm: on \ev{frb}{Init}, $\mathit{lsn}:=0$, $\mathit{pending}:=\emptyset$, $\mathit{next}:=[1]^N$; on \ev{frb}{Broadcast}{m}, \textbf{for each} $p$ \textbf{trigger} \ev{l}{Send}{p,[\textsc{Data},\self,m,\mathit{lsn}]}, then $\mathit{lsn}:=\mathit{lsn}+1$; on \ev{l}{Deliver}{p,[\textsc{Data},s,m,\mathit{sn}]}, $\mathit{pending}:=\mathit{pending}\cup\{(s,m,\mathit{sn})\}$ and, \textbf{while} some $(s,m',\mathit{sn}')\in\mathit{pending}$ has $\mathit{sn}'=\mathit{next}[s]$: increment $\mathit{next}[s]$, remove it and deliver $\langle\mathit{frb},\mathrm{Deliver}\mid s,m'\rangle$. Every process may crash. For each of validity (a correct $p$ eventually delivers its own $m$), no duplication, no creation, agreement and FIFO delivery, discuss whether it is satisfied (1) when $l$ is a perfect link, (2) when $l$ is a fair-loss link.
+\end{exercise}
+
+\begin{exercise}{Classify a total-order run}{ch11-l14-33}
+\exmeta{2}{Lecture 14 exercise}
+For the run of \cref{fig:ch11-l14-33}: (1) which total ordering does it satisfy (agreement and ordering)? (2) Modify the run to satisfy $\mathrm{TO}(\mathrm{UA},\mathrm{WUTO})$ but not $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$. (3) Modify it to satisfy $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$ but not $\mathrm{TO}(\mathrm{NUA},\mathrm{WUTO})$.
+\end{exercise}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=8.0,yu=0.9cm,axis=0]{$p_1$,$p_2$,$p_3$,$p_4$}
+  \dsdeliver{1}{1.0}{$m_1$}
+  \dsdeliver{1}{2.2}{$m_2$}
+  \dsdeliver{1}{3.4}{$m_3$}
+  \dsdeliver{1}{4.6}{$m_5$}
+  \dsdeliver{2}{1.0}{$m_1$}
+  \dsdeliver{2}{2.2}{$m_2$}
+  \dsdeliver{2}{3.4}{$m_3$}
+  \dsdeliver{2}{4.6}{$m_5$}
+  \dsdeliver{3}{1.0}{$m_1$}
+  \dsdeliver{3}{2.2}{$m_2$}
+  \dsdeliver{3}{3.4}{$m_4$}
+  \dsdeliver{4}{1.0}{$m_1$}
+  \dsdeliver{4}{2.2}{$m_2$}
+  \dsdeliver{4}{3.4}{$m_3$}
+  \dsdeliver{4}{4.6}{$m_5$}
+  \dscrash{3}{6.8}
+
+\end{dsdiagram}
+\dslegend
+\caption{Run of the lecture exercise: sequences delivered by $p_1,\dots,p_4$; $p_3$ crashes.}\label{fig:ch11-l14-33}
+\end{figure}
+
+\begin{exercise}{A run for each separation}{ch11-separate}
+\exmeta{2}{Design}
+Construct a run (three processes, $p_3$ faulty) that satisfies $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$ but not $\mathrm{TO}(\mathrm{UA},\mathrm{WNUTO})$; one that satisfies $\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$ but not $\mathrm{TO}(\mathrm{NUA},\mathrm{WUTO})$ is impossible --- explain why.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item If a process broadcasts $m_1$ before $m_2$, no \emph{correct} process delivers $m_2$ unless it has delivered $m_1$; faulty processes are not constrained.
+  \item $m_1\to m_2$ if (a) the same process broadcasts $m_1$ before $m_2$; (b) a process delivers $m_1$ and then broadcasts $m_2$; (c) transitivity through some $m'$.
+  \item If $m_1\to m_2$, no process delivers $m_2$ unless it delivered $m_1$. In \cref{fig:ch11-co-viol} $p_3$ delivers the reply $m_2$ before $m_1$ although every sender broadcasts only one message (FIFO holds).
+  \item Cases (a) and (b) of the definition are FIFO and local order, and case (c) is their transitive closure; by induction on the chain each delivery is preceded by that of the previous element.
+  \item $W[x]$ is the number of messages of $x$ delivered by the sender when it broadcast (for the sender's own entry: the number of messages it broadcast before). A message is delivered when $W\le V$ componentwise.
+  \item Waiting: vector of $n$ counters per message, messages may wait. Non-waiting: whole causal past in each message (unbounded), no waiting, state \textit{past}/\textit{delivered} grows.
+  \item UA: if any process delivers $m$, all correct ones do; NUA: only if a \emph{correct} process delivers. Under NUA a faulty process may deliver messages nobody correct delivers.
+  \item SUTO: if some process delivers $m$ before $m'$, a process delivers $m'$ only after $m$ (common prefix, then disjoint tails). WUTO: any two processes deliver a common pair in the same order. A hole is a message skipped by a process while others deliver it earlier; SUTO forbids it, WUTO allows it.
+  \item $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})\to\mathrm{TO}(\mathrm{UA},\mathrm{WUTO}),\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})\to\dots\to\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$ (\cref{fig:ch11-lattice}); separating runs in \cref{tab:ch11-to-variants}.
+  \item Messages are spread by rb into \textit{unordered}; one consensus instance per round decides a batch, sorted deterministically, delivered and removed. The sort is needed so that all processes derive the same sequence from the same set; a single instance at a time ($\mathit{wait}$) keeps rounds aligned.
+  \item NUC $+$ URB: $\mathrm{TO}(\mathrm{UA},\mathrm{WNUTO})$. UC $+$ NURB: $\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$.
+  \item Total order says nothing about the sender; a run in which all processes deliver the messages of a sender in reverse order is total but not FIFO.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{True.} NUA allows extra messages at a faulty process; if the sequence diverges into messages nobody else delivers, the tails are disjoint and SUTO holds.
+  \item \textbf{False.} UA is stronger than NUA, so the implication goes the other way ($\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})\Rightarrow\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$).
+  \item \textbf{True.} Identical sequences give NUA (same set) and WNUTO (same pairs); faulty processes are not constrained.
+  \item \textbf{False.} Total order says nothing about the sender: all processes may deliver $m_2$ before $m_1$ when $p_1$ broadcast $m_1$ first (Execution 1).
+  \item \textbf{True.} FRB5 constrains only \emph{correct} processes.
+  \item \textbf{False.} CRB5 says ``no process'': it also constrains faulty processes.
+  \item \textbf{False.} Both are correct and invert the pair $(m_5,m_2)$: $p$ delivers $m_5$ before $m_2$, $q$ the opposite.
+  \item \textbf{True.} NUA holds ($m_5$ is delivered only by the faulty $p$); WUTO holds (common messages $m_1,m_2$ in the same order); SUTO fails because $\alpha=m_5m_2$ and $\beta=m_2$ share $m_2$.
+  \item \textbf{False.} UA needs URB; with NURB only NUA.
+  \item \textbf{False.} It must wait until $W\le V$, i.e.\ until its causal predecessors are delivered.
+  \item \textbf{False.} The message carries the whole causal past, which grows with the run.
+\end{enumerate}
+
+\begin{solution}{exe:ch11-xa}
+Sequences: $p_1$: $m_2m_3m_4$; $p_2$: $m_2m_3m_4$; $p_3$ (faulty): $m_5m_3m_4$; $p_4$: $m_2m_3m_4$. $p_3$ broadcast $m_1,m_5$ and $p_1$ broadcast $m_4$, $p_4$ broadcast $m_2,m_3$. Correct: $p_1,p_2,p_4$.\\
+\textbf{1 -- True.} Validity: the correct broadcasters $p_1$ ($m_4$) and $p_4$ ($m_2,m_3$) have their messages delivered by all correct processes (and $p_3$ for $m_3,m_4$); no duplicates; no creation.\\
+\textbf{2 -- False.} $p_3$ delivers $m_5$, delivered by no correct process: URB4 (uniform agreement) fails. The run is a regular reliable broadcast (correct processes agree on $\{m_2,m_3,m_4\}$), so the strongest specification is regular reliable broadcast.\\
+\textbf{3 -- True.} Without $m_5$ at $p_3$ the messages delivered by $p_3$ ($m_3,m_4$) are delivered by all correct processes; $m_1,m_5$ are broadcast by the faulty $p_3$ and delivered by nobody, which is allowed.\\
+\textbf{4 -- False.} If $p_3$ stays correct, validity requires its own $m_1$ (never delivered by anybody) to be delivered.\\
+\textbf{5 -- False.} $p_3$ would be correct and its broadcast $m_1$ is not delivered by the correct processes: BEB1 fails.\\
+\textbf{6 -- False.} NUA holds, but SUTO does not: $p_3$ delivers $m_5$ before $m_3$ while $p_1$ delivers $m_3$ without $m_5$; the tails $m_5m_3m_4$ and $m_2m_3m_4$ share $m_3,m_4$.\\
+\textbf{7 -- False.} WUTO holds: every pair delivered by two processes is in the same order ($p_3$ and the others share $m_3,m_4$, in this order). Hence ``not WUTO'' is false.\\
+\textbf{8 -- True.} $p_3=[m_3,m_4]$: UA holds (its messages are delivered by all correct); no pair is inverted, so WUTO and therefore WNUTO hold.\\
+\textbf{9 -- True.} The correct processes are $p_1,p_4$, with identical sequences; $p_2$ delivers the same sequence; all pairs are in the same order (also with $p_3$), so WUTO holds; NUA holds.\\
+\textbf{10 -- True.} $p_3=[m_5]$: NUA holds (the extra message is at a faulty process); SUTO: after the empty common prefix, $\alpha=m_5$ and $\beta=m_2m_3m_4$ are disjoint (\cref{lem:ch11-suto-prefix}); nobody else delivers $m_5$.
+\end{solution}
+
+\begin{solution}{exe:ch11-xb}
+Sequences: $p_1$: $m_2m_3m_4$; $p_2$: $m_1m_2m_3m_4$; $p_3$ (faulty): $m_5$; $p_4$: $m_2m_3m_4$. Correct: $p_1,p_2,p_4$. The decisive features: $m_1$ is delivered by the correct $p_2$ only, and $m_5$ by the faulty $p_3$ only.\\
+\textbf{1 -- True.} The correct broadcasters' messages $m_4$ ($p_1$), $m_2,m_3$ ($p_4$) are delivered by all correct processes.\\
+\textbf{2 -- False.} $m_1$ is delivered by the correct $p_2$ but not by the correct $p_1,p_4$: RB4 fails, so not even regular reliable broadcast. The strongest is BEB.\\
+\textbf{3 -- False.} $m_1$ still violates agreement.\\
+\textbf{4 -- False.} $m_1$ is no longer delivered by anybody, but $m_5$ is delivered by the faulty $p_3$ only: URB4 fails.\\
+\textbf{5 -- False.} $p_3$ correct broadcasts $m_1$, which $p_1,p_4$ never deliver: BEB1 fails.\\
+\textbf{6 -- False.} NUA fails: the correct $p_2$ delivers $m_1$, the correct $p_1,p_4$ do not.\\
+\textbf{7 -- False.} FIFO broadcast includes RB1--RB4; RB4 fails (see 2), although the FIFO order alone holds.\\
+\textbf{8 -- False.} UA fails because of $m_1$ ($p_2$ delivers it, $p_1,p_4$ do not).\\
+\textbf{9 -- False.} $p_3$ would be correct and deliver $m_5$ which $p_1$ does not: NUA fails (also because of $m_1$).\\
+\textbf{10 -- False.} $p_2=[m_1,m_4]$ still delivers $m_1$, so NUA still fails.\\
+\emph{Remark.} Removing \emph{both} defects ($m_1$ at $p_2$ and $m_5$ at $p_3$) would give $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$: the exam hypotheticals remove one defect at a time, and each leaves another one.
+\end{solution}
+
+\begin{solution}{exe:ch11-ex3-1}
+Relations: $m_1\to m_2$ (same sender); $m_2\to m_4$ ($p_2$ delivers $m_2$ then broadcasts $m_4$), hence $m_1\to m_4$; $m_3$ is concurrent with all of $m_1,m_2,m_4$ ($p_3$ delivers nothing before broadcasting $m_3$; $p_1$ delivers $m_3$ after both its broadcasts; $p_2$ broadcasts $m_4$ without having delivered $m_3$).\\
+(1) The chain $m_1,m_2,m_4$ with $m_3$ inserted anywhere: $m_3m_1m_2m_4$, $m_1m_3m_2m_4$, $m_1m_2m_3m_4$, $m_1m_2m_4m_3$. For process $p_1$, whose drawn deliveries put $m_1$ before $m_3$, the first sequence is excluded.\\
+(2) All processes correct and delivering everything: $p_1$: $m_1m_2m_3m_4$, $p_2$: $m_1m_2m_3m_4$, $p_3$: $m_3m_4m_1m_2$. FIFO holds: the only sender with two messages is $p_1$, whose $m_1$ precedes $m_2$ everywhere. Causal order fails: $p_3$ delivers $m_4$ before its causes $m_1,m_2$. (The drawn events are kept: $p_1$: $m_1$, $m_3$ in order; $p_2$: $m_2$ before broadcasting $m_4$.)
+\end{solution}
+
+\begin{solution}{exe:ch11-ex4-1}
+Relations: $m_3\to m_2$ (same sender $p_1$ and also $m_3$ before $m_2$ at $p_1$), $m_1\to m_2$ ($p_1$ delivers $m_1$ before broadcasting $m_2$), $m_2\to m_4$ ($p_2$ delivers $m_2$ then broadcasts $m_4$), hence $m_1,m_3\to m_4$; $m_1$ and $m_3$ are concurrent ($p_1$ broadcasts $m_3$ before delivering $m_1$; $p_3$ broadcasts $m_1$ without having delivered $m_3$).\\
+(1) Causal order: $\{m_1,m_3\}$ in either order, then $m_2$, then $m_4$. With $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$ all processes (also the faulty $p_3$, which must deliver a prefix of the common sequence and, having delivered $m_4$, everything) deliver the same sequence: \textbf{$m_1m_3m_2m_4$ and $m_3m_1m_2m_4$.} Both are compatible with the drawn deliveries: e.g.\ $p_3$ must add $m_1$ and $m_3$ before its $m_2$ (any order), $p_1$ adds $m_3$ before or after its $m_1$.\\
+(2) Let $p_1,p_2,p_4$ deliver $m_3m_1m_2m_4$ (add deliveries as needed before the drawn ones) and leave $p_3$ as drawn, $m_2m_4$ then crash. The correct processes deliver the same sequence (WNUTO) and respect FIFO ($m_3$ before $m_2$ for the sender $p_1$); $p_3$ delivers $m_2,m_4$ delivered by all (UA, no inversion). Causal order fails at $p_3$: it delivers $m_2$ without its causes $m_1,m_3$. FIFO is not violated because $p_3$ is faulty (and $m_3,m_2$ are the only messages of a common sender).\\
+(3) $p_3$ broadcasts a new $m_5$, delivers it and crashes (before the drawn crash); correct $p_1$ delivers $m_1m_3m_2m_4$, $p_4$ delivers $m_3m_1m_2m_4$, $p_2$ any of the two, all correct deliver $m_1,\dots,m_4$ (regular RB holds: agreement among correct processes). URB fails: $p_3$ delivers $m_5$, nobody correct does. Total order fails: the correct $p_1,p_4$ invert $(m_1,m_3)$, so not even $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$.
+\end{solution}
+
+\begin{solution}{exe:ch11-ex4-2}
+Relations: $m_1\to m_2$ ($p_2$ delivers $m_1$, then broadcasts $m_2$); $m_3\to m_4$ ($p_3$) and $m_2\to m_4$ ($p_3$ delivers $m_2$ before broadcasting $m_4$), hence $m_1\to m_4$. $m_3$ is concurrent with $m_1,m_2$. Linear extensions (total order: every process delivers the same one): \textbf{$m_3m_1m_2m_4$, $m_1m_3m_2m_4$, $m_1m_2m_3m_4$}. Every one of them respects the drawn deliveries ($p_2$: $m_1$ before broadcasting $m_2$; $p_3$: $m_2$ before broadcasting $m_4$).
+\end{solution}
+
+\begin{solution}{exe:ch11-ex4-6}
+Relations: $m_1\to m_2$ ($p_1$ delivers $m_1$ before broadcasting $m_2$); $p_2$ broadcasts $m_3$, then delivers $m_2$, then broadcasts $m_4$: $m_3\to m_4$, $m_2\to m_4$, $m_1\to m_4$. $m_3$ is concurrent with $m_1,m_2$.\\
+(1) Linear extensions: $m_1m_2m_3m_4$, $m_1m_3m_2m_4$, $m_3m_1m_2m_4$ --- the sequences satisfying causal and a common total order. (If the strong specification SUTO is required and the picture is read as real time, the third is excluded: the faulty $p_3$ delivers $m_1$ \emph{before} $m_3$ is broadcast and would have to start with $m_3$.)\\
+(2) Total but not causal: correct $p_1,p_2,p_4$ deliver $m_1m_2m_3m_4$; the faulty $p_3$ adds only $m_4$ after its drawn $m_1,m_2$ and crashes: $p_3=m_1m_2m_4$ delivers $m_4$ without its cause $m_3$. No pair is inverted (WUTO), UA holds ($m_4$ delivered by all): the run is $\mathrm{TO}(\mathrm{UA},\mathrm{WUTO})$ and not causal.\\
+(3) FIFO but neither causal nor total: keep $p_3=m_1m_2m_4$ (non-causal), and let $p_1,p_2$ deliver $m_1m_2m_3m_4$ and $p_4$ deliver $m_3m_1m_2m_4$ (drawn $m_3$ first; add $m_1,m_2$ before $m_4$). $p_1$ and $p_4$ are correct and invert $(m_1,m_3)$: not total. FIFO holds: the only sender with two messages is $p_2$ ($m_3$ before $m_4$), delivered in this order by all correct processes (the faulty $p_3$ is not constrained).
+\end{solution}
+
+\begin{solution}{exe:ch11-ex3-5}
+\emph{Reading of the code.} The textbook algorithm increments \textit{lsn} \emph{before} using it, so the first message carries number $1=\mathit{next}[s]$. If the code is taken literally (send $\mathit{lsn}=0$, increment afterwards, $\mathit{next}=[1]^N$), the first message of every sender has number $0$ and is never delivered, the second ($\mathit{sn}=1$) is delivered without the first: validity and FIFO delivery would fail even with perfect links. We analyse the intended algorithm.\\
+\textbf{(1) Perfect links.} \emph{Validity:} $p$ sends $m$ to itself over a perfect link (PL1), and when it arrives all earlier messages of $p$ have been delivered by induction: satisfied. \emph{No duplication:} satisfied ($\mathit{next}[s]$ grows; later copies have $\mathit{sn}<\mathit{next}[s]$; the link does not duplicate anyway). \emph{No creation:} satisfied (PL3). \emph{Agreement:} \textbf{violated}: the sender may crash in the middle of its \textbf{for each} loop after sending $m$ only to a correct $q$: $q$ delivers $m$, the other correct processes never do and nobody relays. \emph{FIFO delivery:} satisfied: $m_2$ (number $k_2$) is delivered only after $\mathit{next}[s]$ has been advanced through $k_1<k_2$, i.e.\ after $m_1$, whatever the order of arrival.\\
+\textbf{(2) Fair-loss links.} \emph{Validity:} \textbf{violated}: a single transmission $p\to p$ may be lost, and a correct $p$ would never deliver its own message. \emph{No duplication:} satisfied: a duplicated copy is either absorbed by the set \textit{pending} or has $\mathit{sn}<\mathit{next}[s]$. \emph{No creation:} satisfied (FLL3). \emph{Agreement:} violated (also for the reasons above, and because a loss to a single correct receiver is final). \emph{FIFO delivery:} satisfied (a safety property: it uses only $\mathit{next}$); but, in addition, the loss of $m_k$ blocks all later messages of that sender for ever at the receiver (nothing is delivered after a hole).\\
+\emph{Fix.} Reliable broadcast below (as in \cref{alg:ch11-frb}) repairs agreement and, via retransmission, validity.
+\end{solution}
+
+\begin{solution}{exe:ch11-l14-33}
+Sequences: $p_1,p_2,p_4$: $m_1m_2m_3m_5$; $p_3$ (faulty): $m_1m_2m_4$.\\
+(1) Agreement: the correct processes deliver the same set $\{m_1,m_2,m_3,m_5\}$; the faulty $p_3$ delivers $m_4$, which nobody correct delivers: \textbf{NUA, not UA}. Ordering: common prefix $m_1m_2$, then tails $\{m_4\}$ and $\{m_3,m_5\}$, disjoint: \textbf{SUTO}. The run satisfies $\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$.\\
+(2) $\mathrm{TO}(\mathrm{UA},\mathrm{WUTO})$ not SUTO: let the correct processes deliver $m_1m_2m_3m_4m_5$ and $p_3$ stay $m_1m_2m_4$. UA holds ($m_4$ is delivered by all correct); no inversion (WUTO); SUTO fails since $p_3$ delivers $m_4$ without $m_3$ that others delivered before $m_4$ (a hole).\\
+(3) $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$ not WUTO: keep the correct sequences and let $p_3$ deliver $m_2m_1m_4$. NUA holds ($m_4$ only at the faulty $p_3$); correct processes identical (WNUTO); $p_3$ inverts $(m_1,m_2)$ with respect to $p_1$: WUTO fails.
+\end{solution}
+
+\begin{solution}{exe:ch11-separate}
+\emph{First part:} correct $p_1,p_2$ deliver $m_1m_2$; faulty $p_3$ delivers $m_1m_2m_3$, $m_3$ delivered by nobody else: the correct processes agree and have identical sequences (WNUTO), NUA holds; UA fails ($p_3$ delivered $m_3$).\\
+\emph{Second part:} one cannot have $\mathrm{TO}(\mathrm{NUA},\mathrm{SUTO})$ without $\mathrm{TO}(\mathrm{NUA},\mathrm{WUTO})$ because $\mathrm{SUTO}\Rightarrow\mathrm{WUTO}$ (\cref{thm:ch11-implications}): if $p,q$ both deliver $m,m'$ and $p$ delivers $m$ first, SUTO forces $q$ to deliver $m'$ only after $m$. (A run satisfying WUTO but not SUTO is possible, see \cref{tab:ch11-to-variants}.)
+\end{solution}
+

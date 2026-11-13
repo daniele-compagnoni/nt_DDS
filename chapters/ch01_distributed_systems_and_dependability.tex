@@ -1,8 +1,665 @@
 % ============================================================
 % ch01_distributed_systems_and_dependability.tex  --  Chapter 1: Distributed Systems and Dependability
-% Brief : plan/chapters/01-distributed_systems_and_dependability.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:distributed_systems_and_dependability  sec:ch01-*  def:/prop:/thm:/ex:/exe:  fig:ch01-*
 % ============================================================
 \chapter{Distributed Systems and Dependability}\label{ch:distributed_systems_and_dependability}
 
-\stubchapter{plan/chapters/01-distributed_systems_and_dependability.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Define a distributed system, contrast it with a concurrent (shared-memory) one, and list the conditions that make coordination hard.
+  \item State both definitions of dependability and the notions of correct service, service failure, outage and restoration.
+  \item Recite the dependability tree: attributes, threats (the fault--error--failure chain) and means.
+  \item Explain each challenge of distributed-system design (heterogeneity, openness, security, scalability, fault tolerance, concurrency, transparency).
+  \item Explain why trusting a single server is a dependability and security problem, and why this motivates the rest of the book.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{None.}
+\chaptersources{Lecture 1 (introduction to distributed systems and dependability), the opening lecture of the blockchain part (centralised and decentralised trust), and the recap slides of the dependability-evaluation and capacity-planning lectures.}
+
+Almost every service used daily --- web search, online banking, messaging, cloud storage --- runs on many machines that cooperate over a network. Spreading a service over several machines is done for two reasons: to obtain more performance than one machine can give, and to keep the service running when some machines fail. The price is a new class of problems: machines have no common clock, messages take unpredictable time, and parts of the system fail independently while the rest keeps going.
+
+This chapter fixes the vocabulary used in the whole book. \Cref{sec:ch01-ds} defines distributed systems and what distinguishes them from concurrent ones. \Cref{sec:ch01-dep} defines \emph{dependability}, the property that makes a service worth relying on. \Cref{sec:ch01-tree} presents its taxonomy (attributes, threats, means). \Cref{sec:ch01-challenges} lists the design challenges, \cref{sec:ch01-trust} shows why trust in a single server is itself a dependability problem, and \cref{sec:ch01-roadmap} maps the challenges onto the parts of the book.
+
+%------------------------------------------------------------
+\section{From concurrent to distributed systems}\label{sec:ch01-ds}
+
+\emph{What is a distributed system, and what is different from a multi-processor machine?}
+
+In a \term{concurrent system} several computing units (CPUs, cores, threads) share one memory: they communicate by reading and writing shared variables, and there is a single physical machine, hence a single failure domain and, in practice, a common notion of time. In a \term{distributed system} each unit has its own private memory and the units communicate only by \emph{sending messages} over a network.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=6mm]
+  % concurrent
+  \node[ds box, minimum width=2.6cm] (mem) at (0,0) {Shared memory};
+  \foreach \i/\x in {1/-2,2/0,3/2}{
+    \node[ds box, minimum width=1.4cm] (c\i) at (\x,-1.8) {CPU$_\i$};
+    \draw[ds link] (c\i.north) -- (mem.south);}
+  \node[font=\small\bfseries] at (0,1) {Concurrent system};
+  % distributed
+  \foreach \i/\x in {1/5.5,2/7.8,3/10.1}{
+    \node[ds box, minimum width=1.4cm] (d\i) at (\x,-1.8) {CPU$_\i$};
+    \node[ds box, minimum width=1.4cm, fill=dslight] (m\i) at (\x,-0.4) {mem$_\i$};
+    \draw[ds link] (d\i) -- (m\i);}
+  \node[ds box, minimum width=5.4cm, fill=dslight] (net) at (7.8,-3.4) {Network (messages)};
+  \foreach \i in {1,2,3}{\draw[ds link,dashed] (d\i.south) -- (d\i |- net.north);}
+  \node[font=\small\bfseries] at (7.8,1) {Distributed system};
+\end{tikzpicture}
+\caption{Concurrent versus distributed systems: shared memory and a single machine on the left; private memories coupled only by a message-passing network on the right.}\label{fig:ch01-conc-vs-dist}
+\end{figure}
+
+\subsection{Definitions}
+
+Several authors define a distributed system; the wording differs, the content overlaps.
+
+\begin{definition}{Distributed system}{ds}
+A \term{distributed system} is a set of spatially separate entities, each with its own computational power, that are able to communicate and to coordinate among themselves to reach a common goal.
+\end{definition}
+
+Other well-known formulations stress different aspects:
+\begin{itemize}
+  \item \emph{Emmerich}: a collection of autonomous computers, connected through a network and distribution middleware, which enables computers to coordinate their activities and to share the resources of the system, so that users perceive the system as a single, integrated computing facility.
+  \item \emph{van Steen}: a piece of software that ensures that a collection of independent computers appear to its users as a single coherent system.
+  \item \emph{Lamport}: a system in which the failure of a computer you did not even know existed can render your own computer unusable.
+\end{itemize}
+
+The common points are: (i) a \emph{set of entities} (computers, machines, nodes); (ii) \emph{communication, coordination and resource sharing}; (iii) a \emph{common goal}; (iv) the \emph{appearance of a single computing system}. Lamport's remark adds the dark side of (iv): the illusion of a single system also means that failures propagate across it.
+
+\begin{intuition}
+Two characteristics define the field. \emph{Characteristic 1} is a collection of autonomous computing elements: there is no global clock, the membership of the group (open or closed) must be managed, and the nodes are organised in an overlay network (structured or unstructured). \emph{Characteristic 2} is that the collection behaves as a single coherent system: it behaves according to the expectations of its users, no matter where, when and how they interact with it. The tension between the two is the source of nearly every problem in this book, and \emph{failures} are what make coherence hard to keep.
+\end{intuition}
+
+\subsection{Why build distributed systems}
+
+\begin{enumerate}
+  \item \textbf{To increase performance}: to cope with the growing demand in processing power and storage, and to reduce latency by placing replicas close to users spread over the world.
+  \item \textbf{To build dependable services}: to cope with failures, so that the loss of one machine does not stop the service.
+\end{enumerate}
+
+Examples abound: the Internet, the web, cloud platforms, online marketplaces, distributed databases and layered web applications whose interface, business logic and storage run on separate servers.
+
+\subsection{Middleware}
+
+A distributed system is usually built around a layer of software, the \term{middleware}, placed between the applications and the operating systems of the machines. It allows inter-process communication, both between the components of one distributed application and between different applications, and it hides, as far as reasonable, the differences in hardware and operating systems from each application.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=4mm]
+  \foreach \i/\x in {1/0,2/4.2,3/8.4}{
+    \node[ds box, minimum width=3.4cm] (a\i) at (\x,2.2) {Application $\i$};
+    \node[ds box, minimum width=3.4cm, fill=dslight] (w\i) at (\x,1.1) {Middleware};
+    \node[ds box, minimum width=3.4cm] (o\i) at (\x,0) {OS and hardware$_\i$};}
+  \node[ds box, minimum width=11.8cm, fill=dslight] (n) at (4.2,-1.2) {Network};
+  \foreach \i in {1,2,3}{\draw[ds link] (o\i.south) -- (o\i |- n.north);}
+  \draw[ds link, dashed] (w1) -- (w2); \draw[ds link, dashed] (w2) -- (w3);
+\end{tikzpicture}
+\caption{Middleware sits between applications and heterogeneous machines; to the application it offers one communication and resource-sharing interface.}\label{fig:ch01-middleware}
+\end{figure}
+
+\subsection{The primary goal: overcome the limits of a centralised environment}
+
+A centralised system has one memory, one clock and one failure domain, so connectivity, synchronisation and coordination are trivial. In a distributed system they become real problems, and coordination must be designed under four conditions that deviate from the centralised case:
+\begin{enumerate}
+  \item \textbf{temporal and spatial concurrency}: activities happen at different places at the same time;
+  \item \textbf{no global clock}: events cannot be ordered by reading a common time (\cref{ch:physical_time_and_clock_synchronisation}, \cref{ch:logical_time});
+  \item \textbf{failures}: components crash or misbehave independently;
+  \item \textbf{unpredictable latencies}: a message may be arbitrarily slow, so a slow process cannot be told from a crashed one.
+\end{enumerate}
+These limitations restrict the set of coordination problems that can be solved in a distributed setting at all (impossibility results appear in \cref{ch:consensus}).
+
+\subsection{Trends}
+
+Four trends drive current distributed systems:
+\begin{itemize}
+  \item \textbf{Pervasive networking and the modern Internet}: huge scale; heterogeneity of devices (servers, workstations, tiny devices), protocols (wired, wireless) and services; connection requests are not limited in time or space.
+  \item \textbf{Mobile and ubiquitous computing}: \emph{mobile computing} is performing computing tasks while on the move or away from the usual environment; \emph{ubiquitous computing} is the harnessing of many small, cheap computational devices present in the physical environment (home, office, nature). Common problems: system scale, dynamicity, heterogeneity of participants, security.
+  \item \textbf{Distributed multimedia}: integrated support for continuous media such as audio and video; challenges are the temporal dimension and strict Quality of Service.
+  \item \textbf{Distributed computing as a utility}: cloud computing offered as infrastructure (\acro{IaaS}), platform (\acro{PaaS}) or software (\acro{SaaS}) service.
+\end{itemize}
+
+%------------------------------------------------------------
+\section{Dependability}\label{sec:ch01-dep}
+
+\emph{When can a service be relied upon?}
+
+\subsection{System, environment and service}
+
+A \term{system} is an entity that interacts with other entities --- other systems, including hardware, software, humans and the physical world with its natural phenomena. These other systems are the \term{environment} of the given system. The behaviour that the users perceive is the \term{service} delivered by the system.
+
+\begin{definition}{Dependability (trust formulation)}{dep1}
+\term{Dependability} is the ability of a system to deliver a service that can justifiably be trusted.
+\end{definition}
+
+\begin{definition}{Dependability (failure formulation)}{dep2}
+\term{Dependability} is the ability of a system to avoid service failures that are more frequent and more severe than is acceptable.
+\end{definition}
+
+The two are equivalent in intent: \cref{def:dep1} says what we want (justified trust), \cref{def:dep2} says how it is judged (frequency and severity of failures against what is acceptable). Both are needed to answer an exam question about the definition.
+
+\begin{definition}{Correct service and service failure}{failure}
+A \term{correct service} is delivered when the service implements the system's functional specification. The specification covers both \emph{functionality} (what is computed) and \emph{performance} (how fast, how much). A \term{service failure}, or simply \term{failure}, is an event that occurs when the delivered service deviates from the correct service.
+\end{definition}
+
+\begin{pitfall}[Performance is part of correctness]
+A service that returns the right answer after ten minutes has failed if the specification asks for one second. Dependability evaluation is therefore the joint study of functionality and performance (\cref{ch:dependability_evaluation}, \cref{ch:slas_and_capacity_planning}).
+\end{pitfall}
+
+\subsection{Failure, outage and restoration}
+
+The system alternates between two states. A \emph{failure} is the transition from correct to incorrect service; a \emph{restoration} is the transition back. The period spent in incorrect service is a \term{service outage}.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[ds darrow] (0,0) -- (12.4,0) node[right,font=\scriptsize]{time};
+  \draw[ultra thick] (0,0.6) -- (2.8,0.6);
+  \draw[ultra thick,dashed] (2.8,-0.6) -- (5.2,-0.6);
+  \draw[ultra thick] (5.2,0.6) -- (8.4,0.6);
+  \draw[ultra thick,dashed] (8.4,-0.6) -- (10.4,-0.6);
+  \draw[ultra thick] (10.4,0.6) -- (12,0.6);
+  \foreach \x in {2.8,8.4}{\draw[dotted] (\x,-0.6) -- (\x,0.6); \node[font=\scriptsize,above] at (\x,0.6) {failure};}
+  \foreach \x in {5.2,10.4}{\draw[dotted] (\x,-0.6) -- (\x,0.6); \node[font=\scriptsize,above] at (\x,0.6) {restoration};}
+  \node[font=\scriptsize,left] at (0,0.6) {correct};
+  \node[font=\scriptsize,left] at (0,-0.6) {incorrect};
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (2.8,-0.9) -- (5.2,-0.9) node[midway,below=5pt,font=\scriptsize]{outage};
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (8.4,-0.9) -- (10.4,-0.9) node[midway,below=5pt,font=\scriptsize]{outage};
+\end{tikzpicture}
+\caption{Service timeline: solid segments are correct service, dashed segments are incorrect service (outages). Failures and restorations are the transitions between the two.}\label{fig:ch01-timeline}
+\end{figure}
+
+The central design problem is: \emph{how to design, develop and deploy a system that is dependable and secure?} The rest of the book answers it for distributed systems.
+
+\begin{example}{Timeline numbers}{timeline}
+Over a 30-day month (\num{43200} minutes) a service has two outages of 90 and 40 minutes. The service was incorrect for $130$ minutes, i.e.\ correct for $43200-130=43070$ minutes, a fraction $43070/43200\approx 0.997$ of the time. The same data viewed as ``two failures, mean outage 65 minutes'' gives the frequency (\cref{def:dep2}) and severity of failures; whether this is dependable depends on what is acceptable for the application.
+\end{example}
+
+%------------------------------------------------------------
+\section{The dependability tree}\label{sec:ch01-tree}
+
+\emph{What does ``dependable'' break down into, what can go wrong, and what can be done about it?}
+
+The taxonomy has three branches: \textbf{attributes} (what we require), \textbf{threats} (what can go wrong) and \textbf{means} (how we attain it).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[level distance=1.4cm, every node/.style={font=\small}]
+  \node[ds box, fill=dslight] (root) at (6,0) {\textbf{Dependability}};
+  \node[ds box] (att) at (1.5,-1.6) {Attributes};
+  \node[ds box] (thr) at (6,-1.6) {Threats};
+  \node[ds box] (mea) at (10.5,-1.6) {Means};
+  \draw[ds link] (root) -- (att); \draw[ds link] (root) -- (thr); \draw[ds link] (root) -- (mea);
+  \node[align=left,font=\footnotesize,below=2pt of att,anchor=north,text width=3.4cm] {Availability\\Reliability\\Safety\\Integrity\\Maintainability\\(Robustness; security: confidentiality)};
+  \node[align=left,font=\footnotesize,below=2pt of thr,anchor=north] {Fault\\Error\\Failure};
+  \node[align=left,font=\footnotesize,below=2pt of mea,anchor=north] {Fault prevention\\Fault tolerance\\Fault removal\\Fault forecasting};
+\end{tikzpicture}
+\caption{The dependability tree: attributes (requirements), threats (fault--error--failure) and means (prevention, tolerance, removal, forecasting).}\label{fig:ch01-tree}
+\end{figure}
+
+\subsection{Attributes}
+
+\begin{definition}{Dependability attributes}{attributes}
+The \term{attributes} (requirements) of dependability are:
+\begin{itemize}
+  \item \term{availability}: readiness for correct service;
+  \item \term{reliability}: continuity of correct service;
+  \item \term{safety}: absence of catastrophic consequences on the user(s) and the environment;
+  \item \term{integrity}: absence of improper system alterations;
+  \item \term{maintainability}: ability to undergo modifications and repairs.
+\end{itemize}
+A secondary attribute is \term{robustness}: dependability with respect to \emph{external} faults, which characterises a system's reaction to a specific class of faults.
+\end{definition}
+
+\begin{table}[ht]\centering\small
+\caption{Attributes of dependability with a typical metric (made quantitative in \cref{ch:dependability_evaluation}) and a failure example.}\label{tab:ch01-attributes}
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+\textbf{Attribute} & \textbf{Meaning} & \textbf{Typical metric} & \textbf{Violated when\ldots}\\\midrule
+Availability & service ready when requested & $A=\dfrac{\mathrm{MTTF}}{\mathrm{MTTF}+\mathrm{MTTR}}$ & a website is down at the moment of a request\\
+Reliability & service continues without failure for an interval & $R(t)=\Pr[\text{no failure in }[0,t]]$ & a long batch job is aborted halfway\\
+Safety & no catastrophic consequences & probability of catastrophic failure & a controller commands an unsafe actuation\\
+Integrity & no improper alteration & rate of undetected corruptions & stored data are silently altered\\
+Maintainability & can be repaired and modified & time to repair & fixing a bug requires weeks of downtime\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{intuition}
+Availability and reliability are often confused. A system that crashes for one millisecond every second is \emph{very available} ($99.9\,\%$) but \emph{not reliable}: no interval of useful length passes without a failure. Availability measures the fraction of time the service is ready; reliability measures the continuity of delivery.
+\end{intuition}
+
+\begin{example}{Availability from MTTF and MTTR}{avail}
+A server fails on average every $\mathrm{MTTF}=500$ hours and takes $\mathrm{MTTR}=2$ hours to repair. Then $A=500/(500+2)=0.996$, i.e.\ about $99.6\,\%$ readiness, about $35$ hours of outage a year ($0.004\times 8760\approx 35$). Halving MTTR to 1 hour gives $A=500/501\approx 0.998$: improving \emph{maintainability} improves \emph{availability}, without any change in reliability.
+\end{example}
+
+\begin{pitfall}
+Do not answer ``reliability = availability''. In an exam define each attribute with its own keyword: availability = \emph{readiness}, reliability = \emph{continuity}, safety = \emph{no catastrophic consequences}, integrity = \emph{no improper alterations}, maintainability = \emph{repairs and modifications}.
+\end{pitfall}
+
+\subsubsection{Security attributes}
+
+Dependability and security share attributes. Security is defined by:
+\begin{itemize}
+  \item \textbf{confidentiality}: absence of unauthorised disclosure of information;
+  \item \textbf{integrity}: absence of unauthorised system alterations (same word as in dependability, with the qualifier ``unauthorised'' instead of ``improper'');
+  \item \textbf{availability}: availability for authorised actions only.
+\end{itemize}
+Secondary security attributes are \term{accountability} (availability and integrity of the identity of the person who performed an operation), \term{authenticity} (integrity of a message's content and origin, possibly of other information such as emission time) and \term{non-repudiability} (availability and integrity of the identity of the sender or receiver of a message). Together, availability, integrity, reliability, safety and maintainability plus confidentiality form the union of dependability and security (\cref{fig:ch01-sec-venn}). This book treats security from the design point of view; its technical mechanisms belong to a separate course.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+  \draw[thick, rounded corners=4pt] (-4.2,-1.4) rectangle (1.6,1.4);
+  \draw[thick, dashed, rounded corners=4pt] (-1.6,-1.4) rectangle (4.2,1.4);
+  \node[font=\small\bfseries] at (-3.4,1.7) {Dependability};
+  \node[font=\small\bfseries] at (3.4,1.7) {Security};
+  \node[align=center,font=\small] at (-2.9,0) {Maintainability\\Reliability\\Safety};
+  \node[align=center,font=\small] at (0,0) {Integrity\\Availability};
+  \node[align=center,font=\small] at (2.9,0) {Confidentiality};
+\end{tikzpicture}
+\caption{Dependability and security overlap in availability and integrity; maintainability, reliability and safety are specific to dependability, confidentiality to security.}\label{fig:ch01-sec-venn}
+\end{figure}
+
+\subsection{Threats: fault, error, failure}
+
+\begin{definition}{Failure, error, fault}{threats}
+A service \term{failure} means that at least one deviation of the system behaviour from the correct service state exists. That deviation from the correct state is an \term{error}. The adjudged or hypothesised cause of an error is a \term{fault}. A fault can be \emph{internal} or \emph{external} to the system.
+\end{definition}
+
+The causal chain is: a fault, when \emph{activated}, causes an error; the error, when it \emph{propagates} to the service interface, generates a failure. Not every fault is activated and not every error propagates, which is why systems often contain faults without failing (\emph{dormant} faults).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=1.6cm]
+  \node[ds box] (f) {Fault};
+  \node[ds box, right=2.6cm of f] (e) {Error};
+  \node[ds box, right=2.6cm of e] (x) {Failure};
+  \draw[ds darrow] (f) -- node[above,font=\scriptsize]{activation} node[below,font=\scriptsize]{causes} (e);
+  \draw[ds darrow] (e) -- node[above,font=\scriptsize]{propagation} node[below,font=\scriptsize]{generates} (x);
+  \node[font=\scriptsize,below=7mm of f,text width=3cm,align=center] {dormant until activated; internal or external};
+  \node[font=\scriptsize,below=7mm of e,text width=3cm,align=center] {wrong internal state};
+  \node[font=\scriptsize,below=7mm of x,text width=3.4cm,align=center] {delivered service deviates from specification};
+\end{tikzpicture}
+\caption{The chain of causation: a fault causes an error on activation; the error generates a failure when it propagates to the service interface.}\label{fig:ch01-chain}
+\end{figure}
+
+\begin{example}{From fault to failure}{chain}
+A developer writes a routine that forgets to check for a full disk (a \emph{fault}, introduced at development time). It lies dormant until the log partition fills: the routine now writes nothing but reports success (an \emph{error}: the internal state of the log is wrong). A later recovery needs the log, finds it incomplete and the service returns wrong data to a client (a \emph{failure}). The failure of this system can in turn be the fault of a larger one: if a client's application reads the wrong data and crashes, the failure of the storage component is the \emph{fault} of the application's system. Faults, errors and failures are relative to the system boundary.
+\end{example}
+
+\begin{pitfall}
+Do not call everything a ``failure''. A flipped bit in memory is an \emph{error} (or its cause, a \emph{fault}); it is a failure only if the service delivered to the user deviates from its specification. Equally, a failure of a component is a \emph{fault} for the system containing it.
+\end{pitfall}
+
+\subsubsection{Threats along the life cycle}
+
+The life cycle of a system consists of two main phases: \emph{development} (initial idea and requirement elicitation, analysis, design, development, testing) and \emph{use} (deployment, maintenance, review). While in use, the system alternates between \emph{service delivery}, \emph{service outage} and \emph{service shutdown}. \term{Development faults} may be introduced into the system by its environment: the physical world, human developers, development tools, and production and test facilities. Faults arising during use are mostly \emph{operational} faults (hardware failures, operator mistakes, attacks).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=0pt]
+  \tikzset{ph/.style={ds box, chamfered rectangle, minimum width=1.9cm}}
+  \node[ph] (a) at (0,0) {\scriptsize Requirements};
+  \node[ph] (b) at (2.2,0) {\scriptsize Analysis};
+  \node[ph] (c) at (4.4,0) {\scriptsize Design};
+  \node[ph] (d) at (6.6,0) {\scriptsize Development};
+  \node[ph] (e) at (8.8,0) {\scriptsize Testing};
+  \node[ph] (f) at (11,0) {\scriptsize Deployment};
+  \draw[ds darrow] (a) -- (b); \draw[ds darrow] (b) -- (c); \draw[ds darrow] (c) -- (d); \draw[ds darrow] (d) -- (e); \draw[ds darrow] (e) -- (f);
+  \draw[decorate,decoration={brace,amplitude=4pt}] (-0.9,0.5) -- (9.8,0.5) node[midway,above=4pt,font=\small]{development phase};
+  \draw[decorate,decoration={brace,amplitude=4pt}] (10.0,0.5) -- (12,0.5) node[midway,above=4pt,font=\small]{use phase};
+  \node[ds box, fill=dslight] (sd) at (9.5,-1.8) {\scriptsize Service delivery};
+  \node[ds box, fill=dslight] (so) at (12,-1.8) {\scriptsize Service outage};
+  \draw[ds darrow,<->] (sd) -- (so);
+\end{tikzpicture}
+\caption{Life cycle of a system: development faults are introduced before deployment; during use the system alternates between service delivery and outage (and may be shut down).}\label{fig:ch01-lifecycle}
+\end{figure}
+
+\begin{remark}[Beyond the course]
+The standard taxonomy of faults distinguishes, by \emph{cause}, \emph{accidental} faults (design mistakes, hardware wear-out) from \emph{malicious} ones (attacks); and, by \emph{persistence}, \emph{permanent} faults (stay until repaired), \emph{transient} faults (occur once and disappear, e.g.\ a cosmic-ray bit flip) and \emph{intermittent} faults (appear and disappear repeatedly, e.g.\ a loose contact). A \emph{crash} fault, an \emph{omission} fault and a \emph{Byzantine} fault are classes by \emph{behaviour}, introduced in \cref{ch:modelling_distributed_systems} and \cref{ch:byzantine_broadcast}.
+\end{remark}
+
+\subsection{Means}
+
+\begin{definition}{Means to attain dependability}{means}
+\begin{itemize}
+  \item \term{Fault prevention}: prevent the occurrence or introduction of faults.
+  \item \term{Fault tolerance}: avoid service failures in the presence of faults.
+  \item \term{Fault removal}: reduce the number and severity of faults.
+  \item \term{Fault forecasting}: estimate the present number, the future incidence and the likely consequences of faults.
+\end{itemize}
+Prevention and tolerance aim to provide the ability to deliver a service that can be trusted; removal and forecasting aim to justify that the system is likely to meet its functional, dependability and security requirements.
+\end{definition}
+
+\begin{table}[ht]\centering\small
+\caption{Means of dependability with example techniques; fault tolerance is the one on which most of this book concentrates.}\label{tab:ch01-means}
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+\textbf{Mean} & \textbf{Goal} & \textbf{When} & \textbf{Example techniques}\\\midrule
+Prevention & stop faults being introduced & development & rigorous specification, formal methods, quality components, access control\\
+Tolerance & keep delivering service despite faults & run time & replication, redundancy, consensus, failure detection and recovery\\
+Removal & find and eliminate faults & development and use & testing, verification, code review, corrective maintenance\\
+Forecasting & estimate faults and their consequences & any phase & modelling, simulation, measurement and statistical evaluation (\cref{ch:dependability_evaluation})\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{example}{Which means are applied to a register?}{means-register}
+A replicated storage register (\cref{ch:shared_registers}) keeps copies on $n$ servers and answers a read after hearing from a majority. This is \emph{fault tolerance} (redundancy masks crashes). The proof that the algorithm satisfies its specification is \emph{fault removal} at design time. Estimating, from measured failure rates, the probability that more than a minority of servers fail simultaneously is \emph{fault forecasting}. Using certified hardware to make crashes rarer is \emph{fault prevention}.
+\end{example}
+
+\begin{keyidea}
+Prevention and removal act before the fault matters; tolerance acts when it matters; forecasting tells how much of the rest is acceptable. Prevention alone never suffices at scale: with enough components, even one-in-a-million events occur constantly, hence fault tolerance.
+\end{keyidea}
+
+\subsubsection{Why fault tolerance, again?}
+
+Two multiplicative effects make faults unavoidable. First, the probability of a single fault occurrence is small but the number of components is large. Second, components depend on each other, so a fault can have \emph{cascading effects}. With $N$ independent components, each failing during an hour with probability $p$, the probability that at least one fails is $1-(1-p)^N$; for $p=10^{-6}$ and $N=10^6$ it is $1-(1-10^{-6})^{10^6}\approx 1-e^{-1}\approx 0.63$. The course quotes the remark that, at Google's scale, failures with one-in-a-million odds occur several times a second. Downtime is also costly, and the advice is: instead of minimising the cost of downtime, minimise the chance of it happening.
+
+%------------------------------------------------------------
+\section{Challenges of dependable distributed systems}\label{sec:ch01-challenges}
+
+\emph{What makes a distributed system hard to build dependably?} The characteristics and challenges are: heterogeneity, openness, security, scalability, fault tolerance, concurrency and transparency.
+
+\subsection{Heterogeneity}
+
+Heterogeneity affects networks, hardware, operating systems, programming languages and implementations by different developers. Solutions are \emph{middleware} (from remote procedure calls to service-oriented architectures) and \emph{mobile code and virtual machines}; they are mostly technological and belong to software engineering.
+
+\subsection{Openness}
+
+\term{Openness} is the capability of a system to be extended and re-implemented. It rests on well-formed \emph{specifications} and \emph{interfaces}. A specification of a service or component is \emph{well-formed} if it is \term{complete} (everything related to the behaviour is specified) and \term{neutral} (it gives no detail on a possible implementation). An \emph{interface} describes the syntax and semantics of a service or component: the available functions, input parameters and exceptions; it can be realised through an interface definition language. Working with specifications is a recurring theme of this book (every abstraction is a module with events and properties, \cref{ch:modelling_distributed_systems}).
+
+\begin{table}[ht]\centering\small
+\caption{Openness: the sub-properties of an open system.}\label{tab:ch01-openness}
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Property} & \textbf{Capability}\\\midrule
+Interoperability & two systems cooperate using services/components specified by a common standard\\
+Portability & a component implemented on system A works on system B without modification\\
+Flexibility & configuring and orchestrating components developed by various programmers\\
+Add-on features & adding components/services and integrating them into a running system\\
+Evolvability & the system evolves in time (e.g.\ two versions of the same service active together)\\
+Self-$\ast$ & the system reconfigures and manages itself without human intervention\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Security}
+
+Security attributes were defined in \cref{sec:ch01-tree}: confidentiality, integrity, availability for authorised actions. In a distributed system, messages travel over untrusted networks and participants may be malicious, so security is a design issue (and leads to the Byzantine fault model of \cref{ch:byzantine_broadcast}).
+
+\subsection{Scalability}
+
+\begin{definition}{Scalability}{scalability}
+A system is \term{scalable} if it remains running with adequate performance even if the number of resources and/or users grows by orders of magnitude.
+\end{definition}
+
+\emph{Centralisation is against scalability}: a single server becomes a bottleneck and a single point of failure. The solution is \term{replication}: several servers offer the same service or data, so load is spread and one failure is not fatal. Replication raises its own problems:
+\begin{itemize}
+  \item \emph{service}: coordination problems among replicas;
+  \item \emph{data}: consistency problems (\cref{ch:replication}, \cref{ch:shared_registers}, \cref{ch:cap_and_consistency});
+  \item \emph{computation}: no node has the current state of the whole system; each node decides based on the data it owns, and a node's failure must not compromise the goal of the algorithm.
+\end{itemize}
+
+The design of a scalable system must address four problems:
+\begin{enumerate}
+  \item \textbf{system dynamicity}: servers and processes are added or removed on the fly;
+  \item \textbf{performance metrics}: servers must not interact with all users, and algorithms should not need the entire data set;
+  \item \textbf{scarce resources}: use them carefully (e.g.\ battery drain in embedded systems);
+  \item \textbf{avoiding bottlenecks}: e.g.\ a centralised versus a distributed naming service such as DNS.
+\end{enumerate}
+Deployments may still impose centralised solutions for security or business reasons.
+
+\subsection{Fault tolerance}
+
+Components fail independently while others continue to run. The system must detect failures, mask them or recover from them, and keep delivering correct service (the means of \cref{def:means}). This is the main subject of Parts~II--V.
+
+\subsection{Concurrency}
+
+Multiple clients access shared resources at the same time. If clients invoke read and write operations concurrently on a shared variable, which value does each read return? Answering requires coordination and synchronisation (\cref{ch:distributed_mutual_exclusion}, \cref{ch:shared_registers}).
+
+\subsection{Transparency}
+
+\term{Transparency} is the concealment from users and application programmers of the separation of the components, so that the system is perceived as a whole. Its types are listed in \cref{tab:ch01-transparency}.
+
+\begin{table}[ht]\centering\small
+\caption{Types of transparency with an example each.}\label{tab:ch01-transparency}
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Type} & \textbf{Meaning} & \textbf{Example}\\\midrule
+Access & access remote and local resources with the same operations & the same file-open call for local and network files\\
+Location & access resources without knowing their physical location & a URL that does not reveal the server\\
+Concurrency & run concurrently on shared resources without interfering & two users editing different rows of a table\\
+Failures & mask failures so users can complete their operations & a request transparently served by a replica after a crash\\
+Mobility & move resources and users without affecting operations & a phone keeps a call while changing cell\\
+Performance & allow reconfiguration to change the load & adding servers when traffic grows, unseen by users\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{pitfall}
+Full transparency is neither achievable nor always desirable: latency and partial failure cannot be hidden entirely (a remote call is not a local call), so transparency is a design goal traded off against performance and clarity. Likewise, the performance of a solution based on a distributed system is \emph{not always better} than that of a centralised one: coordination and communication have a cost, and distribution pays off only when the load, the dependability requirements or the geography justify it.
+\end{pitfall}
+
+\begin{examtip}
+Past exam A asked, in its first exercise: \emph{define dependability, describe the main dependability attributes and the principal techniques to design and develop dependable distributed systems}. A one-page model answer: (1) state \cref{def:dep1} and \cref{def:dep2}, and define correct service and failure; (2) list the five attributes with their one-keyword meaning (\cref{tab:ch01-attributes}) plus robustness; (3) draw the chain fault $\to$ error $\to$ failure; (4) list the four means (\cref{tab:ch01-means}) and say that, for distributed systems, the principal technique is \emph{fault tolerance through replication and coordination}, supported by failure detection, agreement and consistency protocols (the content of this book); (5) mention scalability, concurrency and transparency as the challenges that make it hard.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Why trust is the real problem}\label{sec:ch01-trust}
+
+\emph{What happens to dependability when users must trust one machine?}
+
+\subsection{Network architectures}
+
+Networks can be organised in three ways, following Paul Baran's classification: \textbf{centralised} (one hub to which everyone connects), \textbf{decentralised} (several hubs, each serving a part of the nodes) and \textbf{distributed} (peers connected directly, no hub).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[scale=0.9]
+  \begin{scope}
+    \node[ds node,fill=dslight] (c) at (0,0) {};
+    \foreach \a in {0,60,...,300}{\node[ds node,minimum size=4mm] (n\a) at (\a:1.5) {}; \draw[ds link] (c) -- (n\a);}
+    \node at (0,-2.2) {Centralised};
+  \end{scope}
+  \begin{scope}[xshift=5cm]
+    \node[ds node,fill=dslight] (h1) at (-0.9,0) {}; \node[ds node,fill=dslight] (h2) at (0.9,0) {}; \draw[ds link] (h1)--(h2);
+    \foreach \a in {120,180,240}{\node[ds node,minimum size=4mm] (l\a) at ($(h1)+(\a:1.2)$) {}; \draw[ds link] (h1)--(l\a);}
+    \foreach \a in {-60,0,60}{\node[ds node,minimum size=4mm] (r\a) at ($(h2)+(\a:1.2)$) {}; \draw[ds link] (h2)--(r\a);}
+    \node at (0,-2.2) {Decentralised};
+  \end{scope}
+  \begin{scope}[xshift=10cm]
+    \foreach \a in {0,60,...,300}{\node[ds node,minimum size=4mm] (p\a) at (\a:1.4) {};}
+    \foreach \a/\b in {0/60,60/120,120/180,180/240,240/300,300/0,0/180,60/240,120/300,60/300}{\draw[ds link] (p\a)--(p\b);}
+    \node at (0,-2.2) {Distributed};
+  \end{scope}
+\end{tikzpicture}
+\caption{Centralised, decentralised and distributed network architectures; filled nodes are hubs or coordinators.}\label{fig:ch01-architectures}
+\end{figure}
+
+Even when a service is internally distributed (replicated across data centres), most online services rely on the \term{client/server} paradigm: clients send requests, a server (or a cluster managed by one organisation) answers. Typical examples are cloud computing platforms, online marketplaces, distributed databases and layered web applications.
+
+\subsection{The server is a black box}
+
+The client/server paradigm is very efficient, but the client sees only requests and responses; whatever the server does in between is invisible.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+  \node[ds box] (c) at (0,0) {Client};
+  \node[ds box, minimum width=3cm, minimum height=2.2cm, fill=dslight, label={[font=\small]above:Server}] (s) at (6,0) {$A_1,A_2,\dots,A_n$\\unobservable actions};
+  \draw[ds darrow] ([yshift=3mm]c.east) -- node[above,font=\scriptsize]{request} ([yshift=3mm]s.west);
+  \draw[ds darrow] ([yshift=-3mm]s.west) -- node[below,font=\scriptsize]{response} ([yshift=-3mm]c.east);
+\end{tikzpicture}
+\caption{The server as a black box: the client trusts that the actions $A_1,\dots,A_n$ behind the response were performed as expected, with no proof.}\label{fig:ch01-blackbox}
+\end{figure}
+
+The consequences are:
+\begin{itemize}
+  \item \textbf{Trust}: there is no formal proof of correct execution.
+  \item \textbf{Single point of failure}: if the provider fails or is attacked, the service stops.
+  \item \textbf{Censorship}: the provider decides who is served.
+\end{itemize}
+Typical questions that cannot be answered formally: do we have a proof that the money deposited in a bank is used only as stated in the contract? That our data are deleted from a server when requested? That our data are not given to third parties? In practice, trust is based on a \emph{certification authority} attesting that the process was carried out as expected, and on \emph{incentives}: a provider behaves correctly because misbehaviour costs reputation. This is the status quo of centralised services, and is not a mathematical guarantee. The market is moreover concentrated in a few leading cloud providers, which magnifies the effect of a single failure or policy change.
+
+\begin{keyidea}
+A dependability argument is only as strong as its weakest trusted component. Replicating a server inside one organisation improves \emph{availability} but leaves the trust assumption untouched.
+\end{keyidea}
+
+\subsection{Can trust in third parties be removed?}
+
+Can the need for trusted third parties intrinsic in centralised services be overcome? Blockchain technology answers yes in some cases, by replacing trust in one party with verifiable protocols executed by many (\cref{ch:blockchain_foundations} onwards). The client/server paradigm remains perfectly fine --- and far more efficient than blockchain solutions --- in the vast majority of cases; the point is to be aware of the consequences of using it extensively, and to know that blockchain is a viable alternative when \emph{no trust}, \emph{transparency} or \emph{censorship resistance} are required.
+
+%------------------------------------------------------------
+\section{Roadmap of the book}\label{sec:ch01-roadmap}
+
+\begin{table}[ht]\centering\small
+\caption{Challenges of dependable distributed systems and where the book addresses them. Heterogeneity is treated in software-engineering courses; security is covered in the design perspective only.}\label{tab:ch01-roadmap}
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Challenge} & \textbf{Abstraction or technique} & \textbf{Chapters}\\\midrule
+Failures, models & modules, links, failure models & \cref{ch:modelling_distributed_systems}, \cref{ch:point_to_point_links}\\
+No global clock & physical and logical time & \cref{ch:physical_time_and_clock_synchronisation}, \cref{ch:logical_time}\\
+Concurrency & mutual exclusion, registers & \cref{ch:distributed_mutual_exclusion}, \cref{ch:shared_registers}\\
+Fault tolerance & failure detectors, broadcast, consensus & \cref{ch:failure_detectors_and_leader_election}, \cref{ch:broadcast_abstractions}, \cref{ch:consensus}, \cref{ch:paxos}\\
+Scalability, replication & ordered broadcast, replication, CAP & \cref{ch:ordered_broadcast}, \cref{ch:replication}, \cref{ch:cap_and_consistency}\\
+Security, malicious faults & Byzantine abstractions & \cref{ch:byzantine_broadcast}, \cref{ch:byzantine_registers}, \cref{ch:byzantine_consensus}\\
+Openness, transparency & publish/subscribe & \cref{ch:publish_subscribe}\\
+Trust & blockchain, smart contracts, zero knowledge & \cref{ch:blockchain_foundations}--\cref{ch:zero_knowledge_proofs}\\
+Dependability and performance evaluation & capacity planning, queueing, simulation & \cref{ch:slas_and_capacity_planning}--\cref{ch:dependability_evaluation}\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The next chapter makes the informal ideas of this chapter precise: it defines the \emph{abstractions} (modules) and the \emph{system models} (synchrony, failure assumptions) under which the algorithms of the following chapters are specified and proved.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item A distributed system is a set of autonomous nodes with private memory that cooperate by message passing to appear as one coherent system; no global clock, concurrency, failures and unpredictable latencies make coordination hard.
+  \item Dependability is the ability to deliver a service that can justifiably be trusted, equivalently to avoid failures that are more frequent and more severe than acceptable; correct service means functionality \emph{and} performance meet the specification.
+  \item Attributes: availability (readiness), reliability (continuity), safety, integrity, maintainability; secondary: robustness. Security adds confidentiality.
+  \item Threat chain: fault $\to$ error $\to$ failure; faults are internal or external and may arise during development or use; the chain is relative to the system boundary.
+  \item Means: fault prevention, tolerance, removal, forecasting; at scale, tolerance is unavoidable.
+  \item Challenges: heterogeneity, openness, security, scalability (solved by replication, which brings consistency problems), fault tolerance, concurrency, transparency.
+  \item Client/server services require blind trust in the server (no proof, single point of failure, censorship); this motivates the blockchain part of the book.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item What distinguishes a distributed system from a concurrent one?
+  \item List the common points of the definitions of distributed system.
+  \item Which four conditions make coordination in a distributed system harder than in a centralised one?
+  \item Give the two definitions of dependability.
+  \item What is a correct service? In which two terms is its specification given?
+  \item Draw the timeline of failure, outage and restoration.
+  \item Define the five attributes of dependability and robustness.
+  \item Define fault, error and failure and show how they are linked.
+  \item List the four means to attain dependability and say which pair aims to deliver trusted service and which to justify it.
+  \item Why is replication the standard answer to scalability, and what problems does it introduce?
+  \item List the types of transparency.
+  \item Why is the client/server paradigm a trust problem?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item A system that is unavailable for one millisecond every second is highly reliable. \hfill\emph{(T/F)}
+  \item A fault always leads to a failure. \hfill\emph{(T/F)}
+  \item The failure of a component can be a fault of the system that contains it. \hfill\emph{(T/F)}
+  \item A correct answer returned far later than the performance specification allows is a correct service. \hfill\emph{(T/F)}
+  \item Fault removal and fault forecasting aim to justify that the system is likely to meet its requirements. \hfill\emph{(T/F)}
+  \item Replicating a server inside a single organisation removes the need to trust that organisation. \hfill\emph{(T/F)}
+  \item Maintainability can influence availability. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Model answer on dependability}{dep-essay}
+\exmeta{2}{Exam 19/02/2025, Ex.\,1}
+Provide the definition of dependability, describe the main dependability attributes and the principal techniques that should be employed to design and develop dependable distributed systems.
+\end{exercise}
+
+\begin{exercise}{Fault, error or failure?}{classify}
+\exmeta{1}{Classification}
+Classify each event as a fault, an error or a failure of the \emph{database system} mentioned: (a) a programmer wrote an off-by-one in an indexing routine; (b) the index structure now contains a wrong pointer; (c) a query returns a wrong row to a client; (d) a disk sector of the database server degrades; (e) an operator mistypes a configuration value.
+\end{exercise}
+
+\begin{exercise}{Which attribute is violated?}{attribute}
+\exmeta{1}{Classification}
+Name the dependability attribute that is primarily violated: (a) a web shop cannot be reached for ten minutes every night; (b) a video upload of two hours is interrupted after 90 minutes by a crash, although the site is up $99.99\,\%$ of the time; (c) an attacker changes the prices in the catalogue; (d) a patch needs three weeks of manual work; (e) a medical device overdoses a patient.
+\end{exercise}
+
+\begin{exercise}{Match means and techniques}{means}
+\exmeta{1}{Classification}
+Match each technique with prevention, tolerance, removal or forecasting: (a) code review; (b) triple modular redundancy; (c) a statistical estimate of the failure rate from field logs; (d) using a type-safe language; (e) majority-based replication; (f) regression testing.
+\end{exercise}
+
+\begin{exercise}{Availability numbers}{avail-num}
+\exmeta{2}{Numeric}
+A service has $\mathrm{MTTF}=1000$ h and $\mathrm{MTTR}=4$ h. (a) Compute availability and the expected yearly downtime (8760 h). (b) What MTTR would give 99.99\,\% availability with the same MTTF?
+\end{exercise}
+
+\begin{exercise}{Scale makes faults certain}{scale}
+\exmeta{2}{Numeric}
+A data centre has $N=\num{10000}$ components, each failing in a given day independently with probability $p=10^{-3}$. (a) Expected number of failures per day. (b) Probability of at least one failure per day. (c) What does this imply for fault-tolerance design?
+\end{exercise}
+
+\begin{exercise}{Is replication enough?}{trust}
+\exmeta{3}{Design/justify}
+A company replicates its database on five servers in three data centres and claims the service ``needs no trust''. Argue which dependability attributes improve, which problems remain, and name one requirement for which a different architecture is needed.
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Distributed: private memories, message passing, no common clock, independent failures; concurrent: shared memory in one machine.
+  \item A set of entities; communication, coordination and resource sharing; a common goal; appearance of a single system.
+  \item Temporal and spatial concurrency, no global clock, failures, unpredictable latencies.
+  \item (i) Ability to deliver a service that can justifiably be trusted; (ii) ability to avoid service failures more frequent and more severe than acceptable.
+  \item A service implementing the functional specification, in terms of functionality and performance.
+  \item See \cref{fig:ch01-timeline}: correct $\to$ failure $\to$ incorrect (outage) $\to$ restoration $\to$ correct.
+  \item See \cref{def:attributes} and \cref{tab:ch01-attributes}.
+  \item A fault (cause) when activated causes an error (wrong state), which on propagation generates a failure (service deviates); \cref{def:threats}.
+  \item Prevention, tolerance, removal, forecasting. Prevention and tolerance provide the ability to deliver trusted service; removal and forecasting justify that the system meets its requirements.
+  \item Centralisation creates bottlenecks and single points of failure; replication spreads load and tolerates failures but raises coordination, consistency and partial-knowledge problems.
+  \item Access, location, concurrency, failures, mobility, performance (\cref{tab:ch01-transparency}).
+  \item The client sees only requests and responses, cannot verify the server's actions, and depends on a single party (trust, single point of failure, censorship).
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} It is highly \emph{available} but not reliable: no interval of useful length passes without a failure.
+  \item \textbf{False.} A fault may stay dormant, or its error may be masked by fault tolerance and never propagate to the service interface.
+  \item \textbf{True.} Failures, errors and faults are relative to the system boundary; the component's failure is a deviation seen as a cause by the enclosing system.
+  \item \textbf{False.} Performance is part of the specification; a too-late answer is a service failure.
+  \item \textbf{True.} Together they justify confidence; prevention and tolerance provide the ability to deliver trusted service.
+  \item \textbf{False.} Replication improves availability and fault tolerance, but the organisation still controls all replicas and clients cannot verify their actions.
+  \item \textbf{True.} Faster repair (shorter MTTR) increases $A=\mathrm{MTTF}/(\mathrm{MTTF}+\mathrm{MTTR})$.
+\end{enumerate}
+
+\begin{solution}{exe:dep-essay}
+\textbf{Definition.} Dependability is the ability of a system to deliver a service that can justifiably be trusted; equivalently, to avoid service failures that are more frequent and more severe than acceptable. A service is correct if it implements its specification in functionality and performance; a failure is a deviation of the delivered service from it.
+
+\textbf{Attributes.} Availability (readiness for correct service), reliability (continuity of correct service), safety (no catastrophic consequences for users and environment), integrity (no improper system alterations), maintainability (ability to undergo modifications and repairs); robustness is dependability with respect to external faults. For secure systems confidentiality is added.
+
+\textbf{Threats.} Fault (cause) $\to$ error (deviation of the state) $\to$ failure (deviation of the service).
+
+\textbf{Means.} Fault prevention (avoid introducing faults), fault tolerance (avoid failures despite faults), fault removal (reduce number and severity of faults), fault forecasting (estimate present and future faults and their consequences).
+
+\textbf{Techniques for distributed systems.} The characteristic technique is fault tolerance based on replication and redundancy, which needs coordination: failure detection, reliable broadcast, consensus, consistent replicated registers; against malicious behaviour, Byzantine-tolerant variants; quantitative evaluation (forecasting) with performance and availability models. The challenges to address are scalability, concurrency, transparency and openness.
+\end{solution}
+
+\begin{solution}{exe:classify}
+(a) Fault (development, internal). (b) Error (wrong internal state caused by (a)). (c) Failure (the delivered service deviates). (d) Fault (physical, internal; it may be tolerated by redundancy). (e) Fault (operator mistake, external or operational; its activation yields an error).
+\end{solution}
+
+\begin{solution}{exe:attribute}
+(a) Availability (not ready when requested). (b) Reliability (continuity of correct service is broken although availability is high). (c) Integrity (improper/unauthorised alteration; also a security breach). (d) Maintainability. (e) Safety.
+\end{solution}
+
+\begin{solution}{exe:means}
+(a) Removal. (b) Tolerance. (c) Forecasting. (d) Prevention (a class of faults cannot be introduced). (e) Tolerance. (f) Removal.
+\end{solution}
+
+\begin{solution}{exe:avail-num}
+(a) $A=1000/1004=0.99602$, i.e.\ $99.60\,\%$. Unavailability $=4/1004=0.003984$; yearly downtime $=0.003984\times 8760\approx 34.9$ h. (b) $A=0.9999\Rightarrow \mathrm{MTTR}=\mathrm{MTTF}(1-A)/A=1000\times 0.0001/0.9999\approx 0.1$ h $=6$ minutes. Sanity check: $1000/1000.1=0.9999$.
+\end{solution}
+
+\begin{solution}{exe:scale}
+(a) $Np=\num{10000}\times 10^{-3}=10$ failures per day. (b) $1-(1-10^{-3})^{10000}\approx 1-e^{-10}\approx 0.99995$. (c) Failures are the norm, not the exception: the system must tolerate them automatically (replication, failure detection, recovery) rather than rely on prevention.
+\end{solution}
+
+\begin{solution}{exe:trust}
+\emph{Improved}: availability and reliability (a server or even a data centre can fail), possibly performance (latency, load). \emph{Remaining}: all replicas are controlled by the same organisation and run the same software, so a bug, a policy change, a compromised administrator or a legal order affects all replicas at once; clients cannot verify that data are deleted or unaltered; replication also introduces consistency problems. A different architecture (decentralised, blockchain-based, \cref{ch:blockchain_foundations}) is needed when no single party can be trusted, when transparency and auditability are required, or when censorship resistance is required.
+\end{solution}

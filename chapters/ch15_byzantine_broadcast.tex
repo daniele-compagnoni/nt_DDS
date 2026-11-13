@@ -1,8 +1,645 @@
 % ============================================================
 % ch15_byzantine_broadcast.tex  --  Chapter 15: Byzantine Faults: Authenticated Links and Byzantine Broadcast
-% Brief : plan/chapters/15-byzantine_broadcast.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:byzantine_broadcast  sec:ch15-*  def:/prop:/thm:/ex:/exe:  fig:ch15-*
+% Brief : plan/chapters/15-byzantine_broadcast.md
 % ============================================================
 \chapter{Byzantine Faults: Authenticated Links and Byzantine Broadcast}\label{ch:byzantine_broadcast}
 
-\stubchapter{plan/chapters/15-byzantine_broadcast.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Define Byzantine behaviour, the notions of correct and faulty process under it, and explain why cryptography alone does not defeat a Byzantine sender.
+  \item Specify authenticated perfect links, Byzantine consistent broadcast (BCB) and Byzantine reliable broadcast (BRB), property by property.
+  \item Execute and prove the authenticated echo algorithm and the authenticated double-echo algorithm, and explain where each threshold $(N{+}f)/2$, $f$ and $2f$ comes from.
+  \item Derive why $N>3f$ is necessary and sufficient, and recompute all thresholds for other values of $N$ and $f$.
+  \item Run the algorithms with $f=1$, $N=4$ under equivocation by the sender or by a replica, and analyse a flooding broadcast on a topology with crash or Byzantine nodes.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:broadcast_abstractions}: best-effort and reliable broadcast, validity/agreement/integrity; \cref{ch:modelling_distributed_systems} and \cref{ch:point_to_point_links}: modules, correct and faulty processes, perfect links.}
+\chaptersources{Lecture on broadcast in presence of Byzantine processes (authenticated links, Byzantine consistent and reliable broadcast, the $N=4$, $f=1$ walk-throughs) and the flooding-broadcast exercise of past exam A (Ex.\,4).}
+
+Up to now a faulty process was a process that \emph{stops}: it crashes and is silent from then on. Real faults are not always so polite. A corrupted replica may keep running and send plausible but wrong messages; a compromised node may collude with an attacker; a bug may make a process tell different things to different peers. The model that covers all of this is the \emph{Byzantine} one, in which a faulty process may do anything. Every abstraction of the previous chapters has to be rebuilt for it, because none of the crash-tolerant algorithms is safe against a process that lies.
+
+This chapter starts from the simplest communication problem, broadcast. \Cref{sec:ch15-byz} defines Byzantine behaviour and what can be done about it. \Cref{sec:ch15-al} specifies authenticated links, the one assumption that cryptography buys us. \Cref{sec:ch15-bcb} specifies and implements \emph{Byzantine consistent broadcast}, \cref{sec:ch15-brb} strengthens it into \emph{Byzantine reliable broadcast}, and \cref{sec:ch15-3f} shows why $N>3f$ is the price of both. \Cref{sec:ch15-flood} applies the reasoning to an exam-style flooding algorithm on a network topology.
+
+%------------------------------------------------------------
+\section{Byzantine processes and how to fight them}\label{sec:ch15-byz}
+
+\emph{What may a faulty process do, and what is the minimal toolbox against it?}
+
+\begin{definition}{Byzantine process}{byz}
+A \term{Byzantine process} (or \emph{arbitrary-fault} process) may \emph{deviate arbitrarily} from the instructions of the algorithm it is assigned: it may create fake messages, drop messages, delay deliveries, alter the content of the messages it forwards, send different messages to different processes, or collude with other faulty processes as if it were deliberately preventing the algorithm from reaching its goal. A process that is not faulty follows the algorithm exactly and is called \emph{correct}.
+\end{definition}
+
+As in the crash model, processes are partitioned into \emph{correct} and \emph{faulty}. Two consequences follow from the definition.
+\begin{itemize}
+  \item No mechanism can guarantee anything about the \emph{actions} of a faulty process: a Byzantine process may even ``deliver'' a wrong value internally. Hence all specifications only constrain \emph{correct} processes.
+  \item Consequently there are \textbf{no uniform variants} of the primitives in the Byzantine model. In the crash model a uniform property also constrained processes that crash later (their behaviour before the crash was correct); a Byzantine process has no such ``correct prefix'' to constrain.
+\end{itemize}
+The number of faulty processes is bounded by a parameter $f$, and $N=|\Pset|$ is the total number of processes.
+
+\paragraph{Three basic weapons.}
+\begin{enumerate}
+  \item \emph{Authentication}: cryptographic mechanisms (MACs, digital signatures) prevent a process from \emph{impersonating} another one, giving the authenticated perfect links of \cref{sec:ch15-al}.
+  \item \emph{Quorums}: act only when enough processes agree, so that the lies of at most $f$ processes cannot make the difference.
+  \item \emph{Redundancy}: use more processes than strictly needed ($N>3f$) so that the correct ones outnumber the faulty ones sufficiently in every quorum.
+\end{enumerate}
+
+\begin{pitfall}[Signing is not enough]
+It is tempting to say ``let the sender digitally sign every message and the problem is solved''. It is not: an arbitrary-faulty sender can simply \emph{sign two different messages} $m_1$ and $m_2$ and send one to some processes and the other to the rest. Both messages carry a valid signature, so authentication only tells \emph{who} said something, not that the sender said the \emph{same} thing to everyone. This behaviour is called \term{equivocation}, and the whole chapter is about defeating it by exchanging information among the receivers.
+\end{pitfall}
+
+\begin{recall}[Recall: crash-fault reliable broadcast]
+In the crash model, reliable broadcast (\cref{ch:broadcast_abstractions}) needs no bound on the number of crashes: if one correct process delivers $m$, it relays $m$ to everybody and trusts what it receives. Under Byzantine faults trust is not available: a relayed message may be forged, so processes must \emph{cross-check} each other, and a bound on $f$ becomes unavoidable.
+\end{recall}
+
+%------------------------------------------------------------
+\section{Authenticated perfect links}\label{sec:ch15-al}
+
+\emph{What does the network guarantee when some processes are malicious?}
+
+The links are the foundation of every algorithm. In the Byzantine model the same three guarantees as perfect links are kept, but \emph{no creation} must be reformulated: a Byzantine process can always send messages, so the only thing that can be guaranteed is that it cannot send them \emph{in the name of a correct process}.
+
+\begin{module}{Authenticated perfect point-to-point link (\textit{al})}{byz-al}
+\mhead{Events}
+\mevent{Request}{\ev{al}{Send}{q,m}}{requests to send message $m$ to process $q$.}
+\mevent{Indication}{\ev{al}{Deliver}{p,m}}{delivers message $m$ sent by process $p$.}
+\mhead{Properties}
+\mprop{AL1}{Reliable delivery}{If a correct process $p$ sends a message $m$ to a correct process $q$, then $q$ eventually delivers $m$.}
+\mprop{AL2}{No duplication}{No message is delivered by a correct process more than once.}
+\mprop{AL3}{Authenticity}{If some correct process $q$ delivers a message $m$ with sender $p$ and process $p$ is correct, then $m$ was previously sent to $q$ by $p$.}
+\end{module}
+
+AL1 and AL2 are exactly PL1 and PL2 (\cref{ch:point_to_point_links}); AL3 replaces the no-creation property PL3. Note the two conditions on AL3: it speaks about delivery by a \emph{correct} $q$ and about a sender $p$ that is correct. If $p$ is Byzantine, $q$ may deliver anything ``from $p$'': a faulty process may send whatever it likes \emph{in its own name}. The link guarantees that nobody else can speak in $p$'s name.
+
+\paragraph{Implementation.} Authenticated links are built from perfect links plus cryptography. Each message is sent together with an \emph{authenticator} that only the sender can produce and that the receiver can verify; a message whose authenticator does not verify is discarded and never delivered. Two standard choices exist.
+
+\begin{algorithm}[H]
+\caption{Authenticate and Filter (implements \texttt{al}; uses \texttt{pl})}\label{alg:ch15-auth-filter}
+\Implements{AuthPerfectPointToPointLinks, \textbf{instance} \textit{al}}\;
+\Uses{PerfectPointToPointLinks, \textbf{instance} \textit{pl}}\;
+\Upon{\ev{al}{Send}{q,m}}{
+  $a \leftarrow \mathit{authenticate}(\self, q, m)$ \Comment*{MAC with key $K_{\self,q}$, or signature of $\self$}\;
+  \Trigger \ev{pl}{Send}{q,[m,a]}\;
+}
+\Upon{\ev{pl}{Deliver}{p,[m,a]}}{
+  \If{$\mathit{verify}(p, \self, m, a)$}{ \Trigger \ev{al}{Deliver}{p,m}\; }
+}
+\end{algorithm}
+
+With a \term{message authentication code} (MAC) the two endpoints share a secret key $K_{pq}$ and $\mathit{authenticate}$ computes a keyed hash of $m$; an attacker not holding $K_{pq}$ cannot produce a valid tag. With a \term{digital signature} $p$ signs $m$ with its private key and anyone can verify with the public key. AL1 and AL2 are inherited from $\mathit{pl}$ (a perfect link delivers each $[m,a]$ once). AL3 holds because a correct $q$ delivers $m$ from a correct $p$ only if the authenticator verifies, which a process other than $p$ cannot forge (this is the security assumption of the primitive).
+
+\begin{remark}[Beyond the course]
+The difference between the two mechanisms matters later. A MAC convinces only the \emph{receiver}: since both ends know $K_{pq}$, the receiver cannot prove to a third party that $p$ sent $m$. A signature is \emph{transferable}: $q$ can forward $[m,a]$ to $r$, who can verify it. The algorithms of this chapter use only point-to-point authenticity (AL3) and therefore work with MACs; algorithms that forward signed messages (\cref{ch:byzantine_consensus}) need signatures.
+\end{remark}
+
+%------------------------------------------------------------
+\section{Byzantine consistent broadcast}\label{sec:ch15-bcb}
+
+\emph{How can all correct processes be prevented from delivering different messages for the same broadcast?}
+
+\subsection{Specification}
+
+The Byzantine broadcast abstractions are defined for a \emph{single} broadcast event of a designated sender $s$: the instance $\mathit{bcb}$ is parameterised by the sender, and $s$ broadcasts at most one message. A sequence of broadcasts uses one instance per message. This is why the properties talk about ``a message'' and ``at most one message''.
+
+\begin{module}{Byzantine consistent broadcast (\textit{bcb}, with sender $s$)}{bcb}
+\mhead{Events}
+\mevent{Request}{\ev{bcb}{Broadcast}{m}}{broadcasts message $m$ to all processes. Executed only by process $s$.}
+\mevent{Indication}{\ev{bcb}{Deliver}{p,m}}{delivers message $m$ broadcast by process $p$.}
+\mhead{Properties}
+\mprop{BCB1}{Validity}{If a correct process $p$ broadcasts a message $m$, then every correct process eventually delivers $m$.}
+\mprop{BCB2}{No duplication}{Every correct process delivers at most one message.}
+\mprop{BCB3}{Integrity}{If some correct process delivers a message $m$ with sender $p$ and process $p$ is correct, then $m$ was previously broadcast by $p$.}
+\mprop{BCB4}{Consistency}{If some correct process delivers a message $m$ and another correct process delivers a message $m'$, then $m=m'$.}
+\end{module}
+
+BCB1 is liveness; BCB2, BCB3, BCB4 are safety. BCB4 is the heart: even when $s$ is Byzantine and equivocates, correct processes cannot deliver \emph{different} messages. What is \emph{not} required is that they deliver \emph{anything}: if $s$ is faulty, it may be that only some correct processes deliver (or none). BCB is therefore the Byzantine analogue of best-effort broadcast with an agreement flavour, not of reliable broadcast.
+
+\begin{intuition}
+Think of $s$ as a possibly lying speaker and of the other processes as an audience that wants to be sure that \emph{nobody in the room has heard a different story}. After the speaker talks, each listener repeats loudly what it heard (``echo''). A listener only accepts a story when so many people repeat it that two different stories could never both gather that many repeaters.
+\end{intuition}
+
+\subsection{Authenticated echo broadcast}
+
+\begin{algorithm}[H]
+\caption{Authenticated Echo Broadcast (implements \texttt{bcb} with sender $s$; uses \texttt{al})}\label{alg:ch15-echo}
+\Implements{ByzantineConsistentBroadcast, \textbf{instance} \textit{bcb}, \textbf{with sender} $s$}\;
+\Uses{AuthPerfectPointToPointLinks, \textbf{instance} \textit{al}}\;
+\Upon{\evn{bcb}{Init}}{
+  $\mathit{sentecho} \leftarrow \textsc{false}$;\quad $\mathit{delivered} \leftarrow \textsc{false}$\;
+  $\mathit{echos} \leftarrow [\bot]^N$\;
+}
+\Upon{\ev{bcb}{Broadcast}{m}}{
+  \ForEach{$q \in \Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{Send},m]}\; }
+}
+\Upon{\ev{al}{Deliver}{p,[\textsc{Send},m]} \textbf{such that} $p=s$ \textbf{and} $\mathit{sentecho}=\textsc{false}$}{
+  $\mathit{sentecho} \leftarrow \textsc{true}$\;
+  \ForEach{$q \in \Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{Echo},m]}\; }
+}
+\Upon{\ev{al}{Deliver}{p,[\textsc{Echo},m]}}{
+  \If{$\mathit{echos}[p]=\bot$}{ $\mathit{echos}[p] \leftarrow m$\; }
+}
+\Uponc{\textbf{exists} $m \neq \bot$ \textbf{such that} $\#\{p\in\Pset \mid \mathit{echos}[p]=m\} > \frac{N+f}{2}$ \textbf{and} $\mathit{delivered}=\textsc{false}$}{
+  $\mathit{delivered} \leftarrow \textsc{true}$\;
+  \Trigger \ev{bcb}{Deliver}{s,m}\;
+}
+\end{algorithm}
+
+\paragraph{Idea and walk-through.} The sender sends $[\textsc{Send},m]$ to all (first rule). A process that receives the \textsc{Send} from $s$ for the first time sends $[\textsc{Echo},m]$ to all (second rule): the flag $\mathit{sentecho}$ guarantees that a correct process echoes \emph{at most one} message, whatever $s$ sends afterwards. Received echoes are stored in the array $\mathit{echos}$, one slot per process, \emph{first echo wins} (third rule): a Byzantine process cannot make its vote count twice by echoing two values. The last rule delivers $m$ when strictly more than $(N+f)/2$ distinct processes have echoed it (last rule); $\mathit{delivered}$ ensures at most one delivery.
+
+\begin{keyidea}
+Two quorums of size $>\frac{N+f}{2}$ intersect in more than $f$ processes, hence in at least one \emph{correct} process, and a correct process echoes only once. Therefore two different messages cannot both be delivered.
+\end{keyidea}
+
+\subsubsection*{Where does $(N+f)/2$ come from?}
+
+Let $Q$ be the quorum size used by the last rule. Two requirements pull in opposite directions.
+\begin{itemize}
+  \item \emph{Consistency} needs any two quorums to share at least one correct process. Two sets of $Q$ processes among $N$ share at least $2Q-N$ processes; at most $f$ of them are faulty, so we need $2Q-N\ge f+1$, that is $Q\ge\frac{N+f+1}{2}$, i.e.\ $Q>\frac{N+f}{2}$.
+  \item \emph{Validity} needs a correct broadcast to \emph{gather} a quorum even if the $f$ faulty processes stay silent: the $N-f$ correct echoes must suffice, $Q\le N-f$.
+\end{itemize}
+The smallest admissible quorum is $Q=\lfloor\frac{N+f}{2}\rfloor+1$, and a quorum exists if and only if $\lfloor\frac{N+f}{2}\rfloor+1\le N-f$, which (for integer $N,f$) is equivalent to $N>3f$ (\cref{sec:ch15-3f} redoes the algebra). For $N=4$, $f=1$ the quorum is $3$; for $N=7$, $f=2$ it is $5$.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.15cm]
+  \foreach \i in {1,2,3,6,7}{
+    \node[ds node] (n\i) at (\i,0) {$p_{\i}$};}
+  \foreach \i in {4,5}{ \node[ds node, ds byz] (n\i) at (\i,0) {$p_{\i}$};}
+  \draw[thick, decorate, decoration={brace, amplitude=5pt}] (0.6,0.6) -- node[above=5pt]{quorum $Q_1$ ($|Q_1|=5$)} (5.4,0.6);
+  \draw[thick, decorate, decoration={brace, amplitude=5pt, mirror}] (2.6,-0.6) -- node[below=5pt]{quorum $Q_2$ ($|Q_2|=5$)} (7.4,-0.6);
+  \draw[dashed] (2.6,-0.45) rectangle (5.4,0.45);
+  \node[font=\scriptsize] at (4,-1.7) {$Q_1\cap Q_2=\{p_3,p_4,p_5\}$, $|Q_1\cap Q_2|=3=f+1$: at least one correct process};
+\end{tikzpicture}
+\caption{Quorum intersection for $N=7$, $f=2$ ($p_4,p_5$ shaded as faulty: the worst case, with both faulty processes inside the overlap): two quorums of size $\lfloor\frac{N+f}{2}\rfloor+1=5$ overlap in $2\cdot5-7=3=f+1$ processes, so even when both faulty processes sit in the overlap, a correct one ($p_3$) remains. The argument holds for every placement of the faulty processes.}\label{fig:ch15-quorum}
+\end{figure}
+
+\subsection{Correctness}
+
+Assume $N>3f$ and the properties AL1--AL3.
+
+\begin{proof}[Correctness of \cref{alg:ch15-echo}]
+\emph{BCB2 (no duplication).} A correct process delivers only when $\mathit{delivered}=\textsc{false}$ and sets it to true immediately.
+
+\emph{BCB1 (validity).} Let $s$ be correct and broadcast $m$. By AL1 every correct process delivers $[\textsc{Send},m]$ from $s$ (and $s$ sends only $m$), echoes $m$ (a correct process echoes the first \textsc{Send} it gets, which is $m$ as $s$ sends nothing else), and by AL1 every correct process eventually receives the echoes of all correct processes. The faulty processes can echo other values, but they fill at most $f$ slots. Hence every correct process eventually has $\mathit{echos}[p]=m$ for at least $N-f$ processes $p$, and $N-f>\frac{N+f}{2}\iff N>3f$ holds. So the delivery condition becomes true and $m$ is delivered.
+
+\emph{BCB3 (integrity).} Let $s$ be correct and let a correct $p$ deliver $m$. Then more than $f$ processes echoed $m$ to $p$, so at least one of them is correct; a correct process echoes only after delivering $[\textsc{Send},m]$ from $s$, and by AL3 (with $s$ correct) $s$ previously sent $m$, i.e.\ broadcast it.
+
+\emph{BCB4 (consistency).} Let correct $p$ deliver $m$ and correct $q$ deliver $m'$. Let $E$ be the set of processes whose echo $p$ stored as $m$ and $E'$ the analogous set for $q$ and $m'$. Both have more than $\frac{N+f}{2}$ elements, so
+\[ |E\cap E'| \;\ge\; |E|+|E'|-N \;>\; (N+f)-N \;=\; f. \]
+Hence $E\cap E'$ contains a correct process $r$. A correct process sends its echo to \emph{all} processes with the \emph{same} value, and only once ($\mathit{sentecho}$). By AL3, what $p$ and $q$ stored as $r$'s echo is that value, so $m=m'$.
+\end{proof}
+
+\paragraph{Complexity.} Two communication steps (\textsc{Send}, then \textsc{Echo}); $N$ \textsc{Send} messages plus at most $N^2$ \textsc{Echo} messages, i.e.\ $O(N^2)$ messages; $O(N)$ memory per process.
+
+\subsection{Executions with $f=1$, $N=4$}
+
+Take $N=4$, $f=1$: $\frac{N+f}{2}=2.5$, so a process delivers when it holds \emph{three} equal echoes.
+
+\begin{example}{Correct sender, Byzantine replica}{ch15-bcb-correct}
+$p_1$ is correct and broadcasts $m$; $p_2$ is Byzantine. $p_1$, $p_3$, $p_4$ receive \textsc{Send}$(m)$ and echo $m$ to everybody; $p_2$ is silent, or echoes some other message $m'$ to $p_4$. In both cases each of $p_1,p_3,p_4$ eventually stores echoes from $p_1,p_3,p_4$: $\mathit{echos}=[m,\bot,m,m]$ or $[m,m',m,m]$. Three equal echoes exceed $2.5$, so all three correct processes deliver $m$ (BCB1). The Byzantine $p_2$ cannot prevent delivery, and the single bogus echo $m'$ is outvoted. With only \emph{two} correct echoes available the quorum would not be reached: this is exactly why one needs $N-f=3$ correct echoes $>2.5$.
+\end{example}
+
+\begin{example}{Equivocating sender}{ch15-bcb-faulty}
+$p_1$ is Byzantine. It sends $m_2$ to $p_2$ and $m_1$ to $p_3$ and $p_4$. The three correct processes echo what they received: $p_2$ echoes $m_2$, $p_3$ and $p_4$ echo $m_1$. The faulty $p_1$ may also echo whatever it likes to each recipient; suppose it echoes $m_2$ to $p_2$ and $m_1$ to $p_3$ and $p_4$. The final arrays are
+\begin{center}\small\begin{tabular}{@{}lll@{}}
+$\mathit{echos}_2=[m_2,m_2,m_1,m_1]$ & $\mathit{echos}_3=[m_1,m_2,m_1,m_1]$ & $\mathit{echos}_4=[m_1,m_2,m_1,m_1]$
+\end{tabular}\end{center}
+$p_3$ and $p_4$ hold three copies of $m_1$ and deliver $m_1$; $p_2$ holds two copies of each and delivers \emph{nothing}. BCB4 holds (nobody delivers $m_2$); BCB1 and BCB3 are not constrained because $p_1$ is faulty. Could $m_2$ ever reach three copies? It has at most the echoes of $p_1$ (faulty) and $p_2$, since $p_3,p_4$ echoed $m_1$ and echo only once: no. This is the run of \cref{fig:ch15-equiv}.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5]{$p_1$ (Byz.),$p_2$,$p_3$,$p_4$}
+  \dsbcast{1}{0.5}{broadcast}
+  \dsmsg[$m_2$]{1}{0.5}{2}{2.0}
+  \dsmsg[$m_1$]{1}{0.5}{3}{2.6}
+  \dsmsg[$m_1$]{1}{0.5}{4}{3.2}
+  \dsvline{3.7}{\textsc{Echo} phase}
+  \dsmsg{3}{3.9}{4}{5.2}
+  \dsmsg{4}{3.9}{3}{5.2}
+  \dsmsg{3}{3.9}{2}{5.6}
+  \dsmsg{4}{3.9}{2}{5.9}
+  \dsmsg{2}{3.9}{3}{6.4}
+  \dsdeliver{3}{7.2}{deliver $m_1$}
+  \dsdeliver{4}{7.2}{deliver $m_1$}
+  \dsnote{2}{8}{no delivery ($2$ vs.\ $2$)}
+\end{dsdiagram}
+\caption{Authenticated echo broadcast with $N=4$, $f=1$ and an equivocating sender: $p_1$ tells $m_2$ to $p_2$ and $m_1$ to $p_3,p_4$. The correct processes echo what they heard; $p_3$ and $p_4$ collect three echoes of $m_1$ (their own, the other's, and the one $p_1$ also echoes to them) and deliver it, whereas $p_2$ sees two against two and delivers nothing. Echoes of $p_1$ and some echoes of $p_2$ are omitted from the drawing.}\label{fig:ch15-equiv}
+\end{figure}
+
+\begin{pitfall}[Totality is not part of BCB]
+In \cref{ex:ch15-bcb-faulty} $p_2$ never delivers although $p_3$ and $p_4$ do. This is legal: BCB has no totality. A cruder run makes the point sharper: a faulty $p_1$ sends $m$ to $p_2$ and $p_3$ only and echoes $m$ to $p_2$ only. Then $p_2$ counts the echoes of $p_1,p_2,p_3$ (three) and delivers $m$, while $p_3$ counts two and $p_4$ (which received no \textsc{Send}) counts two, and \emph{neither ever delivers}. All four properties of BCB hold, yet one correct process delivered and two did not. If the application needs ``all or none'', BCB is not enough.
+\end{pitfall}
+
+\begin{examtip}
+When asked whether a given run satisfies BCB: (i) is the sender correct? If so, \emph{every} correct process must deliver and only the broadcast message; (ii) otherwise check only consistency and no duplication: look at all \emph{correct} processes that delivered and verify that they delivered the same message. Never apply a property to a Byzantine process.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Byzantine reliable broadcast}\label{sec:ch15-brb}
+
+\emph{How can we add ``all or none'' (totality) to consistency?}
+
+\subsection{Specification}
+
+\begin{module}{Byzantine reliable broadcast (\textit{brb}, with sender $s$)}{brb}
+\mhead{Events}
+\mevent{Request}{\ev{brb}{Broadcast}{m}}{broadcasts message $m$ to all processes. Executed only by process $s$.}
+\mevent{Indication}{\ev{brb}{Deliver}{p,m}}{delivers message $m$ broadcast by process $p$.}
+\mhead{Properties}
+\mprop{BRB1--BRB4}{Validity, No duplication, Integrity, Consistency}{Same as BCB1--BCB4 of \cref{mod:bcb}.}
+\mprop{BRB5}{Totality}{If some message is delivered by any correct process, every correct process eventually delivers a message.}
+\end{module}
+
+Together with consistency, totality gives: either \emph{no} correct process delivers anything, or \emph{all} correct processes deliver, and the same message. This is the Byzantine counterpart of (regular) reliable broadcast, \emph{agreement} among the correct processes (\cref{ch:broadcast_abstractions}); note that only correct processes appear in the properties, which is why there is no uniform variant.
+
+\subsection{Authenticated double-echo broadcast}
+
+\begin{algorithm}[H]
+\caption{Authenticated Double-Echo Broadcast (implements \texttt{brb} with sender $s$; uses \texttt{al})}\label{alg:ch15-double-echo}
+\Implements{ByzantineReliableBroadcast, \textbf{instance} \textit{brb}, \textbf{with sender} $s$}\;
+\Uses{AuthPerfectPointToPointLinks, \textbf{instance} \textit{al}}\;
+\Upon{\evn{brb}{Init}}{
+  $\mathit{sentecho} \leftarrow \textsc{false}$;\quad $\mathit{sentready} \leftarrow \textsc{false}$;\quad $\mathit{delivered} \leftarrow \textsc{false}$\;
+  $\mathit{echos} \leftarrow [\bot]^N$;\quad $\mathit{readys} \leftarrow [\bot]^N$\;
+}
+\Upon{\ev{brb}{Broadcast}{m}}{
+  \ForEach{$q \in \Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{Send},m]}\; }
+}
+\Upon{\ev{al}{Deliver}{p,[\textsc{Send},m]} \textbf{such that} $p=s$ \textbf{and} $\mathit{sentecho}=\textsc{false}$}{
+  $\mathit{sentecho} \leftarrow \textsc{true}$\;
+  \ForEach{$q \in \Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{Echo},m]}\; }
+}
+\Upon{\ev{al}{Deliver}{p,[\textsc{Echo},m]}}{
+  \If{$\mathit{echos}[p]=\bot$}{ $\mathit{echos}[p] \leftarrow m$\; }
+}
+\Uponc{\textbf{exists} $m \neq \bot$ \textbf{such that} $\#\{p \mid \mathit{echos}[p]=m\} > \frac{N+f}{2}$ \textbf{and} $\mathit{sentready}=\textsc{false}$}{
+  $\mathit{sentready} \leftarrow \textsc{true}$\;
+  \ForEach{$q \in \Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{Ready},m]}\; }
+}
+\Upon{\ev{al}{Deliver}{p,[\textsc{Ready},m]}}{
+  \If{$\mathit{readys}[p]=\bot$}{ $\mathit{readys}[p] \leftarrow m$\; }
+}
+\Uponc{\textbf{exists} $m \neq \bot$ \textbf{such that} $\#\{p \mid \mathit{readys}[p]=m\} > f$ \textbf{and} $\mathit{sentready}=\textsc{false}$}{
+  $\mathit{sentready} \leftarrow \textsc{true}$\;
+  \ForEach{$q \in \Pset$}{ \Trigger \ev{al}{Send}{q,[\textsc{Ready},m]}\; }
+}
+\Uponc{\textbf{exists} $m \neq \bot$ \textbf{such that} $\#\{p \mid \mathit{readys}[p]=m\} > 2f$ \textbf{and} $\mathit{delivered}=\textsc{false}$}{
+  $\mathit{delivered} \leftarrow \textsc{true}$\;
+  \Trigger \ev{brb}{Deliver}{s,m}\;
+}
+\end{algorithm}
+
+\paragraph{Idea and walk-through.} The first four rules are the echo algorithm of \cref{alg:ch15-echo}, with one difference: a quorum of echoes does not deliver but makes the process send a $\textsc{Ready}$ message (fifth rule). Three phases follow, as in \cref{fig:ch15-phases}.
+\begin{enumerate}
+  \item \textsc{Send}$\to$\textsc{Echo}: processes agree \emph{locally} on which message a quorum has seen (this alone is BCB).
+  \item \textsc{Ready} \emph{generation}: a process sends \textsc{Ready}$(m)$ either because it saw an echo quorum for $m$ (the echo-quorum rule) or because it saw $>f$ \textsc{Ready}$(m)$ messages (the \term{amplification} rule): $f+1$ \textsc{Ready}s contain at least one from a correct process, so $m$ is certainly ``safe''. $\mathit{sentready}$ ensures each process sends \textsc{Ready} at most once.
+  \item \emph{Delivery}: a process delivers $m$ when it has more than $2f$ \textsc{Ready}$(m)$ messages (last rule), i.e.\ at least $2f+1$, of which at least $f+1$ come from correct processes.
+\end{enumerate}
+
+\begin{figure}[ht]\centering
+\begin{dsdiagram}[len=10.5]{$p_1$ (sender),$p_2$,$p_3$,$p_4$}
+  \dsbcast{1}{0.5}{broadcast $m$}
+  \dsmsg{1}{0.5}{2}{1.7}\dsmsg{1}{0.5}{3}{1.9}\dsmsg{1}{0.5}{4}{2.1}
+  \dsvline{2.4}{\textsc{Echo}}
+  \dsmsg{2}{2.6}{3}{4.0}\dsmsg{2}{2.6}{4}{4.2}\dsmsg{3}{2.7}{2}{4.1}\dsmsg{4}{2.8}{2}{4.3}
+  \dsmsg{3}{2.7}{1}{4.0}\dsmsg{4}{2.8}{1}{4.2}
+  \dsvline{4.5}{\textsc{Ready}}
+  \dsmsg{2}{4.7}{3}{6.1}\dsmsg{3}{4.8}{4}{6.2}\dsmsg{4}{4.9}{2}{6.3}
+  \dsmsg{3}{4.8}{1}{6.0}\dsmsg{4}{4.9}{1}{6.2}\dsmsg{2}{4.7}{1}{6.1}
+  \dsvline{6.6}{deliver}
+  \dsdeliver{1}{7}{$m$}\dsdeliver{2}{7}{$m$}\dsdeliver{3}{7}{$m$}\dsdeliver{4}{7}{$m$}
+\end{dsdiagram}
+\caption{The three phases of the double-echo broadcast with a correct sender ($N=4$, $f=1$); only a sample of the all-to-all messages is drawn. Thresholds: an echo quorum ($>2.5$, i.e.\ 3 echoes) triggers \textsc{Ready}; $>f=1$ \textsc{Ready}s trigger \textsc{Ready} by amplification; $>2f=2$ \textsc{Ready}s deliver.}\label{fig:ch15-phases}
+\end{figure}
+
+\subsection{Correctness}
+
+Assume $N>3f$. We first prove the central lemma.
+
+\begin{lemma}{Ready messages agree}{ch15-ready}
+All \textsc{Ready} messages sent by correct processes (in one instance) carry the same value.
+\end{lemma}
+\begin{proof}
+Let $x$ be the value of the \emph{first} \textsc{Ready} message ever sent by a correct process (in real time). It was sent through the echo-quorum rule: the \textsc{Ready}-amplification rule needs more than $f$ received \textsc{Ready}$(x)$, at least one of which is sent by a correct process \emph{earlier}, contradicting minimality. We show by induction on the time order that every later \textsc{Ready} of a correct process is $x$.
+
+If a correct process $q$ sends \textsc{Ready}$(y)$ by the echo rule, then more than $\frac{N+f}{2}$ processes echoed $y$ to $q$ and more than $\frac{N+f}{2}$ echoed $x$ to the first sender; exactly as in the proof of BCB4 the two sets share a correct process, which echoed only once, so $y=x$. If $q$ sends \textsc{Ready}$(y)$ by amplification, more than $f$ processes sent \textsc{Ready}$(y)$ to it, one of them correct and earlier than $q$'s step; by the induction hypothesis $y=x$.
+\end{proof}
+
+\begin{proof}[Correctness of \cref{alg:ch15-double-echo}]
+\emph{BRB2.} $\mathit{delivered}$ guards the delivery.
+
+\emph{BRB1 (validity).} Let $s$ be correct, broadcast $m$. As in BCB1 every correct process eventually holds $N-f>\frac{N+f}{2}$ echoes for $m$ and sends \textsc{Ready}$(m)$ (or has already sent it; by \cref{lem:ch15-ready} always for $m$). Every correct process therefore eventually receives \textsc{Ready}$(m)$ from all $N-f$ correct processes; $N-f\ge 2f+1>2f$ because $N>3f$, so it delivers $m$.
+
+\emph{BRB3 (integrity).} Let $s$ be correct and let a correct $p$ deliver $m$. Then $p$ received more than $2f$ \textsc{Ready}$(m)$, so at least $f+1$ were sent by correct processes. Consider the earliest \textsc{Ready}$(m)$ of a correct process: by the argument of \cref{lem:ch15-ready} it was produced by an echo quorum, which contains a correct process that echoed $m$ upon receiving \textsc{Send}$(m)$ from $s$; by AL3 $s$ sent $m$.
+
+\emph{BRB4 (consistency).} Let correct $p$ deliver $m$ and correct $q$ deliver $m'$. $p$ received $>2f$ \textsc{Ready}$(m)$, hence at least $f+1\ge1$ from correct processes; likewise for $q$ and $m'$. By \cref{lem:ch15-ready} the correct processes' \textsc{Ready} messages carry one value, so $m=m'$.
+
+\emph{BRB5 (totality).} Let a correct $p$ deliver $m$. At least $f+1$ correct processes sent \textsc{Ready}$(m)$ (they sent it to \emph{all}). By AL1 every correct process eventually receives these $f+1>f$ messages, so it sends \textsc{Ready}$(m)$ if it has not yet (by \cref{lem:ch15-ready} it cannot have sent a different one). Hence \emph{all} $N-f\ge 2f+1$ correct processes send \textsc{Ready}$(m)$; each correct process eventually receives $\ge2f+1>2f$ of them and delivers $m$.
+\end{proof}
+
+\paragraph{Why each threshold.} The delivery threshold $>2f$ makes $f+1$ \emph{correct} \textsc{Ready}s certain (consistency and totality); it is reachable because $N-f\ge2f+1$ (validity). The amplification threshold $>f$ guarantees a correct origin and is exactly the number of correct \textsc{Ready}s that a deliverer certifies, so that every other correct process can be pulled along. The echo quorum guarantees uniqueness of the value (\cref{lem:ch15-ready}).
+
+\paragraph{Complexity.} Three communication steps; $N$ \textsc{Send}, $\le N^2$ \textsc{Echo}, $\le N^2$ \textsc{Ready} messages: $O(N^2)$; memory $O(N)$.
+
+\begin{example}{Run of \cref{alg:ch15-double-echo} with a faulty sender, $N=4$, $f=1$}{ch15-brb}
+$p_1$ is Byzantine and equivocates as in \cref{ex:ch15-bcb-faulty}: $m_2$ to $p_2$, $m_1$ to $p_3$ and $p_4$; all echoes are as before, so $p_3$ and $p_4$ hold three echoes of $m_1$ and $p_2$ holds two of each.
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}\toprule
+Step & Event & State\\\midrule
+1 & $p_3,p_4$: $\mathit{echos}=[m_1,m_2,m_1,m_1]$, $3>2.5$ & both send \textsc{Ready}$(m_1)$ to all\\
+2 & $p_2$: $\mathit{echos}=[m_2,m_2,m_1,m_1]$ & no quorum, $\mathit{sentready}=\textsc{false}$\\
+3 & $p_2$ receives \textsc{Ready}$(m_1)$ from $p_3,p_4$: $2>f=1$ & amplification: $p_2$ sends \textsc{Ready}$(m_1)$\\
+4 & $p_2,p_3,p_4$: $\mathit{readys}=[\bot,\bot,m_1,m_1]$ plus $p_2$'s own: $3>2f=2$ & all three deliver $m_1$\\\bottomrule
+\end{tabular}\end{center}
+The faulty $p_1$ may send \textsc{Ready}$(m_2)$ to some processes; a single \textsc{Ready}$(m_2)$ is not $>f$, so it neither triggers amplification nor delivery. Note how $p_2$, which saw no echo quorum, is pulled along: this is totality. Without the amplification rule $p_2$ would never send \textsc{Ready}$(m_1)$, so $p_3$ and $p_4$ would collect only two \textsc{Ready}s, not more than $2f=2$: nobody would deliver, although two correct processes were already convinced.
+\end{example}
+
+\begin{intuition}
+Echo $=$ ``I heard $m$''; a quorum of echoes says ``no other story can be a quorum''. \textsc{Ready} $=$ ``I am convinced that $m$ is \emph{the} story'', and delivering requires $2f+1$ such convinced processes, enough that even after discarding $f$ liars, $f+1$ honest ones remain, and $f+1$ honest ones are enough to convince everybody else. The second echo round is what turns an \emph{individual} conviction into a \emph{collective} one.
+\end{intuition}
+
+\begin{remark}[Beyond the course]
+This double-echo scheme is attributed to Bracha~\cite{bracha1987asynchronous}; the textbook of the course presents it as ``authenticated double-echo broadcast'' \cite{cachin2011introduction}.
+\end{remark}
+
+%------------------------------------------------------------
+\section{Why $N>3f$}\label{sec:ch15-3f}
+
+\emph{Is the bound an artefact of the algorithm, or inherent?}
+
+\subsection{Sufficiency: the arithmetic}
+
+The existence of a quorum size $Q$ with $2Q-N\ge f+1$ and $Q\le N-f$ requires $2(N-f)-N\ge f+1$, that is $N\ge 3f+1$. Conversely, if $N\ge3f+1$ then $Q=N-f$ works: $2(N-f)-N=N-2f\ge f+1$. For BRB the delivery threshold $2f+1\le N-f$ is the same inequality.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y Y@{}}
+\toprule
+ & $N=4,f=1$ & $N=7,f=2$ & $N=10,f=3$ & $N=3f$ (e.g.\ $6,2$)\\\midrule
+Echo quorum $>\frac{N+f}{2}$ & $3$ & $5$ & $7$ & $5$\\
+Correct processes $N-f$ & $3$ & $5$ & $7$ & $4$\\
+Quorum reachable by correct ones? & yes & yes & yes & \textbf{no}\\
+Amplification ($>f$) & $2$ & $3$ & $4$ & $3$\\
+Delivery ($>2f$) & $3$ & $5$ & $7$ & $5$\\\bottomrule
+\end{tabularx}
+\caption{Thresholds of the double-echo algorithm. Quorum $=\lfloor\frac{N+f}{2}\rfloor+1$. When $N=3f$ the number of correct processes is smaller than the quorum, so validity fails if the faulty processes are silent.}\label{tab:ch15-thresholds}
+\end{table}
+
+\subsection{Necessity: three processes cannot tolerate one Byzantine process}
+
+\begin{theorem}{Necessity of $N>3f$ for BCB}{ch15-necessity}
+No algorithm implements Byzantine consistent broadcast among $N=3$ processes if one of them may be Byzantine ($f=1$). More generally $N\le 3f$ is impossible.
+\end{theorem}
+\begin{proof}[Proof (indistinguishability argument)]
+Let $\Pset=\{s,p,q\}$. We build three runs, with unbounded message delays so that a process cannot wait for a missing message.
+
+\emph{Run~A}: $s$ is correct and broadcasts $m$; $q$ is Byzantine and behaves towards $p$ exactly as a correct $q$ would if $s$ had sent it $m'$ (it echoes $m'$ to $p$). Since $s$ is correct, validity forces $p$ to deliver $m$; $p$ cannot wait for any further help from $q$, as $q$ might simply be faulty. Let $V_p$ be the finite view of $p$ (the messages it received) when it delivers.
+\emph{Run~B}: symmetric: $s$ is correct and broadcasts $m'$, $p$ is Byzantine and behaves towards $q$ as a correct $p$ would if $s$ had sent it $m$. By validity $q$ delivers $m'$ with a view $V_q$.
+\emph{Run~C}: $s$ is Byzantine and equivocates: it behaves towards $p$ as the correct $s$ of Run~A ($m$ in \textsc{Send} and echo) and towards $q$ as the correct $s$ of Run~B ($m'$). Both $p$ and $q$ are correct: $q$ receives $m'$ and echoes it to $p$, and $p$ receives $m$ and echoes it to $q$. The view of $p$ is therefore $V_p$ again (the same messages from $s$ and an echo of $m'$ from $q$), and the view of $q$ is $V_q$. Since a process acts only on its view, $p$ delivers $m$ and $q$ delivers $m'\ne m$ in Run~C: consistency (BCB4) is violated.
+\end{proof}
+The only escape would be for $p$ to wait for more evidence, but in Run~A there is none to wait for: $q$ is Byzantine, and waiting for it violates validity. This is the same trade-off as in the quorum computation: one needs enough processes so that \emph{waiting for $N-f$ answers} still leaves a majority of correct ones.
+
+\begin{remark}[Beyond the course]
+The argument extends to any $N\le3f$ by letting each of three ``super-processes'' simulate a group of at most $f$ of the $N$ processes: a solution for $N\le3f$ would yield a solution for $3$ processes with one Byzantine, which is impossible. The proof above is a proof sketch at the level of intuition, as in the textbook's treatment of Byzantine agreement; the full statement for consensus is in \cref{ch:byzantine_consensus}.
+\end{remark}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y Y@{}}
+\toprule
+ & \textbf{BEB} & \textbf{Reliable broadcast (crash)} & \textbf{BCB} & \textbf{BRB}\\\midrule
+Faults & crash & crash & Byzantine & Byzantine\\
+Bound & any $f$ & any $f<N$ & $N>3f$ & $N>3f$\\
+Agreement among correct & no & yes (all or none) & only on \emph{value} (consistency) & all or none and same value\\
+Totality & no & yes & no & yes\\
+Steps & 1 & 1 (eager: $\ge1$) & 2 & 3\\
+Messages & $N$ & $O(N^2)$ eager, $O(N)$ lazy & $O(N^2)$ & $O(N^2)$\\
+Building blocks & perfect link & BEB (+ FD) & authenticated links & authenticated links\\\bottomrule
+\end{tabularx}
+\caption{Crash versus Byzantine broadcast. Under crash faults reliability is cheap and tolerates any number of failures; under Byzantine faults every guarantee costs quorums and the bound $N>3f$.}\label{tab:ch15-compare}
+\end{table}
+
+\begin{examtip}
+Questions in the style ``modify the thresholds when $N=7$, $f=2$'': recompute (i) echo quorum $\lfloor\frac{N+f}{2}\rfloor+1=5$, (ii) amplification $f+1=3$, (iii) delivery $2f+1=5$, and check $N>3f$ ($7>6$). Always verify that $N-f$ correct processes can reach every threshold.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Flooding on a topology with crash or Byzantine nodes}\label{sec:ch15-flood}
+
+\emph{What happens when the links are not a complete graph and a relaying algorithm must be analysed?}
+
+In many networks a process talks only to its \emph{neighbours}. A broadcast then needs \emph{relaying}: whoever receives a message forwards it. The past exam considers the flooding algorithm of \cref{alg:ch15-flood} on the topology of \cref{fig:ch15-topology}; the question is which nodes eventually deliver a message under $f$ faults.
+
+\begin{algorithm}[ht]
+\caption{Broadcast by flooding on a topology (at process $\self$, up to $f$ faulty processes)}\label{alg:ch15-flood}
+\Upon{\evn{bc}{Init}}{ $\mathit{neighbours} \leftarrow \mathit{get\_my\_neighbours}()$;\quad $\mathit{delivered} \leftarrow \emptyset$;\quad $\mathit{pending} \leftarrow \emptyset$\; }
+\Upon{\ev{bc}{Broadcast}{m}}{
+  \ForEach{$p_j\in\mathit{neighbours}$}{ \Trigger \ev{pp2p}{Send}{\textsc{Msg},m,\self,\self,p_j}\; }
+  \Trigger \ev{bc}{Deliver}{m};\quad $\mathit{delivered}\leftarrow\mathit{delivered}\cup\{m\}$\;
+}
+\Upon{\ev{pp2p}{Deliver}{\textsc{Msg},m,\mathit{src},p_i}}{ $\mathit{pending}\leftarrow\mathit{pending}\cup\{\langle m,\mathit{src},p_i\rangle\}$\; }
+\Uponc{$\mathit{pending}\neq\emptyset$}{
+  \If{$\exists\langle m,\mathit{src},p_i\rangle\in\mathit{pending}$ \textbf{such that} $\mathit{src}\in\mathit{neighbours}$ \textbf{and} $m\notin\mathit{delivered}$}{
+    \Trigger \ev{bc}{Deliver}{m}; $\mathit{delivered}\leftarrow\mathit{delivered}\cup\{m\}$\;
+    \ForEach{$p_j\in\mathit{neighbours}$}{ \Trigger \ev{pp2p}{Send}{\textsc{Msg},m,\mathit{src},\self,p_j}\; }
+  }
+  \If{$\exists\langle m,\mathit{src},p_i\rangle\in\mathit{pending}$ \textbf{such that} $\mathit{occurrences}(m)\ge f+1$ \textbf{and} $m\notin\mathit{delivered}$}{
+    \Trigger \ev{bc}{Deliver}{m}; $\mathit{delivered}\leftarrow\mathit{delivered}\cup\{m\}$\;
+    \ForEach{$p_j\in\mathit{neighbours}$}{ \Trigger \ev{pp2p}{Send}{\textsc{Msg},m,\mathit{src},\self,p_j}\; }
+  }
+}
+\end{algorithm}
+
+\paragraph{How the algorithm works.} The origin sends $m$ to its neighbours and delivers it. A process delivers and relays $m$ in two cases: (a) the claimed origin $\mathit{src}$ is one of its \emph{direct neighbours} (it can directly trust a neighbour's authenticated claim), or (b) it has accumulated at least $f+1$ copies of $m$ in $\mathit{pending}$ (with at most $f$ faulty processes, at least one copy comes from a correct process). Here $\mathit{occurrences}(m)$ is the number of entries for $m$ in $\mathit{pending}$ (entries are triples, so copies relayed by distinct neighbours count separately). The exam statements are about \emph{liveness} (``eventually delivers'').
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.45cm,y=1.1cm]
+  \node[ds node] (A) at (0,0) {A};
+  \node[ds node] (B) at (1.2,1.5) {B};
+  \node[ds node] (E) at (3.4,1.5) {E};
+  \node[ds node] (G) at (2.3,0.9) {G$_1$};
+  \node[ds node] (C) at (1.2,0) {C};
+  \node[ds node] (F) at (3.4,0) {F};
+  \node[ds node] (H) at (4.9,0) {H};
+  \node[ds node] (D) at (1.2,-1.5) {D};
+  \node[ds node] (G2) at (3.4,-1.5) {G$_2$};
+  \foreach \a/\b in {A/B,A/C,A/D,B/E,B/G,E/G,E/H,G/C,C/F,F/H,F/D,F/G2,D/G2,G2/H}{\draw[ds link] (\a) -- (\b);}
+\end{tikzpicture}
+\caption{The 9-process topology of the exam item. The exam labels both the central upper node and the lower node ``G''; they are named $G_1$ (neighbours B, E, C) and $G_2$ (neighbours D, F, H) here. Every node has degree $3$ except F (degree $4$).}\label{fig:ch15-topology}
+\end{figure}
+
+\begin{example}{Where does the threshold bite? (origin A, $f=2$)}{ch15-flood}
+Take A as origin and $f=2$, so the threshold is $f+1=3$ copies. B, C, D are neighbours of A and deliver by rule~(a). They relay to their neighbours. Now consider E: its neighbours are B, G$_1$, H, so it could get at most three copies, requiring \emph{all three} of its neighbours to have delivered. G$_1$ (neighbours B, C, E) needs all three of B, C, E; H needs E, F, G$_2$; F needs C, D, H, G$_2$ (but three suffice); G$_2$ needs D, F, H (all three). The nodes E, G$_1$, H, F, G$_2$ form a cycle of dependencies: each of E, G$_1$, G$_2$ and H waits for another node of the set, and F can collect at most two copies (from C and D) from outside the set before H or G$_2$ help. Hence the process stops: \emph{none} of E, F, G$_1$, G$_2$, H delivers, \emph{even if no process fails at all}.
+\end{example}
+
+The remaining behaviours can be checked the same way; they were also verified by simulating all fault placements.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}c Y c Y@{}}
+\toprule
+\# & Statement & Verdict & Why\\\midrule
+1 & A broadcasts, $f=2$ crash: every correct process eventually delivers & F & threshold $3$ is not reachable by E, F, G$_1$, G$_2$, H (above), even without failures\\
+2 & A broadcasts, $f=1$ Byzantine: every correct process eventually delivers & F & if C is Byzantine and silent, F, G$_2$, H (needing two copies from correct distinct neighbours) and E, G$_1$ (one copy from B only) never reach $2$\\
+3 & G broadcasts, $f=0$ crash: every correct process delivers & T & $f+1=1$: any received copy is delivered and relayed; the graph is connected; true for G$_1$ and for G$_2$\\
+4 & D broadcasts, $f=0$ crash: H delivers & T & flooding on a connected graph; D--F--H or D--G$_2$--H\\
+5 & D broadcasts, $f=1$ Byzantine: H delivers & F & if F is silent: only A and G$_2$ get the message by rule (a), H hears only G$_2$ (one copy $<2$); symmetric if G$_2$ is faulty\\\bottomrule
+\end{tabularx}
+\caption{Past exam A, Ex.\,4, answered. ``Silent'' is the simplest Byzantine behaviour; a crash gives the same counter-examples.}\label{tab:ch15-xa4}
+\end{table}
+
+\begin{pitfall}[What the threshold is for]
+$f+1$ copies is the right threshold for \emph{safety} against $f$ Byzantine nodes (one copy must be from a correct node), but it makes \emph{liveness} depend on the topology: every non-neighbour of the origin needs $f+1$ distinct delivering neighbours, so the graph must be sufficiently connected. Under mere crash faults the threshold $1$ would be enough and the algorithm would simply flood. The exam items test exactly this: the threshold $f+1$ was chosen for a Byzantine adversary, but in the crash items (1, 3, 4) it is the topology and the \emph{value} of $f$ that decide.
+\end{pitfall}
+
+\begin{remark}[Beyond the course]
+Rule~(a) accepts a claim $\mathit{src}$ from \emph{any} neighbour as long as $\mathit{src}$ is a neighbour of the receiver; a Byzantine neighbour could therefore forge messages ``from'' another neighbour. A safe design binds $\mathit{src}$ to the actual link sender (authenticated links, AL3) and, to deliver a message originated by a non-neighbour, counts copies that arrived over $f+1$ \emph{distinct} neighbours. This is the reason why Byzantine-tolerant dissemination on arbitrary graphs requires high connectivity, a classical result which we only state qualitatively here.
+\end{remark}
+
+\begin{keyidea}
+On a complete network Byzantine broadcast needs $N>3f$ and quorums of echoes. On a sparse network with relaying, each node needs $f+1$ distinct delivering neighbours (connectivity) \emph{in addition}.
+\end{keyidea}
+
+The next chapter reuses exactly these quorum ideas (counting enough matching replies) for a \emph{storage} problem: a register replicated on $N$ servers of which $f$ may be Byzantine.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item A Byzantine process may do anything (forge, drop, delay, alter, equivocate); only \emph{correct} processes are constrained by specifications, so no uniform variants exist.
+  \item Authenticated perfect links keep reliable delivery and no duplication and replace no-creation by \emph{authenticity} (nobody speaks in the name of a correct process); they are implemented with MACs or signatures and filtering.
+  \item Signatures do not prevent \emph{equivocation}: a Byzantine sender can sign two different messages.
+  \item BCB (validity, no duplication, integrity, consistency) is implemented by authenticated echo: deliver on more than $(N+f)/2$ equal echoes; any two such quorums share a correct process; it has no totality.
+  \item BRB adds totality via a second echo round: \textsc{Ready} on an echo quorum or on $>f$ \textsc{Ready}s, deliver on $>2f$ \textsc{Ready}s; $O(N^2)$ messages, three steps.
+  \item $N>3f$ is necessary (three processes cannot tolerate one Byzantine process) and sufficient for both; flooding on a sparse topology additionally needs enough connectivity.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item List four things a Byzantine process may do that a crashed process cannot.
+  \item Why are there no uniform variants of broadcast in the Byzantine model?
+  \item State AL1--AL3 and explain what AL3 replaces and why.
+  \item Why does asking the sender to sign every message not solve Byzantine broadcast?
+  \item State BCB1--BCB4 and say which are safety and which liveness.
+  \item In \cref{alg:ch15-echo}, why is $\mathit{echos}[p]$ written only once, and why does a process echo only once?
+  \item Derive the quorum size $>\frac{N+f}{2}$ from consistency and validity.
+  \item What does BRB5 (totality) add to BCB, and which rule of \cref{alg:ch15-double-echo} makes it hold?
+  \item Why is the amplification threshold $f+1$ and the delivery threshold $2f+1$?
+  \item Why can three processes not tolerate one Byzantine process?
+  \item Compare crash reliable broadcast and Byzantine reliable broadcast in resilience and cost.
+  \item What is the role of $f+1$ copies in the flooding algorithm and why does it make liveness depend on the topology?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item In the Byzantine model a faulty process may be required to deliver the same message as correct processes. \hfill\emph{(T/F)}
+  \item With $N=4$ and $f=1$, a process of \cref{alg:ch15-echo} delivers $m$ as soon as it has received two echoes of $m$. \hfill\emph{(T/F)}
+  \item In BCB, if the sender is correct then every correct process eventually delivers the broadcast message. \hfill\emph{(T/F)}
+  \item In BCB, if some correct process delivers $m$ then every correct process eventually delivers $m$. \hfill\emph{(T/F)}
+  \item With $N=6$ and $f=2$, \cref{alg:ch15-double-echo} satisfies BRB1 if the faulty processes are silent. \hfill\emph{(T/F)}
+  \item In BRB, if a faulty sender sends $m_1$ to some and $m_2$ to the others, it is possible that correct processes deliver $m_1$ and others $m_2$. \hfill\emph{(T/F)}
+  \item In \cref{alg:ch15-double-echo} with $N=4$, $f=1$, a correct process that has received \textsc{Ready}$(m)$ from two distinct processes sends \textsc{Ready}$(m)$ even if it saw no echo of $m$. \hfill\emph{(T/F)}
+  \item A MAC suffices to implement authenticated perfect links. \hfill\emph{(T/F)}
+  \item In the flooding algorithm of \cref{alg:ch15-flood} with $f=0$ on a connected topology, every correct process eventually delivers every broadcast message. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Flooding on a topology}{ch15-xa4}
+\exmeta{2}{Exam 19/02/2025, Ex.\,4}
+Consider the 9 processes of \cref{fig:ch15-topology} and the broadcast algorithm of \cref{alg:ch15-flood}. Up to $f$ processes may fail during the execution; $\mathit{occurrences}(m)$ is the number of occurrences of $m$ in $\mathit{pending}$. Assess the truthfulness of every statement and motivate:
+(1) if A starts the broadcast of $m$ and up to $f=2$ processes may fail by crash, every correct process eventually delivers $m$;
+(2) if A starts the broadcast of $m$ and up to $f=1$ processes may be Byzantine, every correct process eventually delivers $m$;
+(3) if G starts the broadcast of $m$ and $f=0$ processes may fail by crash, every correct process eventually delivers $m$;
+(4) if D starts the broadcast of $m$ and $f=0$, process H eventually delivers $m$;
+(5) if D starts the broadcast of $m$ and up to $f=1$ processes may be Byzantine, process H eventually delivers $m$.
+\end{exercise}
+
+\begin{exercise}{Run BRB with a faulty sender}{ch15-brb-faulty}
+\exmeta{2}{Exercise seed}
+$N=4$, $f=1$, $p_1$ is Byzantine and the sender of a BRB instance. It sends $m_1$ to $p_2$ and $p_3$ and $m_2$ to $p_4$. It sends echoes for $m_1$ to $p_2$, and \textsc{Ready}$(m_2)$ to everyone. Trace \cref{alg:ch15-double-echo} until all correct processes have delivered or are stuck, giving the contents of $\mathit{echos}$ and $\mathit{readys}$ at each correct process.
+\end{exercise}
+
+\begin{exercise}{Three processes are not enough}{ch15-three}
+\exmeta{3}{Exercise seed}
+Give a run of \cref{alg:ch15-echo} with $N=3$, $f=1$, where the quorum is taken as $2$ (that is, $>\frac{N+f}{2}=2$ is replaced by $\ge2$), in which consistency is violated. Then show that if the quorum is kept at $3$ then validity is violated.
+\end{exercise}
+
+\begin{exercise}{Changing thresholds}{ch15-thr}
+\exmeta{1}{Numeric}
+For $N=7$ and $f=2$ give the thresholds of \cref{alg:ch15-double-echo}. Repeat for $N=10$, $f=3$ and for $N=9$, $f=3$. Which of the three triples satisfies $N>3f$? For the one that does not, which property is violated and in which run?
+\end{exercise}
+
+\begin{exercise}{BCB without totality}{ch15-bcb-no-total}
+\exmeta{2}{Proof}
+Show a run with $N=4$, $f=1$ of \cref{alg:ch15-echo} that satisfies BCB1--BCB4 but violates BRB5, with exactly one correct process delivering.
+\end{exercise}
+
+\begin{exercise}{Which broadcast?}{ch15-which}
+\exmeta{2}{Exam-style}
+Four processes run \cref{alg:ch15-double-echo}, with $p_1$ as the sender. $p_3$ is Byzantine and $p_4$ crashes before sending anything. $p_1$ and $p_2$ are correct. How many faulty processes are there, is $N>3f$ satisfied, and what can be said about the delivery of $m$ at $p_1$ and $p_2$?
+\end{exercise}
+
+\begin{exercise}{Robustness of the double echo}{ch15-robust}
+\exmeta{3}{Design}
+Suppose the delivery rule of \cref{alg:ch15-double-echo} is changed to ``more than $f$ \textsc{Ready}s'' instead of $>2f$. Take $N=7$, $f=2$ (delivery would need $3$ instead of $5$). Construct a run in which totality is violated. Why is $N=4$, $f=1$ not suitable for this counter-example?
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item Forge messages, send different messages to different processes (equivocate), alter relayed content, delay deliveries selectively, collude with other faulty processes.
+  \item A Byzantine process has no correct prefix and no promise can be made about what it does or delivers, so properties can only constrain correct processes.
+  \item AL1 reliable delivery, AL2 no duplication, AL3: if a correct $q$ delivers $m$ from a correct $p$ then $p$ sent $m$ to $q$. It replaces no creation because faulty processes can create messages in their own name.
+  \item A faulty sender can sign both $m_1$ and $m_2$ and send them to different processes; signatures prove authorship, not consistency.
+  \item BCB1 validity (liveness), BCB2 no duplication, BCB3 integrity, BCB4 consistency (safety).
+  \item Writing once prevents a Byzantine process from changing or double-counting its vote; a single echo by correct processes is what makes two quorums intersect in a correct process that cannot have echoed two values.
+  \item Consistency: $2Q-N\ge f+1$; validity: $Q\le N-f$; hence $Q=\lfloor\frac{N+f}{2}\rfloor+1$, feasible iff $N>3f$.
+  \item ``All or none'' delivery among correct processes; the amplification rule ($>f$ \textsc{Ready}s $\Rightarrow$ send \textsc{Ready}).
+  \item $>f$ \textsc{Ready}s include one from a correct process; $>2f$ include $f+1$ correct ones, enough for all to amplify, and $2f+1\le N-f$.
+  \item Run A, B, C argument of \cref{thm:ch15-necessity}: a process cannot distinguish a silent Byzantine peer from a slow one nor an equivocating sender from a correct one, so validity and consistency cannot both hold.
+  \item Crash RB: any $f$, $O(N)$--$O(N^2)$ messages, trust relayed messages. BRB: $N>3f$, three steps, $O(N^2)$ messages, cross-checking with quorums.
+  \item At least one of the $f+1$ copies comes from a correct node; each non-neighbour of the origin needs $f+1$ delivering neighbours, so the topology must be well connected.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} Specifications constrain only correct processes; a Byzantine process may deliver anything.
+  \item \textbf{False.} The threshold is $>2.5$, i.e.\ three echoes. Two echoes of $m$ and two of another message can coexist, so two would not guarantee consistency.
+  \item \textbf{True.} That is BCB1.
+  \item \textbf{False.} That is totality, which BCB does not have; see the run in the pitfall of \cref{sec:ch15-bcb}.
+  \item \textbf{False.} $N=3f$: the echo quorum is $5$ but only $N-f=4$ processes are correct and active, so nobody reaches it.
+  \item \textbf{False.} BRB4 (consistency) forbids it; the echo quorum intersection contains a correct process that echoes once.
+  \item \textbf{True.} $2>f=1$ \textsc{Ready}s trigger amplification (one of them is from a correct process).
+  \item \textbf{True.} A MAC with a pairwise key gives AL3 for the receiver; with perfect links below it gives AL1--AL2.
+  \item \textbf{True.} With $f=0$ the threshold is $1$: every received copy is delivered and relayed; delivery propagates along all paths.
+\end{enumerate}
+
+\begin{solution}{exe:ch15-xa4}
+See \cref{tab:ch15-xa4} for the verdicts. The details: (1) \textbf{False}. A, $f=2$: threshold $3$. B, C, D deliver by rule (a). E has neighbours B, G$_1$, H, so it needs all three, but G$_1$ and H need E (G$_1$: B, C, E; H: E, F, G$_2$) and F needs one of H, G$_2$, which need F. No non-neighbour of A ever reaches three: a deadlock even without any failure, hence also when two processes crash. (2) \textbf{False}. $f=1$, threshold $2$; let C be Byzantine (silent). A, B, D deliver by (a). E gets only B's copy, G$_1$ only B's (C is silent, E not yet delivered); F gets only D's copy (C silent), G$_2$ only D's; H gets nothing: nobody reaches two. (3) \textbf{True}. $f=0$: threshold $1$ so every process that receives a copy delivers and relays (flooding), and the graph is connected; the argument is identical for G$_1$ and G$_2$. (4) \textbf{True}, same argument; H is reached through F or G$_2$. (5) \textbf{False}. $f=1$: let F be Byzantine and silent. D's neighbours A, G$_2$ (and F) deliver by (a). A relays to B and C: one copy each; G$_2$ relays to H: one copy. H needs $2$; its other neighbours E, F never deliver (E: neighbours B, G$_1$, H, none delivered). Same with G$_2$ faulty (then F relays to H: one copy only). (The item is false because a single such run exists, with D correct; the statement does not say which node is faulty.)
+\end{solution}
+
+\begin{solution}{exe:ch15-brb-faulty}
+Correct processes: $p_2,p_3,p_4$. $p_2$ and $p_3$ receive $m_1$ and echo $m_1$; $p_4$ receives $m_2$ and echoes $m_2$. $p_1$ echoes $m_1$ to $p_2$ only. Then $\mathit{echos}_2=[m_1,m_1,m_1,m_2]$ (three $m_1>2.5$) $\Rightarrow$ $p_2$ sends \textsc{Ready}$(m_1)$. $\mathit{echos}_3=[\bot,m_1,m_1,m_2]$ (two $m_1$) and $\mathit{echos}_4=[\bot,m_1,m_1,m_2]$: no quorum, $\mathit{sentready}=\textsc{false}$. Readys: $p_1$ sends \textsc{Ready}$(m_2)$ to all: $\mathit{readys}_i[1]=m_2$, one $\le f$. Then $p_3,p_4$ receive \textsc{Ready}$(m_1)$ from $p_2$: also one $m_1$ and one $m_2$ (from $p_1$): neither $>f=1$. So \emph{no} amplification, no delivery: $p_2$ has sent \textsc{Ready}$(m_1)$ but nobody else has; no process delivers, and the run satisfies BRB (nobody delivers, and BRB5 is vacuous). It is instructive that $p_3,p_4$ hold two echoes of $m_1$ although $p_2$ sent \textsc{Ready}: one \textsc{Ready} is not enough to convince them, exactly because it could come from a Byzantine process. (If $p_1$ also echoed $m_1$ to $p_3$ then $p_3$ would send \textsc{Ready}$(m_1)$ and amplification at $p_4$ and everybody would proceed to delivery of $m_1$.)
+\end{solution}
+
+\begin{solution}{exe:ch15-three}
+$N=3$, $f=1$: $\Pset=\{s,p,q\}$, $s$ Byzantine. $s$ sends $m$ to $p$ and $m'$ to $q$; $p$ echoes $m$ to all, $q$ echoes $m'$ to all; $s$ echoes $m$ to $p$ and $m'$ to $q$. With quorum $2$: $p$ holds $m$ from $s$ and $p$: delivers $m$; $q$ holds $m'$ from $s,q$: delivers $m'$: consistency violated. With quorum $3$: $s$ correct broadcasts $m$ and $q$ is silent (Byzantine): at most $2$ echoes ever arrive: nobody delivers, validity violated. No quorum size works: $2$ breaks consistency, $3$ breaks validity.
+\end{solution}
+
+\begin{solution}{exe:ch15-thr}
+$N=7,f=2$: echo quorum $5$, amplification $3$, delivery $5$; $7>6$. $N=10,f=3$: quorum $\lfloor13/2\rfloor+1=7$, amplification $4$, delivery $7$; $10>9$. $N=9,f=3$: $N=3f$; quorum $\lfloor12/2\rfloor+1=7$ but $N-f=6<7$ so BRB1/BCB1 (validity) is violated when the three faulty processes are silent. Only the first two satisfy $N>3f$.
+\end{solution}
+
+\begin{solution}{exe:ch15-bcb-no-total}
+$p_1$ is Byzantine and sends $m$ to $p_2,p_3$ only; it echoes $m$ to $p_2$ only. $p_2$: echoes of $p_1,p_2,p_3$ for $m$: three $>2.5$, delivers $m$. $p_3$: echoes of $p_2,p_3$: two, no delivery. $p_4$: it never gets \textsc{Send}, never echoes, receives echoes of $p_2,p_3$: two. Only $p_2$ delivers. BCB1/BCB3 are vacuous ($p_1$ faulty); BCB2, BCB4 hold; BRB5 is violated.
+\end{solution}
+
+\begin{solution}{exe:ch15-which}
+The Byzantine $p_3$ and the crashed $p_4$ are both faulty: $f=2$ with $N=4$, so $N>3f$ fails ($4<7$). Only $p_1,p_2$ are correct: each can collect at most $2$ echoes from correct processes, below the quorum $\lfloor\frac{6}{2}\rfloor+1=4$ (and $N-f=2<4$). Hence $p_1$ and $p_2$ may never deliver $m$ even though the sender is correct: BRB1 can be violated, because the algorithm is only correct under $N>3f$. (If the algorithm is instantiated with $f=1$, the assumption on the number of faults is simply violated; if instead $p_4$ is only slow rather than crashed, the run can still end well, but no guarantee exists.)
+\end{solution}
+
+\begin{solution}{exe:ch15-robust}
+Correct processes $p_3,\dots,p_7$; faulty $p_1$ (the sender) and $p_2$. Echo quorum $5$, amplification $>2$ ($3$), modified delivery $>2$ ($3$). $p_1$ sends $m$ to $p_3,p_4,p_5$ and $m'$ to $p_6,p_7$; $p_1,p_2$ echo $m$ \emph{only} to $p_3$. Then $p_3$ holds echoes of $p_1,p_2,p_3,p_4,p_5$, five for $m$, and sends \textsc{Ready}$(m)$ to all. Nobody else reaches the echo quorum ($p_4$ and $p_5$ see only three echoes of $m$; $p_6,p_7$ see at most four of $m'$). Now $p_1,p_2$ send \textsc{Ready}$(m)$ \emph{only to $p_4$}. $p_4$ holds three \textsc{Ready}$(m)$ ($p_1,p_2,p_3$): with the modified rule it delivers $m$, and it also sends \textsc{Ready}$(m)$. Every other correct process receives \textsc{Ready}$(m)$ only from $p_3$ and $p_4$: two, not more than $f=2$, so no amplification and no delivery. Thus $p_4$ delivers and $p_5,p_6,p_7$ never do: BRB5 (totality) is violated. With the original threshold $>2f=4$, $p_4$ would need five \textsc{Ready}s and would not deliver. For $N=4$, $f=1$ the modified rule is $>1$, i.e.\ equal to the amplification threshold. A deliverer holds at least one correct \textsc{Ready} and, having delivered, also sends its own: every other correct process then sees $2=f+1$ \textsc{Ready}s and amplifies, so the bug is invisible. For $f\ge2$ a deliverer with $f+1$ \textsc{Ready}s is certain of only \emph{one} correct \textsc{Ready}; with its own, others see just $2<f+1$ correct ones and cannot be pulled along.
+\end{solution}

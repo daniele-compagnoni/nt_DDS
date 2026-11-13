@@ -1,8 +1,868 @@
 % ============================================================
 % ch29_simulation.tex  --  Chapter 29: System Simulation and Discrete-Event Simulation Tools
-% Brief : plan/chapters/29-simulation.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:simulation  sec:ch29-*  def:/prop:/thm:/ex:/exe:  fig:ch29-*
+% Brief : plan/chapters/29-simulation.md
 % ============================================================
 \chapter{System Simulation and Discrete-Event Simulation Tools}\label{ch:simulation}
 
-\stubchapter{plan/chapters/29-simulation.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Explain when an analytical model is not enough and what a simulation model is; classify simulation models (static/dynamic, deterministic/stochastic, discrete/continuous).
+  \item Describe discrete-event simulation: system state, simulation clock, event list, statistical counters, initialisation, timing and event routines, main program, report generator.
+  \item Contrast next-event time advance with fixed-increment time advance.
+  \item Hand-simulate a single-server queue with an event list and compute $d(n)$, $q(n)$ and $u(n)$.
+  \item Write basic SimPy processes, resources and queues; describe the structure of an OMNeT++ model and compare the two tools.
+  \item Describe how a simulation fits into the dependability evaluation of a distributed protocol.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:performance_models_and_queueing}: queueing systems, arrival and service processes, utilisation (the M/M/1 model). \Cref{ch:distributed_systems_and_dependability}: dependability measures.}
+\chaptersources{Lecture on building a performance model, part~2 (simulation): introduction to simulation, discrete-event simulation, the single-server queue example, SimPy, OMNeT++ and other simulators, the dependability-study example.}
+
+Analytical models such as the M/M/1 queue or Jackson networks (\cref{ch:performance_models_and_queueing}) give closed-form answers, but only for systems that satisfy strong assumptions: exponential times, independence, simple topologies. A real distributed system, with retransmissions, timeouts, failures, heterogeneous machines and protocol logic, rarely does. The alternative is to \emph{write a program that mimics the system} and to observe the program instead of the system. This is \emph{simulation}.
+
+This chapter first explains when simulation is needed and how a simulation model is classified (\cref{sec:ch29-why}). It then presents the dominant paradigm for computer and network systems, discrete-event simulation, its components and its clock mechanism (\cref{sec:ch29-des}), and works one complete example by hand, a single-server queue (\cref{sec:ch29-example}). \Cref{sec:ch29-tools} introduces two tools, SimPy and OMNeT++, and \cref{sec:ch29-study} shows how simulation and implementation experiments combine in the dependability evaluation of a distributed protocol. The next chapter turns to the quantitative evaluation of dependability itself.
+
+%------------------------------------------------------------
+\section{When analytical models are not enough}\label{sec:ch29-why}
+
+\emph{Why simulate, and what exactly is simulated?}
+
+Performance and dependability evaluation starts from \emph{measures} of the system. \Cref{fig:ch29-measures} recalls the classical taxonomy: a request for service is either performed correctly (measured by response time, throughput and resource utilisation), performed incorrectly (an error, measured by its probability and the time between errors), or cannot be performed at all (an unavailability event, measured by its duration and the time between events). Measures can be collected on the real system only if the system exists and is available for measurement; otherwise one needs a \emph{model}.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=5mm and 9mm, every node/.style={font=\small}, x=1cm,y=1cm]
+  \node[ds box] (sys) at (0,0) {System};
+  \node[ds box] (done) at (3,1.4) {Done};
+  \node[ds box] (cannot) at (3,-2.6) {Cannot do};
+  \node[ds box] (ok) at (6,2.6) {Done\\correctly};
+  \node[ds box] (ko) at (6,0.2) {Done\\incorrectly};
+  \node[ds box] (ev) at (6,-2.6) {Event $k$};
+  \node[ds box, anchor=west] (m1) at (8.6,3.4) {Response time};
+  \node[ds box, anchor=west] (m2) at (8.6,2.6) {Throughput};
+  \node[ds box, anchor=west] (m3) at (8.6,1.8) {Utilisation};
+  \node[ds box, anchor=west] (m4) at (8.6,0.6) {Probability of error};
+  \node[ds box, anchor=west] (m5) at (8.6,-0.2) {Time between errors};
+  \node[ds box, anchor=west] (m6) at (8.6,-2.2) {Duration of event};
+  \node[ds box, anchor=west] (m7) at (8.6,-3.0) {Time between events};
+  \draw[ds darrow] (sys) -- (done);
+  \draw[ds darrow] (sys) -- (cannot);
+  \draw[ds darrow] (done) -- (ok);
+  \draw[ds darrow] (done) -- (ko);
+  \draw[ds darrow] (cannot) -- (ev);
+  \foreach \a/\b in {ok/m1, ok/m2, ok/m3, ko/m4, ko/m5, ev/m6, ev/m7} \draw[ds darrow] (\a.east) -- (\b.west);
+\end{tikzpicture}
+\caption{Measures of a system that receives requests for service: correct execution gives performance measures, incorrect execution gives error measures, impossibility gives availability measures. Experiments on a real system assume that it is available for measurement.}\label{fig:ch29-measures}
+\end{figure}
+
+\begin{definition}{Simulation}{simulation}
+\term{Computer simulation} is the process of mathematical modelling, performed on a computer, designed to predict the behaviour or the outcome of a real-world or physical system. In this course a simulation is a computer program that models the main behaviours of the system and is \emph{executed numerically} on the inputs of interest to see how they affect the output measures.
+\end{definition}
+
+An analytical model is solved by mathematics; a simulation model is \emph{run}. The price of generality is that a simulation produces \emph{estimates} (one sample of a random experiment) and not exact values (see the closing remark of \cref{sec:ch29-example}).
+
+\begin{intuition}
+Use an analytical model when the system is simple enough to be described by formulas: the result is exact and immediate. When the system is so complex that its valid mathematical model is itself too complex to be solved (many interacting components, non-exponential distributions, protocol logic), write the model as a program and measure the program. Simulation trades exactness for modelling freedom.
+\end{intuition}
+
+\subsection{Systems and their state}
+
+A \term{system} is a collection of entities that act and interact towards the accomplishment of some logical end (a bank: customers and tellers; a distributed protocol: processes and links). The \term{state} of a system is the collection of variables necessary to describe it at a particular time, \emph{relative to the objectives of the study}. The choice of what belongs to the state is a modelling decision: to study waiting times in a bank, the number of customers present matters, the colour of their clothes does not.
+
+Systems are classified by how the state variables change.
+\begin{itemize}
+  \item A \term{discrete system} has state variables that change \emph{instantaneously at separated points in time}: a bank, where the number of customers changes only when somebody arrives or leaves.
+  \item A \term{continuous system} has state variables that change \emph{continuously} with time: an aeroplane, whose position and speed vary at every instant.
+  \item A \emph{hybrid} system has both kinds of variables.
+\end{itemize}
+Computer and network systems are almost always modelled as discrete systems (messages are sent, delivered, lost; processes crash; queues grow by one).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Dimension} & \textbf{Alternatives} & \textbf{Meaning}\\\midrule
+Time & static / dynamic & static: no dependence on time; dynamic: the model evolves with time\\
+Nature of components & deterministic / stochastic & stochastic models contain random inputs (random interarrival or service times), so each run is a random sample\\
+Nature of relevant variables & continuous / discrete & see above\\\bottomrule
+\end{tabularx}
+\caption{Classification of simulation models. The models of this chapter are dynamic, stochastic and discrete.}\label{tab:ch29-class}
+\end{table}
+
+\begin{example}{Classifying systems}{ch29-class}
+(i) A bank is a discrete system with state variable ``number of customers''. (ii) An aeroplane is a continuous system with variables position and velocity. (iii) A replicated database whose servers are either up or down and whose request queue length changes by one at a time is discrete and, if request arrivals are random, stochastic and dynamic. (iv) A fixed-input spreadsheet computation that sums costs is static and deterministic.
+\end{example}
+
+%------------------------------------------------------------
+\section{Discrete-event simulation}\label{sec:ch29-des}
+
+\emph{How does a program reproduce a system whose state changes at random instants?}
+
+\begin{definition}{Discrete-event simulation}{des}
+\term{Discrete-event simulation} (DES) models a system as it evolves over time by a representation in which the state variables change instantaneously at separate points in time (a countable number of them). These instants are the \emph{events}: an \term{event} is an instantaneous occurrence that may change the state of the system. Between two consecutive events no change occurs.
+\end{definition}
+
+Typical events are the arrival of a customer, the end of a service, the delivery of a message or the crash of a process. \Cref{fig:ch29-timeline} (in the next section) draws a time axis with events $e_0,e_1,\dots$ and the intervals $A_i$ (between arrivals) and $S_i$ (service times) that separate them.
+
+\subsection{Simulation clock and time advance}
+
+A simulation needs a variable that holds the \term{simulation clock}, the current value of \emph{simulated} time, and a mechanism to advance it. Simulated time has no relation to the time the computer needs to run the simulation (a month of simulated traffic may run in a second, a one-second protocol run may need an hour to simulate).
+
+\begin{definition}{Time-advance mechanisms}{timeadv}
+\begin{itemize}
+  \item \term{Next-event time advance}: the clock \emph{jumps} directly to the occurrence time of the most imminent future event; the state is updated; the times of future events are updated; repeat until a stopping condition holds.
+  \item \term{Fixed-increment time advance}: time is cut into slices of constant length $\Delta t$; after each slice the state is updated according to the events and activities that occurred in it.
+\end{itemize}
+\end{definition}
+
+Because all state changes occur at event times, next-event advance \emph{skips periods of inactivity}; it is the approach used by the DES models of this course, by SimPy and by OMNeT++.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Next-event} & \textbf{Fixed-increment}\\\midrule
+Clock moves & to the next scheduled event time & by $\Delta t$\\
+Idle periods & skipped (no work) & stepped through (work wasted)\\
+Events inside one slice & processed exactly at their time & grouped, ordering inside the slice is lost\\
+Accuracy & exact event times & depends on $\Delta t$: too large loses ordering, too small costs time\\
+Data structure & event list & none (but a state update every step)\\
+Cost per simulated time unit & proportional to the number of events & proportional to $1/\Delta t$\\\bottomrule
+\end{tabularx}
+\caption{Next-event versus fixed-increment time advance. Next-event is the standard choice when events are sparse in time.}\label{tab:ch29-timeadv}
+\end{table}
+
+\begin{example}{Cost of the two approaches}{ch29-cost}
+A server receives about $13$ events (arrivals and departures) in $8.6$ time units. Next-event advance performs $13$ clock updates. Fixed increment with $\Delta t=0.1$ performs $8.6/0.1=86$ updates, most of them with nothing to do; and event times are resolved only to a tenth of a time unit, so two events falling in the same slice (for instance arrivals at $t=3.80$ and $t=3.85$) would lose their order. Choosing $\Delta t=0.01$ gives $860$ updates.
+\end{example}
+
+\subsection{Components and organisation of a DES model}
+
+A DES program, written in any language, is built from the following parts.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Component} & \textbf{Role}\\\midrule
+System state & the variables that describe the system at a given time\\
+Simulation clock & current value of simulated time\\
+Event list & the next time at which each type of event will occur\\
+Statistical counters & variables accumulating information about performance (counts, sums, areas)\\
+Initialisation routine & sets up the model at time~$0$\\
+Timing routine & selects the next event from the event list and advances the clock to its time\\
+Event routine & updates the state when an event of one type occurs (one routine per event type)\\
+Library routines & generate random observations from the probability distributions of the model\\
+Report generator & computes estimates from the counters and prints the report at the end\\
+Main program & calls the timing routine, transfers control to the matching event routine, checks termination, calls the report generator\\\bottomrule
+\end{tabularx}
+\caption{Components of a discrete-event simulation model.}\label{tab:ch29-components}
+\end{table}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=6mm, every node/.style={font=\small}]
+  \node[ds box, minimum width=4.6cm] (init) {Initialisation routine\\{\footnotesize clock $=0$; state; event list; counters}};
+  \node[ds box, minimum width=4.6cm, below=of init] (main) {Main program};
+  \node[ds box, minimum width=4.6cm, below=of main] (timing) {Timing routine\\{\footnotesize next event type $e$, clock $\leftarrow t_e$}};
+  \node[ds box, minimum width=3.4cm, below left=7mm and 2mm of timing] (e1) {Event routine 1};
+  \node[ds box, minimum width=3.4cm, below right=7mm and 2mm of timing] (e2) {Event routine 2\;\dots};
+  \node[ds box, minimum width=4.6cm, right=18mm of main] (rep) {Report generator};
+  \node[ds box, minimum width=3.4cm, left=14mm of timing, fill=dslight] (lib) {Library routines\\{\footnotesize random variates}};
+  \draw[ds darrow] (init) -- (main);
+  \draw[ds darrow] (main) -- (timing);
+  \draw[ds darrow] (timing) -- (e1);
+  \draw[ds darrow] (timing) -- (e2);
+  \draw[ds darrow] (e1.west) -- ++(-0.5,0) |- (main.west);
+  \draw[ds darrow] (e2.east) -- ++(0.5,0) |- (main.east);
+  \draw[ds darrow] (main.east) -- node[above,font=\footnotesize]{stop?} (rep.west);
+  \draw[ds link, dashed] (lib.east) -- (timing.west);
+\end{tikzpicture}
+\caption{Organisation of a discrete-event simulation: the main program repeatedly asks the timing routine for the next event and runs its event routine; the event routines (arrows back to the main program) update the state, the statistical counters and the event list, and draw random numbers through the library routines. When a stopping condition holds the report generator is invoked.}\label{fig:ch29-des-flow}
+\end{figure}
+
+\begin{algorithm}[ht]
+\caption{Main loop of a next-event discrete-event simulation}\label{alg:ch29-main}
+\Input{stopping condition \textit{stop}}
+\Output{report of the performance measures}
+Initialisation routine: \textit{clock} $\leftarrow 0$; initialise state, counters; schedule first events in the \textit{event list}\;
+\While{\textbf{not} \textit{stop}}{
+  \textit{timing routine}: $e \leftarrow$ type of the event with the smallest time in the event list\;
+  \textit{clock} $\leftarrow$ time of $e$\;
+  \textit{update the statistical counters} (using the time elapsed since the previous event)\;
+  \textit{event routine of} $e$: update the state; schedule or cancel future events (generating random times)\;
+}
+Report generator: compute estimates from the counters\;
+\end{algorithm}
+
+The order of the lines matters: the counters that integrate a state variable over time (such as the area under the queue-length curve) must be updated \emph{before} the state changes, because they account for the interval during which the old state was valid. \Cref{sec:ch29-example} makes this concrete.
+
+\begin{pitfall}
+Simulated time is not computation time, and between two events \emph{nothing happens}: do not try to ``wait'' in the simulation by looping, and do not read the wall clock. In next-event simulation the only way time passes is the timing routine moving the clock to the next event time. Also, the event list is a list of \emph{future} events with their \emph{times}; confusing it with the queue of customers (part of the state) is a frequent mistake.
+\end{pitfall}
+
+\begin{examtip}
+Questions of the type ``explain the components of a DES'' expect the ten items of \cref{tab:ch29-components} with a one-line role each and the cycle of \cref{alg:ch29-main}. ``Next-event versus fixed-increment'' expects the comparison of \cref{tab:ch29-timeadv} and the remark that simulated time and running time are unrelated.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Worked example: a single-server queue}\label{sec:ch29-example}
+
+\emph{How is a complete discrete-event simulation carried out step by step?}
+
+Consider a single-server queueing system (\cref{fig:ch29-queue}): customers arrive, wait in a FIFO queue if the server is busy and are served one at a time. The interarrival times $A_1,A_2,\dots$ are independent and identically distributed random variables (arrival rate $\lambda$), the service times $S_1,S_2,\dots$ are IID (service rate $\mu$). The simulation starts \emph{empty and idle}: no customer is present and the server is idle. At time $0$ it waits for the first arrival, which occurs after $A_1$. It stops when the $n$-th customer \emph{enters service}, i.e.\ when $n$ delays in queue have been observed.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+  \draw[ds darrow] (-1.6,0) -- node[above]{$\lambda$ ($A_i$)} (0,0);
+  \draw[thick] (0,-0.5) rectangle (2.4,0.5);
+  \foreach \x in {0.6,1.2,1.8} \draw[thick] (\x,-0.5) -- (\x,0.5);
+  \node[draw, thick, circle, minimum size=1cm] (srv) at (3,0) {};
+  \draw[ds darrow] (3.5,0) -- node[above]{departure} (5,0);
+  \node[below=2pt of srv] {$\mu$ ($S_i$)};
+  \node at (1.2,-0.95) {queue (waiting)};
+\end{tikzpicture}
+\caption{The single-server queue: arrivals with interarrival times $A_i$, a FIFO queue, a server with service times $S_i$.}\label{fig:ch29-queue}
+\end{figure}
+
+\subsection{Measures, events and state}
+
+The performance of the system is described by three measures over the $n$ delays observed.
+\begin{itemize}
+  \item $d(n)$: the \emph{expected average delay in queue} of the $n$ customers. With $D_i$ the time customer $i$ spends in the queue (before entering service), the estimate is $\hat d(n)=\frac1n\sum_{i=1}^n D_i$.
+  \item $q(n)$: the \emph{average number of customers in the queue} (not counting the one in service), taken over the simulated time $T(n)$ needed to observe the $n$ delays: $\hat q(n)=\frac1{T(n)}\int_0^{T(n)}Q(t)\,dt$.
+  \item $u(n)$: the expected \emph{utilisation} of the server, the proportion of time it is busy: $\hat u(n)=\frac1{T(n)}\int_0^{T(n)}B(t)\,dt$, where $B(t)=1$ if the server is busy at time $t$ and $0$ otherwise.
+\end{itemize}
+The notation $(n)$ is necessary: $q(n)$ and $u(n)$ are averages over the period of time needed to observe $n$ delays, which is the stopping rule.
+
+The \emph{events} are two: the arrival of a customer and the departure of a customer (after a service completion). The \emph{state variables} needed to estimate the three measures are the status of the server ($0$ idle, $1$ busy), the number of customers in the queue and the arrival time of each customer in the queue (needed to compute its delay when it enters service). Together with the clock, the event list and the statistical counters the program holds:
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Variable} & \textbf{Meaning}\\\midrule
+\textit{status} & server status, $0$ idle or $1$ busy\\
+\textit{queue} & FIFO list of the arrival times of the waiting customers (its length is $Q$)\\
+\textit{last} & time of the last event\\
+\textit{clock} & simulated time\\
+\textit{nextA}, \textit{nextD} & event list: time of the next arrival and of the next departure (\textit{nextD} $=\infty$ when the server is idle)\\
+\textit{nDelayed} & number of customers that have entered service (the delays observed)\\
+\textit{totDelay} & sum of the delays\\
+\textit{areaQ} & integral of $Q(t)$ so far\\
+\textit{areaB} & integral of $B(t)$ so far\\\bottomrule
+\end{tabularx}
+\caption{State, clock, event list and statistical counters of the single-server queue simulation.}\label{tab:ch29-vars}
+\end{table}
+
+\subsection{Initialisation and event routines}
+
+\begin{algorithm}[ht]
+\caption{Single-server queue: initialisation and event routines}\label{alg:ch29-queue}
+\Upon{initialisation}{
+  \textit{clock} $\leftarrow 0$; \textit{status} $\leftarrow 0$; \textit{queue} $\leftarrow \emptyset$; \textit{last} $\leftarrow 0$\;
+  \textit{nDelayed}, \textit{totDelay}, \textit{areaQ}, \textit{areaB} $\leftarrow 0$\;
+  \textit{nextA} $\leftarrow$ \textit{clock} $+$ draw $A$; \textit{nextD} $\leftarrow \infty$\Comment*{no departure while idle}
+}
+\Upon{timing routine}{
+  \eIf{\textit{nextA} $\le$ \textit{nextD}}{ next event is an arrival at \textit{nextA} }{ next event is a departure at \textit{nextD} }
+  $\Delta \leftarrow t_e - \textit{last}$\Comment*{time since the previous event}
+  \textit{areaQ} $\leftarrow$ \textit{areaQ} $+\ |\textit{queue}|\cdot \Delta$; \textit{areaB} $\leftarrow$ \textit{areaB} $+\ \textit{status}\cdot\Delta$\;
+  \textit{clock} $\leftarrow t_e$; \textit{last} $\leftarrow t_e$\;
+}
+\Upon{an arrival}{
+  \textit{nextA} $\leftarrow$ \textit{clock} $+$ draw $A$\Comment*{schedule the next arrival}
+  \eIf{\textit{status} $=1$}{
+    append \textit{clock} to \textit{queue}\Comment*{server busy: wait}
+  }{
+    \textit{status} $\leftarrow 1$; \textit{nDelayed} $\leftarrow$ \textit{nDelayed} $+1$\Comment*{delay $=0$}
+    \textit{nextD} $\leftarrow$ \textit{clock} $+$ draw $S$\;
+  }
+}
+\Upon{a departure}{
+  \eIf{\textit{queue} $=\emptyset$}{
+    \textit{status} $\leftarrow 0$; \textit{nextD} $\leftarrow\infty$\;
+  }{
+    remove the first arrival time $a$ from \textit{queue}\;
+    \textit{totDelay} $\leftarrow$ \textit{totDelay} $+\ (\textit{clock}-a)$; \textit{nDelayed} $\leftarrow$ \textit{nDelayed} $+1$\;
+    \textit{nextD} $\leftarrow$ \textit{clock} $+$ draw $S$\;
+  }
+}
+\end{algorithm}
+
+The main program is \cref{alg:ch29-main} with stopping condition $\textit{nDelayed}=n$. At the end the report generator computes $\hat d=\textit{totDelay}/\textit{nDelayed}$, $\hat q=\textit{areaQ}/\textit{clock}$ and $\hat u=\textit{areaB}/\textit{clock}$. The numbers ``draw $A$'' and ``draw $S$'' come from the library routines; they are random draws from the model distributions. In the example below they are given, so that the run is reproducible by hand and the trace is checkable.
+
+\begin{remark}
+Notice how the delay is computed: a customer arriving to an idle server enters service immediately and counts as one \emph{delayed} customer with delay~$0$. This matters for $d(n)$: the denominator counts \emph{all} $n$ customers, not only those that waited.
+\end{remark}
+
+\subsection{The hand simulation}
+
+Let the first interarrival times be
+\[
+A_1,\dots,A_9 = 0.4,\ 1.2,\ 0.5,\ 1.7,\ 0.2,\ 1.6,\ 0.2,\ 1.4,\ 1.9
+\]
+and the first service times
+\[
+S_1,\dots,S_6 = 2.0,\ 0.7,\ 0.2,\ 1.1,\ 3.7,\ 0.6 .
+\]
+Time units are not specified; it is enough that all quantities use the same unit. Simulate until $n=6$ delays have been observed. All these times are the output of random generators in a real simulation; here they are fixed data.
+
+The arrival times are the cumulative sums of the $A_i$: $0.4$, $1.6$, $2.1$, $3.8$, $4.0$, $5.6$, $5.8$, $7.2$ (and $9.1$ for customer~9). Each service starts when both the customer is present and the server is free.
+
+\begin{table}[ht]\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}r l r c l c c c c c c@{}}
+\toprule
+\# & event & clock & \textit{status} & \textit{queue} (arrival times) & nextA & nextD & nDel. & totDel. & areaQ & areaB\\\midrule
+0 & init & $0$ & 0 & -- & $0.4$ & $\infty$ & 0 & $0$ & $0$ & $0$\\
+1 & arr.\ 1 & $0.4$ & 1 & -- & $1.6$ & $2.4$ & 1 & $0$ & $0$ & $0$\\
+2 & arr.\ 2 & $1.6$ & 1 & $1.6$ & $2.1$ & $2.4$ & 1 & $0$ & $0$ & $1.2$\\
+3 & arr.\ 3 & $2.1$ & 1 & $1.6,\,2.1$ & $3.8$ & $2.4$ & 1 & $0$ & $0.5$ & $1.7$\\
+4 & dep.\ 1 & $2.4$ & 1 & $2.1$ & $3.8$ & $3.1$ & 2 & $0.8$ & $1.1$ & $2.0$\\
+5 & dep.\ 2 & $3.1$ & 1 & -- & $3.8$ & $3.3$ & 3 & $1.8$ & $1.8$ & $2.7$\\
+6 & dep.\ 3 & $3.3$ & 0 & -- & $3.8$ & $\infty$ & 3 & $1.8$ & $1.8$ & $2.9$\\
+7 & arr.\ 4 & $3.8$ & 1 & -- & $4.0$ & $4.9$ & 4 & $1.8$ & $1.8$ & $2.9$\\
+8 & arr.\ 5 & $4.0$ & 1 & $4.0$ & $5.6$ & $4.9$ & 4 & $1.8$ & $1.8$ & $3.1$\\
+9 & dep.\ 4 & $4.9$ & 1 & -- & $5.6$ & $8.6$ & 5 & $2.7$ & $2.7$ & $4.0$\\
+10 & arr.\ 6 & $5.6$ & 1 & $5.6$ & $5.8$ & $8.6$ & 5 & $2.7$ & $2.7$ & $4.7$\\
+11 & arr.\ 7 & $5.8$ & 1 & $5.6,\,5.8$ & $7.2$ & $8.6$ & 5 & $2.7$ & $2.9$ & $4.9$\\
+12 & arr.\ 8 & $7.2$ & 1 & $5.6,\,5.8,\,7.2$ & $9.1$ & $8.6$ & 5 & $2.7$ & $5.7$ & $6.3$\\
+13 & dep.\ 5 & $8.6$ & 1 & $5.8,\,7.2$ & $9.1$ & $9.2$ & 6 & $5.7$ & $9.9$ & $7.7$\\\bottomrule
+\end{tabular}
+\caption{Trace of the single-server queue: the values of the clock, state, event list and statistical counters \emph{after} processing each event. Event 13 is the departure of customer~5, at which customer~6 enters service: the sixth delay is observed and the simulation stops.}\label{tab:ch29-trace}
+\end{table}
+
+\paragraph{Line-by-line reading of the trace.}
+\begin{itemize}
+  \item \emph{Event 0 (initialisation, $t=0$).} Empty and idle; the event list is $(0.4,\infty)$: the first arrival is drawn ($A_1=0.4$), there is no departure.
+  \item \emph{Event 1 (arrival 1, $t=0.4$).} The server is idle: it becomes busy, the customer has delay $0$ (\textit{nDelayed}$=1$), and its departure is scheduled at $0.4+S_1=2.4$. The next arrival is $0.4+A_2=1.6$. Both counters add $0$: the system was empty and idle during $[0,0.4)$.
+  \item \emph{Event 2 (arrival 2, $t=1.6$).} Before changing the state: $\Delta=1.2$, status $1$, queue $0$, so \textit{areaB} $=1.2$. The server is busy: customer~2 enters the queue. Next arrival $1.6+A_3=2.1$.
+  \item \emph{Event 3 (arrival 3, $t=2.1$).} $\Delta=0.5$ with queue length $1$: \textit{areaQ} $=0.5$, \textit{areaB} $=1.7$. Customer~3 joins the queue, which is now $(1.6,2.1)$. Next arrival $2.1+A_4=3.8$.
+  \item \emph{Event 4 (departure 1, $t=2.4$).} $\Delta=0.3$ with queue length $2$: \textit{areaQ} $=0.5+0.6=1.1$, \textit{areaB} $=2.0$. The head of the queue (arrival $1.6$) enters service: delay $2.4-1.6=0.8$, \textit{nDelayed}$=2$. Departure scheduled at $2.4+S_2=3.1$. (This is the state shown for ``departure time $=2.4$'': counters $2$, $0.8$, $1.1$, $2.0$ and event list $(3.8,3.1)$.)
+  \item \emph{Event 5 (departure 2, $t=3.1$).} Customer~3 (arrived $2.1$) enters service with delay $1.0$; \textit{totDelay} $=1.8$; departure at $3.1+S_3=3.3$; queue empty.
+  \item \emph{Event 6 (departure 3, $t=3.3$).} The queue is empty: the server becomes idle and \textit{nextD}$=\infty$.
+  \item \emph{Events 7--8 (arrivals 4 and 5, $t=3.8$, $4.0$).} Customer~4 finds an idle server (delay $0$, departure at $3.8+S_4=4.9$); customer~5 waits. Note \textit{areaB} does not grow in $[3.3,3.8)$ (idle).
+  \item \emph{Event 9 (departure 4, $t=4.9$).} Customer~5 enters service with delay $0.9$ ($4.9-4.0$), departure at $4.9+S_5=8.6$.
+  \item \emph{Events 10--12 (arrivals 6, 7, 8).} The long service $S_5=3.7$ builds a queue of three customers.
+  \item \emph{Event 13 (departure 5, $t=8.6$).} Customer~6 (arrived $5.6$) enters service with delay $3.0$; \textit{nDelayed}$=6$: stop.
+\end{itemize}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth, height=3.6cm, xmin=0, xmax=9.2, ymin=-0.2, ymax=3.5, ytick={0,1,2,3}, xlabel={simulated time $t$}, ylabel={$Q(t)$}, xtick={0,0.4,1.6,2.1,2.4,3.1,3.3,3.8,4.0,4.9,5.6,5.8,7.2,8.6}, xticklabel style={font=\tiny,rotate=90}, grid=major, grid style={dashed,gray!40}]
+\addplot[const plot, thick] coordinates {(0,0) (1.6,1) (2.1,2) (2.4,1) (3.1,0) (4.0,1) (4.9,0) (5.6,1) (5.8,2) (7.2,3) (8.6,2) (9.0,2)};
+\end{axis}
+\end{tikzpicture}\\[2mm]
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth, height=3.0cm, xmin=0, xmax=9.2, ymin=-0.2, ymax=1.4, ytick={0,1}, xlabel={simulated time $t$}, ylabel={$B(t)$}, xtick={0,0.4,1.6,2.1,2.4,3.1,3.3,3.8,4.0,4.9,5.6,5.8,7.2,8.6}, xticklabel style={font=\tiny,rotate=90}, grid=major, grid style={dashed,gray!40}]
+\addplot[const plot, thick] coordinates {(0,0) (0.4,1) (3.3,0) (3.8,1) (9.0,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{The two integrands of the example: queue length $Q(t)$ (top) and server status $B(t)$ (bottom). The ticks are the event times of \cref{tab:ch29-trace}; the simulation stops at $t=8.6$. The areas under the curves up to $8.6$ are $9.9$ and $7.7$.}\label{fig:ch29-timeline}
+\end{figure}
+
+\paragraph{Results.} With $T(6)=8.6$:
+\[
+\hat d(6)=\frac{5.7}{6}=0.95,\qquad
+\hat q(6)=\frac{9.9}{8.6}\approx 1.15,\qquad
+\hat u(6)=\frac{7.7}{8.6}\approx 0.895 .
+\]
+
+\paragraph{Checks.} (i) The delays are $0,\,0.8,\,1.0,\,0,\,0.9,\,3.0$ with sum $5.7$. (ii) The area under $Q(t)$ can also be computed as the total time spent in the queue by all customers \emph{up to the stopping time}: customers $2,3,5,6$ contribute $0.8+1.0+0.9+3.0=5.7$, and customers~7 and~8 are still waiting at $t=8.6$ and contribute $8.6-5.8=2.8$ and $8.6-7.2=1.4$; total $5.7+2.8+1.4=9.9$. This also shows that \textit{areaQ} and \textit{totDelay} differ ($9.9$ versus $5.7$), since two customers are still queued at the stop. (iii) The server is busy during $[0.4,3.3)$ and $[3.8,8.6)$: $2.9+4.8=7.7$.
+
+\begin{pitfall}
+Two typical errors in a hand simulation: (a) updating the area counters \emph{after} changing the queue length, instead of before; the area of the interval $[t_{\mathrm{prev}},t]$ uses the state valid \emph{before} the event; (b) forgetting that a customer entering service at an arrival to an idle server counts as delayed (delay $0$) and that its departure must be scheduled. Remember also that when the queue empties, \textit{nextD} is $\infty$ and not $0$.
+\end{pitfall}
+
+\begin{keyidea}
+A DES is a loop: pick the smallest time in the event list, move the clock there, add the area of the elapsed interval, run the routine of that event. Everything else is bookkeeping.
+\end{keyidea}
+
+\begin{remark}[Beyond the course]
+The example is one sample path of a random experiment: $\hat d(6)=0.95$ is an \emph{estimate} of $d(6)$ based on one realisation of the $A_i,S_i$, and with $n=6$ it is a very poor one. In practice one (i) discards an initial \emph{warm-up period}, during which the empty-and-idle start biases the results, and (ii) runs $R$ independent \emph{replications} with different random-number seeds and reports the mean $\bar x$ of the replication results with a confidence interval, for instance $\bar x \pm t_{R-1,\,1-\alpha/2}\; s/\sqrt R$ with $s$ the sample standard deviation of the $R$ results. The classical reference for these topics is Law's \emph{Simulation Modeling and Analysis}.
+\end{remark}
+
+\begin{examtip}
+Past-exam style: ``simulate the first $n$ customers given these $A_i$ and $S_i$''. Method: (1) compute arrival times by cumulative sums; (2) keep the event list $(\textit{nextA},\textit{nextD})$ and a table with one row per event; (3) before each state change add $Q\cdot\Delta$ and $B\cdot\Delta$ to the areas; (4) stop when the $n$-th customer enters service; (5) divide by $n$ and by the final clock; (6) sanity-check with the delays.
+\end{examtip}
+
+%------------------------------------------------------------
+\section{Discrete-event simulation software}\label{sec:ch29-tools}
+
+\emph{Must every simulation be programmed from scratch?}
+
+Writing the event list, timing routine and random-number generation in a general-purpose language is possible, but there exist many ready-made discrete-event simulators (a long list is maintained on the Internet), each specialised in a domain and shipping predefined models. This section studies two representatives: \term{SimPy}, a minimal library in Python, and \term{OMNeT++}, a C++ framework for network simulation.
+
+\subsection{SimPy}
+
+SimPy is a general discrete-event simulator in Python, the easiest to use among those of the course, but \emph{you have to define the evolution of everything}. Its concepts are:
+\begin{itemize}
+  \item an \emph{environment} in which all processes live and which holds the clock (\texttt{env.now}) and the event list;
+  \item \emph{processes} that model the behaviour of active components (vehicles, customers, messages), described by plain Python \emph{generator functions}. A generator is a function that returns a lazy iterator: it can be suspended and resumed;
+  \item \emph{events}: during its lifetime a process creates events and \texttt{yield}s them to wait for them to be triggered. When a process yields an event it is \emph{suspended}; SimPy \emph{resumes} it when the event occurs. The most important event is the \emph{timeout}, triggered after an amount of simulated time (e.g.\ a service time).
+\end{itemize}
+The \texttt{yield} is therefore the interface to the timing routine of \cref{alg:ch29-main}: the process hands control to the environment, which schedules the resumption in its event list.
+
+\begin{lstlisting}[language=Python,caption={A process that alternates parking (5 time units) and driving (2 units). The run stops at time 15 and prints \texttt{Start parking at 0}, \texttt{Start driving at 5}, \texttt{Start parking at 7}, \texttt{Start driving at 12}, \texttt{Start parking at 14}.}]
+import simpy
+
+def car(env):
+    while True:
+        print(f'Start parking at {env.now}')
+        yield env.timeout(5)          # parking duration
+        print(f'Start driving at {env.now}')
+        yield env.timeout(2)          # trip duration
+
+env = simpy.Environment()
+env.process(car(env))                 # register the process
+env.run(until=15)
+\end{lstlisting}
+
+\paragraph{Process interaction.} A process can wait for another process: \texttt{env.process(...)} returns a process object that is itself an event, triggered when the process ends.
+
+\begin{lstlisting}[language=Python,caption={Process interaction: \texttt{run} waits for the sub-process \texttt{charge} to terminate (output: parking and charging at $0$, driving at $5$, parking and charging at $7$, driving at $12$, \dots).}]
+class Car:
+    def __init__(self, env):
+        self.env = env
+        self.action = env.process(self.run())   # start run() at creation
+
+    def run(self):
+        while True:
+            print(f'Start parking and charging at {self.env.now}')
+            yield self.env.process(self.charge(5))  # wait for charge to end
+            print(f'Start driving at {self.env.now}')
+            yield self.env.timeout(2)
+
+    def charge(self, duration):
+        yield self.env.timeout(duration)
+\end{lstlisting}
+
+\paragraph{Resources.} Resources model a limited capacity that several processes want to use. SimPy offers three kinds: \texttt{Resource} (a number of identical slots, used by a process and released afterwards; requests wait in a FIFO queue), \texttt{Container} (a bulk quantity that can be put and taken) and \texttt{Store} (a store of arbitrary Python objects). We use the first.
+
+\begin{lstlisting}[language=Python,caption={A battery-charging station with two spots (\texttt{capacity=2}) shared by four cars arriving at times $0,2,4,6$ and charging for $5$ units: Car~2 arrives at $4$ and starts charging only at $5$, Car~3 arrives at $6$ and starts at $7$.}]
+import simpy
+
+def car(env, name, bcs, driving_time, charge_duration):
+    yield env.timeout(driving_time)          # drive to the station
+    print(f'{name} arriving at {env.now}')
+    with bcs.request() as req:               # request one charging spot
+        yield req                            # wait until granted
+        print(f'{name} starting to charge at {env.now}')
+        yield env.timeout(charge_duration)
+        print(f'{name} leaving the bcs at {env.now}')
+
+env = simpy.Environment()
+bcs = simpy.Resource(env, capacity=2)
+for i in range(4):
+    env.process(car(env, f'Car {i}', bcs, i * 2, 5))
+env.run()
+\end{lstlisting}
+
+\paragraph{Queues.} A \texttt{Resource} with capacity $1$ is exactly a single-server queue with FIFO discipline (\texttt{len(server.queue)} is the number of waiting requests, \texttt{server.count} the number in service). Listing~\ref{lst:ch29-mm1} reproduces the hand simulation of \cref{sec:ch29-example}: the generator \texttt{source} is the arrival routine, the generator \texttt{customer} merges the arrival and departure routines (the departure is simply the end of the timeout), and the environment is the timing routine.
+
+\begin{lstlisting}[language=Python,label={lst:ch29-mm1},caption={The single-server queue of \cref{sec:ch29-example} in SimPy. It prints \texttt{clock = 8.6, delays = [0.0, 0.8, 1.0, 0.0, 0.9, 3.0]} and \texttt{d(6) = 0.95}, matching \cref{tab:ch29-trace}.}]
+import simpy
+
+A = [0.4, 1.2, 0.5, 1.7, 0.2, 1.6, 0.2, 1.4, 1.9]   # interarrival times
+S = [2.0, 0.7, 0.2, 1.1, 3.7, 0.6]                  # service times
+N = 6                                               # stop at the N-th delay
+delays = []
+
+def customer(env, i, server, done):
+    arrival = env.now
+    with server.request() as req:
+        yield req                                   # queue if the server is busy
+        delays.append(env.now - arrival)            # delay in queue
+        if len(delays) == N:
+            done.succeed()                          # N-th customer enters service
+        yield env.timeout(S[i])                     # service time
+
+def source(env, server, done):
+    for i, a in enumerate(A):
+        yield env.timeout(a)                        # wait for the next arrival
+        env.process(customer(env, i, server, done))
+
+env = simpy.Environment()
+server = simpy.Resource(env, capacity=1)
+done = env.event()
+env.process(source(env, server, done))
+env.run(until=done)                                 # stop when the event fires
+print(f'clock = {env.now:.1f}, delays = {[round(d, 1) for d in delays]}')
+print(f'd({N}) = {sum(delays) / N:.2f}')
+\end{lstlisting}
+
+\paragraph{Join the shortest queue.} A more complex topology (\cref{fig:ch29-jsq}) has a dispatcher that sends each arriving customer to the server with the shortest queue (JSQ). With several single-server resources this is a one-line policy; such a system has no simple closed-form solution, which is exactly the situation in which simulation is used. Here the interarrival and service times are random, drawn from exponential distributions with the library function \texttt{random.expovariate}.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+  \draw[ds darrow] (-1.2,0) -- (0,0);
+  \node[ds box, minimum width=1.5cm, minimum height=1cm] (disp) at (0.75,0) {dispatcher};
+  \foreach \y/\n in {1.1/1, -1.1/2} {
+    \draw[thick] (3.6,\y-0.3) rectangle (5.4,\y+0.3);
+    \draw[thick] (4.2,\y-0.3) -- (4.2,\y+0.3);
+    \draw[thick] (4.8,\y-0.3) -- (4.8,\y+0.3);
+    \node[draw,thick,circle,minimum size=0.8cm] (s\n) at (6.0,\y) {};
+    \draw[ds darrow] (6.4,\y) -- (7.3,\y);
+    \node[font=\footnotesize] at (4.5,\y+0.6) {queue \n};
+    \draw[ds darrow] (disp.east) -- (3.6,\y);
+  }
+\end{tikzpicture}
+\caption{Join-the-shortest-queue: each arrival is routed to the queue with the fewest customers.}\label{fig:ch29-jsq}
+\end{figure}
+
+\begin{lstlisting}[language=Python,caption={Join-the-shortest-queue with two exponential servers in SimPy: each customer picks the server with the fewest waiting plus in-service requests.}]
+import random, simpy
+
+LAMBDA, MU, T_END = 1.8, 1.0, 10000    # arrival rate, rate of each server
+random.seed(1)                         # reproducible run
+delays = []
+
+def customer(env, servers):
+    arrival = env.now
+    srv = min(servers, key=lambda s: len(s.queue) + s.count)   # JSQ
+    with srv.request() as req:
+        yield req
+        delays.append(env.now - arrival)
+        yield env.timeout(random.expovariate(MU))
+
+def source(env, servers):
+    while True:
+        yield env.timeout(random.expovariate(LAMBDA))
+        env.process(customer(env, servers))
+
+env = simpy.Environment()
+servers = [simpy.Resource(env, capacity=1) for _ in range(2)]
+env.process(source(env, servers))
+env.run(until=T_END)
+print(sum(delays) / len(delays))       # mean delay in queue
+\end{lstlisting}
+
+\subsection{OMNeT++}
+
+\term{OMNeT++} is an object-oriented, modular discrete-event \emph{network} simulation framework with a generic architecture. It has been used for wired and wireless communication networks, protocol modelling, queueing networks, multiprocessors and other distributed hardware systems, performance of complex software systems, and in general for any system where the discrete-event approach is suitable and can be mapped to \emph{entities communicating by exchanging messages}. It provides infrastructure and tools for \emph{writing} simulations; the models themselves (e.g.\ the Internet protocols) come from libraries.
+
+\paragraph{Structure of a model.} An OMNeT++ model consists of \emph{modules} that communicate by message passing.
+\begin{itemize}
+  \item \term{Simple modules} are the active components: C++ code that generates events and reacts to them.
+  \item Simple modules are grouped into \term{compound modules}, which can be grouped again: the number of hierarchy levels is unlimited. The whole model, called the \term{network}, is itself a compound module.
+  \item Modules communicate with \term{messages} that may carry arbitrary data in addition to usual attributes such as a timestamp. Messages are normally sent through \term{gates} (output gates send, input gates receive); an input and an output gate are linked by a \term{connection}. A message can also be sent directly to its destination module.
+\end{itemize}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+  \draw[thick, rounded corners=3pt] (0,0) rectangle (9,4.2);
+  \node[anchor=north west] at (0.1,4.15) {network (compound module)};
+  \draw[thick, rounded corners=3pt, dashed] (0.5,0.4) rectangle (4.2,3.4);
+  \node[anchor=north west,font=\footnotesize] at (0.55,3.35) {compound module};
+  \node[ds box, minimum width=1.4cm] (a) at (1.6,1.3) {simple\\module};
+  \node[ds box, minimum width=1.4cm] (b) at (3.3,2.3) {simple\\module};
+  \node[ds box, minimum width=1.6cm] (c) at (6.8,1.6) {simple module};
+  \draw[ds darrow] (a.north east) -- node[right,font=\tiny]{connection} (b.south west);
+  \draw[ds darrow] (b.east) -- node[above,font=\tiny]{gates} (c.west);
+  \node[font=\footnotesize] at (6.8,2.7) {message $\{$timestamp, data$\}$};
+  \draw[ds link, dotted] (6.8,2.5) -- (5.5,2.05);
+\end{tikzpicture}
+\caption{OMNeT++ model hierarchy: simple modules (code) grouped into compound modules; the outermost compound module is the network. Messages travel along connections between gates.}\label{fig:ch29-omnet}
+\end{figure}
+
+\paragraph{Building a simulation.} An OMNeT++ model consists of the following parts.
+\begin{itemize}
+  \item \emph{NED files} (\texttt{.ned}): description of the topology in the NED language, i.e.\ the module structure with parameters, gates and connections. It always includes a \emph{network} definition characterising the whole model.
+  \item \emph{Simple-module sources}: C++ files (\texttt{.h}/\texttt{.cc}) giving the logic of the modules declared in NED.
+  \item \emph{Configuration file} \texttt{omnetpp.ini}: provides the simulation parameters and describes several simulation scenarios.
+  \item (optional) \emph{Message definitions} (\texttt{.msg}): define message types and data fields; OMNeT++ translates them into C++ classes.
+\end{itemize}
+
+\paragraph{Parameters.} Modules have \emph{parameters}, used mainly to pass configuration data to simple modules and to help define the topology. Parameters such as propagation delay, data rate and bit-error rate can also be assigned to connections. Parameter types are \texttt{double}, \texttt{int}, \texttt{bool}, \texttt{string} and \texttt{xml}. A parameter can be assigned in the NED files or in \texttt{omnetpp.ini}; the latter is the usual place to describe different scenarios without recompiling.
+
+\paragraph{Simple modules.} Events occur inside simple modules. Every simple module derives from the C++ class \texttt{cSimpleModule}. The behaviour is implemented mainly by three functions.
+\begin{itemize}
+  \item \texttt{initialize()}, called at the start; a module that is driven by \texttt{handleMessage()} is \emph{not started automatically}, so if it must work ``by itself'' it must schedule a \emph{self-message} (an event) here.
+  \item \texttt{handleMessage(msg)}, called \emph{for every message that arrives}. It processes the message and returns immediately; no simulation time elapses inside a call, while the simulation time differs from call to call.
+  \item \texttt{finish()}, called at the end of the simulation, usually to store the collected statistics.
+\end{itemize}
+Compare with \cref{alg:ch29-main}: the simulation kernel of OMNeT++ is the main program and timing routine; \texttt{handleMessage()} is the event routine; scheduled messages are the event list.
+
+\begin{remark}[Beyond the course]
+The following minimal model, in the style of the tutorial of the OMNeT++ distribution, shows how the files fit together; names are illustrative. NED file:
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize,numbers=none]
+simple Node {
+    parameters: double delay @unit(s) = default(1s);
+    gates: input in; output out;
+}
+network Ring {
+    submodules: a: Node; b: Node;
+    connections:
+        a.out --> {delay = 100ms;} --> b.in;
+        b.out --> {delay = 100ms;} --> a.in;
+}
+\end{lstlisting}
+\texttt{omnetpp.ini}: \texttt{[General]} followed by \texttt{network = Ring}. C++ skeleton of \texttt{Node}: \texttt{initialize()} sends the first message through gate \texttt{out}, \texttt{handleMessage(msg)} forwards the message through \texttt{out} (possibly after a self-scheduled delay).
+\end{remark}
+
+\paragraph{Starting a simulation.} OMNeT++ is best used on Linux (or WSL on Windows). Before launching, one creates an initialisation file (\texttt{.ini}) in the IDE (New $\to$ Initialization File); it must indicate at least one NED file containing a network description. The simulation is launched from the IDE by running the \texttt{.ini} file (generally \texttt{omnetpp.ini}).
+
+\paragraph{Plugins and frameworks.} OMNeT++ has many extensions. \emph{INET} is a model suite for wired, wireless and mobile networks; it also provides modules that bridge the simulated and the real domain, so that one can simulate the network and the application, or only one of them, and connect \emph{one's own service} to a simulated network. \emph{OverSim} is an overlay and peer-to-peer simulation framework.
+
+\subsection{Other simulators and comparison}
+
+Many other simulators exist, each specialised in a domain. Two are relevant for distributed algorithms: \term{QUANTAS} (Quantitative User-friendly Adaptable Networked Things Abstract Simulator), for the quantitative performance analysis of distributed algorithms, and \term{SimGrid}, a framework for developing simulators of distributed applications on distributed platforms, used to prototype, evaluate and compare platform configurations, system designs and algorithmic approaches.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{SimPy} & \textbf{OMNeT++}\\\midrule
+Language & Python (generators) & C++ plus NED topology language\\
+Active entity & process (generator) & simple module (\texttt{handleMessage})\\
+Waiting for time & \texttt{yield env.timeout(t)} & self-message scheduled for $t$\\
+Communication & events, shared resources & messages through gates and connections\\
+Structure & free: everything defined by the programmer & modular hierarchy: simple/compound modules, network\\
+Parameters & Python variables & NED and \texttt{omnetpp.ini}, several scenarios\\
+Ready-made models & none (general-purpose) & large libraries (INET, OverSim)\\
+Effort / typical use & lowest; prototypes, queueing models, protocol logic & higher; detailed network and protocol simulations\\\bottomrule
+\end{tabularx}
+\caption{SimPy versus OMNeT++: both use next-event time advance; the difference is how much structure and how many ready-made models they provide.}\label{tab:ch29-simpy-omnet}
+\end{table}
+
+%------------------------------------------------------------
+\section{A dependability study of a distributed protocol}\label{sec:ch29-study}
+
+\emph{How does simulation fit into the evaluation of a protocol of this book?}
+
+Consider the task: \emph{perform a dependability evaluation of a distributed protocol} (a broadcast, a register, a consensus algorithm). The evaluation is organised in three steps (\cref{fig:ch29-study}).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=8mm, every node/.style={font=\small}]
+  \node[ds box, text width=3.6cm] (t) {1.\ Theoretical evaluation\\{\footnotesize message complexity, tolerable faults, time bounds, load}};
+  \node[ds box, text width=4.4cm, right=of t] (e) {2.\ Experiments\\{\footnotesize simulation (qualitative) or implementation (quantitative); workload; faults}};
+  \node[ds box, text width=3.6cm, right=of e] (v) {3.\ Validation and forecasting\\{\footnotesize compare models; extrapolate}};
+  \draw[ds darrow] (t) -- (e);
+  \draw[ds darrow] (e) -- (v);
+\end{tikzpicture}
+\caption{The three steps of a dependability evaluation of a distributed protocol.}\label{fig:ch29-study}
+\end{figure}
+
+\paragraph{1. Theoretical evaluation.} Questions that can be answered by analysis of the algorithm (as done for each algorithm of this book): are the \emph{number and size of exchanged messages} upper and/or lower bounded? Is the \emph{kind and number of tolerable faults} characterisable (e.g.\ $n>2f$)? If the system is synchronous, can \emph{upper and lower bounds on the time} needed by each operation be established? Is the \emph{load} of processes and links homogeneous (or is there a bottleneck, such as a leader)?
+
+\paragraph{2. Experiments.} Two kinds.
+\begin{itemize}
+  \item \emph{Simulation} (the course calls it \emph{qualitative}): use a simulator (SimPy, QUANTAS, SimGrid, \dots) or code the execution of the protocol in a general language: the variables of \emph{all} processes are instantiated in a single script and the distributed execution is simulated under a particular scenario, i.e.\ with particular inputs or mimicking faults.
+  \item \emph{Implementation} (\emph{quantitative}): write a concrete implementation of the protocol and deploy it (several OS processes on one machine, Docker containers, a cloud provider).
+\end{itemize}
+In both cases one defines the \emph{workload}, then performs experiments according to an \emph{experimental plan} on the specific settings of interest, and tests the occurrence of some faults when of interest. The way the experiments are performed must be \emph{coherent with the aim} of the evaluation: if the aim is to evaluate a concrete deployment, at least a minimal one should actually be deployed (for instance with Docker), so that the behaviour for a growing number of processes can be forecast.
+
+\paragraph{3. Validation and forecasting.} If possible, define both a performance model and a dependability model, and compare the results of the two models and of the experiments. Finally ask whether it is possible to infer how the system would evolve in settings that cannot be tested or simulated (e.g.\ a thousand processes).
+
+\begin{example}{Evaluating a majority-quorum register}{ch29-study}
+Evaluate the majority-voting regular register of \cref{ch:shared_registers}. \emph{Theory}: each operation needs $O(n)$ messages and a majority of correct processes; the system is not tolerant to $n/2$ or more crashes. \emph{Simulation} (SimPy): one process per replica, a \texttt{Resource} or a queue as the network link with random delays, a workload of reads and writes, crash injection by stopping some processes; measure the latency distribution of the operations for $n=3,5,7$ and with $0,1,2$ crashes. \emph{Implementation}: the same code deployed in $n$ containers, with injected network latency. \emph{Validation}: compare the simulated and the measured latency; use the simulator to forecast $n=51$.
+\end{example}
+
+\begin{examtip}
+When asked how to evaluate the dependability of a protocol, structure the answer as theory $\to$ experiments (simulation versus implementation, workload, faults) $\to$ validation and forecasting, and state what each step can and cannot tell: theory gives bounds under the system model, simulation is cheap and allows fault injection but depends on the model, implementation is realistic but costly.
+\end{examtip}
+
+The next chapter (\cref{ch:dependability_evaluation}) leaves the performance side and develops the analytical models of the dependability attributes: failure rate, reliability, availability and their combination in serial and parallel systems, which a simulation of faults can estimate and validate.
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item When a valid analytical model is too complex to solve, the system is modelled by a program that is run (simulation); results are estimates, not exact values.
+  \item Models are classified as static/dynamic, deterministic/stochastic, discrete/continuous; computer systems are dynamic, stochastic, discrete.
+  \item A discrete-event simulation is driven by events (instantaneous state changes). Time advances by next-event jumps (skipping idle periods) or by fixed increments; simulated time is unrelated to running time.
+  \item Components: state, clock, event list, statistical counters, initialisation, timing and event routines, library routines, report generator, main program.
+  \item Single-server queue: events arrival/departure; counters \textit{nDelayed}, \textit{totDelay}, \textit{areaQ}, \textit{areaB}; areas are updated before each state change; the worked run gives $d(6)=0.95$, $q(6)\approx1.15$, $u(6)\approx0.895$.
+  \item SimPy: generator processes, environment, timeouts, resources; OMNeT++: NED + C++ simple modules, compound modules, gates, \texttt{omnetpp.ini}, \texttt{handleMessage}; other simulators: QUANTAS, SimGrid.
+  \item Dependability study: theoretical evaluation, experiments (simulation or implementation, workload, faults), validation and forecasting.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item When are analytical models not enough, and what do we do instead?
+  \item Define the state of a system. Why is it relative to the objectives of the study?
+  \item Distinguish discrete, continuous and hybrid systems with an example each.
+  \item Along which three dimensions are simulation models classified?
+  \item Define an event in discrete-event simulation.
+  \item Compare next-event and fixed-increment time advance.
+  \item Is there a relation between simulated time and the time needed to run the simulation?
+  \item List the components of a discrete-event simulation model with their roles.
+  \item What does the timing routine do? What does an event routine do?
+  \item In the single-server queue, which are the events, the state variables and the statistical counters?
+  \item Define $d(n)$, $q(n)$ and $u(n)$. Why does the notation include $n$?
+  \item What is a SimPy process and what happens when it yields an event?
+  \item Name OMNeT++'s kinds of modules and the files of a model.
+  \item What do \texttt{initialize()}, \texttt{handleMessage()} and \texttt{finish()} do?
+  \item Describe the three steps of the dependability study of a distributed protocol.
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item In next-event time advance the simulation clock can take every value of a fine time grid. \hfill\emph{(T/F)}
+  \item A simulation of a one-hour protocol run takes exactly one hour of computer time. \hfill\emph{(T/F)}
+  \item In the single-server queue example, a customer who arrives when the server is idle contributes a delay of $0$ to $d(n)$ and is counted in $n$. \hfill\emph{(T/F)}
+  \item When the server is idle, the time of the next departure in the event list is $0$. \hfill\emph{(T/F)}
+  \item The area under $Q(t)$ equals the sum of the delays of all customers that have entered service, at any stopping time. \hfill\emph{(T/F)}
+  \item In SimPy, a process that yields \texttt{env.timeout(5)} is suspended and resumed after $5$ simulated time units. \hfill\emph{(T/F)}
+  \item In OMNeT++, simulation time elapses while \texttt{handleMessage()} executes. \hfill\emph{(T/F)}
+  \item A \texttt{handleMessage()}-based OMNeT++ module starts working by itself, without having to schedule anything in \texttt{initialize()}. \hfill\emph{(T/F)}
+  \item Parameters of an OMNeT++ model may be assigned in \texttt{omnetpp.ini}. \hfill\emph{(T/F)}
+  \item A simulation of a distributed protocol instantiates the variables of all processes in a single program. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Hand simulation of six arrivals}{ch29-hand}
+\exmeta{2}{Exercise seed: hand-simulate 6 arrivals}
+Simulate a single-server queue (empty and idle at $t=0$, FIFO) with interarrival times $A_1,\dots,A_8=0.6,\,0.4,\,1.0,\,0.3,\,0.5,\,1.5,\,0.7,\,0.9$ and service times $S_1,\dots,S_6=1.0,\,0.5,\,0.8,\,0.6,\,0.4,\,0.7$, until the sixth customer enters service. Give the table of the events with the counters and compute $d(6)$, $q(6)$ and $u(6)$.
+\end{exercise}
+
+\begin{exercise}{A server with a queue in SimPy}{ch29-simpy}
+\exmeta{2}{Exercise seed: SimPy process for a server with queue}
+Write a SimPy program for a single-server queue with exponential interarrival times (rate $\lambda=0.8$) and service times (rate $\mu=1$) that simulates $T=1000$ time units and prints the average delay in queue and the server utilisation. Explain how each part maps to the components of a DES.
+\end{exercise}
+
+\begin{exercise}{Next-event versus fixed increment}{ch29-nextevent}
+\exmeta{1}{Exercise seed: next-event vs fixed increment}
+Explain the difference between next-event and fixed-increment time advance. A system generates on average $10$ events per simulated second and is simulated for $1000$ simulated seconds. Compare the number of clock updates of next-event advance with those of fixed increment with $\Delta t=1$~ms, and say when fixed increment may nevertheless be preferable.
+\end{exercise}
+
+\begin{exercise}{Event routines for two servers}{ch29-twoservers}
+\exmeta{3}{Design}
+Extend \cref{alg:ch29-queue} to a system with one FIFO queue and \emph{two} identical servers. Give the new state variables, the event list, and the arrival and departure routines.
+\end{exercise}
+
+\begin{exercise}{Components and counters}{ch29-counters}
+\exmeta{2}{Design}
+Which statistical counters are needed to estimate (a) the average number of customers in the system (queue plus service), (b) the maximum delay, (c) the proportion of customers that wait more than $1$ time unit? Say how each is updated in the routines of \cref{alg:ch29-queue}.
+\end{exercise}
+
+\begin{exercise}{Simulation of a protocol}{ch29-protocol}
+\exmeta{3}{Design}
+Outline how to evaluate by simulation and by implementation the latency of a reliable-broadcast algorithm with $n=5$ processes and up to $f=2$ crashes. Identify the theory, experiments (workload, faults) and validation steps, and the metrics.
+\end{exercise}
+
+\begin{exercise}{Reading the SimPy trace}{ch29-reading}
+\exmeta{1}{Trace}
+What does Listing~\ref{lst:ch29-mm1} print if the stopping rule is changed to $N=3$?
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item When the system is so complex that its valid mathematical model cannot be solved analytically; one writes a program that models the main behaviours and runs it on the inputs of interest.
+  \item The collection of variables necessary to describe the system at a given time; it depends on the study's objectives (only what is needed for the measures).
+  \item Discrete: state changes at separate instants (bank, number of clients); continuous: state changes continuously (aeroplane position); hybrid: both kinds of variables.
+  \item Time (static/dynamic), nature of components (deterministic/stochastic), nature of relevant variables (continuous/discrete).
+  \item An instantaneous occurrence that may change the state of the system.
+  \item Next-event jumps the clock to the next event time and skips idle periods; fixed increment advances by $\Delta t$ and updates the state after every slice (\cref{tab:ch29-timeadv}).
+  \item No: simulated time and running time are generally unrelated.
+  \item \Cref{tab:ch29-components}.
+  \item The timing routine finds the next event in the event list and advances the clock to its time; an event routine updates the state (and the event list and counters) for one type of event.
+  \item Events: arrival, departure. State: server status, queue length, arrival times of queued customers. Counters: number delayed, total delay, area under $Q(t)$, area under $B(t)$.
+  \item $d(n)$ expected average delay of the $n$ customers; $q(n)$ time-average number in queue; $u(n)$ expected fraction of time the server is busy; the averages are taken over the time needed to observe $n$ delays (the stopping rule).
+  \item A Python generator that models an active entity; yielding an event suspends it and SimPy resumes it when the event is triggered.
+  \item Simple and compound modules (and the network); \texttt{.ned}, \texttt{.h/.cc}, \texttt{omnetpp.ini}, optional \texttt{.msg}.
+  \item \texttt{initialize()} sets up the module (and schedules self-messages to start it); \texttt{handleMessage()} processes each arriving message and returns at once; \texttt{finish()} stores the statistics at the end.
+  \item Theoretical evaluation; experiments (simulation or implementation, with workload and faults); validation and forecasting.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{False.} The clock jumps from one event time to the next; it does not visit a grid (that is fixed increment).
+  \item \textbf{False.} Simulated time and running time are unrelated; the run may be much shorter or longer.
+  \item \textbf{True.} It is a delayed customer with delay $0$; the denominator of $d(n)$ is $n$.
+  \item \textbf{False.} It is $\infty$: no departure is scheduled while the server is idle (the next event is then necessarily an arrival).
+  \item \textbf{False.} The equality holds only if no customer is still waiting at the stopping time; in the example, area $9.9$ versus total delay $5.7$ because customers $7$ and $8$ are still queued.
+  \item \textbf{True.} The process is suspended on the timeout event and resumed when it is triggered, $5$ simulated units later.
+  \item \textbf{False.} No simulation time elapses within a call to \texttt{handleMessage()}.
+  \item \textbf{False.} Such modules are not started automatically: \texttt{initialize()} must schedule a self-message.
+  \item \textbf{True.} In the NED files or in \texttt{omnetpp.ini}, the latter usually to describe different scenarios.
+  \item \textbf{True.} In the simulation approach all variables of all processes live in one script and the distributed execution is simulated under a scenario.
+\end{enumerate}
+
+\begin{solution}{exe:ch29-hand}
+Arrival times (cumulative sums): $0.6,\,1.0,\,2.0,\,2.3,\,2.8,\,4.3$, next ones $5.0,\,\dots$. The trace after each event (queue lists arrival times):
+
+\begin{center}\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}r l r c l c c c c c c@{}}
+\toprule
+\# & event & clock & status & queue & nextA & nextD & nDel. & totDel. & areaQ & areaB\\\midrule
+0 & init & $0$ & 0 & -- & $0.6$ & $\infty$ & 0 & $0$ & $0$ & $0$\\
+1 & arr.\ 1 & $0.6$ & 1 & -- & $1.0$ & $1.6$ & 1 & $0$ & $0$ & $0$\\
+2 & arr.\ 2 & $1.0$ & 1 & $1.0$ & $2.0$ & $1.6$ & 1 & $0$ & $0$ & $0.4$\\
+3 & dep.\ 1 & $1.6$ & 1 & -- & $2.0$ & $2.1$ & 2 & $0.6$ & $0.6$ & $1.0$\\
+4 & arr.\ 3 & $2.0$ & 1 & $2.0$ & $2.3$ & $2.1$ & 2 & $0.6$ & $0.6$ & $1.4$\\
+5 & dep.\ 2 & $2.1$ & 1 & -- & $2.3$ & $2.9$ & 3 & $0.7$ & $0.7$ & $1.5$\\
+6 & arr.\ 4 & $2.3$ & 1 & $2.3$ & $2.8$ & $2.9$ & 3 & $0.7$ & $0.7$ & $1.7$\\
+7 & arr.\ 5 & $2.8$ & 1 & $2.3,\,2.8$ & $4.3$ & $2.9$ & 3 & $0.7$ & $1.2$ & $2.2$\\
+8 & dep.\ 3 & $2.9$ & 1 & $2.8$ & $4.3$ & $3.5$ & 4 & $1.3$ & $1.4$ & $2.3$\\
+9 & dep.\ 4 & $3.5$ & 1 & -- & $4.3$ & $3.9$ & 5 & $2.0$ & $2.0$ & $2.9$\\
+10 & dep.\ 5 & $3.9$ & 0 & -- & $4.3$ & $\infty$ & 5 & $2.0$ & $2.0$ & $3.3$\\
+11 & arr.\ 6 & $4.3$ & 1 & -- & $5.0$ & $5.0$ & 6 & $2.0$ & $2.0$ & $3.3$\\\bottomrule
+\end{tabular}
+\end{center}
+Check of the departure times: customer 1 starts at $0.6$, ends $1.6$; customer 2 starts $1.6$ (delay $0.6$), ends $1.6+0.5=2.1$; customer 3 arrived $2.0$, starts $2.1$ (delay $0.1$), ends $2.9$; customer 4 arrived $2.3$, starts $2.9$ (delay $0.6$), ends $3.5$; customer 5 arrived $2.8$, starts $3.5$ (delay $0.7$), ends $3.9$; customer 6 arrives $4.3$ to an idle server (delay $0$). The sixth delay is observed at $t=4.3$: stop, $T(6)=4.3$ and the departure of customer~6 is scheduled at $5.0$.
+
+Delays: $0,\,0.6,\,0.1,\,0.6,\,0.7,\,0$; sum $2.0$. Results:
+\[
+d(6)=\frac{2.0}{6}=0.333,\qquad q(6)=\frac{2.0}{4.3}=0.465,\qquad u(6)=\frac{3.3}{4.3}=0.767 .
+\]
+Here the area under $Q$ equals the total delay ($2.0$) because nobody is waiting at the stopping time (consistent with the check of \cref{sec:ch29-example}). Busy time: the server is never idle in $[0.6,3.9)$, so \textit{areaB} $=3.3=S_1+\dots+S_5=1.0+0.5+0.8+0.6+0.4$.
+\end{solution}
+
+\begin{solution}{exe:ch29-simpy}
+\begin{lstlisting}[language=Python,numbers=none]
+import random, simpy
+
+LAMBDA, MU, T = 0.8, 1.0, 1000
+random.seed(42)
+delays, busy = [], 0.0
+
+def customer(env, server):
+    global busy
+    arrival = env.now
+    with server.request() as req:
+        yield req
+        delays.append(env.now - arrival)
+        s = random.expovariate(MU)
+        yield env.timeout(s)
+        busy += s
+
+def source(env, server):
+    while True:
+        yield env.timeout(random.expovariate(LAMBDA))
+        env.process(customer(env, server))
+
+env = simpy.Environment()
+server = simpy.Resource(env, capacity=1)
+env.process(source(env, server))
+env.run(until=T)
+print('d =', sum(delays) / len(delays), ' u =', busy / T)
+\end{lstlisting}
+Mapping: the environment is clock, event list and timing routine; \texttt{source} is the arrival routine (it draws the next interarrival time, a library routine); \texttt{customer} merges the arrival and departure routines; the \texttt{Resource} holds server status and queue; \texttt{delays} and \texttt{busy} are the statistical counters; the final \texttt{print} is the report generator; \texttt{env.run(until=T)} is the main program with stopping condition. (The counter \texttt{busy} adds each service time when the service completes, so a service still in progress at $T$ is ignored; for $T=1000$ the bias is negligible. Expected values for M/M/1 with $\rho=0.8$: $u\approx0.8$, mean delay in queue $\rho/(\mu-\lambda)=4$, which the estimates should approximate, see \cref{ch:performance_models_and_queueing}.)
+\end{solution}
+
+\begin{solution}{exe:ch29-nextevent}
+Next-event advance moves the clock directly to the next scheduled event; periods without events are skipped; each update processes an event exactly at its time. Fixed increment advances by $\Delta t$ and updates the state according to everything that happened in the slice; it wastes updates on empty slices and cannot order events inside a slice. Numbers: $10\times1000=10{,}000$ events, hence $10{,}000$ clock updates for next-event; fixed increment with $\Delta t=1$~ms needs $1000/0.001=10^6$ updates, i.e.\ $100$ times more, and still resolves times only to $1$~ms. Fixed increment may be preferable when events are so dense that nearly every slice contains events (no skipping gain), when the system has activities with continuous evolution that must be integrated in small steps (continuous or hybrid models), or when a time-driven model is the natural description (e.g.\ synchronous rounds of a protocol, where $\Delta t$ is the round length).
+\end{solution}
+
+\begin{solution}{exe:ch29-twoservers}
+State: \textit{busy} $\in\{0,1,2\}$, the number of busy servers (identical servers: no need to know which), queue as before. Event list: \textit{nextA} and the times of the two departures, represented by a small list $D$ of the departure times of the busy servers (empty when none busy; the next departure is $\min D$). Timing routine: next event is the minimum of \textit{nextA} and $\min D$. Counters: \textit{areaQ}, \textit{areaB} $+=\textit{busy}\cdot\Delta$ (so $u=\textit{areaB}/(2\cdot\textit{clock})$ is the per-server utilisation), \textit{nDelayed}, \textit{totDelay}.
+
+Arrival: schedule the next arrival; if $\textit{busy}<2$ then $\textit{busy}\leftarrow\textit{busy}+1$, \textit{nDelayed}$++$ (delay $0$), add $\textit{clock}+S$ to $D$; else append \textit{clock} to the queue.
+Departure (of the server with the smallest time): remove $\min D$ from $D$; if the queue is empty then $\textit{busy}\leftarrow\textit{busy}-1$; else remove the head $a$ of the queue, \textit{totDelay} $+=\textit{clock}-a$, \textit{nDelayed}$++$, add $\textit{clock}+S$ to $D$.
+Correctness: the invariant $|D|=\textit{busy}$ and ``the queue is non-empty only if $\textit{busy}=2$'' holds initially and is preserved by both routines: an arrival joins the queue only when both servers are busy, a departure with a non-empty queue immediately refills the freed server.
+\end{solution}
+
+\begin{solution}{exe:ch29-counters}
+(a) Average number in system: counter \textit{areaN} $=\int N(t)\,dt$ with $N=|\textit{queue}|+\textit{status}$, updated in the timing routine before each state change ($\textit{areaN}\mathrel{+}=N\cdot\Delta$); estimate $\textit{areaN}/\textit{clock}$ (equivalently $q(n)+u(n)$). (b) Maximum delay: counter \textit{maxDelay}, initialised to $0$, updated at every entry to service (arrival to idle server: delay $0$; departure with non-empty queue: $\textit{clock}-a$): $\textit{maxDelay}\leftarrow\max(\textit{maxDelay},\textit{delay})$. (c) Counter \textit{nLong}, incremented at each entry to service with delay $>1$; the proportion is $\textit{nLong}/\textit{nDelayed}$. Unlike the first, counters (b) and (c) are \emph{event-based} (updated at the entry-to-service instant), not integrals over time.
+\end{solution}
+
+\begin{solution}{exe:ch29-protocol}
+\emph{Theory}: the message complexity of the algorithm ($O(n^2)$ for the eager reliable broadcast), the number of communication steps, the tolerated faults (crash of any number of processes below $n$ for regular reliable broadcast in the crash model), homogeneity of load (every process relays). \emph{Simulation}: one script holding the variables of all $n=5$ processes; links modelled by random delays; workload: a stream of broadcasts of fixed rate; fault scenarios: $0,1,2$ crashes at random times (including crash of the sender mid-broadcast); metrics: delivery latency (mean, percentiles), number of messages per broadcast, whether agreement is preserved. \emph{Implementation}: five Docker containers with the same algorithm, network emulation for delay, kill of containers for crashes, measuring the same metrics. \emph{Validation}: compare the simulated against measured latency; build a queueing model of the per-process message handling and compare; use the simulator to forecast larger $n$ (e.g.\ $n=50$), where the quadratic message count is expected to dominate.
+\end{solution}
+
+\begin{solution}{exe:ch29-reading}
+With $N=3$ the event \texttt{done} is triggered when the third customer enters service. Customer 1 enters service at $0.4$ (delay $0$); customer 2 arrives at $1.6$, enters at $2.4$ (delay $0.8$); customer 3 arrives at $2.1$ and enters at $3.1$ (delay $1.0$), when customer~2 departs ($2.4+0.7$). The clock is then $3.1$: the output is \texttt{clock = 3.1, delays = [0.0, 0.8, 1.0]} and \texttt{d(3) = 0.60} ($1.8/3$).
+\end{solution}

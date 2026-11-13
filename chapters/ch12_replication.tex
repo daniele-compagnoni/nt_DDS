@@ -1,8 +1,549 @@
 % ============================================================
 % ch12_replication.tex  --  Chapter 12: Replication and Consistency Criteria
-% Brief : plan/chapters/12-replication.md   (READ IT FIRST, then CLAUDE.md)
-% Rules : labels  ch:replication  sec:ch12-*  def:/prop:/thm:/ex:/exe:  fig:ch12-*
 % ============================================================
 \chapter{Replication and Consistency Criteria}\label{ch:replication}
 
-\stubchapter{plan/chapters/12-replication.md}
+\begin{learningobjectives}
+\begin{itemize}
+  \item Explain why objects are replicated (availability, performance, scalability) and what \emph{transparency} and \emph{consistency} require of a replicated object.
+  \item Define linearizability (precedence, legal sequential history) and decide whether a given history of a variable or of a FIFO queue is linearizable.
+  \item State and use the sufficient condition for linearizability: replicas handle the same set of invocations (atomicity) in the same order (ordering).
+  \item Describe passive (primary-backup) and active (state-machine) replication, execute them on the failure scenarios, and compare them.
+  \item Write the pseudocode of a linearizable replicated object with the primitives of the course (uniform reliable broadcast, perfect failure detector, total-order broadcast) and argue its correctness, as asked in the exam.
+\end{itemize}
+\end{learningobjectives}
+\prerequisites{\Cref{ch:broadcast_abstractions} (uniform reliable broadcast), \Cref{ch:failure_detectors_and_leader_election} (perfect failure detector), \Cref{ch:ordered_broadcast} (total-order broadcast, especially the specification $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$).}
+\chaptersources{Lecture 15 (software replication: motivation, linearizability, primary-backup and active replication), Lecture 18 (replication as a way to scale up: model and requirements) and the replication exercise of the written exam of 29/01/2025 (Ex.\,5).}
+
+Everything so far assumed that a service is a single process. If that process crashes, the service is gone. The cure is \emph{redundancy}: keep several copies (\term{replicas}) of the object on different machines, so that the object survives as long as one copy survives.
+The difficulty is that the copies must behave, for the clients, as \emph{one} object: a client that writes a value must not later read an older one just because it talked to another copy.
+This chapter makes that requirement precise (consistency criteria, above all \term{linearizability}), and presents the two classical techniques that achieve it: \emph{passive} replication (a primary executes, backups follow) and \emph{active} replication (all replicas execute the same operations in the same order, obtained with total-order broadcast).
+
+%------------------------------------------------------------
+\section{Why replicate: model and requirements}\label{sec:ch12-why}
+
+\paragraph{Motivation.} Replication serves three goals.
+\begin{itemize}
+  \item \emph{Fault tolerance (availability).} If an object fails with probability $p$, its availability is $1-p$. If it is replicated on $n$ nodes that fail \emph{independently}, each with probability $p$, the object is unavailable only when \emph{all} replicas fail, so its availability is $1-p^{n}$.
+  \item \emph{Performance.} Read requests can be served by the nearest replica, and the load is shared among replicas.
+  \item \emph{Scalability.} As the number of clients grows, a single copy becomes a bottleneck; replicas spread the accesses (\cref{ch:cap_and_consistency} discusses the price of doing so).
+\end{itemize}
+
+\begin{example}{Availability of a replicated object}{ch12-availability}
+Let each node fail with probability $p=0.1$ over the observation period. One copy: availability $0.9$. Three independent replicas: $1-0.1^{3}=0.999$. Five replicas: $1-0.1^{5}=0.99999$. The gain per replica is geometric; the hypothesis of \emph{independent} failures is essential (replicas in the same rack that share a power supply fail together, and then the formula over-estimates availability).
+\end{example}
+
+\subsection{System and replication model}
+
+\begin{definition}{Replication model}{ch12-model}
+The system has a set of \emph{client processes} that communicate over perfect point-to-point links and may crash. Clients access a set $X$ of \term{objects}. Each object $x\in X$ has a state, accessed through a set of \term{operations} whose behaviour is defined by a \emph{sequential specification} (pre- and post-conditions: what each operation returns when applied one at a time to the object).
+\begin{itemize}
+  \item An operation by $p_i$ on $x$ is a pair \emph{invocation/response}. The invocation is written $[x\ \mathit{op}(\mathit{arg})\ p_i]$ and the response $[x\ \mathit{ok}(\mathit{res})\ p_i]$; the pair is $[x\ \mathit{op}(\mathit{arg})/\mathit{ok}(\mathit{res})\ p_i]$.
+  \item After issuing an invocation, a process is \emph{blocked} until it receives the matching response (at most one pending operation per process).
+  \item A logical object $x$ is implemented by physical \term{replicas} $x_1,\dots,x_l$, each on a different site and handled by a process $p_j$ on the same site; $p_j$ crashes exactly when $x_j$ does.
+\end{itemize}
+\end{definition}
+
+Two requirements define a \emph{correct} replicated object.
+\begin{description}
+  \item[Transparency.] Clients have the illusion of interacting with a \emph{single} object; the interface of the object does not change.
+  \item[Consistency.] Operations produce results \emph{as if} executed on a single object.
+\end{description}
+
+A \term{consistency criterion} defines the result returned by an operation: it is a contract between the programmer and the system. Three criteria appear in the literature: \emph{linearizability} (strong consistency), \emph{sequential consistency} and \emph{causal consistency} (weak consistency). They differ in what ``the most recent state'' of the object means. This chapter concentrates on linearizability.
+
+\begin{remark}[Beyond the course]
+\emph{Sequential consistency} requires a legal sequential history that preserves only the \emph{program order} of each process (not the real-time order across processes); a history in which $p_1$'s write completes, and later $p_2$ still reads the old value is sequentially consistent but not linearizable. \emph{Causal consistency} only orders operations that are causally related (cf.\ \cref{ch:ordered_broadcast}). Weaker criteria are discussed in \cref{ch:cap_and_consistency}.
+\end{remark}
+
+%------------------------------------------------------------
+\section{Linearizability}\label{sec:ch12-lin}
+
+Take two operations $O_1,O_2$ of a history. $O_1$ \emph{precedes} $O_2$, written $O_1\prec O_2$, if the response of $O_1$ occurs before the invocation of $O_2$ in real time. Otherwise the operations overlap and are \emph{concurrent}, written $O_1\parallel O_2$.
+
+\begin{definition}{Linearizability}{ch12-lin}
+An execution $E$ is \term{linearizable} if there exists a sequence $S$ containing all the operations of $E$ such that:
+\begin{enumerate}
+  \item \emph{(real-time order)} for any two operations $O_1\prec O_2$, $O_1$ appears before $O_2$ in $S$;
+  \item \emph{(legality)} $S$ is \emph{legal}: for every object $x$, the subsequence of $S$ consisting of the operations on $x$ belongs to the sequential specification of $x$.
+\end{enumerate}
+\end{definition}
+
+\begin{intuition}
+Each operation seems to take effect instantaneously at some point (its \emph{linearisation point}) between its invocation and its response. The order of these points gives a sequential history $S$ that a single, non-replicated object could have produced, and that respects what the clients could observe about time: if one operation finished before another started, the second cannot be placed before the first. Concurrent operations may be ordered either way.
+\end{intuition}
+
+\begin{example}{A simple variable}{ch12-variable}
+A read/write variable $x$ whose sequential specification says: a read returns the last value written. In \cref{fig:ch12-lin}(a) $p_1$ writes $a$, then $p_2$ writes $b$ (non-overlapping, $\mathit{write}(a)\prec\mathit{write}(b)$) and $p_1$ then reads $b$: $S=\mathit{write}(a),\mathit{write}(b),\mathit{read}\to b$ is legal and respects $\prec$: \emph{linearizable}. In (b) the read after both writes returns $a$: any $S$ must put the read after $\mathit{write}(b)$ (precedence), but then the read must return $b$: \emph{not linearizable}.
+\end{example}
+
+\begin{example}{A FIFO queue}{ch12-queue}
+Sequential specification of the FIFO queue: $\mathit{enq}(v)$ inserts $v$ at the tail; $\mathit{deq}()$ removes and returns the head. In \cref{fig:ch12-lin}(c) $O_1=\mathit{enq}(a)$ by $p_i$ and $O_2=\mathit{enq}(b)$ by $p_j$ overlap, and so do $O_3=\mathit{deq}\to b$ by $p_i$ and $O_4=\mathit{deq}\to a$ by $p_j$; both enqueues precede both dequeues. The sequence $S=O_2,O_1,O_3,O_4$ (enqueue $b$, enqueue $a$, dequeue $b$, dequeue $a$) is legal and respects $\prec$: \emph{linearizable}. In (d) both dequeues return $b$: whatever the order, a queue holding $a,b$ cannot return $b$ twice (the sequence is \emph{not legal}): \emph{not linearizable}.
+\end{example}
+
+\begin{figure}[ht]\centering
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.9cm]{$p_1$,$p_2$}
+  \dsop[ds write]{1}{0.2}{1.8}{\scriptsize write($a$)}
+  \dsop[ds write]{2}{2.1}{3.5}{\scriptsize write($b$)}
+  \dsop[ds read]{1}{3.9}{5.4}{\scriptsize read$\to b$}
+\end{dsdiagram}
+{\small (a) variable: linearizable}
+\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.9cm]{$p_1$,$p_2$}
+  \dsop[ds write]{1}{0.2}{1.8}{\scriptsize write($a$)}
+  \dsop[ds write]{2}{2.1}{3.5}{\scriptsize write($b$)}
+  \dsop[ds read]{1}{3.9}{5.4}{\scriptsize read$\to a$}
+\end{dsdiagram}
+{\small (b) variable: not linearizable}
+\end{minipage}\\[6pt]
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.9cm]{$p_i$,$p_j$}
+  \dsop[ds write]{1}{0.2}{1.8}{\scriptsize enq($a$)}
+  \dsop[ds write]{2}{0.9}{2.5}{\scriptsize enq($b$)}
+  \dsop[ds read]{1}{3.3}{5.0}{\scriptsize deq$\to b$}
+  \dsop[ds read]{2}{3.7}{5.4}{\scriptsize deq$\to a$}
+\end{dsdiagram}
+{\small (c) queue: linearizable, $S=O_2,O_1,O_3,O_4$}
+\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.9cm]{$p_i$,$p_j$}
+  \dsop[ds write]{1}{0.2}{1.8}{\scriptsize enq($a$)}
+  \dsop[ds write]{2}{0.9}{2.5}{\scriptsize enq($b$)}
+  \dsop[ds read]{1}{3.3}{5.0}{\scriptsize deq$\to b$}
+  \dsop[ds read]{2}{3.7}{5.4}{\scriptsize deq$\to b$}
+\end{dsdiagram}
+{\small (d) queue: not linearizable (illegal)}
+\end{minipage}
+\caption{Histories of a variable and of a FIFO queue. Boxes are operations (invocation to response); updates are shaded, reads and dequeues are lighter. Overlapping boxes are concurrent.}\label{fig:ch12-lin}
+\end{figure}
+
+\begin{examtip}[Method: is this history linearizable?]
+\begin{enumerate}[label=\textbf{Step \arabic*.}, leftmargin=*, itemsep=1pt]
+  \item List the operations and, for every pair, whether $O_1\prec O_2$ (response before invocation) or they overlap.
+  \item Use the results of reads/dequeues to find which update each one must be \emph{after} (a read returning $v$ must come after a write of $v$ and before any later write that precedes it).
+  \item Try to build $S$: a topological order of $\prec$ in which every operation is legal. If you find one, the history is linearizable (give $S$). If every order violates $\prec$ or legality, say which precedence chain and which result are contradictory.
+\end{enumerate}
+\end{examtip}
+
+\begin{pitfall}
+Linearizability is \emph{not} ``same value for all reads'': concurrent operations may be ordered either way, so two overlapping reads of a variable may return different values as long as a single legal order exists. Conversely, concurrency does \emph{not} excuse stale reads: a read invoked \emph{after} a write has completed must see it.
+\end{pitfall}
+
+\subsection{A sufficient condition}
+
+How can replicas make an object linearizable? Replicas must agree on \emph{what} they execute and in \emph{which order}.
+
+\begin{property}{Atomicity and ordering of replicas}{ch12-suff}
+\begin{description}
+  \item[Atomicity] If one replica of the object $x$ handles an invocation $[x\ \mathit{op}(\mathit{arg})\ p_i]$, then every correct replica of $x$ also handles it.
+  \item[Ordering] If two replicas of $x$ both handle two invocations, they handle them in the same order.
+\end{description}
+\end{property}
+
+These are the delivery properties of \emph{uniform total-order broadcast} (\cref{ch:ordered_broadcast}), applied to invocations: atomicity is uniform agreement, ordering is (weak) uniform total order. Active replication relies directly on it; primary-backup obtains it by letting the primary decide the order and by ensuring that an update reaches all correct backups or none that matters. \Cref{thm:ch12-active-lin} proves that the condition is sufficient for the construction of \cref{sec:ch12-active}.
+
+%------------------------------------------------------------
+\section{Passive replication: primary-backup}\label{sec:ch12-passive}
+
+\paragraph{Idea.} One replica, the \term{primary} $\mathit{prim}(x)$, receives the invocations of the clients, executes them and answers; the others, the \term{backups}, only receive the \emph{updates} and are ready to replace the primary if it crashes. The order in which the primary receives the invocations defines the order of the operations on the object, hence the linearization.
+
+\paragraph{No crash.} (1) The client sends the invocation to the primary; (2) the primary executes it and sends an update to the backups; (3) each backup applies the update and sends an acknowledgement; (4) the primary waits for the acknowledgements of every \emph{correct} backup and only then sends the response to the client.
+
+\begin{figure}[ht]\centering
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.8cm]{$c$,$\mathit{prim}$,$b_2$,$b_3$}
+  \dsmsg{1}{0.3}{2}{0.9}\dsmsg{2}{0.9}{3}{1.7}\dsmsg{2}{0.9}{4}{1.9}
+  \dsmsg{3}{1.7}{2}{2.6}\dsmsg{4}{1.9}{2}{2.8}\dsmsg{2}{2.8}{1}{3.7}
+  \dsnote{1}{0.3}{\scriptsize inv}\dsnote{1}{3.7}{\scriptsize resp}
+\end{dsdiagram}
+{\small No crash}
+\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.8cm]{$c$,$\mathit{prim}$,$b_2$,$b_3$}
+  \dsmsg{1}{0.3}{2}{0.9}\dsmsg{2}{0.9}{3}{1.7}\dsmsg{2}{0.9}{4}{1.9}
+  \dsmsg{3}{1.7}{2}{2.6}\dsmsg{4}{1.9}{2}{2.8}\dsmsg{2}{2.8}{1}{3.7}
+  \dscrash{2}{3.1}
+  \dsnote{1}{3.7}{\scriptsize lost?}
+\end{dsdiagram}
+{\small Scenario 1: crash after replying}
+\end{minipage}\\[6pt]
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.8cm]{$c$,$\mathit{prim}$,$b_2$,$b_3$}
+  \dsmsg{1}{0.3}{2}{0.9}\dscrash{2}{1.2}
+  \dsnote{1}{3.5}{\scriptsize timeout, resend}
+\end{dsdiagram}
+{\small Scenario 2: crash before updates}
+\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.8cm]{$c$,$\mathit{prim}$,$b_2$,$b_3$}
+  \dsmsg{1}{0.3}{2}{0.9}\dsmsg{2}{0.9}{3}{1.7}\dscrash{2}{1.3}
+  \dsnote{3}{1.7}{\scriptsize update applied}
+\end{dsdiagram}
+{\small Scenario 3: crash during the updates}
+\end{minipage}
+\caption{Primary-backup with three replicas. Top left: normal operation. Scenario 1: the primary crashes after sending the response (the client may or may not receive it). Scenario 2: the primary crashes before sending any update. Scenario 3: the primary crashes after sending the update to $b_2$ only.}\label{fig:ch12-pb}
+\end{figure}
+
+\paragraph{Presence of crashes.} Three scenarios (\cref{fig:ch12-pb}); in all of them a new primary must be elected among the correct replicas.
+\begin{enumerate}
+  \item \emph{The primary fails after sending the answer.} Either the client receives the response (nothing to do), or the response is lost with the primary; the client then retransmits the request after a timeout. The new primary must \emph{recognise} the request as already processed and return the stored result \emph{without executing it again}.
+  \item \emph{The primary fails before sending the updates.} The client gets no answer and retransmits; the new primary handles the request as a \emph{new} one.
+  \item \emph{The primary fails after sending the update to some backups and before collecting all acknowledgements.} Atomicity is at stake: the update must be received either by all correct backups or by none, otherwise the backups diverge. The new primary must bring all backups to a common state before serving.
+\end{enumerate}
+
+\subsection{A primary-backup algorithm}
+
+\Cref{alg:ch12-pb} gives a complete algorithm for \emph{any} object defined by a deterministic function $\mathit{apply}$. It is the design asked in \cref{sec:ch12-design}; assumptions: crash failures, perfect point-to-point links, a perfect failure detector $P$ available to \emph{clients and replicas} (events \ev{P}{Crash}{q}), uniform reliable broadcast among replicas, and at least one correct replica. Replicas are ranked $1,\dots,l$; $\mathit{primary}()$ is the lowest-ranked replica not yet detected as crashed. Since $P$ is perfect, at every time at most one replica is a primary (the lowest-ranked one alive).
+
+The \emph{state} $\sigma$ of a replica is a pair (object state, table of replies) where the table maps each request identifier to the result computed for it. An update carries the \emph{whole} new state together with a version $v=(e,k)$, compared lexicographically, where $e$ is the rank of the primary that created it and $k$ a counter in its epoch.
+
+\begin{algorithm}[H]
+\caption{Primary-backup replication of a deterministic object (client and replica)}\label{alg:ch12-pb}
+\textbf{Client $c$}\;
+\Upon{\ev{po}{Invoke}{\mathit{op}}}{
+  $\mathit{cnt}\leftarrow\mathit{cnt}+1$;\ $\mathit{id}\leftarrow(c,\mathit{cnt})$;\ $\mathit{pend}\leftarrow(\mathit{id},\mathit{op})$\;
+  \Trigger \ev{pl}{Send}{\mathit{primary}(),[\textsc{Req},\mathit{id},\mathit{op}]}\;
+}
+\Upon{\ev{P}{Crash}{q}}{
+  $\mathit{crashed}\leftarrow\mathit{crashed}\cup\{q\}$\;
+  \If{$\mathit{pend}\neq\bot$}{ \Trigger \ev{pl}{Send}{\mathit{primary}(),[\textsc{Req},\mathit{pend}]}\Comment*[r]{resend to the (possibly new) primary} }
+}
+\Upon{\ev{pl}{Deliver}{r,[\textsc{Resp},\mathit{id},\mathit{res}]}}{
+  \If{$\mathit{pend}=(\mathit{id},\cdot)$}{ $\mathit{pend}\leftarrow\bot$;\ \Trigger \ev{po}{Response}{\mathit{res}}\; }
+}
+\medskip
+\textbf{Replica $r$ (rank $i$)}\;
+\Upon{\evn{po}{Init}}{
+  $\sigma\leftarrow(\sigma_0,\emptyset)$;\ $\mathit{ver}\leftarrow(0,0)$;\ $k\leftarrow0$;\ $\mathit{crashed}\leftarrow\emptyset$;\ $\mathit{queue}\leftarrow[\,]$;\ $\mathit{cur}\leftarrow\bot$;\ $\mathit{synced}\leftarrow\textsc{false}$\;
+}
+\Upon{\ev{P}{Crash}{q}}{ $\mathit{crashed}\leftarrow\mathit{crashed}\cup\{q\}$\; }
+\Upon{\ev{pl}{Deliver}{c,[\textsc{Req},\mathit{id},\mathit{op}]}}{ $\mathit{append}(\mathit{queue},(c,\mathit{id},\mathit{op}))$\Comment*[r]{buffered even by non-primaries} }
+\Uponc{$\mathit{primary}()=\self\ \wedge\ \neg\mathit{synced}\ \wedge\ \mathit{cur}=\bot$}{
+  $\mathit{synced}\leftarrow\textsc{true}$;\ $k\leftarrow k+1$;\ $v\leftarrow(i,k)$;\ $\mathit{cur}\leftarrow(\bot,\bot,\bot,v)$;\ $\mathit{acks}\leftarrow\emptyset$\Comment*[r]{synchronisation round of the new primary}
+  \Trigger \ev{urb}{Broadcast}{[\textsc{Upd},v,\sigma]}\;
+}
+\Uponc{$\mathit{primary}()=\self\ \wedge\ \mathit{synced}\ \wedge\ \mathit{cur}=\bot\ \wedge\ \mathit{queue}\neq[\,]$}{
+  $(c,\mathit{id},\mathit{op})\leftarrow\mathit{head}(\mathit{queue})$;\ remove it from \textit{queue}\;
+  $(\mathit{obj},R)\leftarrow\sigma$\;
+  \uIf{$\mathit{id}\in\mathrm{dom}(R)$}{ \Trigger \ev{pl}{Send}{c,[\textsc{Resp},\mathit{id},R[\mathit{id}]]}\Comment*[r]{duplicate request} }
+  \uElseIf{$\mathit{op}$ is read-only}{ \Trigger \ev{pl}{Send}{c,[\textsc{Resp},\mathit{id},\mathit{apply}(\mathit{op},\mathit{obj}).\mathit{res}]}\; }
+  \Else{
+    $(\mathit{obj}',\mathit{res})\leftarrow\mathit{apply}(\mathit{op},\mathit{obj})$;\ $\sigma'\leftarrow(\mathit{obj}',R\cup\{\mathit{id}\mapsto\mathit{res}\})$\;
+    $k\leftarrow k+1$;\ $v\leftarrow(i,k)$;\ $\mathit{cur}\leftarrow(c,\mathit{id},\mathit{res},v)$;\ $\mathit{acks}\leftarrow\emptyset$\;
+    \Trigger \ev{urb}{Broadcast}{[\textsc{Upd},v,\sigma']}\;
+  }
+}
+\Upon{\ev{urb}{Deliver}{p,[\textsc{Upd},v,\sigma']}}{
+  \If{$v>\mathit{ver}$}{ $\sigma\leftarrow\sigma'$;\ $\mathit{ver}\leftarrow v$\; }
+  \Trigger \ev{pl}{Send}{p,[\textsc{Ack},v]}\;
+}
+\Upon{\ev{pl}{Deliver}{q,[\textsc{Ack},v]}}{ \If{$\mathit{cur}\neq\bot\wedge v=\mathit{cur}.v$}{ $\mathit{acks}\leftarrow\mathit{acks}\cup\{q\}$\; } }
+\Uponc{$\mathit{cur}\neq\bot\ \wedge\ \mathit{Replicas}\setminus\mathit{crashed}\subseteq\mathit{acks}$}{
+  \If{$\mathit{cur}.c\neq\bot$}{ \Trigger \ev{pl}{Send}{\mathit{cur}.c,[\textsc{Resp},\mathit{cur}.\mathit{id},\mathit{cur}.\mathit{res}]}\; }
+  $\mathit{cur}\leftarrow\bot$\;
+}
+\end{algorithm}
+
+\paragraph{Walk-through.} A client sends its request, tagged with a unique identifier, to the lowest-ranked replica it does not know to be crashed, and \emph{resends} it to the new primary whenever $P$ reports a crash while the request is pending. Replicas buffer all requests (also those arriving before they know that they became primary). A replica that finds itself primary first runs a \emph{synchronisation round}: it disseminates its current state under a fresh version and waits for the acknowledgements of all replicas not crashed, exactly as for an update but without a client. Only then does it serve requests, one at a time (\textit{cur}): a request already in the reply table is answered from the table (Scenario~1: no re-execution); a read-only operation is answered from the current state; an update is executed on a copy, and the \emph{new full state} is disseminated with uniform reliable broadcast under a fresh version. Every replica (the primary included) adopts a state only if its version is higher than the current one, and acknowledges. The primary answers the client only when \emph{every replica not detected as crashed} has acknowledged.
+
+\begin{theorem}{Primary-backup is linearizable}{ch12-pb-lin}
+Under the assumptions above, the executions of \cref{alg:ch12-pb} are linearizable (and every request of a correct client is eventually answered, if some replica is correct).
+\end{theorem}
+\begin{proof}[Proof sketch]
+Let $S$ be the sequence of operations ordered by the version of the state that they produce (updates) or by the time at which the primary evaluates them (reads), with the lexicographic order on $(e,k)$; since epochs are ranks of successive primaries (lowest alive), they increase with time, and two primaries are never active simultaneously ($P$ is perfect), so $S$ is a sequential history defined by the primaries' local executions. \emph{Legality:} each primary applies $\mathit{apply}$ to the state that includes all earlier versions it has adopted (see below), so every result is the one of the sequential specification. \emph{Real-time order:} let $O_1\prec O_2$. If $O_1$ is an update, its response was sent only after \emph{all} replicas not crashed at that time acknowledged $O_1$'s version, i.e.\ adopted a state that includes it; every later primary was alive then (or crashed before: a lower-rank primary cannot become primary later), so it holds a state with version $\ge$ that of $O_1$ and executes $O_2$ on a state that includes $O_1$: $O_1$ is before $O_2$ in $S$. If $O_1$ is a read, nothing changes for $O_2$ except that its evaluation happens later. \emph{Updates in flight when a primary crashes:} a version $(e,k)$ that was not acknowledged by all may be adopted by some replicas and not by others. The new primary first runs its synchronisation round: its own state (which includes the in-flight update if and only if it adopted it) is installed, under a version $(e',k')$ with $e'>e$, at \emph{all} replicas not crashed, and only then does it answer anything, \emph{duplicates and reads included}. Late copies of $(e,k)$ are ignored because their version is smaller. Hence the effect of an unfinished operation either survives \emph{everywhere} (the new primary had adopted it: the reply table has its result, the client's retransmission is answered without re-executing) or disappears (the retransmission is executed as a new request): exactly once either way, and the reply table travels \emph{with} the state, so a replica never claims a result whose effect it does not hold. Without the synchronisation round the algorithm would be wrong: a new primary $p_2$ that adopted an in-flight $\mathit{Add}(v)$ could answer a retransmission (or a \textit{Get}) from its state, crash, and a successor $p_3$ that has not yet delivered the update could then serve a \textit{Get} without $v$, after the client has seen $\mathit{Add}(v)$ complete. \emph{Termination:} a correct replica eventually becomes the primary, receives the pending request (the client resends it), and, as the failure detector is perfect, stops waiting for crashed replicas.
+\end{proof}
+
+\paragraph{Why acknowledgements, if URB is uniform?} Uniform reliable broadcast guarantees that every correct replica \emph{eventually} delivers an update that anybody delivered. It does not say \emph{when}. If the primary answered right after its own URB-delivery, a client could complete an update, the primary could crash, and a successor that has not yet delivered the update could serve a later read with the old state: a stale read after a completed write, which violates the real-time condition. Waiting for the acknowledgements closes this window.
+
+\paragraph{Cost.} One URB and $l$ acknowledgements per update; reads are local to the primary; the response is delayed by the slowest correct backup. Failure of a backup costs nothing but the detection time of $P$; failure of the primary causes a \emph{pause} (detection, new request).
+
+\begin{examtip}
+Questions on primary-backup: (i) draw the three crash scenarios and say what the client and the new primary do (retransmission, duplicate detection with request identifiers, state of the backups); (ii) justify the need for a failure detector (the primary must know when to stop waiting for acknowledgements and the backups when to elect a new primary: a \emph{perfect} detector avoids two primaries); (iii) say which property makes the history linearizable (the order of execution at the primary).
+\end{examtip}
+
+\begin{remark}[Idempotence of requests]
+Retransmission is only safe if executing a request twice has the effect of executing it once. The algorithm obtains this with request identifiers and a reply table (\emph{at-most-once} execution). Operations such as $\mathit{Add}(v)$ are naturally idempotent, but $\mathit{inc}()$ or $\mathit{enq}(v)$ are not: without identifiers a retransmitted $\mathit{enq}(v)$ would insert $v$ twice.
+\end{remark}
+
+%------------------------------------------------------------
+\section{Active replication}\label{sec:ch12-active}
+
+\paragraph{Idea.} There is no coordinator: all replicas play the same role and execute every operation. For this to work each replica must be a \term{deterministic state machine}: starting from the same state and receiving the same sequence of inputs, any two replicas produce the same outputs and reach the same states.
+
+\begin{definition}{State machine replica}{ch12-sm}
+A \term{state machine} is a deterministic object: its state $\sigma$ is modified only by operations $\mathit{apply}(\mathit{op},\sigma)=(\sigma',\mathit{res})$, where $(\sigma',\mathit{res})$ depend only on $\mathit{op}$ and $\sigma$ (no clocks, no randomness, no environment). \term{State-machine replication}: replicas start in the same initial state and apply the \emph{same operations in the same order}.
+\end{definition}
+
+To guarantee linearizability the replicas must preserve \emph{atomicity} (if a replica executes an invocation, all correct replicas execute it) and \emph{ordering} (no two correct replicas execute two invocations in different orders) --- that is, \cref{prop:ch12-suff}. This is exactly \textbf{total-order broadcast}, and it must include the \emph{clients} as senders: the clients broadcast their invocations to the replicas; a client sees as many responses as there are correct replicas and takes the first.
+
+\begin{algorithm}[H]
+\caption{Active replication (client and replica; uses \texttt{tob} among clients and replicas)}\label{alg:ch12-active}
+\textbf{Client $c$}\;
+\Upon{\ev{po}{Invoke}{\mathit{op}}}{
+  $\mathit{cnt}\leftarrow\mathit{cnt}+1$;\ $\mathit{id}\leftarrow(c,\mathit{cnt})$;\ $\mathit{pend}\leftarrow\mathit{id}$\;
+  \Trigger \ev{tob}{Broadcast}{[\textsc{Req},c,\mathit{id},\mathit{op}]}\;
+}
+\Upon{\ev{pl}{Deliver}{r,[\textsc{Resp},\mathit{id},\mathit{res}]}}{
+  \If{$\mathit{pend}=\mathit{id}$}{ $\mathit{pend}\leftarrow\bot$;\ \Trigger \ev{po}{Response}{\mathit{res}}\Comment*[r]{first response wins; the others are ignored} }
+}
+\medskip
+\textbf{Replica $r$}\;
+\Upon{\evn{po}{Init}}{ $\sigma\leftarrow\sigma_0$;\ $R\leftarrow\emptyset$\; }
+\Upon{\ev{tob}{Deliver}{\cdot,[\textsc{Req},c,\mathit{id},\mathit{op}]}}{
+  \If{$\mathit{id}\notin\mathrm{dom}(R)$}{ $(\sigma,\mathit{res})\leftarrow\mathit{apply}(\mathit{op},\sigma)$;\ $R[\mathit{id}]\leftarrow\mathit{res}$\; }
+  \Trigger \ev{pl}{Send}{c,[\textsc{Resp},\mathit{id},R[\mathit{id}]]}\;
+}
+\end{algorithm}
+
+\begin{figure}[ht]\centering
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.8cm]{$c$,$x_1$,$x_2$,$x_3$}
+  \dsmsg{1}{0.3}{2}{1.0}\dsmsg{1}{0.3}{3}{1.3}\dsmsg{1}{0.3}{4}{1.7}
+  \dsdeliver{2}{1.0}{}\dsdeliver{3}{1.3}{}\dsdeliver{4}{1.7}{}
+  \dsmsg{2}{1.0}{1}{3.0}\dsmsg{3}{1.3}{1}{3.4}\dsmsg{4}{1.7}{1}{3.8}
+\end{dsdiagram}
+{\small No crash}
+\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}\centering
+\begin{dsdiagram}[len=5.4,yu=0.8cm]{$c$,$x_1$,$x_2$,$x_3$}
+  \dsmsg{1}{0.3}{2}{1.0}\dsmsg{1}{0.3}{3}{1.3}\dsmsg{1}{0.3}{4}{1.7}
+  \dsdeliver{2}{1.0}{}\dsdeliver{3}{1.3}{}\dsdeliver{4}{1.7}{}
+  \dscrash{2}{1.6}\dsmsg{3}{1.3}{1}{3.4}\dsmsg{4}{1.7}{1}{3.8}
+\end{dsdiagram}
+{\small $x_1$ crashes: no recovery action}
+\end{minipage}
+\caption{Active replication: the client's invocation is totally-order broadcast to all replicas (deliveries are squares), each replica executes it and answers; the client keeps the first response. A replica crash needs no recovery: the other replicas have executed the same operations.}\label{fig:ch12-active}
+\end{figure}
+
+\begin{theorem}{Active replication is linearizable}{ch12-active-lin}
+If the replicas are deterministic state machines and total-order broadcast satisfies $\mathrm{TO}(\mathrm{UA},\mathrm{WUTO})$ (e.g.\ the consensus-based algorithm with uniform reliable broadcast, \cref{thm:ch11-tob-matrix}), then every execution of \cref{alg:ch12-active} is linearizable.
+\end{theorem}
+\begin{proof}
+Let $S$ be the sequence of requests delivered by a correct replica (by uniform agreement all correct replicas, and every replica that delivers a request, deliver the same set; by the weak uniform total order they agree on the order of every pair they both deliver, hence on the order of $S$). \emph{Legality:} each replica applies the deterministic $\mathit{apply}$ to the same sequence, so the result of every operation is the one prescribed by the sequential specification, and the response a client receives is such a result. \emph{Real-time order:} let $O_1\prec O_2$. $O_1$'s response was sent by a replica $r$ \emph{after} $r$ delivered $O_1$; $O_2$'s invocation is broadcast after that response, hence after $r$'s delivery of $O_1$, and $r$ delivers $O_2$ after the broadcast. So $r$ delivers $O_1$ before $O_2$; every replica that delivers both does so in the same order (WUTO), so $O_1$ precedes $O_2$ in $S$.
+\end{proof}
+
+\begin{keyidea}
+Passive replication gets the order from a \emph{single process} (the primary) and pays with a recovery procedure; active replication gets the order from a \emph{protocol} (total order) and pays with the cost of that protocol on every operation, but needs no recovery.
+\end{keyidea}
+
+\begin{pitfall}
+Determinism is essential: if replicas use a local clock, a random number, or iterate a hash table in different orders, the same sequence of operations leads to different states and different responses. Total order among the \emph{replicas} is also not enough: the \emph{clients'} requests must be inside the broadcast, otherwise two clients' invocations could reach different replicas in different orders.
+\end{pitfall}
+
+%------------------------------------------------------------
+\section{Passive versus active replication}\label{sec:ch12-compare}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{Passive (primary-backup)} & \textbf{Active (state machine)}\\\midrule
+Who executes the operation & the primary only; backups install the new state & every replica\\
+Source of the order & the primary (order of arrival) & total-order broadcast (consensus)\\
+Determinism required & no (the primary may be non-deterministic: it ships the state) & yes\\
+Failure of a replica & backup: none; \emph{primary}: election, retransmission, duplicate detection & none: no recovery action\\
+Response time & execution $+$ update/acks (waiting for the slowest correct backup) & total-order latency (consensus) $+$ execution\\
+Failure masking for clients & visible pause when the primary crashes & transparent\\
+Cost & light on backups (no execution), state transfer & heavy: each replica executes everything\\
+Needs & perfect failure detector (or view change) and URB & total-order broadcast, clients as senders\\\bottomrule
+\end{tabularx}
+\caption{Passive versus active replication. Both can provide linearizability.}\label{tab:ch12-compare}
+\end{table}
+
+\begin{remark}[Beyond the course]
+Which technique is used in practice depends on determinism of the service, on the cost of execution (expensive operations favour passive replication, because only one replica executes them) and on how visible a failover pause may be.
+\end{remark}
+
+%------------------------------------------------------------
+\section{Designing a replicated object (exam skill)}\label{sec:ch12-design}
+
+The exam asks to write the pseudocode of a linearizable replicated object, given the primitives available.
+
+\begin{examtip}[Method: designing a linearizable replicated object]
+\begin{enumerate}[label=\textbf{Step \arabic*.}, leftmargin=*, itemsep=1pt]
+  \item Read the \emph{primitives}: total-order broadcast available $\Rightarrow$ active replication (\cref{alg:ch12-active}, a few lines). Only uniform reliable broadcast and a perfect failure detector $\Rightarrow$ no order is provided: use a \emph{primary} to order (\cref{alg:ch12-pb}).
+  \item Fix the \emph{operations} and the \emph{sequential specification}; classify them as updates or read-only; check whether they commute (add/remove of the same value do not).
+  \item Specify client behaviour: unique request identifiers, whom to contact, resend upon failure, accept the first response.
+  \item Specify replica behaviour: state, $\mathit{apply}$, duplicate detection, when to respond (after all correct backups acknowledged).
+  \item Argue linearizability: order of execution at the primary (or of delivery), legality, real-time order (update completed $\Rightarrow$ every later primary has it), crash scenarios 1--3, termination.
+\end{enumerate}
+\end{examtip}
+
+\begin{example}{Exam B, Ex.\,5: a linearizable set}{ch12-set}
+\emph{Statement.} $n$ processes are partitioned into clients and replicas. Processes collaborate to implement a replication protocol emulating a linearizable \emph{set} object with operations: $\mathit{Add}(v)$ stores $v$ (no action if present); $\mathit{Remove}(v)$ removes $v$ (no action if absent); $\mathit{Get}()$ returns the set of values inserted and not yet removed. Assume: processes may fail by crash; perfect point-to-point links; all processes have access to a perfect failure detector; replicas have access to uniform reliable broadcast. Write the pseudocode of the algorithm.
+
+\emph{Solution.} Only URB and $P$ are available, so there is \emph{no total order}: $\mathit{Add}(v)$ and $\mathit{Remove}(v)$ do not commute (their order decides whether $v$ is in the set), hence the order must be imposed by a \emph{primary}. We instantiate \cref{alg:ch12-pb} with the object state $\mathit{obj}=S\subseteq V$ (initially $\emptyset$) and
+\begin{align*}
+\mathit{apply}(\mathit{Add}(v),S) &= (S\cup\{v\},\ \mathit{ok}),\\
+\mathit{apply}(\mathit{Remove}(v),S) &= (S\setminus\{v\},\ \mathit{ok}),\\
+\mathit{apply}(\mathit{Get}(),S) &= (S,\ S)\qquad\text{(read-only)}.
+\end{align*}
+Clients invoke $\mathit{Add}$, $\mathit{Remove}$, $\mathit{Get}$ as \ev{po}{Invoke}{\cdot} and receive \ev{po}{Response}{\cdot}; the code of client and replica is that of \cref{alg:ch12-pb}, in which the three branches of the primary's handler are: duplicate (answered from the reply table), \textit{Get} (answered with $S$, no broadcast), and \textit{Add}/\textit{Remove} (new state $S'$ and reply table sent with URB; answer after the acknowledgements of all replicas not crashed).
+
+\emph{Correctness.} By \cref{thm:ch12-pb-lin} the executions are linearizable: the linearisation order is the order in which the primary executes requests; $\mathit{Add}$ and $\mathit{Remove}$ are legal because they are applied to the current state; $\mathit{Get}$ returns the set of values inserted and not yet removed \emph{at the linearisation point}, which includes every completed update (they were acknowledged by all correct replicas, including every future primary). Crash scenarios: (1) the primary crashes after answering: the client's retransmission finds the identifier in the reply table of the new primary (the table was part of the acknowledged state) and receives the same answer; (2) it crashes before updating: nobody has the operation; the client resends and the new primary executes it as new; (3) it crashes during the update: some replicas hold the new version; the new primary either has it (it answers from the table) or does not (it executes anew); before serving anything it runs the synchronisation round of \cref{alg:ch12-pb}, whose version overwrites the partial one at all replicas (so an operation that one replica has adopted but not completed can never be seen by one primary and lost by the next). Uniform reliable broadcast guarantees that an update adopted by a replica that then crashes is adopted by all correct replicas \emph{or} overridden by a higher version; a perfect failure detector guarantees that no two replicas act as primary and that the primary never waits for a crashed replica for ever.
+\end{example}
+
+%------------------------------------------------------------
+\section{Chapter summary}
+\begin{chaptersummary}
+\begin{itemize}
+  \item Replication gives availability ($1-p^n$ with independent failures), performance and scalability; clients must see \emph{one} object (transparency) whose operations behave as on a single copy (consistency).
+  \item Linearizability: a sequence $S$ of all operations that respects real-time precedence and is legal for the sequential specification; concurrent operations may be ordered either way, completed operations may not be reordered.
+  \item Sufficient condition: replicas handle the same invocations (atomicity) in the same order (ordering), i.e.\ uniform total-order delivery of invocations.
+  \item Passive replication: the primary orders and executes; backups apply updates and acknowledge; the three crash scenarios need retransmission, duplicate detection and election of a new primary; a perfect failure detector and URB make it work.
+  \item Active replication: deterministic replicas execute the same sequence delivered by total-order broadcast, \emph{including the clients}; no recovery action when a replica fails.
+  \item Exam skill: choose the technique from the primitives, define $\mathit{apply}$, client resend/ids, replica state, answer rule, and argue linearizability and the crash scenarios.
+\end{itemize}
+\end{chaptersummary}
+
+\begin{reviewquestions}
+\begin{enumerate}
+  \item Why does replication raise availability from $1-p$ to $1-p^n$, and under which hypothesis?
+  \item What do transparency and consistency require of a replicated object?
+  \item Define precedence and concurrency between operations, and linearizability.
+  \item Why is a read that returns an old value after a completed write not linearizable, while two overlapping reads may differ?
+  \item State the sufficient condition for linearizability (atomicity and ordering).
+  \item Describe primary-backup in the absence of crashes.
+  \item Describe the three crash scenarios of primary-backup and what the client and the new primary do in each.
+  \item Why must the primary wait for the acknowledgements of all correct backups before answering?
+  \item What is a deterministic state machine and why does active replication need it?
+  \item Why is total-order broadcast needed in active replication, and why must it include the clients?
+  \item Compare passive and active replication (execution, order, failure handling, cost).
+  \item Why is the order of $\mathit{Add}(v)$ and $\mathit{Remove}(v)$ relevant for a replicated set, and what does it imply for the design?
+\end{enumerate}
+\end{reviewquestions}
+
+\begin{tfquestions}
+\begin{enumerate}
+  \item In a linearizable history, two reads that overlap a write may return different values (one old, one new). \hfill\emph{(T/F)}
+  \item A read invoked after a write has completed may return the value written before it, if the two operations are by different processes. \hfill\emph{(T/F)}
+  \item If two replicas execute the same set of operations, the object is linearizable. \hfill\emph{(T/F)}
+  \item In primary-backup, if the primary crashes after replying and the reply is lost, the new primary must execute the retransmitted request again. \hfill\emph{(T/F)}
+  \item In active replication a replica crash requires the election of a new coordinator. \hfill\emph{(T/F)}
+  \item Active replication works with non-deterministic replicas as long as the broadcast is totally ordered. \hfill\emph{(T/F)}
+  \item With only uniform reliable broadcast (no ordering) a replicated set with $\mathit{Add}$ and $\mathit{Remove}$ can be made linearizable by broadcasting every operation to all replicas and letting each replica apply operations as delivered. \hfill\emph{(T/F)}
+  \item A replicated FIFO queue history in which two overlapping dequeues return the same element is linearizable. \hfill\emph{(T/F)}
+\end{enumerate}
+\end{tfquestions}
+
+%------------------------------------------------------------
+\section{Exercises}
+
+\begin{exercise}{Linearizable set (Exam B, Ex.\,5)}{ch12-xb5}
+\exmeta{3}{Exam 29/01/2025, Ex.\,5}
+$n$ processes are partitioned into two disjoint sets of clients and replicas. They emulate a linearizable set object with $\mathit{Add}(v)$, $\mathit{Remove}(v)$ and $\mathit{Get}()$. Assume crash failures, perfect point-to-point links, a perfect failure detector for all processes and uniform reliable broadcast for the replicas. Write the pseudocode of the distributed algorithm and argue its correctness.
+\end{exercise}
+
+\begin{exercise}{Is this history linearizable?}{ch12-hist}
+\exmeta{2}{Typical exam item}
+Variable $x$ initially $0$. Decide whether each history is linearizable and, if so, give $S$.
+\begin{enumerate}
+  \item $p_1$: $\mathit{write}(1)$ during $[0,4]$; $p_2$: $\mathit{read}\to1$ during $[1,2]$; $p_3$: $\mathit{read}\to0$ during $[2.5,3.5]$.
+  \item $p_1$: $\mathit{write}(1)$ during $[0,2]$; $p_2$: $\mathit{write}(2)$ during $[1,3]$; $p_3$: $\mathit{read}\to1$ during $[4,5]$. Then add $p_4$: $\mathit{read}\to2$ during $[6,7]$.
+  \item Queue: $p_1$: $\mathit{enq}(a)$ during $[0,1]$; $p_2$: $\mathit{enq}(b)$ during $[2,3]$; $p_3$: $\mathit{deq}\to b$ during $[4,5]$.
+\end{enumerate}
+\end{exercise}
+
+\begin{exercise}{A replicated counter and a replicated queue}{ch12-design}
+\exmeta{3}{Design}
+Using total-order broadcast (clients included), write the replica code for (a) a counter with $\mathit{inc}()$ (returns $\mathit{ok}$) and $\mathit{read}()$, (b) a FIFO queue with $\mathit{enq}(v)$ and $\mathit{deq}()$ (returning $\bot$ on an empty queue). What happens without request identifiers when a client resends a request?
+\end{exercise}
+
+\begin{exercise}{Scenario analysis: the primary crashes}{ch12-scenarios}
+\exmeta{2}{Scenario analysis}
+In \cref{alg:ch12-pb} the primary $p_1$ crashes just after sending the response to $c$, the response is lost, and $p_2$ becomes primary. Describe what $c$ and $p_2$ do. Repeat for a crash after the update reached $p_2$ but not $p_3$, with $p_2$ the next primary, when the client's operation is $\mathit{Add}(v)$.
+\end{exercise}
+
+\begin{exercise}{How many replicas?}{ch12-numeric}
+\exmeta{1}{Numeric}
+Each replica fails independently with probability $p=0.05$ over a day. How many replicas are needed to reach an availability of at least $0.99999$? Which hypothesis makes the answer optimistic?
+\end{exercise}
+
+\begin{exercise}{Linearizable versus sequentially consistent}{ch12-seqcons}
+\exmeta{2}{Comparison}
+$p_1$: $\mathit{write}(1)$ during $[0,1]$; $p_2$: $\mathit{read}\to0$ during $[2,3]$ (initial value $0$). Is the history linearizable? Is there a legal sequence that respects each process's own order only? Explain what this shows about the two criteria.
+\end{exercise}
+
+\begin{exercise}{Why total order, and why clients included?}{ch12-why-to}
+\exmeta{2}{Proof / justify}
+Give a run of a replicated variable with two replicas where replicas deliver invocations $\mathit{write}(a)$ and $\mathit{write}(b)$ in different orders (reliable broadcast only) and a later read returns different values depending on the replica contacted. Which condition of \cref{prop:ch12-suff} is violated?
+\end{exercise}
+
+%------------------------------------------------------------
+\solutionsection
+
+\subsection*{Answers to the review questions}
+\begin{enumerate}
+  \item The object is unavailable only if all $n$ replicas fail: $p^n$, so availability is $1-p^n$, assuming \emph{independent} failures.
+  \item Transparency: clients see a single object with the same interface. Consistency: operations produce results as if executed on a single object.
+  \item $O_1\prec O_2$ if the response of $O_1$ precedes the invocation of $O_2$; otherwise they are concurrent. An execution is linearizable if there is a legal sequence of all operations that respects $\prec$.
+  \item A completed write precedes the read, so $S$ must place the read after it and the read must return that value (or a later one); overlapping reads may be placed on either side of a concurrent write.
+  \item Atomicity: if one replica handles an invocation, all correct replicas do. Ordering: two replicas handling two invocations handle them in the same order.
+  \item The client invokes the primary, which executes, sends the update, waits for the acks of the correct backups and answers.
+  \item Scenario 1 (crash after the answer): the client retransmits if the response is lost, and the new primary recognises the request and returns the stored result. Scenario 2 (before updates): the client resends, handled as new. Scenario 3 (during updates): the update must reach all or none; the new primary's state defines the outcome, the client's retransmission is answered or executed accordingly.
+  \item Otherwise a later read could be served by a successor that does not yet have the update (stale read after a completed write); URB guarantees only eventual delivery.
+  \item A deterministic object whose outputs and next state depend only on its state and the operation; then equal sequences of operations give equal states and responses.
+  \item To ensure atomicity and ordering of the invocations at all replicas; clients must be senders because their invocations are what must be ordered.
+  \item Passive: the primary executes and ships states, recovery needed on primary crash, non-determinism allowed. Active: all execute, total order needed, determinism required, no recovery.
+  \item They do not commute, so replicas applying them in different orders end in different states; thus an order is needed: a primary or total-order broadcast.
+\end{enumerate}
+
+\subsection*{Answers to the true/false questions}
+\begin{enumerate}
+  \item \textbf{True.} Both reads overlap the write: $S$ may place the read returning the old value before the write and the read returning the new value after it (provided the two reads do not violate precedence, i.e.\ the new-value read does not precede the old-value read).
+  \item \textbf{False.} The write precedes the read in real time, so the read must see it (or a later write), whatever the processes.
+  \item \textbf{False.} Atomicity is not enough: the \emph{order} must also be the same (and respect real time).
+  \item \textbf{False.} The new primary finds the identifier in the reply table and returns the stored result \emph{without} re-executing.
+  \item \textbf{False.} Active replication has no coordinator and needs no recovery action.
+  \item \textbf{False.} Same operations in the same order produce different states if replicas are non-deterministic.
+  \item \textbf{False.} URB gives no order; $\mathit{Add}(v)$ and $\mathit{Remove}(v)$ delivered in different orders leave different sets at different replicas.
+  \item \textbf{False.} A queue cannot return the same element twice (not legal), whatever the overlap.
+\end{enumerate}
+
+\begin{solution}{exe:ch12-xb5}
+See \cref{ex:ch12-set} for the instantiation of \cref{alg:ch12-pb}; complete code of the set (clients as in \cref{alg:ch12-pb}). Replica $r_i$:
+\begin{center}\small
+\begin{minipage}{0.92\linewidth}
+\textbf{state:} $S\leftarrow\emptyset$, $R\leftarrow\emptyset$, $\mathit{synced}\leftarrow\textsc{false}$, $\mathit{ver}\leftarrow(0,0)$, $k\leftarrow0$, $\mathit{crashed}\leftarrow\emptyset$, $\mathit{queue}\leftarrow[\,]$, $\mathit{cur}\leftarrow\bot$.\\
+\textbf{upon} \ev{P}{Crash}{q}: $\mathit{crashed}\leftarrow\mathit{crashed}\cup\{q\}$.\\
+\textbf{when} $\mathit{primary}()=i\wedge\neg\mathit{synced}\wedge\mathit{cur}=\bot$: $\mathit{synced}\leftarrow\textsc{true}$; $k\leftarrow k+1$; $\mathit{cur}\leftarrow(\bot,\bot,\bot,(i,k))$; $\mathit{acks}\leftarrow\emptyset$; URB-broadcast $[\textsc{Upd},(i,k),S,R]$ (synchronisation round).\\
+\textbf{upon} request $(c,\mathit{id},\mathit{op})$ from $c$: append to \textit{queue}.\\
+\textbf{while} $\mathit{primary}()=i\wedge\mathit{synced}\wedge\mathit{cur}=\bot\wedge\mathit{queue}\ne[\,]$: take $(c,\mathit{id},\mathit{op})$; \textbf{if} $\mathit{id}\in\mathrm{dom}(R)$ send $R[\mathit{id}]$ to $c$; \textbf{else if} $\mathit{op}=\mathit{Get}$ send $S$ to $c$; \textbf{else} $S'\leftarrow S\cup\{v\}$ (for $\mathit{Add}(v)$) or $S\setminus\{v\}$ (for $\mathit{Remove}(v)$); $R'\leftarrow R\cup\{\mathit{id}\mapsto\mathit{ok}\}$; $k\leftarrow k+1$; $\mathit{cur}\leftarrow(c,\mathit{id},\mathit{ok},(i,k))$; $\mathit{acks}\leftarrow\emptyset$; URB-broadcast $[\textsc{Upd},(i,k),S',R']$.\\
+\textbf{upon} URB-delivery $[\textsc{Upd},v,S',R']$ from $p$: \textbf{if} $v>\mathit{ver}$: $(S,R,\mathit{ver})\leftarrow(S',R',v)$; send $[\textsc{Ack},v]$ to $p$.\\
+\textbf{upon} $[\textsc{Ack},v]$ from $q$ with $v=\mathit{cur}.v$: add $q$ to \textit{acks}.\\
+\textbf{when} $\mathit{cur}\ne\bot\wedge\mathit{Replicas}\setminus\mathit{crashed}\subseteq\mathit{acks}$: \textbf{if} $\mathit{cur}.c\ne\bot$ send $\mathit{cur}.\mathit{res}$ to $\mathit{cur}.c$; $\mathit{cur}\leftarrow\bot$.
+\end{minipage}
+\end{center}
+The correctness argument is the one of \cref{thm:ch12-pb-lin} and of \cref{ex:ch12-set}. Complexity: one URB and at most $l$ acknowledgements per update, local read for $\mathit{Get}$.
+\end{solution}
+
+\begin{solution}{exe:ch12-hist}
+\textbf{(1) Not linearizable.} $\mathit{read}\to1$ ($p_2$, $[1,2]$) must come after $\mathit{write}(1)$. $\mathit{read}_2\prec\mathit{read}_3$ since $2<2.5$, so $\mathit{read}_3$ comes after $\mathit{read}_2$, hence after $\mathit{write}(1)$ and must return $1$, not $0$.\\
+\textbf{(2) The first part is linearizable, the extended one is not.} The writes overlap; $\mathit{read}\to1$ after both: $S=\mathit{write}(2),\mathit{write}(1),\mathit{read}\to1$ is legal and respects $\prec$. Adding $\mathit{read}\to2$ in $[6,7]$: both writes precede both reads; the first read returns $1$, so $\mathit{write}(1)$ is the last write before it; the second read returns $2$, so $\mathit{write}(2)$ is the last write before it; but the writes are before both reads and the order of writes is fixed once in $S$: the last write cannot be both $\mathit{write}(1)$ and $\mathit{write}(2)$.\\
+\textbf{(3) Not linearizable.} $\mathit{enq}(a)\prec\mathit{enq}(b)$ ($1<2$), so $a$ is ahead of $b$ in the queue; $\mathit{deq}$ after both must return $a$, not $b$.
+\end{solution}
+
+\begin{solution}{exe:ch12-design}
+Let every replica start with $\sigma_0$ and keep a reply table $R$; on \ev{tob}{Deliver}{\cdot,[\textsc{Req},c,\mathit{id},\mathit{op}]}: if $\mathit{id}\notin\mathrm{dom}(R)$, $(\sigma,\mathit{res})\leftarrow\mathit{apply}(\mathit{op},\sigma)$, $R[\mathit{id}]\leftarrow\mathit{res}$; send $R[\mathit{id}]$ to $c$ (as \cref{alg:ch12-active}).\\
+(a) Counter: $\sigma=n\in\mathbb N$, $n_0=0$; $\mathit{apply}(\mathit{inc},n)=(n+1,\mathit{ok})$; $\mathit{apply}(\mathit{read},n)=(n,n)$.\\
+(b) Queue: $\sigma=$ list, $\sigma_0=[\,]$; $\mathit{apply}(\mathit{enq}(v),\sigma)=(\sigma\cdot v,\mathit{ok})$; $\mathit{apply}(\mathit{deq},[\,])=([\,],\bot)$; $\mathit{apply}(\mathit{deq},v\cdot\sigma)=(\sigma,v)$.\\
+Linearizability follows from \cref{thm:ch12-active-lin}. Without request identifiers a retransmitted $\mathit{inc}$ or $\mathit{enq}(v)$ is a new request: the counter would be incremented twice, $v$ inserted twice; the table $R$ makes execution at-most-once.
+\end{solution}
+
+\begin{solution}{exe:ch12-scenarios}
+\emph{Crash after replying (Scenario~1).} $c$ got the response: done. If lost, $P$ reports the crash of $p_1$, $c$ resends $[\textsc{Req},\mathit{id},\mathit{op}]$ to $p_2$ (and after a timeout in an unreliable detector setting). The request is in the acknowledged state of $p_2$ (the update was acknowledged by all replicas before the reply), so $\mathit{id}\in\mathrm{dom}(R)$ and $p_2$ returns the stored result without executing.\\
+\emph{Crash during the update of $\mathit{Add}(v)$.} $p_2$ delivered $(1,k)$ but $p_3$ did not (or has not yet). The client received nothing; it resends to $p_2$. $p_2$ finds $\mathit{id}$ in $R$ (it adopted the update): answers the stored result; if $p_2$'s later update comes first, $p_3$ adopts it (higher epoch). If instead the update had not reached $p_2$, $p_2$ executes $\mathit{Add}(v)$ as a new request; the late copy of $(1,k)$ is ignored since its version is lower; $\mathit{Add}$ is idempotent anyway. In both cases the effect appears once.
+\end{solution}
+
+\begin{solution}{exe:ch12-numeric}
+Need $1-p^{n}\ge0.99999$, i.e.\ $p^{n}\le10^{-5}$. $0.05^{3}=1.25\cdot10^{-4}>10^{-5}$; $0.05^{4}=6.25\cdot10^{-6}\le10^{-5}$. So $n=4$ replicas ($1-6.25\cdot10^{-6}=0.99999375$). The result assumes independent failures; correlated failures (same rack, same bug) make the real availability lower.
+\end{solution}
+
+\begin{solution}{exe:ch12-seqcons}
+Not linearizable: $\mathit{write}(1)\prec\mathit{read}$, so any $S$ must put the write first and the read must return $1$. It is sequentially consistent: $S=\mathit{read}\to0,\mathit{write}(1)$ is legal and respects the program order of each process (each has one operation). Sequential consistency ignores the real-time order between operations of different processes; linearizability does not: it is the stronger criterion.
+\end{solution}
+
+\begin{solution}{exe:ch12-why-to}
+Replicas $x_1,x_2$; clients $c_1,c_2$ invoke $\mathit{write}(a)$ and $\mathit{write}(b)$ concurrently via reliable broadcast. $x_1$ delivers $a$ then $b$ (final value $b$), $x_2$ delivers $b$ then $a$ (final value $a$). A later read answered by $x_1$ returns $b$, by $x_2$ returns $a$: two reads in sequence by the same client contacting different replicas can return $b$ then $a$ although no write is in progress; no legal sequence exists. The \emph{ordering} condition of \cref{prop:ch12-suff} is violated: two replicas handle the same two invocations in different orders. Clients must be inside the broadcast because it is their invocations that are ordered; if only the replicas were in the total order group, the clients' requests could reach different replicas in different orders.
+\end{solution}
