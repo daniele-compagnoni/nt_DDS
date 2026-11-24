@@ -10,7 +10,7 @@
 
 - `Q24` pages/slides **1-67** — reliability, availability, redundancy, combinatorial models, performability, chaos engineering *(file: `material/DDS-Lecture24-DEPENDABILITY_EVALUATION.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Define failure rate, reliability function, failure function, MTTF, MTBF, MTTR, availability and compute them from data (replica example)
 - Explain the bathtub curve and the software failure-rate profile

@@ -11,7 +11,7 @@
 - `L18` pages/slides **1-9** — history, scaling relational databases *(file: `material/DDS-Lecture18-2025-2026.pdf`)*
 - `L18` pages/slides **19-51** — CAP, ACID/BASE, PACELC, partitions, version vectors, CRDTs *(file: `material/DDS-Lecture18-2025-2026.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Explain why/how relational systems scale (master/slave, sharding) and where it stops
 - State the CAP theorem precisely (C = linearizability, A, P), sketch its proof, and explain the three 'forfeit' options

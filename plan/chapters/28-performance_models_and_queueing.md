@@ -10,7 +10,7 @@
 
 - `Q23A` pages/slides **1-60** — operational laws, utilisation/Little laws, M/M/1, M/M/k, Kendall notation, Jackson networks, bottlenecks, closed networks *(file: `material/DDS-Lecture23-BUILDING_A_PERFORMANCE_MODEL-1.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Define measurable quantities (arrivals, completions, busy time) and derive Utilisation Law, Little's Law, forced-flow/service-demand laws
 - State the stability condition; compute performance measures of M/M/1 and M/M/k

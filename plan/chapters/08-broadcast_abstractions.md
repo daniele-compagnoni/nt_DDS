@@ -14,7 +14,7 @@
 - `XA` pages/slides **1-3** — Ex2 items 1-5, Ex4 *(file: `material/DDS-Lecture23-Compito_A.pdf`)*
 - `XB` pages/slides **1-3** — Ex2 items 1-5 *(file: `material/DDS-Lecture23-Compito_B.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Specify BEB, regular RB, uniform RB (validity, no duplication, no creation, agreement/uniform agreement)
 - Implement each (lazy/eager RB, URB with acks and majority/perfect FD) and prove correctness

@@ -10,7 +10,7 @@
 
 - `B02` pages/slides **1-47** — hash functions, chain of blocks, signatures, addresses, UTXO, nodes, Merkle trees *(file: `material/DDS-2-Blockchain_Tech-Ingredients.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - State the properties of cryptographic hash functions and uses (integrity, commitments, PoW)
 - Explain how hash pointers make the chain tamper-evident; block structure (header fields)

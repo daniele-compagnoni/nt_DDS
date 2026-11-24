@@ -10,7 +10,7 @@
 
 - `Q22B` pages/slides **1-35** — workload model construction: characterisation, measures, analysis, clustering, arrival processes, distributions, validation, forecasting, benchmarks *(file: `material/DDS-Lecture22B-MODELING_SYSTEM_WORKLOAD.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Explain the steps to build a workload model
 - Characterise a workload: components, service demands, parameters

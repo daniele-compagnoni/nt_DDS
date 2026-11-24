@@ -12,7 +12,7 @@
 - `L12` pages/slides **1-2** — impossibility result *(file: `material/DDS-Lecture12-2025-2026.pdf`)*
 - `B03` pages/slides **15-23** — consensus in synchronous/asynchronous systems, FLP, circumventing FLP *(file: `material/DDS-3-Consensus.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Specify (regular and uniform) consensus: validity, agreement/uniform agreement, integrity, termination
 - Run and prove flooding consensus (decide(3), decide(5) examples) and the uniform variant (N rounds)

@@ -10,7 +10,7 @@
 
 - `L20` pages/slides **1-24** — safe, regular register under Byzantine faults, masking quorums *(file: `material/DDS-Lecture20-2025-2026.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Specify the safe register and explain how it relates to regular/atomic
 - Derive the quorum size for a Byzantine-tolerant safe register: masking quorums, N > 4f

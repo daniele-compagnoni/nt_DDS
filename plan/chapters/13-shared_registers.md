@@ -13,7 +13,7 @@
 - `XB` pages/slides **1-2** — Ex3 *(file: `material/DDS-Lecture23-Compito_B.pdf`)*
 - `EX4` pages/slides **2-3** — Ex3: atomic register algorithm analysis; Ex4: atomic register on a ring; Ex5: values returned by reads *(file: `material/DDS-Lecture20-Exercises4.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Define the register abstraction, operations, precedence/concurrency of operations
 - Specify (1,N) regular and atomic registers (and their relationship with safe registers in ch16)

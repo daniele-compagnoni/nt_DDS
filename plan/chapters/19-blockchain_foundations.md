@@ -12,7 +12,7 @@
 - `B01` pages/slides **1-60** — blockchain introduction *(file: `material/DDS-1-Blockchain_Intro.pptx`)*
 - `B03` pages/slides **1-6** — what is a blockchain; delay; technologies; keep it simple *(file: `material/DDS-3-Consensus.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Explain a transaction, assets/money, ledger and why double spending is the core problem
 - Contrast trust in individuals/servers with consensus from a distributed protocol

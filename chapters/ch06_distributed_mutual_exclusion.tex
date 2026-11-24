@@ -3,7 +3,7 @@
 % ============================================================
 \chapter{Distributed Mutual Exclusion}\label{ch:distributed_mutual_exclusion}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Specify mutual exclusion as a module (events \textsf{Request}, \textsf{Ok}, \textsf{Release}; safety, no deadlock, no starvation) and state the system model and the performance metrics.
   \item Describe and execute Lamport's algorithm, the Ricart--Agrawala algorithm, the coordinator-based algorithm, the token-ring algorithm and the quorum-based (Maekawa) algorithm.
@@ -11,7 +11,7 @@
   \item Compute message complexity, synchronisation delay and response time of each algorithm, and compare their behaviour under crash failures.
   \item Design voting sets for a given number of processes and show why Maekawa's algorithm can deadlock.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:logical_time}: scalar logical clocks and the total order of timestamps; \cref{ch:point_to_point_links}: perfect links.}
 \chaptersources{Lecture 5 (problem statement, Lamport's and Ricart--Agrawala's algorithms), Lecture 6 (coordinator-based, token-ring and quorum-based algorithms) and exercise sheet~2 (Ex.\,4).}
 

@@ -12,7 +12,7 @@
 - `EX2` pages/slides **1-2** — Ex1: failure detector with channel types A/B; Ex2: leader election on a line (solution given) *(file: `material/DDS-Lecture10-Exercices2.pdf`)*
 - `EX3` pages/slides **1** — Ex2: perfect failure detector on a line with oracle *(file: `material/DDS-Lecture17-Exercises3.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Explain completeness and accuracy (strong/weak, eventual) and the failure detector classes
 - Implement a perfect failure detector (synchronous) and an eventually perfect one (partial synchrony) and prove correctness

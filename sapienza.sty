@@ -1,0 +1,377 @@
+% ============================================================
+% sapienza.sty -- shared house style of the Sapienza course notes
+% ------------------------------------------------------------
+% SHARED CORE: this file is byte-identical in nt_AI, nt_CY, nt_DDS
+% and nt_ML. Change it in one place, then copy it to the other
+% three (`cmp` them). Project-specific things (notation macros,
+% exercise machinery, TikZ styles, extra boxes) live in style.sty,
+% which loads this package first.
+%
+% Contents
+%    1 Engine            8 Headers / footers
+%    2 Fonts, language   9 Part / chapter / section titles
+%    3 Page geometry    10 Table of contents
+%    4 Colours          11 Boxes and theorem-like environments
+%    5 Bibliography     12 Chapter furniture, markers, helpers
+%    6 Code listings    13 Exercise / solution look (shared)
+%    7 Lists, tables,   (hyperlinks and cleveref come before 11)
+%      figures, TikZ
+% ============================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{sapienza}[2026/11/24 Sapienza course notes: shared core]
+
+% ============================================================
+% 1. ENGINE -- LuaLaTeX only
+% ============================================================
+\RequirePackage{iftex}
+\ifluatex\else
+  \PackageError{sapienza}{This style requires LuaLaTeX}%
+    {Compile with `latexmk -lualatex -shell-escape main.tex' (or `make').}
+\fi
+
+% ============================================================
+% 2. FONTS AND LANGUAGE
+% ============================================================
+\RequirePackage{amsmath,mathtools,amsthm}
+\RequirePackage{fontspec}
+\RequirePackage{unicode-math}
+% Libertinus when installed (all four notes then share it); Latin Modern otherwise.
+\IfFontExistsTF{Libertinus Serif}{%
+  \setmainfont{Libertinus Serif}[Ligatures=TeX]
+  \setsansfont{Libertinus Sans}[Ligatures=TeX,Scale=MatchLowercase]
+  \setmathfont{Libertinus Math}
+}{%
+  \setmainfont{Latin Modern Roman}
+  \setsansfont{Latin Modern Sans}
+  \setmathfont{Latin Modern Math}
+}
+\setmonofont{Latin Modern Mono}[Scale=MatchLowercase]
+% NB: LM Mono has no true bold: a harmless substitution warning in code.
+\RequirePackage{polyglossia}
+\setdefaultlanguage{english}
+\RequirePackage[final,protrusion=true,expansion=true]{microtype}
+
+% ============================================================
+% 3. PAGE GEOMETRY -- A4, two-sided, binding margin
+% ============================================================
+\RequirePackage[a4paper,twoside,
+  inner=3.0cm,outer=2.3cm,top=2.6cm,bottom=2.8cm,
+  headheight=16pt,headsep=0.9cm,footskip=1.1cm]{geometry}
+\linespread{1.07}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em plus 0.15em minus 0.1em}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\predisplaypenalty=10000
+\brokenpenalty=5000
+\binoppenalty=300
+\relpenalty=200
+\RequirePackage{emptypage}     % no header/footer on intentionally blank pages
+\RequirePackage{needspace}
+\RequirePackage{etoolbox}
+\RequirePackage{placeins}
+% Float placement tuned to avoid large white gaps
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.75}
+\renewcommand{\textfraction}{0.12}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\setlength{\floatsep}{12pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{14pt plus 2pt minus 4pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+
+% ============================================================
+% 4. COLOURS -- one palette, readable in greyscale
+% ============================================================
+\RequirePackage{xcolor}
+\definecolor{sapienzared}{HTML}{8C1D40}   % institutional accent
+\definecolor{defblue}{HTML}{1F4E79}       % definitions, links
+\definecolor{exgreen}{HTML}{2E6B34}       % examples
+\definecolor{warnorange}{HTML}{B34700}    % pitfalls, warnings
+\definecolor{intgold}{HTML}{8A6A00}       % intuition
+\definecolor{remgray}{HTML}{555555}       % remarks
+\definecolor{exampurple}{HTML}{5B3A87}    % exercises
+\definecolor{ink}{HTML}{1F2933}           % body-weight ink for diagrams
+\definecolor{boxbgred}{HTML}{FBF1F4}
+\definecolor{boxbgblue}{HTML}{EEF4FA}
+\definecolor{boxbggreen}{HTML}{EFF7F0}
+\definecolor{boxbgorange}{HTML}{FFF3EA}
+\definecolor{boxbggold}{HTML}{FBF7E6}
+\definecolor{boxbggray}{HTML}{F3F3F3}
+\ifgrayscale \selectcolormodel{gray}\fi
+
+% ============================================================
+% 5. BIBLIOGRAPHY AND INDEX
+% ============================================================
+\RequirePackage[backend=biber,style=numeric,sorting=nyt,maxbibnames=6]{biblatex}
+\addbibresource{references.bib}
+\AtBeginBibliography{\emergencystretch=2em}
+\ifwithindex
+  \RequirePackage{imakeidx}
+  \makeindex[title=Index of terms,intoc]
+\fi
+
+% ============================================================
+% 6. CODE LISTINGS -- minted (needs -shell-escape and Pygments)
+% ============================================================
+\RequirePackage{minted}
+\RequirePackage{csquotes}   % after minted/fvextra
+\setminted{frame=lines,framesep=2mm,baselinestretch=1.1,
+  fontsize=\footnotesize,breaklines}
+
+% ============================================================
+% 7. LISTS, TABLES, FIGURES, TIKZ, ALGORITHMS
+% ============================================================
+\RequirePackage{enumitem}
+\setlist{nosep,leftmargin=*,topsep=0.3em,itemsep=0.15em,parsep=0pt}
+\RequirePackage{booktabs,array,multirow,tabularx,colortbl}
+\RequirePackage{multicol}
+\RequirePackage{xspace}
+\RequirePackage{graphicx}
+\RequirePackage[export]{adjustbox}   % \adjustbox{max width=\linewidth}{...} for slightly wide figures
+\graphicspath{{assets/figures/}{assets/logos/}{assets/}}
+\RequirePackage{caption,subcaption,float}
+\captionsetup{font=small,labelfont={bf,color=sapienzared},
+  labelsep=period,format=hang,margin=0.5cm}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\yes}{{\color{exgreen}$\checkmark$}}
+\newcommand{\no}{\textbf{\color{sapienzared}$\times$}}
+
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,
+  shapes.geometric,shapes.multipart,shapes.misc,shapes.symbols,
+  decorations.pathreplacing,decorations.markings,automata,matrix,
+  chains,patterns,quotes,intersections,trees}
+\RequirePackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\tikzset{
+  >={Stealth[length=2.4mm]},
+  every picture/.append style={font=\small},
+  lbl/.style={font=\footnotesize,inner sep=1.5pt,fill=white,text=black},
+  lbl red/.style={lbl,text=sapienzared},
+}
+
+% Pseudocode. `algochapter` numbers algorithms per chapter.
+\PassOptionsToPackage{ruled,vlined,linesnumbered,noend,algochapter}{algorithm2e}
+\RequirePackage{algorithm2e}
+\SetAlgoLined
+\SetAlFnt{\small}
+\SetAlCapFnt{\small\bfseries}
+\SetAlCapNameFnt{\small}
+\SetCommentSty{textit}
+\SetKwInput{KwIn}{Input}
+\SetKwInput{KwOut}{Output}
+
+% Figures: \mfigure[width]{file}{caption}{label} (label -> fig:<label>)
+\NewDocumentCommand{\mfigure}{O{0.8} m m m}{%
+  \begin{figure}[htbp]\centering
+    \includegraphics[width=#1\linewidth,keepaspectratio]{#2}
+    \caption{#3}\label{fig:#4}
+  \end{figure}}
+\newcommand{\figsrc}[1]{\textit{(Source: #1)}}
+\newcommand{\figsource}[1]{\textit{Source: #1.}}
+
+% ============================================================
+% 8. HEADERS AND FOOTERS (two-sided)
+% ============================================================
+\RequirePackage{fancyhdr}
+\pagestyle{fancy}
+\renewcommand{\chaptermark}[1]{\markboth{\ifnum\value{chapter}>0 \thechapter.\ \fi#1}{}}
+\renewcommand{\sectionmark}[1]{\markright{\thesection\ \ #1}}
+\fancyhf{}
+\fancyhead[LE]{\small\textcolor{sapienzared}{\courseName}\quad\textit{\leftmark}}
+\fancyhead[RO]{\small\textit{\rightmark}}
+\fancyfoot[LE,RO]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[LE,RO]{\small\thepage}%
+  \renewcommand{\headrulewidth}{0pt}}
+
+% ============================================================
+% 9. PART / CHAPTER / SECTION TITLES
+% ============================================================
+\RequirePackage{titlesec}
+\titleformat{\part}[display]
+  {\normalfont\bfseries\centering}
+  {\Large\color{sapienzared}\MakeUppercase{\partname}\ \thepart}{10pt}
+  {\Huge}
+\titlespacing*{\part}{0pt}{0.22\textheight}{0pt}
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries}
+  {\color{sapienzared}\fontsize{58}{58}\selectfont\thechapter}{4pt}
+  {\Huge\raggedright}
+  [\vspace{6pt}{\color{sapienzared}\titlerule[1.2pt]}]
+\titleformat{name=\chapter,numberless}[display]
+  {\normalfont\bfseries}
+  {}{0pt}
+  {\Huge\raggedright}
+  [\vspace{6pt}{\color{sapienzared}\titlerule[1.2pt]}]
+\titlespacing*{\chapter}{0pt}{-10pt}{26pt}
+\titleformat{\section}{\normalfont\Large\bfseries\color{sapienzared}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries\itshape}{\thesubsubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{2.2ex plus 1ex minus .2ex}{1.1ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{1.8ex plus 1ex minus .2ex}{0.8ex plus .2ex}
+\titlespacing*{\subsubsection}{0pt}{1.4ex plus .8ex minus .2ex}{0.6ex plus .2ex}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+% Headings are never stranded at the bottom of a page
+\pretocmd{\section}{\Needspace*{7\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace*{6\baselineskip}}{}{}
+\pretocmd{\subsubsection}{\Needspace*{5\baselineskip}}{}{}
+
+% ============================================================
+% 10. TABLE OF CONTENTS
+% ============================================================
+\RequirePackage{tocloft}
+\renewcommand{\cftpartfont}{\bfseries\Large\color{sapienzared}}
+\renewcommand{\cftpartpagefont}{\bfseries\Large\color{sapienzared}}
+\renewcommand{\cftchapfont}{\bfseries}
+\renewcommand{\cftchappagefont}{\bfseries}
+\setlength{\cftbeforepartskip}{1.5em}
+\setlength{\cftsecnumwidth}{2.8em}
+\setlength{\cftsubsecindent}{4.3em}
+\setlength{\cftsubsecnumwidth}{3.4em}
+
+% ============================================================
+% 10b. HYPERLINKS AND CROSS-REFERENCES (before the boxes: they need cleveref)
+% ============================================================
+\ifprintversion
+  \RequirePackage[hidelinks,bookmarksnumbered,pdfusetitle]{hyperref}
+\else
+  \RequirePackage[colorlinks=true,linkcolor=sapienzared,citecolor=defblue,
+    urlcolor=defblue,bookmarksnumbered,pdfusetitle]{hyperref}
+\fi
+\RequirePackage{bookmark}
+\RequirePackage{xurl}
+\RequirePackage[nameinlink,capitalise,noabbrev]{cleveref}
+\crefname{algocf}{Algorithm}{Algorithms}\Crefname{algocf}{Algorithm}{Algorithms}
+\crefname{figure}{Figure}{Figures}\Crefname{figure}{Figure}{Figures}
+\crefname{table}{Table}{Tables}\Crefname{table}{Table}{Tables}
+\crefname{exercise}{Exercise}{Exercises}
+\hypersetup{pdftitle={\doctitle{} -- \docsubtitle},pdfauthor={\authorname},
+  pdfsubject={\courseName, \universityName}}
+
+
+% ============================================================
+% 11. BOXES AND THEOREM-LIKE ENVIRONMENTS
+% ============================================================
+\RequirePackage[most]{tcolorbox}
+\tcbset{
+  thmbase/.style={enhanced,breakable,sharp corners,boxrule=0pt,frame hidden,
+    leftrule=2.4pt,toprule=0pt,rightrule=0pt,bottomrule=0pt,
+    left=8pt,right=8pt,top=5pt,bottom=5pt,before skip=9pt,after skip=9pt,
+    fonttitle=\bfseries\sffamily\small,coltitle=black,
+    attach boxed title to top left={yshift=-2mm},
+    boxed title style={empty,left=0pt,top=0pt,bottom=0pt},
+    segmentation style={solid,draw=black!20}},
+  defstyle/.style={thmbase,colback=boxbgblue,colframe=defblue,
+    borderline west={2.4pt}{0pt}{defblue},colbacktitle=boxbgblue,coltitle=defblue},
+  thmstyle/.style={thmbase,colback=boxbgred,colframe=sapienzared,
+    borderline west={2.4pt}{0pt}{sapienzared},colbacktitle=boxbgred,coltitle=sapienzared},
+  exstyle/.style={thmbase,colback=boxbggreen,colframe=exgreen,
+    borderline west={2.4pt}{0pt}{exgreen},colbacktitle=boxbggreen,coltitle=exgreen},
+  remstyle/.style={thmbase,colback=boxbggray,colframe=remgray,
+    borderline west={2.4pt}{0pt}{remgray},colbacktitle=boxbggray,coltitle=remgray},
+  intstyle/.style={thmbase,colback=boxbggold,colframe=intgold,
+    borderline west={2.4pt}{0pt}{intgold},colbacktitle=boxbggold,coltitle=intgold},
+  warnstyle/.style={thmbase,colback=boxbgorange,colframe=warnorange,
+    borderline west={2.4pt}{0pt}{warnorange},colbacktitle=boxbgorange,coltitle=warnorange},
+}
+
+% Numbered boxes share ONE counter per chapter ("Definition 3.4",
+% "Theorem 3.5", "Example 3.6"). Syntax: \begin{definition}{Title}{label}
+% (both arguments mandatory; the title may be empty). The label becomes
+% def:<label>, thm:<label>, ... and works with \cref and \defref etc.
+\newtcbtheorem[number within=chapter,crefname={Theorem}{Theorems}]{theorem}{Theorem}{thmstyle}{thm}
+\newtcbtheorem[use counter from=theorem,crefname={Proposition}{Propositions}]{proposition}{Proposition}{thmstyle}{prop}
+\newtcbtheorem[use counter from=theorem,crefname={Lemma}{Lemmas}]{lemma}{Lemma}{thmstyle}{lem}
+\newtcbtheorem[use counter from=theorem,crefname={Corollary}{Corollaries}]{corollary}{Corollary}{thmstyle}{cor}
+\newtcbtheorem[use counter from=theorem,crefname={Property}{Properties}]{property}{Property}{thmstyle}{prop}
+\newtcbtheorem[use counter from=theorem,crefname={Definition}{Definitions}]{definition}{Definition}{defstyle}{def}
+\newtcbtheorem[use counter from=theorem,crefname={Example}{Examples}]{example}{Example}{exstyle}{ex}
+\newcommand{\thmref}[1]{Theorem~\ref{thm:#1}}
+\newcommand{\propref}[1]{Proposition~\ref{prop:#1}}
+\newcommand{\lemref}[1]{Lemma~\ref{lem:#1}}
+\newcommand{\corref}[1]{Corollary~\ref{cor:#1}}
+\newcommand{\defref}[1]{Definition~\ref{def:#1}}
+\newcommand{\exref}[1]{Example~\ref{ex:#1}}
+
+% Unnumbered call-outs, all with an optional title: \begin{pitfall}[Title]
+\newtcolorbox{remark}[1][Remark]{remstyle,title={#1}}
+\newtcolorbox{intuition}[1][Intuition]{intstyle,title={#1}}
+\newtcolorbox{pitfall}[1][Common mistake]{warnstyle,title={#1}}
+\newtcolorbox{recall}[1][Recall]{defstyle,colback=white,title={#1}}
+\newtcolorbox{keyidea}[1][Key idea]{thmstyle,title={#1}}
+\newtcolorbox{examtip}[1][Exam focus]{enhanced,breakable,colback=white,colframe=black,
+  boxrule=0.8pt,arc=2pt,left=8pt,right=8pt,top=6pt,bottom=6pt,
+  fonttitle=\bfseries\sffamily\small,coltitle=white,colbacktitle=black,
+  title={#1},before skip=10pt,after skip=10pt}
+\newtcolorbox{chaptersummary}[1][Chapter summary]{enhanced,breakable,
+  colback=boxbggray,colframe=black!60,boxrule=0.6pt,arc=2pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,fonttitle=\bfseries\sffamily\small,
+  title={#1},before skip=14pt,after skip=10pt}
+\newtcolorbox{objectives}[1][Learning objectives]{enhanced,breakable,
+  colback=boxbgblue,colframe=defblue,boxrule=0.6pt,arc=2pt,
+  left=8pt,right=8pt,top=4pt,bottom=4pt,fonttitle=\bfseries\sffamily\small,
+  title={#1},before skip=10pt,after skip=12pt}
+% Oral-exam style questions: \begin{selfcheck} \begin{enumerate} \item ...
+\newtcolorbox{selfcheck}[1][Self-check: could you answer these orally?]{enhanced,
+  breakable,colback=white,colframe=defblue,boxrule=0.6pt,arc=2pt,
+  left=8pt,right=8pt,top=4pt,bottom=4pt,fonttitle=\bfseries\sffamily\small,
+  before upper={\setlist[enumerate,1]{label=\textbf{Q\arabic*.},leftmargin=2.2em}},
+  title={#1},before skip=10pt,after skip=10pt}
+
+% Proofs
+\renewcommand{\qedsymbol}{\rule{1.0ex}{1.0ex}}
+\renewcommand{\proofname}{\normalfont\bfseries Proof}
+
+% ============================================================
+% 12. CHAPTER FURNITURE, MARKERS AND HELPERS
+% ============================================================
+\newcommand{\prerequisites}[1]{\par\noindent{\small\sffamily\textbf{Prerequisites:} #1\par}\medskip}
+\newcommand{\chaptersources}[1]{\par\noindent{\small\sffamily\textbf{Course material covered:} #1\par}\medskip}
+% Key terms: bold italic at first definition (and in the index, if any)
+\ifwithindex
+  \newcommand{\term}[1]{\textbf{\textit{#1}}\index{#1}}
+  \newcommand{\idx}[1]{\index{#1}}
+\else
+  \newcommand{\term}[1]{\textbf{\textit{#1}}}
+  \newcommand{\idx}[1]{}
+\fi
+% Draft markers: hard errors in `make final`
+\newcommand{\todo}[1]{%
+  \iffinalbuild\PackageError{sapienza}{Unresolved \string\todo: #1}{Remove before final.}\fi
+  \ifshowtodo\textcolor{red}{\textbf{[TODO: #1]}}\fi}
+\newcommand{\verify}[1]{%
+  \iffinalbuild\PackageError{sapienza}{Unresolved \string\verify: #1}{Check against the source.}\fi
+  \textcolor{warnorange}{\textbf{[VERIFY]}}\,#1}
+% Chapter placeholder (linters key on it)
+\newcommand{\stubchapter}[1]{%
+  \begin{tcolorbox}[colback=yellow!15,colframe=orange!70!black,
+    title={\sffamily Chapter not written yet}]
+  Brief: \texttt{\detokenize{#1}}\end{tcolorbox}}
+
+% ============================================================
+% 13. EXERCISE / SOLUTION LOOK (the environments themselves are
+%     project-specific; they all use these two box styles)
+% ============================================================
+\tcbset{
+  exercisestyle/.style={enhanced,breakable,colback=white,colframe=black!55,
+    boxrule=0.5pt,arc=1.5pt,left=7pt,right=7pt,top=4pt,bottom=4pt,
+    before skip=8pt,after skip=4pt,fonttitle=\bfseries\sffamily\small,
+    coltitle=black,colbacktitle=black!8},
+  solutionstyle/.style={enhanced,breakable,colback=boxbggray,colframe=black!40,
+    boxrule=0.4pt,arc=1.5pt,left=7pt,right=7pt,top=4pt,bottom=4pt,
+    before skip=6pt,after skip=6pt,fonttitle=\bfseries\sffamily\small,
+    coltitle=black,colbacktitle=black!10},
+}
+% Difficulty marker: \difficulty{1..3} -> filled/empty discs
+\newcommand{\difficulty}[1]{\ensuremath{\ifcase#1\or\bullet\circ\circ\or\bullet\bullet\circ\or\bullet\bullet\bullet\fi}}
+
+\endinput

@@ -3,7 +3,7 @@
 % ============================================================
 \chapter{Broadcast Abstractions: BEB, Reliable and Uniform Reliable Broadcast}\label{ch:broadcast_abstractions}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Specify best-effort (BEB), regular reliable (RB), uniform reliable (URB) and probabilistic broadcast, property by property, with the course's labels.
   \item Implement BEB, lazy and eager RB, all-ack and majority-ack URB, and eager probabilistic broadcast, and prove each correct under its system model.
@@ -11,7 +11,7 @@
   \item Decide, for a given execution history (including hypotheticals such as ``if $p_3$ does not deliver $m_5$''), which of BEB, RB and URB it satisfies: the strongest-specification procedure.
   \item Compare the primitives by guarantee, assumptions, messages and steps; explain ack implosion and gossip.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:point_to_point_links}: perfect links. \Cref{ch:failure_detectors_and_leader_election}: perfect and eventually perfect failure detectors. \Cref{ch:modelling_distributed_systems}: crash failures, safety and liveness.}
 \chaptersources{Lecture 9 (broadcast communications: BEB, RB, URB, probabilistic broadcast), exercise sheet~2 (Ex.\,3), exercise sheet~3 (Ex.\,3--4), past exams A and B (Ex.\,2 items 1--5, Ex.\,4 of exam A).}
 

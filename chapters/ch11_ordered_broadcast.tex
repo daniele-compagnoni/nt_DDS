@@ -3,7 +3,7 @@
 % ============================================================
 \chapter{Ordered Broadcast: FIFO, Causal and Total Order}\label{ch:ordered_broadcast}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Specify FIFO broadcast, causal-order broadcast and the whole family of total-order broadcasts $\mathrm{TO}(A,O)$, with $A\in\{\mathrm{UA},\mathrm{NUA}\}$ and $O\in\{\mathrm{SUTO},\mathrm{WUTO},\mathrm{SNUTO},\mathrm{WNUTO}\}$, property by property.
   \item Implement FIFO broadcast (sequence numbers), waiting and non-waiting causal broadcast, and consensus-based total-order broadcast, and trace each of them on a run.
@@ -11,7 +11,7 @@
   \item Decide which specifications a given execution history satisfies, evaluate ``what if'' modifications of a history, and enumerate all delivery sequences compatible with causal and total order.
   \item Explain how the uniformity of reliable broadcast and of consensus determines the agreement and ordering guarantees of the consensus-based algorithm.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:broadcast_abstractions} (best-effort, reliable and uniform reliable broadcast, properties RB1--RB4 and URB), \Cref{ch:consensus} (the consensus abstraction, uniform and non-uniform) and \Cref{ch:logical_time} (happened-before, vector clocks).}
 \chaptersources{Lecture 13 (ordered communication: FIFO, causal and total order, relationships), Lecture 14 (specifications of total-order broadcast and its implementation with consensus), exercise sheets 3 and 4 (causal and total-order sequences, FIFO algorithm analysis), and the broadcast exercise of the written exams of 29/01/2025 and 19/02/2025.}
 

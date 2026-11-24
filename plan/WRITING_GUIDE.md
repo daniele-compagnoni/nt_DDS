@@ -5,7 +5,7 @@ Read together with `CLAUDE.md` (rules) and `plan/exemplar/ch03_exemplar.tex` (a 
 ## 1. Chapter anatomy (in order)
 
 1. `\chapter` + label (already in the stub).
-2. `learningobjectives` → `\prerequisites{}` → `\chaptersources{}`.
+2. `objectives` → `\prerequisites{}` → `\chaptersources{}`.
 3. **Introduction** (1–3 paragraphs): the problem the chapter solves, why it matters in a dependable system, what comes next. No slide talk.
 4. **Body sections** following the brief's skeleton. Each section opens with one sentence saying what question it answers.
 5. `\section{Chapter summary}` → `reviewquestions` → `tfquestions` → `\section{Exercises}` → `\solutionsection` (answers, then solutions).

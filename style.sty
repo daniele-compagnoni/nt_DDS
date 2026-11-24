@@ -1,165 +1,35 @@
 % ============================================================
-% style.sty -- Dependable Distributed Systems notes
+% style.sty -- Dependable Distributed Systems notes (course layer)
 % ------------------------------------------------------------
-% Central styling file. main.tex stays a thin skeleton.
-% Sub-packages (all in style/):
-%   notes.sty        boxes, theorem-like envs, exercises, solutions
-%   algo.sty         pseudocode + module-specification boxes (Cachin style)
-%   tikz-ds.sty      space-time diagrams, register histories, helpers
-%   code.sty         listings setup (Solidity, Python, ...)
-% Build: lualatex -shell-escape (see Makefile / latexmkrc).
+% The house style (fonts, layout, palette, boxes, headers, titles,
+% hyperlinks) lives in the shared sapienza.sty. This file adds only
+% what is specific to the DDS notes. Sub-packages (in style/):
+%   notes.sty     exercises, solutions, review / true-false questions
+%   algo.sty      pseudocode + module-specification boxes (Cachin style)
+%   tikz-ds.sty   space-time diagrams, register histories, helpers
+%   code.sty      listings setup (Solidity, Python, ...)
 % ============================================================
-
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{style}[2026/11/12 DDS notes style]
-
-% ---- 1. Engine ---------------------------------------------
-\RequirePackage{iftex}
-\ifluatex\else
-    \PackageError{style}%
-        {This template requires LuaLaTeX}%
-        {Compile with `latexmk -lualatex -shell-escape main.tex' (or `make').}
-\fi
-
-% ---- 2. Print / screen switches (declared in settings.tex) ---
-% \ifprintbw    -> every colour is converted to grey (b/w laser printing)
-% \ifprintmode  -> black hyperlinks, no coloured link text
-% \ifshowtodo   -> render \todo{} notes (turn off for the final print)
-\ifprintbw
-    \PassOptionsToPackage{gray}{xcolor}
-\fi
-
-% ---- 3. Fonts ----------------------------------------------
-\RequirePackage{fontspec}
-\RequirePackage[math-style=ISO,bold-style=ISO]{unicode-math}
-\IfFontExistsTF{Libertinus Serif}{%
-    \setmainfont{Libertinus Serif}[Ligatures=TeX]
-    \setsansfont{Libertinus Sans}[Ligatures=TeX,Scale=MatchLowercase]
-    \setmathfont{Libertinus Math}
-}{%
-    \setmainfont{Latin Modern Roman}
-    \setsansfont{Latin Modern Sans}
-    \setmathfont{Latin Modern Math}
-}
-\setmonofont{Latin Modern Mono}[Scale=MatchLowercase]
-
-\RequirePackage{polyglossia}
-\setdefaultlanguage{english}
-\RequirePackage{csquotes}
-\RequirePackage{microtype}
-
-% ---- 4. Page geometry (A4, two-sided, binding offset) ------
-\RequirePackage[a4paper,twoside,
-    inner=3.0cm,outer=2.4cm,top=2.6cm,bottom=2.8cm,
-    headheight=14pt,headsep=0.9cm,footskip=1.1cm]{geometry}
-\linespread{1.07}
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{0.55em plus 0.15em minus 0.1em}
-\RequirePackage{nowidow}
-\RequirePackage{emptypage}      % no running header on intentionally blank pages
-\setlength{\emergencystretch}{2em}
-
-% ---- 5. Bibliography ---------------------------------------
-\RequirePackage[backend=biber,style=numeric,sorting=nyt,maxbibnames=6]{biblatex}
-\addbibresource{references.bib}
-
-% ---- 6. Maths, tables, lists, graphics ---------------------
-\RequirePackage{mathtools}
-\RequirePackage{amsthm}
-\RequirePackage{booktabs}
-\RequirePackage{tabularx}
-\RequirePackage{array}
-\RequirePackage{multicol}
-\RequirePackage{enumitem}
-\setlist{nosep,leftmargin=*,topsep=0.3em}
-\RequirePackage{graphicx}
-\RequirePackage{xcolor}
-\RequirePackage{caption}
-\RequirePackage{subcaption}
-\captionsetup{font=small,labelfont={bf,sf},labelsep=period,format=hang}
+\ProvidesPackage{style}[2026/11/24 DDS notes style]
+\RequirePackage{sapienza}
 \RequirePackage{siunitx}
 \sisetup{group-separator={\,},group-minimum-digits=4,detect-all}
-\RequirePackage{xspace}
 
-% ---- 7. Colour palette (luminance-separated => survives b/w) -
-\definecolor{sapienzared}{HTML}{8C1D40}   % brand accent / properties
-\definecolor{dsblue}{HTML}{1F4E79}        % definitions
-\definecolor{dsgreen}{HTML}{2E6B3E}       % examples
-\definecolor{dsamber}{HTML}{9A5B00}       % exam focus
-\definecolor{dsteal}{HTML}{14636B}        % algorithms / modules
-\definecolor{dsgray}{HTML}{4D4D4D}        % remarks
-\definecolor{dspurple}{HTML}{5B3A87}      % exercises
-\definecolor{dslight}{HTML}{F4F4F4}
-\graphicspath{{assets/figures/}{assets/logos/}{assets/}}
+% -- Legacy colour names used by the DDS figures and boxes -----------
+\colorlet{dsblue}{defblue}
+\colorlet{dsgreen}{exgreen}
+\colorlet{dsamber}{warnorange}
+\colorlet{dsgray}{remgray}
+\colorlet{dspurple}{exampurple}
+\colorlet{dslight}{boxbggray}
+\definecolor{dsteal}{HTML}{14636B}        % algorithms and module specifications
 
-% ---- 8. Headers / footers ----------------------------------
-\RequirePackage{fancyhdr}
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[LE]{\small\textsf{\thepage}\quad\textit{\courseName}}
-\fancyhead[RO]{\small\textit{\leftmark}\quad\textsf{\thepage}}
-\renewcommand{\headrulewidth}{0.3pt}
-\renewcommand{\chaptermark}[1]{\markboth{\thechapter.\ #1}{}}
-\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\textsf{\thepage}}\renewcommand{\headrulewidth}{0pt}}
-
-% ---- 9. Sectioning -----------------------------------------
-\RequirePackage{titlesec}
-\titleformat{\part}[display]
-    {\centering\sffamily\bfseries\color{sapienzared}}
-    {\fontsize{28}{32}\selectfont\partname\ \thepart}{18pt}{\fontsize{34}{40}\selectfont}
-\titleformat{\chapter}[display]
-    {\sffamily\bfseries\color{sapienzared}}
-    {\fontsize{14}{16}\selectfont\MakeUppercase{\chaptertitlename}\ \thechapter}{8pt}
-    {\fontsize{26}{30}\selectfont}[\vspace{4pt}{\color{sapienzared}\titlerule[1.2pt]}]
-\titlespacing*{\chapter}{0pt}{-10pt}{26pt}
-\titleformat{\section}{\sffamily\Large\bfseries\color{dsblue}}{\thesection}{0.7em}{}
-\titleformat{\subsection}{\sffamily\large\bfseries\color{dsblue}}{\thesubsection}{0.7em}{}
-\titleformat{\subsubsection}{\sffamily\normalsize\bfseries\color{dsgray}}{\thesubsubsection}{0.7em}{}
-\titlespacing*{\section}{0pt}{2.2ex plus 0.5ex}{1ex}
-\titlespacing*{\subsection}{0pt}{1.8ex plus 0.4ex}{0.8ex}
-\setcounter{secnumdepth}{3}
-\setcounter{tocdepth}{2}
-
-\RequirePackage{tocloft}
-\renewcommand{\cftpartfont}{\sffamily\bfseries\Large\color{sapienzared}}
-\renewcommand{\cftchapfont}{\sffamily\bfseries}
-\renewcommand{\cftchappagefont}{\sffamily\bfseries}
-\renewcommand{\cftsecfont}{\sffamily\small}
-\renewcommand{\cftsecpagefont}{\sffamily\small}
-\setlength{\cftbeforepartskip}{1.5em}
-
-% ---- 10. Index ---------------------------------------------
-\RequirePackage{makeidx}
-\makeindex
-\renewcommand{\indexname}{Index of terms}   % built by latexmk (see latexmkrc)
-
-% ---- 11. Hyperlinks and cross-references (before the sub-packages: tcolorbox theorems need cleveref) ----------------------------
-\ifprintmode
-    \RequirePackage[hidelinks,bookmarksnumbered]{hyperref}
-\else
-    \RequirePackage[colorlinks=true,linkcolor=sapienzared,citecolor=dsblue,
-                    urlcolor=dsblue,bookmarksnumbered]{hyperref}
-\fi
-\RequirePackage{bookmark}
-\RequirePackage{xurl}
-\RequirePackage[nameinlink,capitalise,noabbrev]{cleveref}
-% ---- 12. Project sub-packages ------------------------------
 \RequirePackage{style/tikz-ds}
 \RequirePackage{style/code}
 \RequirePackage{style/notes}
 \RequirePackage{style/algo}
 
-
-\crefname{definition}{Definition}{Definitions}
 \crefname{property}{Property}{Properties}
-\crefname{theorem}{Theorem}{Theorems}
-\crefname{lemma}{Lemma}{Lemmas}
-\crefname{example}{Example}{Examples}
-\crefname{exercise}{Exercise}{Exercises}
 \crefname{module}{Module}{Modules}
-\crefname{algocf}{Algorithm}{Algorithms}
-\crefname{figure}{Figure}{Figures}
-\crefname{table}{Table}{Tables}
-
 
 \endinput

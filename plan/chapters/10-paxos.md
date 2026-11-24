@@ -10,7 +10,7 @@
 
 - `L12` pages/slides **3-37** — Paxos: roles, choosing a value, two phases, liveness *(file: `material/DDS-Lecture12-2025-2026.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Describe Paxos roles (proposer, acceptor, learner), system model and safety/liveness properties
 - Derive the protocol from the requirement 'choose at most one value' (P1-P2 invariants step by step as on the slides)

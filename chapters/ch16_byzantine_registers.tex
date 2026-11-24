@@ -4,7 +4,7 @@
 % ============================================================
 \chapter{Byzantine-Tolerant Registers}\label{ch:byzantine_registers}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Specify the $(1,N)$ Byzantine safe and regular registers and relate them to the regular and atomic registers of the crash model.
   \item Derive the quorum size of the masking-quorum safe register and prove that $N>4f$ is what makes it work.
@@ -12,7 +12,7 @@
   \item Describe the double-write regular register without cryptography ($N>3f$), why one write phase is not enough, and why termination has to be relaxed.
   \item Execute reads and writes with a Byzantine replica returning stale or forged values, and decide which specification a given algorithm meets.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:shared_registers}: safe, regular and atomic registers, majority-quorum register; \cref{ch:byzantine_broadcast}: Byzantine processes, authenticated links, quorums and the bound $N>3f$.}
 \chaptersources{Lecture on registers in presence of Byzantine processes: safe register, masking quorums, regular register with and without cryptography.}
 

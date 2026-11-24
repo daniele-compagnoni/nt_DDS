@@ -11,7 +11,7 @@
 - `B04S` pages/slides **1-34** — Solidity examples, gas optimisation, tokens ERC20/721, voting, auction, ZKP in Solidity *(file: `material/DDS-4.5-Smart_Contracts_In_Solidity.pptx`)*
 - `B07` pages/slides **1-14** — from Web2 to Web3, wallets, faucets, Remix, serving a DApp front-end *(file: `material/DDS-7-Web_3.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Read and write basic Solidity contracts (storage, functions, visibility, payable, events, modifiers)
 - Reason about gas costs (public vs external, storage vs memory)

@@ -4,7 +4,7 @@
 % ============================================================
 \chapter{Publish/Subscribe and Event Notification Services}\label{ch:publish_subscribe}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Explain the publish/subscribe paradigm: publishers, subscribers, events, event schema, subscriptions, matching, and the three kinds of decoupling.
   \item Distinguish topic-based, hierarchy-based and content-based selection, and say when an event matches a subscription.
@@ -12,7 +12,7 @@
   \item Compare event flooding, subscription flooding, filter-based and rendez-vous routing, and describe Siena's combined broadcast and content-based (CBCB) scheme: broadcast layer, forwarding tables, receiver advertisements, sender requests and update replies.
   \item Specify topic-based publish/subscribe, write crash-tolerant broker algorithms for it, and analyse a given algorithm under synchrony and failures (exam exercises).
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:broadcast_abstractions}: best-effort and reliable broadcast (brokers replicate events with a reliable broadcast); \cref{ch:point_to_point_links}: perfect links, used by every algorithm of this chapter.}
 \chaptersources{Lecture on information dissemination in large-scale systems (publish/subscribe paradigm, selection models, event-driven architectures, routing strategies, Siena and its CBCB routing, exercise on forwarding tables), and the publish/subscribe items of past exams A (Ex.\,5) and B (Ex.\,4).}
 

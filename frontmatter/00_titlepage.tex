@@ -1,66 +1,49 @@
 % ============================================================
-% 00_titlepage.tex
+% 00_titlepage.tex  (shared: identical in all four notes)
 % ------------------------------------------------------------
-% Project: Dependable Distributed Systems Notes
-% Formal title page, Sapienza University of Rome branding.
-% All content driven by variables defined in settings.tex --
-% do not hardcode metadata here.
+% Title page with the Sapienza logo. Everything is driven by the
+% variables in settings.tex -- do not hardcode metadata here.
+% The logo already carries the university name, so it is not
+% repeated in text. The page degrades gracefully without the logo.
 % ============================================================
-
 \begin{titlepage}
-    \centering
+  \centering
+  \vspace*{1.2cm}
 
-    % --- Institutional crest -----------------------------------
-    % Degrades gracefully if the logo file has not been placed yet.
-    \IfFileExists{\universityLogo}{
-        \includegraphics[width=0.28\textwidth]{\universityLogo}\par
-        \vspace{0.6cm}
-    }{
-        % No logo found: reserve vertical space instead of erroring.
-        \vspace{2.2cm}
-    }
+  \IfFileExists{\universityLogo}{%
+    \includegraphics[width=0.72\textwidth]{\universityLogo}\par
+  }{%
+    {\bfseries\Large\MakeUppercase{\universityName}\par}%
+  }
+  \vspace{0.5cm}
+  {\large \facultyName \par}
+  {\itshape \degreeName \par}
 
-    {\bfseries\Large \MakeUppercase{\universityName} \par}
-    \vspace{0.15cm}
-    {\large \facultyName \par}
-    {\itshape \degreeName \par}
+  \vspace{2.2cm}
+  {\color{sapienzared}\rule{0.8\textwidth}{1pt}\par}
+  \vspace{0.9cm}
+  {\Huge\bfseries \doctitle \par}
+  \vspace{0.4cm}
+  {\Large \docsubtitle \par}
+  \vspace{0.9cm}
+  {\color{sapienzared}\rule{0.8\textwidth}{1pt}\par}
+  \vfill
 
-    \vspace{1.2cm}
-    {\color{sapienzared}\rule{0.8\textwidth}{1pt}\par}
-    \vspace{0.8cm}
-
-    % --- Title block --------------------------------------------
-    {\Huge\bfseries \doctitle \par}
+  \begin{minipage}[t]{0.46\textwidth}
+    \raggedright\large
+    \textbf{Course}\par \courseName\par
     \vspace{0.4cm}
-    {\Large \docsubtitle \par}
+    \textbf{Academic Year}\par \academicYear
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.46\textwidth}
+    \raggedleft\large
+    \textbf{Author}\par \authorname\par
+    \vspace{0.4cm}
+    \ifdefempty{\secondProfessorName}
+      {\textbf{Professor}\par \professorName}
+      {\textbf{Professors}\par \professorName\par \secondProfessorName}
+  \end{minipage}
 
-    \vspace{0.8cm}
-    {\color{sapienzared}\rule{0.8\textwidth}{1pt}\par}
-    \vfill
-
-    % --- Course / author / professor block -----------------------
-    \begin{minipage}[t]{0.45\textwidth}
-        \raggedright
-        \large
-        \textbf{Course}\par
-        \courseName\par
-        \vspace{0.4cm}
-        \textbf{Academic Year}\par
-        \academicYear
-    \end{minipage}
-    \hfill
-    \begin{minipage}[t]{0.45\textwidth}
-        \raggedleft
-        \large
-        \textbf{Author}\par
-        \authorname \par
-        \vspace{0.4cm}
-        \textbf{Professors}\par
-        \professorName \par
-        \secondProfessorName
-    \end{minipage}
-
-    \vspace{1.5cm}
-    {\large \docdate \par}
-
+  \vspace{1.5cm}
+  {\large \docdate \par}
 \end{titlepage}

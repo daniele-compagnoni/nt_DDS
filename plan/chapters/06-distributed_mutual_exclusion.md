@@ -12,7 +12,7 @@
 - `L06` pages/slides **1-32** — coordinator, token ring, quorum-based algorithms *(file: `material/DDS-Lecture6-2025-2026.pdf`)*
 - `EX2` pages/slides **3-5** — Ex4: make mutual-exclusion algorithms crash-tolerant (leader-based solution given) *(file: `material/DDS-Lecture10-Exercices2.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Specify mutual exclusion (safety: ME1, liveness: no deadlock/no starvation, fairness/ordering) and the system model
 - Describe, execute and compare Lamport's, Ricart-Agrawala's, coordinator-based, token-ring and quorum-based algorithms

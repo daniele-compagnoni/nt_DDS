@@ -11,7 +11,7 @@
 - `L02` pages/slides **35-46** — fair-loss, stubborn and perfect point-to-point links *(file: `material/DDS-Lecture2&3-2025-2026.pdf`)*
 - `EX1` pages/slides **3** — Ex5: perfect link between non-adjacent processes on a line (multi-hop) *(file: `material/DDS-Lecture8-Exercises1.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Specify fair-loss, stubborn and perfect links (all properties: validity/delivery, no duplication, no creation)
 - Explain and prove the implementations stubborn from fair-loss and perfect from stubborn

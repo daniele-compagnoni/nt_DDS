@@ -12,7 +12,7 @@
 - `L18` pages/slides **10-18** — replication as a way to scale, models and requirements *(file: `material/DDS-Lecture18-2025-2026.pdf`)*
 - `XB` pages/slides **3** — Ex5: linearizable set object *(file: `material/DDS-Lecture23-Compito_B.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Explain replication goals and the replication model (clients, replicas, operations, request/response)
 - Define linearizability and the sufficient condition used by the slides; test histories for linearizability (variable, FIFO queue examples)

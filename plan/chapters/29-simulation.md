@@ -10,7 +10,7 @@
 
 - `Q23B` pages/slides **1-41** — simulation intro, DES components, next-event time advance, M/M/1 simulation example, SimPy, OMNeT++, dependability study example *(file: `material/DDS-Lecture23-BUILDING_A_PERFORMANCE_MODEL-2.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Explain when analytical models are not enough and what a simulation model is
 - Describe discrete-event simulation: state, event list, clock, event routines, next-event time advance

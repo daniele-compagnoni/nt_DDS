@@ -4,7 +4,7 @@
 % ============================================================
 \chapter{Proof of Stake, Algorand and DAG-Based Ledgers}\label{ch:proof_of_stake_and_modern_ledgers}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Explain proof of stake (PoS): the role of stake, validators, slots, epochs, committees and randomness in the Ethereum beacon chain, and how it replaces the miners of proof of work.
   \item Derive a PoS block-production lottery step by step from the PoW puzzle (remove the nonce, remove the Merkle root, add a timestamp), and say what each step fixes and what new problem it creates.
@@ -13,7 +13,7 @@
   \item Describe the IOTA Tangle: DAG, approvals, tips, cumulative weight, tip selection (random, unweighted and weighted random walk, bias $\alpha$), double spending, confirmation confidence and the role of the coordinator.
   \item Argue which ledger technology fits which need (permissioned or permissionless, consensus or not), using the trilemma.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:proof_of_work_and_nakamoto_consensus} (PoW lottery, longest chain, forks, $51\%$ attack), \Cref{ch:byzantine_consensus} (Byzantine agreement, $n\ge3t+1$, quorums of $2t+1$) and \Cref{ch:blockchain_building_blocks} (hash pointers, digital signatures, Merkle trees).}
 \chaptersources{Lecture on blockchain consensus, second half: proof of stake and the Ethereum beacon chain, the transformation from PoW to PoS, verifiable random functions, Algorand, the IOTA Tangle, and the closing discussion on blockchain technologies.}
 

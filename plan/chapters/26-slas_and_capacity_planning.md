@@ -10,7 +10,7 @@
 
 - `Q22A` pages/slides **1-25** — SLA/SLO/SLI, ways to evaluate a system, capacity planning methodology, elasticity, scalability *(file: `material/DDS-Lecture22A-CAPACITY_PLANNING.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Define SLA, SLO, SLI and compute downtime budgets (nines)
 - Explain why performance is part of correct service and how users' expectations differ

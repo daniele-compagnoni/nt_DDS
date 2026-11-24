@@ -3,7 +3,7 @@
 % ============================================================
 \chapter{Logical Time: Happened-Before, Lamport and Vector Clocks}\label{ch:logical_time}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Define the happened-before relation from its three rules, and decide for two events whether they are causally ordered or concurrent.
   \item Implement and apply scalar (Lamport) clocks and vector clocks, and timestamp an execution diagram with either.
@@ -11,7 +11,7 @@
   \item Prove that vector clocks characterise causality: $e\to e'$ if and only if $V(e)<V(e')$, and compare two vector timestamps.
   \item Explain which problems each clock solves (mutual exclusion, causal broadcast) and what the vector costs.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:physical_time_and_clock_synchronisation}: events, local and global histories, space-time diagrams, and why physical clocks cannot order events reliably.}
 \chaptersources{Lecture 5 (happened-before, scalar and vector clocks) and exercise sheet~1 (Ex.\,2, 3, 4).}
 

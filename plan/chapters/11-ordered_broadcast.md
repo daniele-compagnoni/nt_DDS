@@ -15,7 +15,7 @@
 - `XA` pages/slides **1-3** — Ex2 items 6-10 *(file: `material/DDS-Lecture23-Compito_A.pdf`)*
 - `XB` pages/slides **1-3** — Ex2 items 6-10 *(file: `material/DDS-Lecture23-Compito_B.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Specify FIFO, causal-order, and the family of total-order broadcasts TO(agreement type, ordering type) (UA/NUA, SUTO/WUTO/SNUTO/WNUTO)
 - Implement FIFO broadcast and waiting/non-waiting causal broadcast and total-order broadcast (consensus-based)

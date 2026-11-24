@@ -4,7 +4,7 @@
 % ============================================================
 \chapter{Shared Registers: Safe, Regular and Atomic}\label{ch:shared_registers}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Define the register abstraction, its operations, and the precedence and concurrency relations between operations (including failed operations).
   \item State the specifications of the $(1,N)$ regular and $(1,N)$ atomic registers, and explain how they relate to each other and to the safe register of \cref{ch:byzantine_registers}.
@@ -12,7 +12,7 @@
   \item Build an atomic register from regular ones (timestamps, write-back) and implement it directly (read-impose write-all; read-impose write-majority).
   \item Decide, for any execution history, which values each read may return under regular and under atomic semantics, and answer true/false items on such histories.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:broadcast_abstractions} (best-effort broadcast, perfect links), \Cref{ch:failure_detectors_and_leader_election} (perfect failure detector~$\mathcal{P}$, eventually perfect~$\mdlgwhtdiamond\mathcal{P}$); \Cref{ch:replication} is the natural companion (linearizability).}
 \chaptersources{Lecture on registers (register specifications and algorithms), the register items of past exams A and B (Ex.\,3) and of exercise sheet~4 (Ex.\,3--5).}
 

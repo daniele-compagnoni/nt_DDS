@@ -13,7 +13,7 @@
 - `Q24` pages/slides **2-8** — recap of dependability attributes/threats/means *(file: `material/DDS-Lecture24-DEPENDABILITY_EVALUATION.pptx`)*
 - `Q22A` pages/slides **2-3** — dependability = functionality + performance *(file: `material/DDS-Lecture22A-CAPACITY_PLANNING.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Define a distributed system and contrast it with a concurrent (shared-memory) one
 - State the definition of dependability (both formulations in the slides) and the notions of correct service, failure, outage, restoration

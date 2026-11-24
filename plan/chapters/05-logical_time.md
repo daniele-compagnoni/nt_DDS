@@ -11,7 +11,7 @@
 - `L05` pages/slides **2-15** — happened-before, scalar and vector clocks *(file: `material/DDS-Lecture5-2025-2026.pdf`)*
 - `EX1` pages/slides **1-2** — Ex2, Ex3, Ex4: happened-before, timestamping, vector-clock debugging *(file: `material/DDS-Lecture8-Exercises1.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Define the happened-before relation and concurrent events
 - Implement and apply scalar (Lamport) and vector clocks

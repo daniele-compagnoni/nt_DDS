@@ -54,7 +54,7 @@ def lint_chapter(c, strict_sections=True):
     if is_app:
         print("OK    %-45s ~%d words (appendix: structural checks skipped)" % (name, w)); return
     # mandatory furniture
-    for env in ("learningobjectives", "chaptersummary", "reviewquestions", "tfquestions"):
+    for env in ("objectives", "chaptersummary", "reviewquestions", "tfquestions"):
         if r"\begin{%s}" % env not in t: say("ERROR", name, "missing \\begin{%s}" % env)
     if r"\prerequisites{" not in t: say("ERROR", name, "missing \\prerequisites{}")
     if r"\chaptersources{" not in t: say("ERROR", name, "missing \\chaptersources{}")

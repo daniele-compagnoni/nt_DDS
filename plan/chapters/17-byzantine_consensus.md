@@ -11,7 +11,7 @@
 - `L21` pages/slides **1-23** — Byzantine consensus (weak/strong), generals problem, oral messages *(file: `material/DDS-Lecture21-2025-2026.pdf`)*
 - `B03` pages/slides **24-39** — Byzantine consensus in the blockchain slides: simulation, oral messages and signatures, PBFT *(file: `material/DDS-3-Consensus.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Specify weak and strong Byzantine consensus (and the generals formulation: interactive consistency)
 - Execute the oral-messages algorithm OM(m) and prove N >= 3m+1 is necessary and sufficient

@@ -11,7 +11,7 @@
 - `L02` pages/slides **1-34** — abstractions, composition model, processes, safety/liveness, failure and timing models *(file: `material/DDS-Lecture2&3-2025-2026.pdf`)*
 - `B03` pages/slides **7-14** — distributed: graph model, concurrency, lack of global clock, failures, message passing *(file: `material/DDS-3-Consensus.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Explain why abstractions (specification vs implementation) are the road to building DS
 - Use the composition model: modules, events (request/indication), handlers, layering

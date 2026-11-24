@@ -4,7 +4,7 @@
 % ============================================================
 \chapter{Scaling Data Systems: CAP, PACELC and Weaker Consistency}\label{ch:cap_and_consistency}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Explain how relational databases are scaled (replication with master/slave, sharding) and where each technique stops working.
   \item State the CAP theorem precisely (consistency as atomicity, availability, partition tolerance), prove it with the two-partition argument, and describe the three ``forfeit'' options with examples.
@@ -13,7 +13,7 @@
   \item Compare version vectors, CRDTs and mistake-compensation techniques, and use version vectors to detect conflicts between replicas.
   \item Relate ACID and BASE to CAP.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:replication} (replication, linearizability), \Cref{ch:shared_registers} (atomic and regular registers, majority quorums), \Cref{ch:logical_time} (vector timestamps).}
 \chaptersources{Lecture on the CAP theorem (history of relational scaling, CAP, ACID and BASE, PACELC, partition management, version vectors, CRDTs, mistake compensation).}
 

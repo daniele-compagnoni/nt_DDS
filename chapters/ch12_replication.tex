@@ -3,7 +3,7 @@
 % ============================================================
 \chapter{Replication and Consistency Criteria}\label{ch:replication}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Explain why objects are replicated (availability, performance, scalability) and what \emph{transparency} and \emph{consistency} require of a replicated object.
   \item Define linearizability (precedence, legal sequential history) and decide whether a given history of a variable or of a FIFO queue is linearizable.
@@ -11,7 +11,7 @@
   \item Describe passive (primary-backup) and active (state-machine) replication, execute them on the failure scenarios, and compare them.
   \item Write the pseudocode of a linearizable replicated object with the primitives of the course (uniform reliable broadcast, perfect failure detector, total-order broadcast) and argue its correctness, as asked in the exam.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:broadcast_abstractions} (uniform reliable broadcast), \Cref{ch:failure_detectors_and_leader_election} (perfect failure detector), \Cref{ch:ordered_broadcast} (total-order broadcast, especially the specification $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$).}
 \chaptersources{Lecture 15 (software replication: motivation, linearizability, primary-backup and active replication), Lecture 18 (replication as a way to scale up: model and requirements) and the replication exercise of the written exam of 29/01/2025 (Ex.\,5).}
 

@@ -10,7 +10,7 @@
 
 - `B05` pages/slides **1-39** — ZKP definition, SNARK, interactive and non-interactive arguments, circuits, applications to blockchains and images *(file: `material/DDS-5-Zero_Knowledge_Proofs.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Define zero-knowledge proofs and the properties (completeness, soundness, zero-knowledge) and the 'argument of knowledge' notion
 - Explain SNARK: succinct, non-interactive, argument of knowledge; preprocessing types (trusted setup)

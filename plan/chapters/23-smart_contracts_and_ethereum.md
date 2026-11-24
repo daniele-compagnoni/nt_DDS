@@ -11,7 +11,7 @@
 - `B04` pages/slides **1-73** — Ethereum: accounts, transactions, state tree, EVM, gas, ABI, vulnerabilities *(file: `material/DDS-4-Smart_Contracts.pptx`)*
 - `B01` pages/slides **52-57** — smart contracts, world computer, DApps, oracles *(file: `material/DDS-1-Blockchain_Intro.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Explain smart contracts and Ethereum's account model (EOAs vs contract accounts), nonce, transactions and messages
 - Describe the world state, the modified Merkle Patricia trie (naive tree -> optimised, insertion, update)

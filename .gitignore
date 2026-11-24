@@ -95,3 +95,14 @@ sources/.tmp_render/
 __pycache__/
 *.pyc
 # figures are tracked (assets/figures) -- the PNG exception is implicit; PDFs are re-allowed above
+
+# ==========================================
+# Common to all Sapienza notes (see Makefile)
+# ==========================================
+build/
+_minted*/
+*-SAVE-ERROR
+*_notes*.pdf
+.cache/
+__pycache__/
+*.pyc

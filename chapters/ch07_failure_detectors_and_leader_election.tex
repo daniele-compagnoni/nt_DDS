@@ -3,7 +3,7 @@
 % ============================================================
 \chapter{Failure Detectors and Leader Election}\label{ch:failure_detectors_and_leader_election}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Explain what a failure detector is, and classify detectors by \emph{completeness} (strong, weak) and \emph{accuracy} (strong, weak, eventual).
   \item Specify the perfect failure detector $\mathcal{P}$ and the eventually perfect failure detector $\mdlgwhtdiamond\mathcal{P}$, implement them with heartbeats and timeouts, and prove them correct in the right timing model.
@@ -12,7 +12,7 @@
   \item Decide when a perfect failure detector can be built given the quality of the channels, and write detectors and leader election for exotic topologies (line, oracle-assisted).
   \item Answer a ``specification + implementation + system model'' essay on eventual leader election.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:modelling_distributed_systems}: processes, crash failures, safety and liveness, timing assumptions. \Cref{ch:point_to_point_links}: perfect and fair-loss point-to-point links.}
 \chaptersources{Lecture 7 (failure detection; leader election), exercise sheet~2 (Ex.\,1--2), exercise sheet~3 (Ex.\,2), past exam B (Ex.\,1).}
 

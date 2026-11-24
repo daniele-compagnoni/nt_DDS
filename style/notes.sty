@@ -1,117 +1,38 @@
 % ============================================================
-% style/notes.sty -- didactic environments for the DDS notes
+% style/notes.sty -- DDS-specific chapter furniture
 % ------------------------------------------------------------
-% Numbered (one shared counter per chapter -> "Definition 3.4",
-% "Property 3.5", "Example 3.6" ... easy to navigate):
-%   definition  property  theorem  lemma  example
-% Un-numbered call-outs:
-%   intuition  remark  examtip  pitfall  recall  keyidea
-% Chapter furniture:
-%   learningobjectives  chaptersummary  reviewquestions  tfquestions
-% Exercises:
-%   exercise (numbered)  +  solution (refers to an exercise label)
-% Misc: \term{}  \todo{}  \exmeta{}  \nref{}
+% The numbered boxes (definition, property, theorem, lemma, example) and
+% the call-outs (intuition, remark, recall, examtip, pitfall, keyidea,
+% objectives, chaptersummary) come from sapienza.sty.
+% This file adds:
+%   reviewquestions  tfquestions        end-of-chapter question lists
+%   exercise (numbered) + solution      with \exmeta{difficulty}{origin}
+%   \solutionsection  \acro \termi \nref
 % ============================================================
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{style/notes}[2026/11/12 DDS notes environments]
+\ProvidesPackage{style/notes}[2026/11/24 DDS notes environments]
 
-\RequirePackage[most]{tcolorbox}
-\RequirePackage{etoolbox}
-\tcbuselibrary{theorems,skins,breakable}
+% ---- end-of-chapter question lists -------------------------------
+\newtcolorbox{reviewquestions}{thmbase,colback=boxbggray,colframe=remgray,
+  borderline west={2.4pt}{0pt}{remgray},colbacktitle=boxbggray,coltitle=remgray,
+  title={Review questions}}
+\newtcolorbox{tfquestions}{thmbase,colback=boxbggray,colframe=remgray,
+  borderline west={2.4pt}{0pt}{remgray},colbacktitle=boxbggray,coltitle=remgray,
+  title={True or false? Justify each answer}}
 
-% ---- common box look ---------------------------------------
-\tcbset{
-  dsbase/.style={
-    enhanced, breakable, sharp corners=downhill, boxrule=0pt, frame hidden,
-    left=9pt, right=8pt, top=5pt, bottom=5pt,
-    before skip=1.9em plus 0.3em, after skip=0.9em plus 0.2em,
-    fonttitle=\sffamily\bfseries\small,
-    colback=white, coltitle=white,
-    attach boxed title to top left={yshift*=-\tcboxedtitleheight, xshift=0pt},
-    boxed title style={sharp corners, boxrule=0pt, left=5pt, right=5pt, top=1pt, bottom=1pt},
-  },
-}
-
-% Helper: colour -> style with left rule + tinted background
-\newcommand{\dsboxstyle}[2]{% #1 name, #2 colour
-  \tcbset{#1/.style={dsbase, colframe=#2, colback=#2!5, colbacktitle=#2,
-    borderline west={2.4pt}{0pt}{#2}}}}
-\dsboxstyle{dsdef}{dsblue}
-\dsboxstyle{dsprop}{sapienzared}
-\dsboxstyle{dsex}{dsgreen}
-\dsboxstyle{dsexam}{dsamber}
-\dsboxstyle{dsnote}{dsgray}
-\dsboxstyle{dsexer}{dspurple}
-
-% ---- numbered, shared counter ------------------------------
-% Usage:  \begin{definition}{Title}{label}   -> \cref{def:label}
-\newtcbtheorem[number within=chapter,crefname={Definition}{Definitions}]{definition}{Definition}{dsdef}{def}
-\newtcbtheorem[use counter from=definition,crefname={Property}{Properties}]{property}{Property}{dsprop}{prop}
-\newtcbtheorem[use counter from=definition,crefname={Theorem}{Theorems}]{theorem}{Theorem}{dsprop}{thm}
-\newtcbtheorem[use counter from=definition,crefname={Lemma}{Lemmas}]{lemma}{Lemma}{dsprop}{lem}
-\newtcbtheorem[use counter from=definition,crefname={Example}{Examples}]{example}{Example}{dsex}{ex}
-
-% ---- un-numbered call-outs ---------------------------------
-\newtcolorbox{intuition}[1][Intuition]{dsnote, colframe=dsteal, colback=dsteal!4, colbacktitle=dsteal,
-  borderline west={2.4pt}{0pt}{dsteal}, title={#1}}
-\newtcolorbox{remark}[1][Remark]{dsnote, title={#1}}
-\newtcolorbox{recall}[1][Recall]{dsnote, colframe=dsblue, colback=white, colbacktitle=dsblue!70!black,
-  borderline west={2.4pt}{0pt}{dsblue!50}, title={#1}}
-\newtcolorbox{examtip}[1][Exam focus]{dsexam, title={#1}}
-\newtcolorbox{pitfall}[1][Common mistake]{dsprop, colframe=sapienzared, colback=sapienzared!4,
-  colbacktitle=sapienzared!85!black, title={#1}}
-\newtcolorbox{keyidea}[1][Key idea]{dsdef, title={#1}}
-
-% ---- chapter furniture -------------------------------------
-\newtcolorbox{learningobjectives}{enhanced, breakable, colback=dslight, colframe=dsgray!60,
-  boxrule=0.4pt, arc=2pt, fonttitle=\sffamily\bfseries, coltitle=black, colbacktitle=dslight,
-  title={In this chapter you will learn}, before skip=1em, after skip=1.2em,
-  top=3pt,bottom=3pt, left=6pt,right=6pt}
-\newcommand{\prerequisites}[1]{\par\noindent{\sffamily\small\bfseries Prerequisites.} {\small #1}\par\medskip}
-\newcommand{\chaptersources}[1]{\par\noindent{\sffamily\small\bfseries Course material covered.} {\small #1}\par\medskip}
-
-\newtcolorbox{chaptersummary}{dsdef, title={Chapter summary --- what to remember}, colback=dsblue!4}
-\newtcolorbox{reviewquestions}{dsexer, title={Review questions}, colframe=dsgray, colbacktitle=dsgray}
-\newtcolorbox{tfquestions}{dsexer, title={True or false? Justify each answer}, colframe=dsgray, colbacktitle=dsgray}
-
-% ---- exercises & solutions ---------------------------------
-% \begin{exercise}{Title}{label}   (label -> \cref{ex:label})
+% ---- exercises & solutions ---------------------------------------
+% \begin{exercise}{Title}{label}   (label -> \cref{exe:label})
 % Body starts with \exmeta{difficulty 1-3}{origin}, e.g. \exmeta{2}{Exam 19/02/2025, Ex.\,2}
-\newtcbtheorem[number within=chapter,crefname={Exercise}{Exercises}]{exercise}{Exercise}{dsexer}{exe}   % own counter: Exercise 3.1, 3.2, ...
-\newcommand{\dsdotf}{\rule{0.55em}{0.55em}}
-\newcommand{\dsdote}{{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\rule{0pt}{0.55em}\rule{0.5em}{0pt}}}}
-\newcommand{\dsstars}[1]{{\color{dspurple}\ifcase#1\or\dsdotf\,\dsdote\,\dsdote\or\dsdotf\,\dsdotf\,\dsdote\or\dsdotf\,\dsdotf\,\dsdotf\fi}}
-\newcommand{\exmeta}[2]{{\sffamily\footnotesize\hfill Difficulty \dsstars{#1}\quad#2\par}\vspace{2pt}}
-
-% \begin{solution}{exe:label}   -- appears in the "Solutions" section at the end of the chapter
-\newtcolorbox{solution}[1]{enhanced, breakable, sharp corners, boxrule=0pt, frame hidden,
-  colback=dslight, borderline west={2.4pt}{0pt}{dsgray},
-  left=9pt, right=8pt, top=5pt, bottom=5pt, before skip=0.8em, after skip=0.8em,
-  fonttitle=\sffamily\bfseries\small, coltitle=black, colbacktitle=dslight,
+\newtcbtheorem[number within=chapter,crefname={Exercise}{Exercises}]{exercise}{Exercise}%
+  {exercisestyle}{exe}
+\newcommand{\exmeta}[2]{{\sffamily\footnotesize\hfill Difficulty \difficulty{#1}\quad#2\par}\vspace{2pt}}
+% \begin{solution}{exe:label}   -- printed in the "Solutions" section at the end of the chapter
+\newtcolorbox{solution}[1]{solutionstyle,
   title={Solution to \cref{#1}~(p.\,\pageref{#1})}}
 \newcommand{\solutionsection}{\section{Solutions}\label{sec:\thechapter-solutions}}
 
-% ---- inline helpers ----------------------------------------
-% \term{x}: first definition of a technical term -> bold + index entry
-\newcommand{\term}[1]{\textbf{#1}\index{#1}}
-\newcommand{\termi}[2]{\textbf{#1}\index{#2}}          % shown text / index key
+% ---- inline helpers ----------------------------------------------
+\newcommand{\termi}[2]{\textbf{\textit{#1}}\index{#2}}   % shown text / index key
 \newcommand{\acro}[1]{\textsc{\MakeLowercase{#1}}}
 \newcommand{\nref}[1]{\cref{#1}}
-\newcommand{\figsource}[1]{\textit{Source: #1.}}   % credit line for extracted images, in captions
-\newcommand{\todo}[1]{\ifshowtodo{\par\noindent\colorbox{yellow!70}{\sffamily\footnotesize TODO: #1}\par}\fi}
-% A chapter that has not been written yet (the linter keys on this macro)
-\newcommand{\stubchapter}[1]{%
-  \begin{tcolorbox}[colback=yellow!15,colframe=orange!70!black,title={\sffamily Chapter not written yet}]
-  Brief: \texttt{\detokenize{#1}}\end{tcolorbox}}
-
-% Proof environment with end mark; amsthm 'proof' re-styled
-\renewcommand{\qedsymbol}{$\mdlgblksquare$}
-\renewcommand{\proofname}{\sffamily\bfseries Proof}
-
-% Comparison-table helpers
-\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
-\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
-\renewcommand{\arraystretch}{1.18}
-\newcommand{\yes}{{\color{dsgreen}$\surd$}}
-\newcommand{\no}{\textbf{\color{sapienzared}$\times$}}
 \endinput

@@ -10,7 +10,7 @@
 
 - `B03` pages/slides **97-163** — PoS concepts, Ethereum beacon chain, VRF, Algorand, IOTA tangle, technology choice *(file: `material/DDS-3-Consensus.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Explain PoS key concepts, roles (PoW miners -> PoS validators), slots, epochs, committees, randomness
 - Show how a PoS block is obtained by transforming a PoW block (remove nonce, merkle root issues, add timestamp)

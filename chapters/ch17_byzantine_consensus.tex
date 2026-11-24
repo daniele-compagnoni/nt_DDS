@@ -4,7 +4,7 @@
 % ============================================================
 \chapter{Byzantine Consensus and the Generals Problem}\label{ch:byzantine_consensus}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Specify weak and strong Byzantine consensus and explain why validity has to be reformulated; state the generals problem (IC1, IC2).
   \item Execute the oral-messages algorithm $\mathrm{OM}(m)$ with $N=4$, $m=1$ (loyal and traitorous commander) and prove by induction that $N\ge3m+1$ is sufficient.
@@ -12,7 +12,7 @@
   \item Explain how signed messages change the picture ($\mathrm{SM}(m)$ tolerates any number of traitors) and run the algorithm on three generals.
   \item Outline PBFT (pre-prepare, prepare, commit, view change), its quorum arithmetic, and why it matters for permissioned ledgers.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:consensus}: consensus specification and the crash-model properties; \cref{ch:byzantine_broadcast}: Byzantine processes, authenticated links, quorums with $N>3f$.}
 \chaptersources{Lecture on consensus in the presence of Byzantine processes (weak and strong consensus, the Byzantine generals problem, oral messages, signed messages); the blockchain-consensus lecture (generals problem, simulation argument, cost of oral messages, signed messages, PBFT).}
 

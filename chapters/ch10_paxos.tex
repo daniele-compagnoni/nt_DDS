@@ -3,7 +3,7 @@
 % ============================================================
 \chapter{Paxos}\label{ch:paxos}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Describe the roles (proposer, acceptor, learner), the system model and the safety and liveness properties of Paxos.
   \item Derive the protocol from the requirement ``at most one value is chosen'' through the invariants P1, P2, P2a, P2b and P2c, and prove that P2c implies P2b by quorum intersection.
@@ -11,7 +11,7 @@
   \item Prove safety (one value chosen, only proposed values, learners learn only chosen values) and explain why liveness needs a stable leader (Omega).
   \item Explain why two phases and stable storage are necessary, with counterexamples when either is dropped.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:consensus}: the consensus problem and the FLP impossibility. \Cref{ch:failure_detectors_and_leader_election}: the leader-election abstraction $\Omega$.}
 \chaptersources{Lecture 12 (consensus, Paxos): roles, choosing a value, the two phases, learning, liveness, and the references to Lamport's papers.}
 

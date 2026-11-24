@@ -11,7 +11,7 @@
 - `L19` pages/slides **1-20** — Byzantine processes, authenticated perfect links, Byzantine consistent and reliable broadcast *(file: `material/DDS-Lecture19-2025-2026.pdf`)*
 - `XA` pages/slides **3** — Ex4 items on Byzantine faults (f=1) *(file: `material/DDS-Lecture23-Compito_A.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Define Byzantine behaviour, correct vs faulty state, and the extra assumptions (authentication)
 - Specify authenticated perfect links, Byzantine consistent broadcast (BCB) and Byzantine reliable broadcast (BRB)

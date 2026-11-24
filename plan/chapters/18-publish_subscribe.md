@@ -12,7 +12,7 @@
 - `XA` pages/slides **3** — Ex5: topic-based pub/sub specification and algorithm *(file: `material/DDS-Lecture23-Compito_A.pdf`)*
 - `XB` pages/slides **3** — Ex4: analysing a topic-based pub/sub algorithm *(file: `material/DDS-Lecture23-Compito_B.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Explain the pub/sub paradigm, decoupling (space, time, synchronisation), events/schemas, subscriptions
 - Distinguish topic-, hierarchy- and content-based selection

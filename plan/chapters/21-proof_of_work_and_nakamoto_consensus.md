@@ -11,7 +11,7 @@
 - `B03` pages/slides **40-96** — consensus in blockchain: forks, longest chain, difficulty, PoW, attacks, incentives, sustainability, scalability *(file: `material/DDS-3-Consensus.pptx`)*
 - `B03S` pages/slides **1-16** — safety and liveness of Bitcoin (Nakamoto analysis) *(file: `material/DDS-3.5-Safety&Liveness_Bitcoin.pptx`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Explain why classical consensus does not directly apply and what Nakamoto consensus achieves
 - Describe PoW as leader election by computational puzzle; fork creation and resolution (longest chain)

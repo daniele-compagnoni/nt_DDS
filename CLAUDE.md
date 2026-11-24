@@ -21,7 +21,7 @@ Everything is set up: LaTeX style, 30 chapter briefs, source digests, figure too
 | `sources/<ID>/` | extracted material: `text.md` (text per page/slide), `manifest.json`, `pages/` (PDF page renders), `images/` (embedded images). Regenerate with `make extract` |
 | `chapters/chNN_slug.tex` | the chapter files (stubs until written; `\stubchapter` marks a stub) |
 | `appendices/`, `frontmatter/`, `backmatter/` | rest of the book |
-| `style.sty`, `style/*.sty`, `settings.tex`, `main.tex` | layout (do not touch unless fixing a real bug; see §9) |
+| `sapienza.sty` (shared), `style.sty`, `style/*.sty`, `settings.tex`, `main.tex` | layout (do not touch unless fixing a real bug; `sapienza.sty` is identical in the four Sapienza notes: change it everywhere or nowhere; see §9) |
 | `assets/figures/chNN/` + `REGISTRY.tsv` | extracted raster figures + provenance log |
 | `tools/` | `figure.py` `lint.py` `status.py` `labels.py` `extract_all.py` |
 
@@ -89,9 +89,9 @@ The book must **stand alone**; a reader who never saw the slides must fully unde
 
 ## 5. LaTeX rules
 
-Build: `make` (full), `make chapter CH=chNN` (quick, partial PDF in `build/main.pdf`), `make print` (b/w paper build), `make styleguide`, `make exemplar`. Engine: **LuaLaTeX** only. Code listings use `listings` (no Pygments needed).
+Build: `make` (full, copied to `DDS_notes.pdf`), `make chapter CH=chNN` (quick, partial PDF in `build/main-chapter.pdf`), `make print` / `make mono` (paper builds), `make styleguide`, `make exemplar`. Engine: **LuaLaTeX** only. Code listings use `listings` (no Pygments needed).
 
-- **Use only the environments/macros of `styleguide.tex`.** Numbered boxes share a per-chapter counter: `definition property theorem lemma example` (`\begin{definition}{Title}{label}` → label `def:label`; prefixes `prop: thm: lem: ex:`); exercises have their own (`exe:`); `module` → `mod:`. Un-numbered: `intuition remark recall examtip pitfall keyidea`. Furniture: `learningobjectives`, `\prerequisites{}`, `\chaptersources{}`, `chaptersummary`, `reviewquestions`, `tfquestions`.
+- **Use only the environments/macros of `styleguide.tex`.** Numbered boxes share a per-chapter counter: `definition property theorem lemma example` (`\begin{definition}{Title}{label}` → label `def:label`; prefixes `prop: thm: lem: ex:`); exercises have their own (`exe:`); `module` → `mod:`. Un-numbered: `intuition remark recall examtip pitfall keyidea`. Furniture: `objectives`, `\prerequisites{}`, `\chaptersources{}`, `chaptersummary`, `reviewquestions`, `tfquestions`.
 - **Labels** (globally unique, lowercase, hyphens): `ch:<slug>` (already in the stub — keep it), `sec:chNN-topic`, `fig:chNN-name`, `tab:chNN-name`, `alg:name`, theorem-like labels as above. Always reference with `\cref{}` / `\Cref{}` — never type "Figure 3.2" by hand. Forward references to other chapters are fine (`\cref{ch:paxos}`); check existing labels with `python3 tools/labels.py`.
 - Events: `\ev{module}{Event}{args}` → ⟨ module, Event | args ⟩; `\evn{module}{Event}`; `\Pset` = Π; `\self`; algorithms use `\Upon{…}{…}`, `\Trigger`, `\Wait`, `\Implements`, `\Uses`, plus algorithm2e's `\ForEach`, `\If`, `\eIf`, `\While`, `\Return`. Module/instance names lower-case italics: `beb`, `rb`, `urb`, `pl`, `sl`, `fll`, `P`, `◇P`, `Ω`, `co`, `uc`, `to`… Keep the **course's own names and numbering of properties** (BEB1, RB1…, PL1…) when they exist.
 - Technical term first use: `\term{…}` (bold + index). Process names `$p_i$`; messages `$m$`; sets `\Pset`; times `$t$`. Math via unicode-math/amsmath (no `$$`; use `equation`/`align`/`\[ \]`).
@@ -110,7 +110,7 @@ Every chapter, after the content, contains exactly this, in this order:
 4. `\section{Exercises}`: **≥ 5** `exercise`s, each starting with `\exmeta{difficulty 1–3}{origin}` (origin: "Exam 19/02/2025, Ex. 2", "Exercise sheet 3, Ex. 1", "Design", "Numeric"…). Include **all exercises/exam items assigned in the brief's seeds**, with their original statement and exam style, plus new ones. Mix: ≥ 1 trace/execute, ≥ 1 proof/justify, ≥ 1 design/pseudocode (where the topic allows), ≥ 1 numeric (where applicable).
 5. `\solutionsection` ("Solutions") containing: `\subsection*{Answers to the review questions}` (enumerate, one short correct answer each), `\subsection*{Answers to the true/false questions}` (enumerate; each starts with `\textbf{True.}`/`\textbf{False.}` + a one-to-three-sentence justification), then one `\begin{solution}{exe:label}` per exercise, **complete** (reasoning, intermediate steps, final answer; for pseudocode: algorithm + correctness argument).
 
-Every chapter also has: `learningobjectives` (3–6 bullets, from the brief), `\prerequisites{}`, `\chaptersources{}` (plain description of the lectures/sheets covered), ≥ 1 `examtip`, ≥ 1 `pitfall`, ≥ 1 `intuition`, ≥ 3 definition/property/theorem boxes, ≥ 3 `example`s, ≥ 3 figures, an introduction paragraph (what and why) and a one-paragraph bridge to the next topic. Length: the brief's *Target size* (±25 %); the linter warns on thin chapters.
+Every chapter also has: `objectives` (3–6 bullets, from the brief), `\prerequisites{}`, `\chaptersources{}` (plain description of the lectures/sheets covered), ≥ 1 `examtip`, ≥ 1 `pitfall`, ≥ 1 `intuition`, ≥ 3 definition/property/theorem boxes, ≥ 3 `example`s, ≥ 3 figures, an introduction paragraph (what and why) and a one-paragraph bridge to the next topic. Length: the brief's *Target size* (±25 %); the linter warns on thin chapters.
 
 Appendices: A (exam handbook), B (past exams fully solved), C (catalogue of modules/algorithms), D (formula & threshold sheet) are written **last**, once the chapters exist; they must reference chapter pages (`\cref`, `\pageref`) rather than duplicate them.
 

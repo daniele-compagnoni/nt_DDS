@@ -11,7 +11,7 @@
 - `L04` pages/slides **1-40** — whole lecture *(file: `material/DDS-Lecture4-2025-2026.pdf`)*
 - `EX1` pages/slides **1** — Ex1: internal/external synchronisation and Cristian accuracy with two channels *(file: `material/DDS-Lecture8-Exercises1.pdf`)*
 
-## Learning objectives (to reproduce in the `learningobjectives` box; refine after reading the sources)
+## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
 - Explain why time matters in a DS and why using it is hard
 - Model physical clocks: drift rate, skew, offset, resolution; define a correct clock

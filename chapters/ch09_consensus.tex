@@ -3,7 +3,7 @@
 % ============================================================
 \chapter{Consensus and the FLP Impossibility}\label{ch:consensus}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Specify \emph{consensus} and \emph{uniform consensus} property by property (termination, validity, integrity, agreement / uniform agreement) and tell them apart on a given execution.
   \item Run the flooding consensus algorithm on a scenario with crashes and prove validity, integrity, termination and agreement, with its round and message complexity.
@@ -11,7 +11,7 @@
   \item State the FLP impossibility result, sketch its bivalence argument, and explain why it does not contradict the synchronous algorithms of this chapter.
   \item List the standard ways of circumventing FLP (failure detectors, partial synchrony, randomisation, stronger primitives) and relate consensus to total-order broadcast.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:failure_detectors_and_leader_election}: the perfect failure detector $\mathcal P$ and its completeness and accuracy properties. \Cref{ch:broadcast_abstractions}: best-effort broadcast.}
 \chaptersources{Lecture 11 (consensus, flooding consensus, uniform consensus), the first two slides of Lecture 12 (impossibility result), and the consensus part of the blockchain lecture on consensus in synchronous and asynchronous systems and on circumventing FLP.}
 

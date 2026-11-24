@@ -4,7 +4,7 @@
 % ============================================================
 \chapter{Byzantine Faults: Authenticated Links and Byzantine Broadcast}\label{ch:byzantine_broadcast}
 
-\begin{learningobjectives}
+\begin{objectives}
 \begin{itemize}
   \item Define Byzantine behaviour, the notions of correct and faulty process under it, and explain why cryptography alone does not defeat a Byzantine sender.
   \item Specify authenticated perfect links, Byzantine consistent broadcast (BCB) and Byzantine reliable broadcast (BRB), property by property.
@@ -12,7 +12,7 @@
   \item Derive why $N>3f$ is necessary and sufficient, and recompute all thresholds for other values of $N$ and $f$.
   \item Run the algorithms with $f=1$, $N=4$ under equivocation by the sender or by a replica, and analyse a flooding broadcast on a topology with crash or Byzantine nodes.
 \end{itemize}
-\end{learningobjectives}
+\end{objectives}
 \prerequisites{\Cref{ch:broadcast_abstractions}: best-effort and reliable broadcast, validity/agreement/integrity; \cref{ch:modelling_distributed_systems} and \cref{ch:point_to_point_links}: modules, correct and faulty processes, perfect links.}
 \chaptersources{Lecture on broadcast in presence of Byzantine processes (authenticated links, Byzantine consistent and reliable broadcast, the $N=4$, $f=1$ walk-throughs) and the flooding-broadcast exercise of past exam A (Ex.\,4).}
 
