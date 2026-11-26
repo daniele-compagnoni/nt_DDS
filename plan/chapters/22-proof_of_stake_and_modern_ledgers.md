@@ -8,7 +8,7 @@
 
 ## Sources (read the digests in `sources/<ID>/text.md`, then LOOK at the page renders / images for every figure, table and formula)
 
-- `B03` pages/slides **97-163** — PoS concepts, Ethereum beacon chain, VRF, Algorand, IOTA tangle, technology choice *(file: `material/DDS-3-Consensus.pptx`)*
+- `B03` pages/slides **105-183** — PoS concepts, Ethereum beacon chain, VRF, Algorand, IOTA tangle, technology choice *(file: `material/3. Consensus.pdf`)*
 
 ## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
@@ -153,3 +153,41 @@ Independent review (sources B03 s97-163 re-read; numbers recomputed in Python). 
 - WARN: "a validator belongs to exactly one committee per epoch / 225 attestations per day" (ex:pos-time) is not on the slides (true for Ethereum but unflagged); "1 in a trillion" is quoted from s104, not recomputed (already logged).
 - NIT: exe:ch22-trace (b) concludes with "(B) only promises ... at end of the third step"; (B) is per core step with the coin; harmless.
 - Lint 0/0. No "slide" mentions in prose. Status set to reviewed.
+
+## Material update 26/11/2026 (new PDF `3. Consensus.pdf`; the coverage list and log above use the OLD slide numbers)
+
+- [x] p113 fork choice by stake-weighted votes; p114 checkpoints and supermajority link
+- [x] p116-117 32 ETH barrier, liquid staking (Lido), concentration
+- [x] p139-143 common coin properties; STRONG_0 / STRONG_1 / FALLBACK; why 2t+1; properties (A), (B)
+- [x] p144-147 coin implementation and analysis (marked bonus)
+- [x] p148-153 two-layer architecture, concentration, trade-off with Bitcoin
+- [x] p155-156 DAG projects; p163 walk steps; p173 transaction approval pipeline
+
+Log:
+- The new deck drops the three-step termination loop and property (C): kept, labelled Beyond the course. Also dropped: the one-in-a-trillion bound and the 1600 non-relay figure (first relabelled, second removed).
+- Slide errors: p142 "STRONG_1 or STRONG_2" should be STRONG_0 or STRONG_1. p146 "property B holds with prob. 1/3" in the Byzantine case is loose: 1/3 is the overall bound 2/3*1/2. p147 says any Byzantine player with a smaller hash is "impossible": it is not; the book only argues the case where the global minimum is honest.
+- Added beyond the material: quorum-intersection argument, supermajority count, justification/finalisation remark (Casper FFG).
+- Table of DAG projects is reproduced from p155 and not independently verified.
+- Chapter length grew past the target size.
+
+### Review 2026-11-26 (new PDF, B03 pages 105-183 re-read as page images)
+Binomial, Poisson, supermajority, liquid-staking and coin numbers recomputed/checked: OK. New T/F 13-15, exe:ch22-finality and its solution: OK.
+
+Found and fixed in this session:
+- ERROR omission p118/p153: placement of PoW, PoS, Algorand in the trilemma (added text and fig:ch22-trilemma).
+- ERROR omission p128: VRF as sign-then-hash with its two verification checks (added paragraph and fig:ch22-vrf).
+- ERROR the course's core step had no trace; the only worked run and the only trace exercise used the extended three-step loop (labelled Beyond). Added ex:core-step, exe:ch22-core with solution, relabelled ex:ba-run and exe:ch22-trace.
+- WARN review question/answer 10 still asked for property (C); T/F answer 8 relied on it.
+- WARN lemma (B): "probability 1/2" is "at least 1/2".
+- WARN omissions: relay operators and decentralisation plan (p149), BA* name (p151), MCMC (p163/p173), obligation to approve two *tips* (p159), recent-versus-old attachment of tip 16 (p167), Lambda = lambda h example (p164).
+- WARN old-deck relay details (checks, connectivity) were not labelled as coming from the earlier material.
+- WARN fig:ch22-tangle: edge 8->1 ran through node 2 (node 8 moved). RANDAO unpredictability claim was too strong (softened).
+- NIT "lecture" wording removed from the prose.
+
+Remaining:
+- WARN length about 32 pp against a 21-page target (limit 29). Candidate cut: the extended loop (alg:ch22-ba, lemma C, ex:ba-run, exe:ch22-trace), which is no longer course material.
+- WARN appendix C lists alg:ch22-ba as the binary agreement without saying it is beyond the current material (file not edited here).
+- NIT not reproduced: BFT message-complexity table (p132), walk percentages 48/4/48 (p170).
+- Source errors: p175 "payment to Charlie" should be "to Bob"; p143 "cases 1 and 2 are the only possibilities" omits the case where nobody fires a strong rule (covered in the proof); p146 a Byzantine leader cannot choose its VRF value freely, only whom to send it to; p177 text says milestones every two minutes, its screenshot says every 10 seconds.
+- Grey build (make print) not run.
+

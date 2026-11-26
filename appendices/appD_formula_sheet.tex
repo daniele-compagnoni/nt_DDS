@@ -311,6 +311,8 @@ Catch-up probability (simplest model) & $(q/p)^z$ for an attacker of share $q<p$
 Nakamoto condition & safe and live if $g^2\alpha>\beta$, $g=e^{-\alpha\Delta}$; liveness rate $g\alpha$, safety rate $g^2\alpha$; tends to honest majority when $\alpha\Delta\to0$\\
 PoS longest chain & secure iff $\beta<1/(1+e)\approx0.269$\\
 Ethereum PoS & slot $12$ s; epoch $32$ slots $=6.4$ min; committee $\ge128$ validators per slot\\
+Beacon-chain finality & supermajority link between checkpoints needs $\ge\frac23$ of the staked ETH; more than $\frac13$ abstaining blocks finality; two conflicting links need $\ge\frac13$ to vote twice (\cref{sec:ch22-finality})\\
+Binary Byzantine agreement & $n=3t+1$, quorum $2t+1$; still disagreeing after $m$ core steps: $\le(1/2)^m$ with an ideal coin, $(2/3)^m$ with the VRF coin (success $\frac23\cdot\frac12=\frac13$ per try) (\cref{sec:ch22-algorand})\\
 Random committee & $\Pr[X>2N/3]$, $X\sim\mathrm{Bin}(N,0.7)$: $0.608$ ($N=20$), $0.779$ ($100$), $0.989$ ($1000$)\\
 Gas & fee $=\mathit{gasUsed}\times\mathit{gasPrice}$; a plain transfer uses $21\,000$ gas (at $20$ gwei: $0.00042$ ETH); call depth $<1024$; stack $1024\times256$ bits\\
 ZK / SNARK & proof size $O(\log|C|,\lambda)$; soundness error $2^{-n}$ after $n$ repetitions\\\bottomrule

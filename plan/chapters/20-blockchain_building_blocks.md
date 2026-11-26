@@ -1,6 +1,6 @@
 # Chapter 20 — Cryptographic Building Blocks and the Bitcoin Data Model
 
-- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** written   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch20_blockchain_building_blocks.tex`
 - **Part 7:** Blockchain and Web3
 - **Prerequisites (read their text first):** ch19
@@ -8,7 +8,7 @@
 
 ## Sources (read the digests in `sources/<ID>/text.md`, then LOOK at the page renders / images for every figure, table and formula)
 
-- `B02` pages/slides **1-47** — hash functions, chain of blocks, signatures, addresses, UTXO, nodes, Merkle trees *(file: `material/DDS-2-Blockchain_Tech-Ingredients.pptx`)*
+- `B02` pages/slides **8-51** — hash functions, chain of blocks, signatures, addresses, UTXO, nodes, Merkle trees *(file: `material/2. Blockchain Tech ingredients.pdf`)*
 
 ## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
@@ -133,3 +133,7 @@ Recomputed with Python: header of block 885646 (hash 00000000000000000001ced1...
 - Slide errors verified: B02 s28 text shows Bob's output as 1 BTC (should be 0.6, remark present); B02 s39 leaves C and D labelled Hash(B) (confirmed on image; remark present); B02 s17 '~4MB' (not repeated). B02 s30 graph amounts (100k,40k,50k,30k,20k,20k,10k,10k, UTXOs 20k and 10k) match.
 - Private rebuild: the previously patched Merkle figure (Fig. 1.4 in partial build) has no overfull box, 0 'Overfull' warnings in the whole chapter; rendered page checked.
 - Lint 0/0.
+
+## Material update 26/11/2026 (new PDFs; earlier slide numbers in this file refer to the old decks)
+
+- [x] p12 header chain; p14 roles of the timestamp

@@ -15,7 +15,7 @@
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:distributed_systems_and_dependability} (dependability, centralised and distributed architectures, trust in a server); \cref{ch:consensus} is useful but only its idea of agreement is used.}
-\chaptersources{Introductory lecture of the blockchain part (dependability in decentralised systems, status quo of client/server), the blockchain-introduction lecture (money, transactions, ledgers, blockchain, trilemma, technologies, reality check, smart contracts) and the opening part of the consensus lecture.}
+\chaptersources{Introductory lecture of the blockchain part (dependability in decentralised systems, status quo of client/server), the blockchain-introduction lecture (money, central bank digital currencies, transactions, ledgers, blockchain, trilemma, technologies, reality check, smart contracts) and the opening part of the consensus lecture.}
 
 Chapter~1 ended with an uncomfortable observation: almost every online service is a client/server system in which the client must \emph{trust} a server it cannot inspect. A bank, a cloud provider or a payment gateway promises to behave, and the only guarantee is its reputation. This part of the book studies a different answer: replace the trusted party with a \emph{protocol} run by many mutually distrusting participants, who agree on a shared record of what happened. That record is the \emph{blockchain}.
 
@@ -55,6 +55,10 @@ Typical failure & operator misbehaves, is attacked or censors & participants dis
 \caption{Trust versus consensus. Consensus does not remove the difficulty; it moves it from the person to the protocol.}\label{tab:ch19-trust-consensus}
 \end{table}
 
+\begin{pitfall}
+\emph{Decentralised} and \emph{distributed} are not interchangeable. In the networking classification they name different topologies: several hubs against a mesh with none. In talk about governance one usually opposes ``centralised trust'' to ``decentralised consensus'', and the word ``distributed'' disappears: say which of the two meanings, topology or governance, is intended.
+\end{pitfall}
+
 \subsection{Transactions and assets}
 
 \begin{definition}{Transaction}{bc-transaction}
@@ -85,6 +89,23 @@ Privacy & the payment is seen by the source bank, the destination bank and the g
 \begin{pitfall}
 ``Cryptocurrency is anonymous'' and ``cryptocurrency is private'' are two different (and both doubtful) claims. Payments are visible to \emph{everybody}; what is hidden is only the link between a public key and a real person, and \cref{sec:ch19-class} and \cref{ch:blockchain_building_blocks} show how fragile that link is.
 \end{pitfall}
+
+A further case sits between the two. A \term{central bank digital currency} (CBDC) is a government-issued digital form of a country's fiat money, whereas a cryptocurrency is a decentralised digital asset secured by cryptography. Being ``digital'' does not make them alike (\cref{tab:ch19-cbdc}).
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & \textbf{CBDC} & \textbf{Cryptocurrency}\\\midrule
+Control & fully centralised, managed by the central bank & decentralised network, no single authority or government control\\
+Legal tender & official legal tender backed by the state & mostly not recognised as legal tender\\
+Stability & stable, it matches the local fiat currency & high price volatility driven by market demand\\
+Privacy & selective; identity verification required for compliance & varying levels of data privacy, pseudonymous transactions, depending on the network\\
+Technology & often centralised databases or permissioned ledgers run by institutions & public, permissionless blockchains\\\bottomrule
+\end{tabularx}
+\caption{Central bank digital currency versus cryptocurrency.}\label{tab:ch19-cbdc}
+\end{table}
+
+A cryptocurrency's market price can swing widely. A \term{stablecoin} is a token designed to follow a reference currency: over the years the price of bitcoin in dollars has risen and fallen by large factors, while that of the stablecoin Tether (USDT) has stayed close to one dollar apart from brief dips. A toy stablecoin is programmed in \cref{sec:ch24-stable}.
 
 %------------------------------------------------------------
 \section{Transactions and ledgers}\label{sec:ch19-ledger}
@@ -257,18 +278,22 @@ Validation and consensus are not synonyms. Validation answers ``is this transact
 \begin{tikzpicture}[node distance=5mm,font=\small]
   \node[ds box,text width=2.5cm] (s1) {1. Request raised by a node};
   \node[ds box,text width=2.5cm,right=of s1] (s2) {2. Broadcast on the P2P network};
-  \node[ds box,text width=2.5cm,right=of s2] (s3) {3. Validated and verified};
-  \node[ds box,text width=2.5cm,below=8mm of s3] (s4) {4. Added to a block (proposal)};
-  \node[ds box,text width=2.5cm,left=of s4] (s5) {5. Block added to the chain by consensus};
+  \node[ds box,text width=2.5cm,right=of s2] (s3) {3. Stage A: validated alone, kept in the mempool};
+  \node[ds box,text width=2.5cm,below=8mm of s3] (s4) {4. A proposer puts it in a block and broadcasts the block};
+  \node[ds box,text width=2.5cm,left=of s4] (s5) {5. Stage B: whole block re-validated, then accepted by consensus};
   \node[ds box,text width=2.5cm,left=of s5] (s6) {6. Transaction complete};
   \draw[ds darrow] (s1)--(s2); \draw[ds darrow] (s2)--(s3); \draw[ds darrow] (s3)--(s4); \draw[ds darrow] (s4)--(s5); \draw[ds darrow] (s5)--(s6);
 \end{tikzpicture}
-\caption{The life of a transaction. Steps 3 and 4 use the local, deterministic validation; step 5 is where consensus happens and where different nodes may hold different views until the protocol converges.}\label{fig:ch19-pipeline}
+\caption{The life of a transaction. Validation happens twice, in step 3 for the single transaction and in step 5 for the whole block; step 5 is also where consensus happens and where different nodes may hold different views until the protocol converges.}\label{fig:ch19-pipeline}
 \end{figure}
 
 \Cref{fig:ch19-pipeline} summarises the path: a node creates and signs a transaction, broadcasts it over a peer-to-peer network, nodes validate it, a proposer puts validated transactions in a candidate block, the consensus protocol decides whether the block is appended, and only then is the transaction complete. Different nodes may have different views of what is pending at any instant, which is why step~5 needs a protocol and not just a rule.
 
+The two validation stages differ in what they check. \textbf{Stage A}, individual transaction validation: each node that receives a transaction checks its signatures, balances and rules; a valid one waits in the node's \term{mempool}, the pool of pending transactions. \textbf{Stage B}, full block re-validation: when a proposed block arrives, every node re-verifies \emph{every} transaction in it \emph{and} the consensus proof; if \emph{any} transaction is invalid, the \emph{whole} block is discarded. A proposer therefore gains nothing by altering the content of a transaction: honest validators neither accept nor forward the block.
+
 \subsection{How to achieve consensus: humans or algorithms}
+
+Whatever the algorithm, it must offer the three properties of consensus (\cref{ch:consensus}), stated here for a group of nodes of which some may fail or behave maliciously: \textbf{agreement}, all honest nodes eventually agree on the same value; \textbf{validity}, the decided value satisfies the rules of the protocol; \textbf{termination}, every honest node eventually reaches a decision. Blockchains also lean on an assumption about people: the system works if the majority of what counts (money, computing power) is in honest hands. This cannot be guaranteed; the argument, attributed to Silvio Micali, is that a society without an honest majority no longer works as a society at all.
 
 Humans reach consensus too: through voting, courts and committees (``algorithms'' executed by people, with all their ambiguity). Blockchains aim at consensus by algorithms running on computers, which can be public, deterministic and checked by everybody. The chosen algorithms and the models they assume are the content of \cref{ch:proof_of_work_and_nakamoto_consensus} and \cref{ch:proof_of_stake_and_modern_ledgers}; the timeline of distributed-consensus ideas starting from Paul Baran's 1962 work on distributed networks and including the Byzantine generals problem (1982), Paxos, PBFT and proof of work is the background against which blockchains appeared.
 
@@ -512,7 +537,7 @@ A contract pays a farmer when a meter reports at least 100\,kWh produced. If eve
 \begin{itemize}
   \item A transaction is the atomic exchange of an asset (from, to, what, when); a ledger is the ordered list of transactions, and keeping it centrally is easy but requires trust in the keeper.
   \item Double spending (two valid but irreconcilable transactions) is the core problem; signatures cannot solve it, only agreement on a single order can.
-  \item A blockchain is a distributed ledger recording transactions immutably, verifiably and permanently; validation (local legality) is distinct from consensus (agreed order).
+  \item A blockchain is a distributed ledger recording transactions immutably, verifiably and permanently; validation (local legality, checked per transaction and again per block) is distinct from consensus (agreed order).
   \item Blockchains are classified as permissionless/permissioned (who writes) and public/private (who reads); the trilemma says decentralisation, security and scalability are hard to obtain together.
   \item Compared with databases, blockchains support CRAB instead of CRUD, resist censorship and need no trusted operator, but are slower, costlier and conflict with the right to erasure.
   \item A blockchain is justified only when state must be shared by multiple writers who do not all trust each other and no always-online trusted third party exists.
@@ -535,6 +560,9 @@ A contract pays a farmer when a meter reports at least 100\,kWh produced. If eve
   \item Why does a public blockchain conflict with the right to erasure?
   \item What is an oracle, and why can a blockchain not prove that on-chain data are true?
   \item List the six technologies of a blockchain.
+  \item Compare a central bank digital currency with a cryptocurrency along control, legal tender, stability, privacy and technology.
+  \item What is checked in the two validation stages a transaction goes through?
+  \item State the three properties a consensus algorithm must offer in a blockchain, and say what a stablecoin is.
 \end{enumerate}
 \end{reviewquestions}
 
@@ -549,6 +577,8 @@ A contract pays a farmer when a meter reports at least 100\,kWh produced. If eve
   \item A deterministic-finality ledger can halt if validators cannot agree. \hfill\emph{(T/F)}
   \item An oracle guarantees the truth of the data it provides. \hfill\emph{(T/F)}
   \item In the client/server paradigm the client obtains a formal proof that the server executed its request correctly. \hfill\emph{(T/F)}
+  \item If one transaction of a proposed block is invalid, the nodes remove it and accept the rest of the block. \hfill\emph{(T/F)}
+  \item Blockchain validity requires that the decided value is true in the real world. \hfill\emph{(T/F)}
 \end{enumerate}
 \end{tfquestions}
 
@@ -608,6 +638,9 @@ A city wants a transparent record of public tenders. Citizens must be able to ve
   \item Immutability makes erasure of personal data practically impossible, while the regulation grants a right to erasure.
   \item A component that injects external data into transactions so that deterministic nodes can use it. The chain only guarantees the record and its history, not its truth.
   \item Asymmetric encryption, hash functions, Merkle trees, key-value databases, P2P protocols, consensus.
+  \item CBDC: central control, legal tender, stable (it tracks fiat money), selective privacy with identity checks, centralised database or permissioned ledger. Cryptocurrency: no single authority, mostly not legal tender, volatile, pseudonymous, public permissionless chain.
+  \item Stage A: signatures, balances and rules of the single transaction before it enters the mempool. Stage B: every transaction of the block again, plus the consensus proof.
+  \item Agreement (honest nodes eventually decide the same value), validity (it satisfies the protocol rules), termination (every honest node eventually decides). A stablecoin is a token designed to follow a reference currency.
 \end{enumerate}
 
 \subsection*{Answers to the true/false questions}
@@ -621,6 +654,8 @@ A city wants a transparent record of public tenders. Citizens must be able to ve
   \item \textbf{True.} With deterministic finality (safety first) the system prefers to stop rather than finalise conflicting blocks.
   \item \textbf{False.} An oracle only delivers the datum; its truth depends on the oracle and its source.
   \item \textbf{False.} The server is a black box: the client sees only request and response and trusts the operator.
+  \item \textbf{False.} The whole block is discarded.
+  \item \textbf{False.} Validity refers to the rules of the protocol; the chain cannot establish truth about the outside world.
 \end{enumerate}
 
 \begin{solution}{exe:bc-define}

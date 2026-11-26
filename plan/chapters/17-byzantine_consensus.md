@@ -1,6 +1,6 @@
 # Chapter 17 — Byzantine Consensus and the Generals Problem
 
-- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** written   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch17_byzantine_consensus.tex`
 - **Part 5:** Byzantine Fault Tolerance
 - **Prerequisites (read their text first):** ch09, ch15
@@ -9,7 +9,7 @@
 ## Sources (read the digests in `sources/<ID>/text.md`, then LOOK at the page renders / images for every figure, table and formula)
 
 - `L21` pages/slides **1-23** — Byzantine consensus (weak/strong), generals problem, oral messages *(file: `material/DDS-Lecture21-2025-2026.pdf`)*
-- `B03` pages/slides **24-39** — Byzantine consensus in the blockchain slides: simulation, oral messages and signatures, PBFT *(file: `material/DDS-3-Consensus.pptx`)*
+- `B03` pages/slides **24-42** — Byzantine consensus in the blockchain slides: simulation, oral messages and signatures, PBFT *(file: `material/3. Consensus.pdf`)*
 
 ## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
@@ -113,3 +113,7 @@ Forward/backward links to: ch09, ch15, ch21, ch22
 - ERROR fixed: the SM(m) theorem, comparison table, Beyond-the-course remark, summary and review answer stated `N>=m+2` as a condition and called it the textbook statement. Unsupported: the proof uses no bound on N relative to m; `N>=m+2` only makes IC1 non-vacuous. All five places rewritten.
 - PBFT outline correctly flagged Beyond the course. Bib entries bracha1987asynchronous (Inf. Comput. 75(2):130-143, 1987) and castro1999practical (OSDI 1999) are correct.
 - Open NITs: the "1--2" cell of the OM cost table (generals at m=0) is odd; the symmetric third scenario of the three-generals proof is named but not spelled out.
+
+## Material update 26/11/2026 (new PDFs; earlier slide numbers in this file refer to the old decks)
+
+- [x] B03 p40-42 deterministic finality and pointer to ch21

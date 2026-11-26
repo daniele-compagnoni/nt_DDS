@@ -1,1195 +1,1699 @@
 [
  {
-  "slide": 1,
-  "title": "Zero Knowledge Proofs a very gentle introduction!",
-  "images": [],
+  "n": 1,
+  "title": "Zero Knowledge Proofs",
   "text": [
    "Zero Knowledge Proofs",
    "a very gentle introduction!",
-   "Andrea Vitaletti",
-   "vitaletti@diag.uniroma1.it"
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-001-000.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-001-001.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
  },
  {
-  "slide": 2,
+  "n": 2,
   "title": "Disclaimer",
-  "images": [],
   "text": [
    "Disclaimer",
-   "I have the lucky to work with experts on Zero Knowledge, but I consider myself an humble learner.",
-   "As soon as you try to use ZK beyond toy examples, in many cases there are significant efficiency issues, only looking inside you can hope to address such issues.",
-   "I believe ZK is beautiful and one of the most interesting tools to integrate off-chain and in-chain computations.",
-   "If I was about to start a Ph.D. ZK would be a fascinating topic with high potentials both in companies and academia"
+   "I have the lucky to work with experts on Zero Knowledge, but I consider myself an humble",
+   "learner.",
+   "As soon as you try to use ZK beyond toy examples, in many cases there are significant",
+   "efficiency issues, only looking inside you can hope to address such issues.",
+   "I believe ZK is beautiful and one of the most interesting tools to integrate off-chain and",
+   "in-chain computations.",
+   "If I was about to start a Ph.D. ZK would be a fascinating topic with high potentials both in",
+   "companies and academia",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-002-002.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-002-003.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
  },
  {
-  "slide": 3,
+  "n": 3,
   "title": "A definition",
-  "images": [],
   "text": [
    "A definition",
-   "A zero-knowledge proof (also known as a ZK proof or ZKP) is a protocol in which one party (the prover) can convince another party (the verifier) that some given statement is true, without conveying to the verifier any information beyond the mere fact of that statement's truth.",
-   "NOTE. It is trivial to prove possession of the relevant information simply by revealing it; the hard part is to prove this possession without revealing this information (or any aspect of it whatsoever)."
+   "A zero-knowledge proof (also known as a ZK proof or ZKP) is a protocol in which one party",
+   "(the prover) can convince another party (the verifier) that some given statement is true,",
+   "without conveying to the verifier any information beyond the mere fact of that statement's",
+   "truth.",
+   "NOTE. It is trivial to prove possession of the relevant information simply by revealing it; the",
+   "hard part is to prove this possession without revealing this information (or any aspect of it",
+   "whatsoever).",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-003-004.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-003-005.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
  },
  {
-  "slide": 4,
-  "title": "You already know a number of techniques to prove something in the blockchain",
-  "images": [],
+  "n": 4,
+  "title": "You already know a number of techniques to prove",
   "text": [
-   "You already know a number of techniques to prove something in the blockchain"
+   "You already know a number of techniques to prove",
+   "something in the blockchain",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-004-006.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-004-007.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
  },
  {
-  "slide": 5,
+  "n": 5,
   "title": "How to prove a Block has not been modified?",
+  "text": [
+   "How to prove a Block has not been modified?",
+   "andrea.vitaletti@uniroma1.it"
+  ],
   "images": [
    {
-    "file": "s005_k1.png",
+    "file": "img-005-008.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-005-009.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-005-010.png",
     "w": 850,
-    "h": 463,
-    "bytes": 109228
+    "h": 463
    }
-  ],
-  "text": [
-   "How to prove a Block has not been modified?"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 6,
+  "n": 6,
   "title": "How to prove a transaction is in a block efficiently?",
+  "text": [
+   "How to prove a transaction is in a block efficiently?",
+   "andrea.vitaletti@uniroma1.it"
+  ],
   "images": [
    {
-    "file": "s006_k1.png",
+    "file": "img-006-011.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-006-012.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-006-013.png",
     "w": 850,
-    "h": 463,
-    "bytes": 109228
+    "h": 463
    }
-  ],
-  "text": [
-   "How to prove a transaction is in a block efficiently?"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 7,
+  "n": 7,
   "title": "How to prove you are eligible?",
+  "text": [
+   "How to prove you are eligible?",
+   "andrea.vitaletti@uniroma1.it"
+  ],
   "images": [
    {
-    "file": "s007_k1.png",
+    "file": "img-007-014.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-007-015.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-007-016.png",
     "w": 794,
-    "h": 345,
-    "bytes": 79286
+    "h": 345
    }
-  ],
-  "text": [
-   "How to prove you are eligible?"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 8,
-  "title": "Succinct Non-Interactive ARgument of Knowledge",
-  "images": [
-   {
-    "file": "s008_k1.jpg",
-    "w": 1381,
-    "h": 2048,
-    "bytes": 655755
-   }
-  ],
+  "n": 8,
+  "title": "A more general proof system",
   "text": [
+   "A more general proof system",
    "Succinct",
    "Non-Interactive",
-   "ARgument",
-   "of",
+   "ARgument of",
    "Knowledge",
-   "source: https://en.wikipedia.org/wiki/The_Hunting_of_the_Snark",
    "Resources",
-   "https://zkhack.dev/whiteboard/",
-   "https://www.rareskills.io/zk-book",
-   "A more general proof system"
+   "● https://zkhack.dev/whiteboard/",
+   "● https://www.rareskills.io/zk-book",
+   "source: https://en.wikipedia.org/wiki/The_Hunting_of_the_Snark",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-008-017.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-008-018.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-008-019.png",
+    "w": 1381,
+    "h": 2048
+   }
+  ]
  },
  {
-  "slide": 9,
+  "n": 9,
   "title": "What is a SNARK?",
-  "images": [],
   "text": [
    "What is a SNARK?",
-   "A succinct proof that a certain statement is true",
-   "\u201cI know an w such that SHA256(w) = x\u201d",
-   "x is public",
-   "w is secret",
-   "The proof is \u201cshort\u201d and \u201cfast\u201d to verify",
+   "A succinct proof that a certain statement is true                                  ●     Encoded in a Circuit C(x,w)",
+   "made of |C| gates",
+   "●     Works on Finite Field",
+   "●     Chash(h, m)=h-SHA256(m)",
+   "“I know an w such that SHA256(w) = x”                          ○ 0 True",
+   "● x is public                                                ○ ≠0 otherwise",
+   "● w is secret",
+   "X1(X1-X2-1)(X2+1)",
+   "The proof is “short” and “fast” to verify",
+   "×",
    "ZK-SNARK",
+   "-               +",
    "The proof reveals nothing about w",
-   "adapted from  https://zkhack.dev/whiteboard/module-one/",
-   "Encoded in a Circuit C(x,w) made of  |C| gates",
-   "Works on Finite Field",
-   "Chash(h, m)=h-SHA256(m)",
-   "0 True",
-   "\u22600  otherwise",
-   "X1",
-   "X2",
-   "1",
-   "-",
-   "+",
-   "\u00d7",
-   "X1(X1-X2-1)(X2+1)"
+   "X1             X2            1",
+   "adapted from https://zkhack.dev/whiteboard/module-one/",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-009-020.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-009-021.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
  },
  {
-  "slide": 10,
+  "n": 10,
   "title": "Interactive Argument Systems",
-  "images": [],
   "text": [
    "Interactive Argument Systems",
    "Public arithmetic Circuit: C(public statement x, secret witness w)",
    "The Prover goal is to convince the Verifier that he knows w, s.t. C(x,w)=0",
-   "Prover",
-   "Verifier",
-   "x,w",
    "x",
+   "x,w",
    "Accept",
-   "or",
-   "Reject",
-   "adapted from  https://zkhack.dev/whiteboard/module-one/"
+   "Verifier               or",
+   "Prover                                                                                                      Reject",
+   "adapted from https://zkhack.dev/whiteboard/module-one/",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 11,
-  "title": "Interactive Argument Systems",
   "images": [
    {
-    "file": "s011_k1.png",
-    "w": 773,
-    "h": 541,
-    "bytes": 53202
+    "file": "img-010-022.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s011_k2.png",
-    "w": 666,
-    "h": 541,
-    "bytes": 48478
-   },
-   {
-    "file": "s011_k3.png",
-    "w": 666,
-    "h": 541,
-    "bytes": 46561
+    "file": "img-010-023.png",
+    "w": 500,
+    "h": 151
    }
-  ],
+  ]
+ },
+ {
+  "n": 11,
+  "title": "Interactive Argument Systems",
   "text": [
    "Interactive Argument Systems",
    "statement: I have the secret key to open the door",
    "public x = the layout of the cave (two paths, door in between)",
    "secret w = the key to open the door",
-   "C(x,w) = 0 if w open the door, \u22600 otherwise",
-   "source https://en.wikipedia.org/wiki/Zero-knowledge_proof"
+   "C(x,w) = 0 if w open the door, ≠0 otherwise",
+   "source https://en.wikipedia.org/wiki/Zero-knowledge_proof",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-011-024.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-011-025.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-011-026.png",
+    "w": 773,
+    "h": 541
+   },
+   {
+    "file": "img-011-027.png",
+    "w": 773,
+    "h": 541
+   },
+   {
+    "file": "img-011-028.png",
+    "w": 666,
+    "h": 541
+   },
+   {
+    "file": "img-011-029.png",
+    "w": 666,
+    "h": 541
+   },
+   {
+    "file": "img-011-030.png",
+    "w": 666,
+    "h": 541
+   },
+   {
+    "file": "img-011-031.png",
+    "w": 666,
+    "h": 541
+   }
+  ]
  },
  {
-  "slide": 12,
-  "title": "(non-interactive) Preprocessing argument systems",
-  "images": [],
+  "n": 12,
+  "title": "(non-interactive) Preprocessing argument",
   "text": [
-   "(non-interactive) Preprocessing argument systems",
-   "Preprocessing (setup): S(c) \u21fe public parameters (sP, sv )",
-   "Prover",
-   "Verifier",
-   "x,w,sP",
+   "(non-interactive) Preprocessing argument",
+   "systems",
+   "Preprocessing (setup): S(c) ⇾ public parameters (sP, sv )",
    "x,sv",
-   "Accept",
-   "or",
+   "x,w,sP",
+   "proof 𝜋                                                               Accept",
+   "Verifier                or",
+   "Prover",
    "Reject",
    "adapted from https://zkhack.dev/whiteboard/module-one/",
-   "proof \ud835\udf0b"
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 13,
-  "title": "",
   "images": [
    {
-    "file": "s013_k1.png",
-    "w": 1024,
-    "h": 1024,
-    "bytes": 62271
+    "file": "img-012-032.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s013_k5.png",
-    "w": 1024,
-    "h": 1024,
-    "bytes": 2732038
+    "file": "img-012-033.png",
+    "w": 500,
+    "h": 151
    }
-  ],
+  ]
+ },
+ {
+  "n": 13,
+  "title": "statement: I know where                       is",
   "text": [
-   "statement: I know where           is",
+   "statement: I know where                       is",
    "public x = the image containing",
-   "secret w =           \u2019s coordinates",
-   "C(x,w) = 0 if w correspond to the location of             in x, \u22600 otherwise",
-   "source: https://commonreader.wustl.edu/wheres-waldo-now/"
+   "secret w =                   ’s coordinates",
+   "source: https://commonreader.wustl.edu/wheres-waldo-now/",
+   "C(x,w) =",
+   "● 0 if w correspond to the",
+   "location of      in x,",
+   "● ≠0 otherwise",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 14,
-  "title": "",
   "images": [
    {
-    "file": "s014_k1.png",
+    "file": "img-013-034.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-013-035.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-013-036.png",
     "w": 1024,
-    "h": 1024,
-    "bytes": 2373932
+    "h": 1024
    },
    {
-    "file": "s014_k2.png",
+    "file": "img-013-037.png",
     "w": 1024,
-    "h": 1024,
-    "bytes": 5931
+    "h": 1024
    },
    {
-    "file": "s014_k4.png",
-    "w": 768,
-    "h": 768,
-    "bytes": 185922
+    "file": "img-013-038.png",
+    "w": 1024,
+    "h": 1024
    },
    {
-    "file": "s014_k5.png",
-    "w": 2048,
-    "h": 2048,
-    "bytes": 223694
+    "file": "img-013-039.png",
+    "w": 1024,
+    "h": 1024
+   },
+   {
+    "file": "img-013-040.png",
+    "w": 1024,
+    "h": 1024
+   },
+   {
+    "file": "img-013-041.png",
+    "w": 1024,
+    "h": 1024
+   },
+   {
+    "file": "img-013-042.png",
+    "w": 1024,
+    "h": 1024
+   },
+   {
+    "file": "img-013-043.png",
+    "w": 1024,
+    "h": 1024
+   },
+   {
+    "file": "img-013-044.png",
+    "w": 1024,
+    "h": 1024
    }
-  ],
+  ]
+ },
+ {
+  "n": 14,
+  "title": "sP",
   "text": [
    "sP",
-   "sV"
+   "sV",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-014-045.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-014-046.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-014-047.png",
+    "w": 1024,
+    "h": 1024
+   },
+   {
+    "file": "img-014-048.png",
+    "w": 1024,
+    "h": 1024
+   },
+   {
+    "file": "img-014-049.png",
+    "w": 1024,
+    "h": 1024
+   },
+   {
+    "file": "img-014-050.png",
+    "w": 768,
+    "h": 768
+   },
+   {
+    "file": "img-014-051.png",
+    "w": 2048,
+    "h": 2048
+   }
+  ]
  },
  {
-  "slide": 15,
+  "n": 15,
   "title": "SNARK: a Succinct ARgument of Knowledge",
-  "images": [],
   "text": [
    "SNARK: a Succinct ARgument of Knowledge",
    "A succinct preprocessing argument system is a triple (S, P, V):",
-   "S(C) \u21fe public parameters (SP, SV) for Prover and Verifier",
-   "P(SP,x,w)  \u21fe short proof \ud835\udf0b ; |\ud835\udf0b| = \ud835\udc42( log |C| , \ud835\udf06)",
-   "V(SV, x, \ud835\udf0b) fast to verify ; time(V) = \ud835\udc42( |x| , log(|C| , \ud835\udf06)",
-   "adapted from  https://zkhack.dev/whiteboard/module-one/",
+   "●     S(C) ⇾ public parameters (SP, SV) for Prover and Verifier",
+   "●     P(SP,x,w) ⇾ short proof 𝜋 ; |𝜋| = 𝑂( log |C| , 𝜆)                                            Security parameter",
+   "●     V(SV, x, 𝜋) fast to verify ; time(V) = 𝑂( |x| , log(|C| , 𝜆)",
+   "We need at least to read x",
+   "short summary of C               we cannot even read C",
    "(non-interactive) Preprocessing argument systems: requirements",
-   "Complete: \u2200x, w: C(x,w) = 0 \u21d2 Pr[ V(Sv, x, \ud835\udf0b) = accept ] = 1",
-   "Knowledge sound: V accepts \u21d2 P \u201cknows\u201d w s.t. C(x,w) = 0",
-   "P* does not \u201cknow\u201d w \u21d2 Pr[ V(Sv, \ud835\udc65, \ud835\udf0b) = accept ] < negligible",
-   "Zero knowledge: (C, Sp, Sv, x, \ud835\udf0b) \u201creveal nothing\u201d about w",
-   "we cannot even read C",
-   "short summary of C",
-   "Security parameter",
-   "We need at least to read x"
+   "●     Complete: ∀x, w: C(x,w) = 0 ⇒ Pr[ V(Sv, x, 𝜋) = accept ] = 1",
+   "●     Knowledge sound: V accepts ⇒ P “knows” w s.t. C(x,w) = 0",
+   "○ P* does not “know” w ⇒ Pr[ V(Sv, 𝑥, 𝜋) = accept ] < negligible",
+   "●     Zero knowledge: (C, Sp, Sv, x, 𝜋) “reveal nothing” about w",
+   "adapted from https://zkhack.dev/whiteboard/module-one/",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-015-052.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-015-053.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
  },
  {
-  "slide": 16,
+  "n": 16,
   "title": "The trivial argument system",
-  "images": [],
   "text": [
    "The trivial argument system",
    "Prover sends w to Verifier and Verifier checks C(x,w)=0",
-   "w might be secret",
-   "w might be long \u2190 it might not be a short proof",
-   "computing C(x,w) may be slow \u2190it might not be fast to verify?",
-   "adapted from https://zkhack.dev/whiteboard/module-one/"
+   "●      w might be secret",
+   "●      w might be long ← it might not be a short proof",
+   "●      computing C(x,w) may be slow ←it might not be fast to verify?",
+   "adapted from https://zkhack.dev/whiteboard/module-one/",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-016-054.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-016-055.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
  },
  {
-  "slide": 17,
+  "n": 17,
   "title": "Types of pre-processing",
-  "images": [],
   "text": [
    "Types of pre-processing",
-   "Setup for a circuit C:  S(C,r) \u21fe public parameters (SP, SV) for Prover and Verifier",
+   "Setup for a circuit C: S(C,r) ⇾ public parameters (SP, SV) for Prover and Verifier",
    "Types of setup:",
-   "trusted setup per circuit: S(C,r)  random r must be kept secret from prover and destroyed",
-   "If the prover learns r \u21d2 it can prove false statements",
-   "Instead of one party running the setup, many participants contribute randomness in an MPC protocol.",
-   "As long as at least one is honest, no problem.",
-   "trusted but universal (updatable) setup: secret r is independent of C",
-   "transparent setup: S(C) does not use secret data (no trusted setup)",
-   "adapted from  https://zkhack.dev/whiteboard/module-one/"
+   "●     trusted setup per circuit: S(C,r) random r must be kept secret from prover and destroyed",
+   "○     If the verifier learns r ⇒ it can prove false statements",
+   "○     Instead of one party running the setup, many participants contribute randomness in an",
+   "MPC protocol. As long as at least one is honest, no problem.",
+   "●     trusted but universal (updatable) setup: secret r is independent of C",
+   "●     transparent setup: S(C) does not use secret data (no trusted setup)",
+   "adapted from https://zkhack.dev/whiteboard/module-one/",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-017-056.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-017-057.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
  },
  {
-  "slide": 18,
+  "n": 18,
   "title": "A fast evolution",
-  "images": [],
   "text": [
    "A fast evolution",
-   "adapted from  https://zkhack.dev/whiteboard/module-one/",
-   "Size of proof \ud835\udf0b",
-   "Size of SP (beyond C)",
-   "Verifier Time",
-   "(Common task)",
-   "Trusted Setup?",
-   "Groth16",
-   "~ 200 Bytes",
-   "O\ud835\udf06(1)",
-   "O\ud835\udf06(|C|)",
-   "~ 3 msO\ud835\udf06(1)",
-   "yes/per circuit",
-   "Plonk/Marlin",
-   "~ 400 Bytes",
-   "O\ud835\udf06(1)",
-   "O\ud835\udf06(|C|)",
-   "~ 6 ms",
-   "O\ud835\udf06(1)",
-   "yes/universal",
-   "Bulletproofs",
-   "~ 1.5 KB",
-   "O\ud835\udf06(log|C|)",
-   "O\ud835\udf06(1)",
-   "~ 1.5 ms",
-   "O\ud835\udf06(|C|)",
-   "no",
-   "STARK",
-   "~ 80 KB",
-   "O\ud835\udf06(log2|C|)",
-   "O\ud835\udf06(1)",
-   "~ 10 ms",
-   "O\ud835\udf06(log|C|)",
-   "no",
-   "DARK",
-   "~ 10 KB",
-   "O\ud835\udf06(log|C|)",
-   "O\ud835\udf06(1)",
-   "O\ud835\udf06(log|C|)",
-   "no",
-   "\u2026",
-   "\u2026",
-   "\u2026",
-   "\u2026",
-   "\u2026"
+   "Size of proof 𝜋   Size of SP   Verifier Time                              Trusted Setup?",
+   "(beyond C)   (Common task)",
+   "Groth16                     ~ 200 Bytes       O𝜆(|C|)      ~ 3 ms                                     yes/per circuit",
+   "O𝜆(1)                          O𝜆(1)",
+   "Plonk/Marlin                ~ 400 Bytes       O𝜆(|C|)      ~ 6 ms                                     yes/universal",
+   "O𝜆(1)                          O𝜆(1)",
+   "Bulletproofs                ~ 1.5 KB          O𝜆(1)        ~ 1.5 ms                                   no",
+   "O𝜆(log|C|)                     O𝜆(|C|)",
+   "STARK                       ~ 80 KB           O𝜆(1)        ~ 10 ms                                    no",
+   "O𝜆(log2|C|)                    O𝜆(log|C|)",
+   "DARK                        ~ 10 KB           O𝜆(1)        O𝜆(log|C|)                                 no",
+   "O𝜆(log|C|)",
+   "…                           …                 …            …                                          …",
+   "adapted from https://zkhack.dev/whiteboard/module-one/",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-018-058.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-018-059.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
  },
  {
-  "slide": 19,
+  "n": 19,
   "title": "Commitment",
-  "images": [],
   "text": [
-   "Properties",
    "Commitment",
-   "A prover P hides a secret (sn) in the commit phase and opens it to a verifier V in the open phase",
+   "A prover P hides a secret (sn) in the commit phase and opens it to a verifier V in the open",
+   "phase",
    "Commit Phase.",
-   "P computes and sends to V:",
-   "r=random()",
-   "c=COMMr(sn)",
-   "Open Phase.",
-   "P opens seret sn and r to V:",
-   "V can verify(c,r,sn) = T/F",
-   "Hiding: V cannot find clues of sn, r in the commit phase",
-   "Binding: P cannot open (sn\u2019,r\u2019) \u2260 (sn,r) s.t. verify(c,sn\u2019,r\u2019)=T"
+   "Hiding: V cannot find clues of sn and",
+   "P generates r=random() and computes and           r in the commit phase",
+   "sends to V:",
+   "●     c=COMM(sn,r)",
+   "Binding: P cannot open (sn’,r’) ≠",
+   "Open Phase.                                       (sn,r) s.t. verify(c,sn’,r’)=T",
+   "P opens the secrets sn and r to V:",
+   "●     V can verify(c,r,sn) = T/F",
+   "Properties",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-019-060.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-019-061.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
  },
  {
-  "slide": 20,
+  "n": 20,
   "title": "SNARK friendly hash functions",
-  "images": [],
   "text": [
    "SNARK friendly hash functions",
-   "\u201cI know an w such that SHA256(w) = x\u201d",
+   "“I know an w such that SHA256(w) = x”",
    "SHA-256 is not efficiently represented as a circuit",
-   "Poseidon is an hash function designed to be more efficient when expressed as a circuit over a finite field",
-   "\u201cI know an w such that Poseidon(w) = x\u201d",
-   "https://www.rareskills.io/post/zk-friendly-hash"
+   "Poseidon is an hash function designed to be more efficient when expressed as a",
+   "circuit over a finite field",
+   "“I know an w such that Poseidon(w) = x”",
+   "andrea.vitaletti@uniroma1.it                               https://www.rareskills.io/post/zk-friendly-hash"
   ],
-  "notes": ""
- },
- {
-  "slide": 21,
-  "title": "Remix: a convenient tool to experiment",
   "images": [
    {
-    "file": "s021_k1.png",
-    "w": 627,
-    "h": 485,
-    "bytes": 39115
+    "file": "img-020-062.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s021_k2.png",
-    "w": 328,
-    "h": 568,
-    "bytes": 44846
-   },
-   {
-    "file": "s021_k3.png",
-    "w": 118,
-    "h": 49,
-    "bytes": 1840
+    "file": "img-020-063.png",
+    "w": 500,
+    "h": 151
    }
-  ],
+  ]
+ },
+ {
+  "n": 21,
+  "title": "Remix: a convenient tool to experiment",
   "text": [
    "Remix: a convenient tool to experiment",
-   "https://remix-project.org/"
+   "https://remix-project.org/",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 22,
-  "title": "Poseidon in Circom",
   "images": [
    {
-    "file": "s022_k1.png",
-    "w": 547,
-    "h": 219,
-    "bytes": 142160
+    "file": "img-021-064.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s022_k2.png",
-    "w": 962,
-    "h": 508,
-    "bytes": 36464
+    "file": "img-021-065.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-021-066.png",
+    "w": 627,
+    "h": 485
+   },
+   {
+    "file": "img-021-067.png",
+    "w": 328,
+    "h": 568
+   },
+   {
+    "file": "img-021-068.png",
+    "w": 118,
+    "h": 49
    }
-  ],
+  ]
+ },
+ {
+  "n": 22,
+  "title": "Poseidon in Circom                               template HashChecker () {",
   "text": [
-   "pragma circom 2.0.0;",
-   "include \"circomlib/circuits/poseidon.circom\";",
-   "template CalculateHash() {",
+   "Poseidon in Circom                               template HashChecker () {",
+   "pragma circom 2.0.0 ;",
    "signal input value1;",
    "signal input value2;",
+   "include \"circomlib/circuits/poseidon.circom\" ;",
+   "signal input hash;",
+   "template CalculateHash () {",
+   "signal input value1;",
+   "component calculateSecret = CalculateHash ();",
+   "signal input value2;",
+   "calculateSecret.value1 <== value1;",
    "signal output out;",
-   "component poseidon = Poseidon(2);",
-   "poseidon.inputs[0] <== value1;",
-   "poseidon.inputs[1] <== value2;",
+   "calculateSecret.value2 <== value2;",
+   "component poseidon = Poseidon (2);",
+   "poseidon.inputs[ 0] <== value1;",
+   "poseidon.inputs[ 1] <== value2;                   signal calculatedHash;",
+   "calculatedHash <== calculateSecret.out;",
    "//log(\"hash\", poseidon.out);",
    "out <== poseidon.out;",
+   "assert (hash == calculatedHash);",
+   "}    https://zkrepl.dev/",
    "}",
-   "template HashChecker() {",
-   "signal input value1;",
-   "signal input value2;",
-   "signal input hash;",
-   "component calculateSecret = CalculateHash();",
-   "calculateSecret.value1 <== value1;",
-   "calculateSecret.value2 <== value2;",
-   "signal calculatedHash;",
-   "calculatedHash <== calculateSecret.out;",
-   "assert(hash == calculatedHash);",
-   "}",
-   "component main { public [ hash ] } = HashChecker();",
-   "/* INPUT = {",
-   "\"value1\": \"5\",",
-   "\"value2\": \"77\",",
-   "\"hash\": \"6008246173323011098915936938805752727781568490715388424063708882447636047656\"",
-   "} */",
-   "https://zkrepl.dev/",
    "https://poseidon-online.pages.dev/",
-   "Poseidon in Circom"
+   "andrea.vitaletti@uniroma1.it                      component main { public [ hash ] } = HashChecker ();"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-022-069.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-022-070.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-022-071.png",
+    "w": 547,
+    "h": 219
+   },
+   {
+    "file": "img-022-072.png",
+    "w": 962,
+    "h": 508
+   }
+  ]
  },
  {
-  "slide": 23,
+  "n": 23,
   "title": "SAH256 in Circom",
-  "images": [],
   "text": [
-   "pragma circom 2.1.6;",
-   "include \"circomlib/circuits/sha256/sha256.circom\";",
-   "include \"circomlib/bitify.circom\";",
-   "template CalculateHash() {",
+   "SAH256 in Circom",
+   "template HashChecker() {",
    "signal input value1;",
+   "pragma circom 2.1.6;",
    "signal input value2;",
+   "include \"circomlib/circuits/sha256/sha256.circom\";",
+   "signal input hash[256];   // Input hash is now a 256-bit array",
+   "include \"circomlib/bitify.circom\";",
+   "// Instantiate the CalculateHash template",
+   "template CalculateHash() {",
+   "component calculateSecret = CalculateHash();",
+   "signal input value1;",
+   "calculateSecret.value1 <== value1;",
+   "signal input value2;",
+   "calculateSecret.value2 <== value2;",
    "signal output out[256];",
+   "// Ensure the output of CalculateHash matches the input hash",
    "// Convert `value1` and `value2` to bit arrays (32 bits each for simplicity)",
+   "for (var i = 0; i < 256; i++) {",
    "component value1_bits = Num2Bits(32);",
+   "assert(calculateSecret.out[i] == hash[i]);",
    "component value2_bits = Num2Bits(32);",
+   "}",
    "value1_bits.in <== value1;",
+   "}",
    "value2_bits.in <== value2;",
    "// Concatenate bits of value1 and value2 (64 bits in total)",
+   "component main { public [hash] } = HashChecker();",
    "signal concatenated[64];",
    "for (var i = 0; i < 32; i++) {",
-   "concatenated[i] <== value1_bits.out[i];",
-   "concatenated[32 + i] <== value2_bits.out[i];",
-   "}",
-   "// Apply SHA256 to the concatenated bits",
-   "component hash = Sha256(64);",
-   "for (var i = 0; i < 64; i++) {",
-   "hash.in[i] <== concatenated[i];",
-   "}",
-   "// Output the first 256 bits of the hash",
-   "for (var i = 0; i < 256; i++) {",
-   "out[i] <== hash.out[i];",
-   "}",
-   "// Optionally log the hash for debugging",
-   "//for (var i = 0; i < 256; i++) {",
-   "//    log(\"hash bit\", hash.out[i]);",
-   "//}",
-   "}",
-   "template HashChecker() {",
-   "signal input value1;",
-   "signal input value2;",
-   "signal input hash[256];  // Input hash is now a 256-bit array",
-   "// Instantiate the CalculateHash template",
-   "component calculateSecret = CalculateHash();",
-   "calculateSecret.value1 <== value1;",
-   "calculateSecret.value2 <== value2;",
-   "// Ensure the output of CalculateHash matches the input hash",
-   "for (var i = 0; i < 256; i++) {",
-   "assert(calculateSecret.out[i] == hash[i]);",
-   "}",
-   "}",
-   "component main { public [hash] } = HashChecker();",
-   "/* INPUT = {",
-   "\"value1\": \"5\",",
-   "\"value2\": \"77\",",
-   "\"hash\": [",
-   "\"1\", \"1\", \"1\", \"1\", \"0\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"0\", \"0\", \"0\",",
-   "\"1\", \"1\", \"1\", \"0\", \"0\", \"0\", \"1\", \"1\", \"1\", \"1\", \"1\", \"0\", \"0\", \"0\", \"0\", \"0\", \"0\",",
-   "\"1\", \"0\", \"1\", \"0\", \"1\", \"0\", \"0\", \"1\", \"1\", \"1\", \"1\", \"0\", \"1\", \"0\", \"0\", \"0\",",
-   "\"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"0\", \"1\", \"0\", \"1\", \"0\", \"1\", \"0\", \"1\", \"1\",",
-   "\"0\", \"1\", \"0\", \"1\", \"0\", \"1\", \"1\", \"1\", \"0\", \"0\", \"1\", \"1\", \"0\", \"0\", \"1\", \"1\",",
-   "\"1\", \"0\", \"0\", \"1\", \"1\", \"0\", \"1\", \"1\", \"1\", \"1\", \"0\", \"0\", \"0\", \"1\", \"1\", \"0\",",
-   "\"0\", \"0\", \"0\", \"1\", \"1\", \"0\", \"0\", \"1\", \"1\", \"1\", \"1\", \"0\", \"1\", \"0\", \"1\", \"0\",",
-   "\"1\", \"0\", \"0\", \"1\", \"0\", \"1\", \"1\", \"1\", \"0\", \"0\", \"1\", \"0\", \"1\", \"1\", \"0\", \"0\",",
-   "\"0\", \"0\", \"1\", \"0\", \"0\", \"0\", \"1\", \"1\", \"1\", \"1\", \"0\", \"0\", \"0\", \"0\", \"0\", \"0\",",
-   "\"0\", \"1\", \"1\", \"1\", \"0\", \"0\", \"0\", \"1\", \"0\", \"1\", \"0\", \"0\", \"0\", \"1\", \"1\", \"1\",",
-   "\"0\", \"1\", \"1\", \"0\", \"0\", \"0\", \"1\", \"0\", \"0\", \"0\", \"1\", \"0\", \"0\", \"1\", \"0\", \"0\",",
-   "\"0\", \"1\", \"1\", \"1\", \"0\", \"1\", \"1\", \"1\", \"0\", \"1\", \"1\", \"0\", \"0\", \"1\", \"1\", \"1\",",
-   "\"1\", \"1\", \"0\", \"0\", \"1\", \"0\", \"1\", \"1\", \"0\", \"1\", \"1\", \"0\", \"0\", \"0\", \"1\", \"1\",",
-   "\"0\", \"1\", \"0\", \"1\", \"0\", \"1\", \"0\", \"1\", \"0\", \"1\", \"1\", \"0\", \"1\", \"0\", \"1\", \"1\",",
-   "\"1\", \"1\", \"0\", \"1\", \"1\", \"0\", \"0\", \"1\", \"0\", \"1\", \"1\", \"0\", \"0\", \"0\", \"1\", \"0\",",
-   "\"0\", \"1\", \"1\", \"1\", \"0\", \"0\", \"1\", \"1\", \"1\", \"1\", \"1\", \"0\", \"1\", \"1\", \"0\"",
-   "]",
-   "SAH256 in Circom"
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-023-073.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-023-074.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
  },
  {
-  "slide": 24,
+  "n": 24,
   "title": "Snark friendly effects",
+  "text": [
+   "Snark friendly effects",
+   "Poseidon                SHA256",
+   "andrea.vitaletti@uniroma1.it"
+  ],
   "images": [
    {
-    "file": "s024_k1.png",
-    "w": 557,
-    "h": 487,
-    "bytes": 51615
+    "file": "img-024-075.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s024_k2.png",
+    "file": "img-024-076.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-024-077.png",
     "w": 557,
-    "h": 487,
-    "bytes": 53409
+    "h": 487
+   },
+   {
+    "file": "img-024-078.png",
+    "w": 557,
+    "h": 487
    }
-  ],
-  "text": [
-   "Poseidon",
-   "SHA256",
-   "Snark friendly effects"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 25,
+  "n": 25,
   "title": "Compute SHA256 in python",
+  "text": [
+   "Compute SHA256 in python",
+   "import hashlib",
+   "def sha256_of_concatenation(a, b):                                      def print_sha256_in_binary(hash_hex):",
+   "# Convert hex hash to binary",
+   "binary_num1_big_endian = bin(a)[2:].zfill(32)                           hash_binary = bin(int(hash_hex, 16))[2:].zfill(256)   # Ensure",
+   "binary_num1_little_endian = binary_num1_big_endian[::-1]            256 bits long",
+   "binary_num2_big_endian = bin(b)[2:].zfill(32)",
+   "binary_num2_little_endian = binary_num2_big_endian[::-1]                # Print each bit in the required format",
+   "for i in range(len(hash_binary)):",
+   "concatenated_binary = binary_num1_little_endian +                            print(f\"hash_out[{i}] = {hash_binary[i]}\")",
+   "binary_num2_little_endian",
+   "# Example inputs",
+   "print(f\"Concatenated 64-bit little-endian binary:                   a = 5",
+   "{concatenated_binary}\")                                                 b = 77",
+   "hash_result = sha256_of_concatenation(a, b)",
+   "# Convert the binary string to an integer",
+   "binary_as_int = int(concatenated_binary, 2)                         # Print the hash in hexadecimal",
+   "# Convert the integer to bytes (8 bytes, since 64 bits = 8 bytes)   print(\"SHA256 Hash (Hex):\", hash_result)",
+   "binary_as_bytes = binary_as_int.to_bytes(8, byteorder=\"big\")",
+   "# Print the hash in binary, logging each bit in the required format",
+   "sha256_hash = hashlib.sha256(binary_as_bytes).hexdigest()           print(\"\\nSHA256 Hash (Binary):\")",
+   "print(f\"SHA-256 Hash: {sha256_hash}\")                               print_sha256_in_binary(hash_result)",
+   "return sha256_hash",
+   "andrea.vitaletti@uniroma1.it"
+  ],
   "images": [
    {
-    "file": "s025_k1.png",
+    "file": "img-025-079.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-025-080.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-025-081.png",
     "w": 300,
-    "h": 168,
-    "bytes": 8430
+    "h": 168
    }
-  ],
-  "text": [
-   "import hashlib",
-   "def sha256_of_concatenation(a, b):",
-   "binary_num1_big_endian = bin(a)[2:].zfill(32)",
-   "binary_num1_little_endian = binary_num1_big_endian[::-1]",
-   "binary_num2_big_endian = bin(b)[2:].zfill(32)",
-   "binary_num2_little_endian = binary_num2_big_endian[::-1]",
-   "concatenated_binary = binary_num1_little_endian + binary_num2_little_endian",
-   "print(f\"Concatenated 64-bit little-endian binary: {concatenated_binary}\")",
-   "# Convert the binary string to an integer",
-   "binary_as_int = int(concatenated_binary, 2)",
-   "# Convert the integer to bytes (8 bytes, since 64 bits = 8 bytes)",
-   "binary_as_bytes = binary_as_int.to_bytes(8, byteorder=\"big\")",
-   "sha256_hash = hashlib.sha256(binary_as_bytes).hexdigest()",
-   "print(f\"SHA-256 Hash: {sha256_hash}\")",
-   "return sha256_hash",
-   "def print_sha256_in_binary(hash_hex):",
-   "# Convert hex hash to binary",
-   "hash_binary = bin(int(hash_hex, 16))[2:].zfill(256)  # Ensure 256 bits long",
-   "# Print each bit in the required format",
-   "for i in range(len(hash_binary)):",
-   "print(f\"hash_out[{i}] = {hash_binary[i]}\")",
-   "# Example inputs",
-   "a = 5",
-   "b = 77",
-   "hash_result = sha256_of_concatenation(a, b)",
-   "# Print the hash in hexadecimal",
-   "print(\"SHA256 Hash (Hex):\", hash_result)",
-   "# Print the hash in binary, logging each bit in the required format",
-   "print(\"\\nSHA256 Hash (Binary):\")",
-   "print_sha256_in_binary(hash_result)",
-   "Compute SHA256 in python"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 26,
+  "n": 26,
   "title": "We do not want to trust, we want a proof.",
-  "images": [
-   {
-    "file": "s026_k1.jpg",
-    "w": 2048,
-    "h": 2048,
-    "bytes": 180615
-   },
-   {
-    "file": "s026_k2.jpg",
-    "w": 2048,
-    "h": 2048,
-    "bytes": 130168
-   },
-   {
-    "file": "s026_k3.png",
-    "w": 871,
-    "h": 581,
-    "bytes": 1172505
-   }
-  ],
   "text": [
    "We do not want to trust, we want a proof.",
+   "statement: “I computed this result according to the agreed program, using this input source.”",
    "ORACLE",
-   "statement: \u201cI computed this result according to the agreed program, using this input source.\u201d"
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 27,
-  "title": "From Web to Web3.0: TLS Notary",
   "images": [
    {
-    "file": "s027_k1.png",
-    "w": 1179,
-    "h": 728,
-    "bytes": 115878
+    "file": "img-026-082.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-026-083.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-026-084.png",
+    "w": 2048,
+    "h": 2048
+   },
+   {
+    "file": "img-026-085.png",
+    "w": 2048,
+    "h": 2048
+   },
+   {
+    "file": "img-026-086.png",
+    "w": 871,
+    "h": 581
    }
-  ],
+  ]
+ },
+ {
+  "n": 27,
+  "title": "From Web to Web3.0: TLS Notary",
   "text": [
    "From Web to Web3.0: TLS Notary",
-   "https://tlsnotary.org/docs/intro",
-   "A verifier who trusts the notary verifies:",
-   "that the signature on the encrypted TLS packets is correct",
+   "A veriﬁer who trusts the notary",
+   "veriﬁes:",
+   "1. that the signature on the",
+   "encrypted TLS packets is",
+   "correct",
    "and",
-   "the ZK-proof received from the Prover that guarantees that data in the hidden plaintext satisfy some properties",
-   "https://blog.chain.link/deco-sandbox/"
+   "2. the ZK-proof received from the",
+   "Prover that guarantees that",
+   "data in the hidden plaintext",
+   "satisfy some properties",
+   "https://tlsnotary.org/docs/intro         https://blog.chain.link/deco-sandbox/",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 28,
-  "title": "ZKVM: prove the correct execution of code",
   "images": [
    {
-    "file": "s028_k1.png",
-    "w": 1778,
-    "h": 892,
-    "bytes": 272992
+    "file": "img-027-087.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-027-088.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-027-089.png",
+    "w": 1179,
+    "h": 728
+   },
+   {
+    "file": "img-027-090.png",
+    "w": 1179,
+    "h": 728
    }
-  ],
-  "text": [
-   "ZKVM: prove the correct execution of code",
-   "https://dev.risczero.com/api/zkvm/",
-   "Anyone with a copy of the receipt can verify the guest program's execution and read its publicly shared outputs.",
-   "The verification algorithm receives an ImageID as a parameter; the ImageID serves as a cryptographic identifier for the expected ELF binary."
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 29,
+  "n": 28,
+  "title": "ZKVM: prove the correct execution of code                  Anyone with a copy",
+  "text": [
+   "ZKVM: prove the correct execution of code                  Anyone with a copy",
+   "of the receipt can",
+   "verify the guest",
+   "program's execution",
+   "and read its publicly",
+   "shared outputs.",
+   "The verification",
+   "algorithm receives",
+   "an ImageID as a",
+   "parameter; the",
+   "ImageID serves as a",
+   "cryptographic",
+   "identifier for the",
+   "expected ELF",
+   "binary.",
+   "https://dev.risczero.com/api/zkvm/",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-028-091.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-028-092.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-028-093.png",
+    "w": 1778,
+    "h": 892
+   }
+  ]
+ },
+ {
+  "n": 29,
   "title": "Smart Contracts to verify the proof",
-  "images": [],
   "text": [
    "Smart Contracts to verify the proof",
-   "assuming Groth16",
-   "the size of a ETH smart contract is at most 24KB (EIP-170: Contract code size limit)",
-   "the size of the proof is constant and small (~200 Bytes)",
-   "the size of the verification key Sv is linear in the size of the input !!! \u2190 It might exceed 24KB"
+   "●     assuming Groth16",
+   "●     the size of a ETH smart contract is at most 24KB (EIP-170: Contract code",
+   "size limit)",
+   "●     the size of the proof is constant and small (~200 Bytes)",
+   "●     the size of the verification key Sv is linear in the size of the input !!! ← It might",
+   "exceed 24KB",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-029-094.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-029-095.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
  },
  {
-  "slide": 30,
+  "n": 30,
   "title": "Image Authenticity is important",
-  "images": [
-   {
-    "file": "s030_k1.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 8791
-   },
-   {
-    "file": "s030_k2.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 8930
-   },
-   {
-    "file": "s030_k3.png",
-    "w": 380,
-    "h": 133,
-    "bytes": 15479
-   },
-   {
-    "file": "s030_k4.png",
-    "w": 1238,
-    "h": 258,
-    "bytes": 36195
-   },
-   {
-    "file": "s030_k5.png",
-    "w": 842,
-    "h": 752,
-    "bytes": 88547
-   }
-  ],
   "text": [
-   "But online images are edited\u2026",
-   "It is not possible to verify the C2PA signature of an edited image without accessing the original one",
-   "AUTHENTICITY",
    "Image Authenticity is important",
-   "Della Monica, Visconti, Vitaletti, Zecchini Trust Nobody: Privacy-Preserving Proofs for Edited Photos with Your Laptop"
+   "But online images are edited…",
+   "It is not possible to verify",
+   "the C2PA signature of an",
+   "AUTHENTICITY                                                           edited image without",
+   "accessing the original one",
+   "Della Monica, Visconti, Vitaletti, Zecchini Trust Nobody: Privacy-Preserving Proofs for Edited Photos with Your Laptop",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": "LINK SECONDA IMG: https://www.bristolpost.co.uk/news/celebs-tv/bbc-news-presenter-maryam-moshiri-8959353"
- },
- {
-  "slide": 31,
-  "title": "Proof of Provenance",
   "images": [
    {
-    "file": "s031_k1.png",
+    "file": "img-030-096.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-030-097.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-030-098.png",
     "w": 512,
-    "h": 512,
-    "bytes": 24164
+    "h": 512
    },
    {
-    "file": "s031_k2.png",
+    "file": "img-030-099.png",
     "w": 512,
-    "h": 512,
-    "bytes": 23633
+    "h": 512
    },
    {
-    "file": "s031_k3.png",
+    "file": "img-030-100.png",
     "w": 512,
-    "h": 512,
-    "bytes": 7219
+    "h": 512
    },
    {
-    "file": "s031_k4.png",
+    "file": "img-030-101.png",
     "w": 512,
-    "h": 512,
-    "bytes": 16895
+    "h": 512
    },
    {
-    "file": "s031_k5.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 10066
-   },
-   {
-    "file": "s031_k6.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 15013
-   },
-   {
-    "file": "s031_k8.png",
-    "w": 1013,
-    "h": 160,
-    "bytes": 16303
-   }
-  ],
-  "text": [
-   "Prover",
-   "Verifier",
-   "witness",
-   "public statement",
-   "original image",
-   "signature",
-   "edited",
-   "image",
-   "transformation",
-   "(i.e. editing)",
-   "OImg",
-   "EImg",
-   "Sign",
-   "- Sign is the signature of OImg",
-   "- EImg = transformation(OImg)",
-   "a ZK-Proof to link two images,\u00a0 an original (and secret) image and the corresponding\u00a0edited (and public) image",
-   "Proof of Provenance",
-   "The verification of the image hash (used for the signature) represents by far the most demanding computation."
-  ],
-  "notes": ""
- },
- {
-  "slide": 32,
-  "title": "ZK-Snark for images",
-  "images": [],
-  "text": [
-   "[NT S&P2016]",
-   "Image authenticity through cryptography.",
-   "Extremely computational intensive",
-   "(e.g., tests on 128\u00d7128 images)",
-   "[DB RWC2023]",
-   "Image authenticity adopting Lattice Hash and Poseidon Hash for digital signatures.",
-   "Test on 30 MP image but significant requirements on the computing platform.",
-   "[NT S&P2016] A.  Naveh and E. Tromer, \u201cPhotoProof: Cryptographic Image Authentication for Any Set of Permissible Transformations\u201d - S&P - 2016",
-   "[KHSS 2022] D. Kang, T. Hashimoto, I. Stoica, and Y. Sun, \u201cZK-IMG: Attested Images via Zero-Knowledge Proofs to Fight Disinformation.\u201d  - arXiv.org - 2022",
-   "[DB RWC2023] T. Datta and D. Boneh, \u201cUsing zk-proofs to fight disinformation\u201d - RWC - 2023",
-   "[LHCLCC MIPR2023] K. Li, C. Hsu, M. Chang, F. Liu, S. Chien, and W. Chen, \u201cRegion-aware photo assurance system for image authentication\u201d - MIPR - 2023",
-   "[LHCLCC MIPR2023]  [concurrent work]",
-   "Image authenticity proves correctness of a  transformation considering only a small portion of an image.",
-   "Experimental results similar to [KHSS 2022] when the entire image is involved.",
-   "[KHSS 2022]",
-   "Image authenticity adopting digital signatures from cameras but deviating from  C2PA (2021) standard.",
-   "Tests on HD image either missing confidentiality (computing on AWS) or relying on HPC.",
-   "ZK-Snark for images"
-  ],
-  "notes": ""
- },
- {
-  "slide": 33,
-  "title": "Our Results",
-  "images": [],
-  "text": [
-   "Low memory consumption for the prover (no HPC, your laptop is just fine)",
-   "Confidentiality of the original image (no TTP) and authenticity of the transformed image defined and proved (starting with [NT S&P2016])",
-   "Succinct Fraud Proofs fast verification for usability (e.g., browsers) and compactness for blockchains",
-   "Compliancy with C2PA standard",
-   "(at an additional, still affordable,cost for proof computation and size)",
-   "We propose a system to prove image authenticity guaranteeing:",
-   "1",
-   "2",
-   "3",
-   "4",
-   "Our Results"
-  ],
-  "notes": ""
- },
- {
-  "slide": 34,
-  "title": "Key idea: image tiling",
-  "images": [
-   {
-    "file": "s034_k1.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 8930
-   },
-   {
-    "file": "s034_k2.png",
-    "w": 1181,
-    "h": 505,
-    "bytes": 190805
-   },
-   {
-    "file": "s034_k3.jpg",
-    "w": 2048,
-    "h": 2048,
-    "bytes": 902402
-   },
-   {
-    "file": "s034_k4.png",
-    "w": 39,
-    "h": 319,
-    "bytes": 32688
-   },
-   {
-    "file": "s034_k5.png",
-    "w": 39,
-    "h": 319,
-    "bytes": 36991
-   },
-   {
-    "file": "s034_k6.png",
-    "w": 39,
-    "h": 319,
-    "bytes": 36960
-   }
-  ],
-  "text": [
-   "\u2026",
-   "Each tile has a reduced dimension and it is possible to split the computational effort",
-   "For large images proving knowledge of a pre-image of the hash is the real bottleneck",
-   "It is important that the transformation of the full image can be computed working locally tile by tile. Many natural transformations follow this approach.",
-   "Split the image into several smaller tiles.",
-   "For each tile, a ZKP can be defined, enabling hashing for a shorter witness and producing multiple hashes that represent different subimages.",
-   "Key idea: image tiling"
-  ],
-  "notes": ""
- },
- {
-  "slide": 35,
-  "title": "SHAxxx",
-  "images": [
-   {
-    "file": "s035_k1.png",
-    "w": 884,
-    "h": 348,
-    "bytes": 84377
-   },
-   {
-    "file": "s035_k2.png",
-    "w": 1202,
-    "h": 305,
-    "bytes": 148997
-   },
-   {
-    "file": "s035_k3.png",
+    "file": "img-030-102.png",
     "w": 380,
-    "h": 133,
-    "bytes": 15479
+    "h": 133
+   },
+   {
+    "file": "img-030-103.png",
+    "w": 1238,
+    "h": 258
+   },
+   {
+    "file": "img-030-104.png",
+    "w": 842,
+    "h": 752
    }
-  ],
-  "text": [
-   "SHAxxx"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 36,
-  "title": "Application: NFT for Confidential Assets",
+  "n": 31,
+  "title": "Proof of Provenance",
+  "text": [
+   "Proof of Provenance",
+   "a ZK-Proof to link two images, an original (and secret) image and the corresponding edited (and public)",
+   "image",
+   "The verification of the image hash (used for the",
+   "signature) represents by far the most demanding    public statement",
+   "computation.",
+   "EImg                       Sign",
+   "transformation",
+   "witness                                                   (i.e. editing)",
+   "edited",
+   "OImg                                                                  signature",
+   "image",
+   "- Sign is the signature of OImg",
+   "original",
+   "image                                          - EImg = transformation(OImg)",
+   "Prover                                                          Veriﬁer",
+   "andrea.vitaletti@uniroma1.it"
+  ],
   "images": [
    {
-    "file": "s036_k1.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 24164
+    "file": "img-031-105.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s036_k2.png",
-    "w": 225,
-    "h": 225,
-    "bytes": 2047
+    "file": "img-031-106.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s036_k4.png",
+    "file": "img-031-107.png",
     "w": 512,
-    "h": 512,
-    "bytes": 26489
+    "h": 512
    },
    {
-    "file": "s036_k6.png",
+    "file": "img-031-108.png",
     "w": 512,
-    "h": 512,
-    "bytes": 16895
+    "h": 512
    },
    {
-    "file": "s036_k7.png",
+    "file": "img-031-109.png",
     "w": 512,
-    "h": 512,
-    "bytes": 12887
+    "h": 512
+   },
+   {
+    "file": "img-031-110.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-031-111.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-031-112.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-031-113.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-031-114.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-031-115.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-031-116.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-031-117.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-031-118.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-031-119.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-031-120.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-031-121.png",
+    "w": 1013,
+    "h": 160
+   },
+   {
+    "file": "img-031-122.png",
+    "w": 1013,
+    "h": 160
    }
-  ],
+  ]
+ },
+ {
+  "n": 32,
+  "title": "ZK-Snark for images",
   "text": [
-   "NFT smart contract",
-   "t.id,t.data,t.owner",
-   "IPFS",
-   "Public",
-   "NO SCARCITY",
-   "Della Monica, Visconti, Vitaletti, Zecchini Public Channel-Based Fair Exchange Protocols with Advertising",
+   "ZK-Snark for images",
+   "[NT S&P2016]                                                                   [DB RWC2023]",
+   "Image authenticity through cryptography.                                       Image authenticity adopting Lattice Hash and Poseidon",
+   "Extremely computational intensive                                              Hash for digital signatures.",
+   "(e.g., tests on 128×128 images)",
+   "Test on 30 MP image but signiﬁcant requirements on the",
+   "computing platform.",
+   "[KHSS 2022]                                                       [LHCLCC MIPR2023] [concurrent work]",
+   "Image authenticity adopting digital signatures from cameras but   Image authenticity proves correctness of a transformation",
+   "deviating from C2PA (2021) standard .                             considering only a small portion of an image.",
+   "Tests on HD image either missing conﬁdentiality (computing on     Experimental results similar to [KHSS 2022] when the",
+   "AWS) or relying on HPC.                                           entire image is involved.",
+   "[NT S&P2016] A. Naveh and E. Tromer, “PhotoProof: Cryptographic Image Authentication for Any Set of Permissible Transformations         ” - S&P - 2016",
+   "[KHSS 2022] D. Kang, T. Hashimoto, I. Stoica, and Y. Sun, “ZK-IMG: Attested Images via Zero-Knowledge Proofs to Fight Disinformation.   ” - arXiv.org - 2022",
+   "[DB RWC2023] T. Datta and D. Boneh, “Using zk-proofs to ﬁght disinformation ” - RWC - 2023",
+   "[LHCLCC MIPR2023] K. Li, C. Hsu, M. Chang, F. Liu, S. Chien, and W. Chen, “Region-aware photo assurance system for image authentication      ” - MIPR - 2023",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-032-123.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-032-124.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
+ },
+ {
+  "n": 33,
+  "title": "Our Results",
+  "text": [
+   "Our Results",
+   "We propose a system to prove image authenticity guaranteeing :",
+   "1       Low memory consumption",
+   "for the prover                                           2      Succinct Fraud Proofs",
+   "fast veriﬁcation for usability",
+   "(no HPC, your laptop is just ﬁne)                               (e.g., browsers)",
+   "and compactness for blockchains",
+   "Conﬁdentiality of the",
+   "3      original image (no TTP) and authenticity                  4       Compliancy with C2PA standard",
+   "(at an additional, still aﬀordable,",
+   "of the transformed image deﬁned and",
+   "proved                                                            cost for proof computation and size)",
+   "(starting with [NT S&P2016])",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-033-125.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-033-126.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
+ },
+ {
+  "n": 34,
+  "title": "Key idea: image tiling",
+  "text": [
+   "Key idea: image tiling",
+   "Split the image into several smaller tiles.",
+   "For each tile, a ZKP can be defined,",
+   "…                               enabling hashing for a shorter witness",
+   "and producing multiple hashes that",
+   "represent different subimages.",
+   "For large images proving knowledge of   Each tile has a reduced dimension and it is possible to",
+   "a pre-image of the hash is the real               split the computational eﬀort",
+   "bottleneck",
+   "It is important that the transformation of the full image can be computed working locally tile by tile.",
+   "Many natural transformations follow this approach.",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-034-127.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-034-128.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-034-129.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-034-130.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-034-131.png",
+    "w": 1181,
+    "h": 505
+   },
+   {
+    "file": "img-034-132.png",
+    "w": 2048,
+    "h": 2048
+   }
+  ]
+ },
+ {
+  "n": 35,
+  "title": "SHAxxx",
+  "text": [
+   "SHAxxx",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-035-136.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-035-137.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-035-138.png",
+    "w": 884,
+    "h": 348
+   },
+   {
+    "file": "img-035-139.png",
+    "w": 1202,
+    "h": 305
+   },
+   {
+    "file": "img-035-140.png",
+    "w": 380,
+    "h": 133
+   }
+  ]
+ },
+ {
+  "n": 36,
+  "title": "Application: NFT for Confidential Assets",
+  "text": [
    "Application: NFT for Confidential Assets",
+   "Public                            NO SCARCITY",
+   "NFT smart contract",
+   "t.id,",
+   "t.data,",
+   "t.owner",
+   "IPFS",
    "Naive Solution:",
    "Encrypt the artwork only to the owner",
-   "This can limit the transfer (and thus the value) of the owned asset."
+   "This can limit the transfer (and thus the value) of the",
+   "owned asset .",
+   "Della Monica, Visconti, Vitaletti, Zecchini Public Channel-Based Fair Exchange Protocols with Advertising",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-036-141.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-036-142.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-036-143.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-144.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-145.png",
+    "w": 225,
+    "h": 225
+   },
+   {
+    "file": "img-036-146.png",
+    "w": 225,
+    "h": 225
+   },
+   {
+    "file": "img-036-147.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-148.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-149.png",
+    "w": 225,
+    "h": 225
+   },
+   {
+    "file": "img-036-150.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-151.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-152.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-153.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
  },
  {
-  "slide": 37,
+  "n": 37,
   "title": "Proof the ownership of encrypted asset",
-  "images": [
-   {
-    "file": "s037_k1.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 24164
-   },
-   {
-    "file": "s037_k2.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 23633
-   },
-   {
-    "file": "s037_k3.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 7219
-   },
-   {
-    "file": "s037_k4.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 15013
-   },
-   {
-    "file": "s037_k5.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 16895
-   },
-   {
-    "file": "s037_k6.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 9572
-   },
-   {
-    "file": "s037_k8.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 12887
-   }
-  ],
   "text": [
-   "Prover",
-   "Verifier",
-   "secret witness",
-   "\ud835\uded1 proof",
-   "original image",
-   "edited",
-   "image",
-   "transformation",
-   "OImg",
-   "EImg",
-   "Hash_OImg",
+   "Proof the ownership of encrypted asset",
    "claim",
-   "C_OImg",
-   "Comm_Key",
-   "encryption key",
+   "EImg",
+   "transformation   Hash_OImg",
+   "edited",
+   "image        C_OImg         Comm_Key",
+   "secret witness",
+   "𝛑 proof",
+   "Key             OImg",
    "- Hash_OImg is the hash of OImg",
-   "- EImg = transformation(OImg)",
+   "Prover   - EImg = transformation(OImg)                        Veriﬁer",
    "- C_OImg is the Enc of the OImg with Key",
-   "- Comm_key is the comm. of the key used in the Enc",
-   "Key",
-   "Proof the ownership of encrypted asset"
+   "encryption original",
+   "key      image                  - Comm_key is the comm. of the key used in the Enc",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 38,
-  "title": "Fair exchange of confidential assets over a Blockchain",
   "images": [
    {
-    "file": "s038_k1.png",
+    "file": "img-037-154.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-037-155.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-037-156.png",
     "w": 512,
-    "h": 512,
-    "bytes": 29795
+    "h": 512
    },
    {
-    "file": "s038_k2.png",
+    "file": "img-037-157.png",
     "w": 512,
-    "h": 512,
-    "bytes": 13552
+    "h": 512
    },
    {
-    "file": "s038_k3.png",
+    "file": "img-037-158.png",
     "w": 512,
-    "h": 512,
-    "bytes": 26489
+    "h": 512
    },
    {
-    "file": "s038_k4.png",
-    "w": 140,
-    "h": 97,
-    "bytes": 4343
-   },
-   {
-    "file": "s038_k5.png",
-    "w": 485,
-    "h": 109,
-    "bytes": 11006
-   },
-   {
-    "file": "s038_k6.png",
-    "w": 725,
-    "h": 113,
-    "bytes": 16014
-   },
-   {
-    "file": "s038_k7.png",
-    "w": 1141,
-    "h": 113,
-    "bytes": 26481
-   },
-   {
-    "file": "s038_k8.png",
-    "w": 1241,
-    "h": 118,
-    "bytes": 26679
-   },
-   {
-    "file": "s038_k9.png",
+    "file": "img-037-159.png",
     "w": 512,
-    "h": 512,
-    "bytes": 10680
+    "h": 512
    },
    {
-    "file": "s038_k10.png",
+    "file": "img-037-160.png",
     "w": 512,
-    "h": 512,
-    "bytes": 24669
+    "h": 512
+   },
+   {
+    "file": "img-037-161.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-037-162.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-037-163.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-037-164.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-037-165.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-037-166.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-037-167.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-037-168.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-037-169.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-037-170.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-037-171.png",
+    "w": 512,
+    "h": 512
    }
-  ],
+  ]
+ },
+ {
+  "n": 38,
+  "title": "Fair exchange of confidential assets over a",
   "text": [
-   "Smart Contract",
-   "Buyer",
-   "If  key can decrypt the image:\tThe protocol ends, the buyer becomes    \tthe new owner, and the seller receives \tthe funds.",
+   "Fair exchange of confidential assets over a",
+   "Blockchain",
+   "Smart Contract                                                                                              Buyer",
+   "If key can decrypt the image:",
+   "The protocol ends, the buyer becomes",
+   "the new owner, and the seller receives",
+   "the funds.",
    "else:",
-   "Complaining by sending his secret key \tto the smart contract.",
-   "Compute Diffie-Hellman key.",
-   "Compute the shared key.",
-   "Decrypt the key.",
-   "Check .",
-   "if so, buyer becomes  the new owner, and the seller receives  the funds",
+   "I.   Compute Diffie-Hellman key.",
+   "II.   Compute the shared key.",
+   "Complaining by sending his secret key",
+   "III.   Decrypt the key.",
+   "to the smart contract.",
+   "IV.    Check .",
+   "if so, buyer becomes the new owner, and the seller receives the funds",
    "otherwise, the NFT is burned and the bid is refunded to the buyer",
-   "Fair exchange of confidential assets over a Blockchain"
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 39,
-  "title": "",
   "images": [
    {
-    "file": "s039_k1.png",
-    "w": 1107,
-    "h": 600,
-    "bytes": 142867
+    "file": "img-038-172.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s039_k2.png",
-    "w": 1098,
-    "h": 367,
-    "bytes": 91027
+    "file": "img-038-173.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-038-174.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-038-175.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-038-176.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-038-177.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-038-178.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-038-179.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-038-180.png",
+    "w": 140,
+    "h": 97
+   },
+   {
+    "file": "img-038-181.png",
+    "w": 140,
+    "h": 97
+   },
+   {
+    "file": "img-038-182.png",
+    "w": 485,
+    "h": 109
+   },
+   {
+    "file": "img-038-183.png",
+    "w": 485,
+    "h": 109
+   },
+   {
+    "file": "img-038-184.png",
+    "w": 725,
+    "h": 113
+   },
+   {
+    "file": "img-038-185.png",
+    "w": 725,
+    "h": 113
+   },
+   {
+    "file": "img-038-186.png",
+    "w": 1141,
+    "h": 113
+   },
+   {
+    "file": "img-038-187.png",
+    "w": 1141,
+    "h": 113
+   },
+   {
+    "file": "img-038-188.png",
+    "w": 1241,
+    "h": 118
+   },
+   {
+    "file": "img-038-189.png",
+    "w": 1241,
+    "h": 118
+   },
+   {
+    "file": "img-038-190.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-038-191.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-038-192.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-038-193.png",
+    "w": 512,
+    "h": 512
    }
+  ]
+ },
+ {
+  "n": 39,
+  "title": "andrea.vitaletti@uniroma1.it",
+  "text": [
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "text": [],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-039-194.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-039-195.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-039-196.png",
+    "w": 1107,
+    "h": 600
+   },
+   {
+    "file": "img-039-197.png",
+    "w": 1098,
+    "h": 367
+   }
+  ]
  }
 ]

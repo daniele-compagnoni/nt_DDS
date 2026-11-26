@@ -20,7 +20,7 @@ Goal: a print-ready, self-contained study book (~520 body pages + appendices) fo
 | # | Title | Pages | Sources |
 |---|---|---|---|
 | 1 | Distributed Systems and Dependability | 21 | L01 8-50, B00 1-13, Q24 2-8, Q22A 2-3 |
-| 2 | Abstractions and System Models | 16 | L02 1-34, B03 7-14 |
+| 2 | Abstractions and System Models | 16 | L02 1-34, B03 8-14 |
 | 3 | Point-to-Point Links | 12 | L02 35-46, EX1 3 |
 | 4 | Physical Time and Clock Synchronisation | 16 | L04 1-40, EX1 1 |
 | 5 | Logical Time: Happened-Before, Lamport and Vector Clocks | 12 | L05 2-15, EX1 1-2 |
@@ -35,14 +35,14 @@ Goal: a print-ready, self-contained study book (~520 body pages + appendices) fo
 | 14 | Scaling Data Systems: CAP, PACELC and Weaker Consistency | 16 | L18 1-9, L18 19-51 |
 | 15 | Byzantine Faults: Authenticated Links and Byzantine Broadcast | 12 | L19 1-20, XA 3 |
 | 16 | Byzantine-Tolerant Registers | 13 | L20 1-24 |
-| 17 | Byzantine Consensus and the Generals Problem | 16 | L21 1-23, B03 24-39 |
+| 17 | Byzantine Consensus and the Generals Problem | 16 | L21 1-23, B03 24-42 |
 | 18 | Publish/Subscribe and Event Notification Services | 18 | L22 1-49, XA 3, XB 3 |
-| 19 | Blockchain Foundations: Trust, Transactions and Ledgers | 24 | B00 1-13, B01 1-60, B03 1-6 |
-| 20 | Cryptographic Building Blocks and the Bitcoin Data Model | 17 | B02 1-47 |
-| 21 | Proof of Work and Nakamoto Consensus | 23 | B03 40-96, B03S 1-16 |
-| 22 | Proof of Stake, Algorand and DAG-Based Ledgers | 21 | B03 97-163 |
-| 23 | Smart Contracts and the Ethereum Virtual Machine | 24 | B04 1-73, B01 52-57 |
-| 24 | Solidity, Tokens and Decentralised Applications | 18 | B04S 1-34, B07 1-14 |
+| 19 | Blockchain Foundations: Trust, Transactions and Ledgers | 24 | B00 1-13, B01 1-53, B02 2-7, 52-59, B03 1-6 |
+| 20 | Cryptographic Building Blocks and the Bitcoin Data Model | 17 | B02 8-51 |
+| 21 | Proof of Work and Nakamoto Consensus | 23 | B03 43-104, B03S 1-17 |
+| 22 | Proof of Stake, Algorand and DAG-Based Ledgers | 21 | B03 105-183 |
+| 23 | Smart Contracts and the Ethereum Virtual Machine | 24 | B04 1-69, B01 44-50 |
+| 24 | Solidity, Tokens and Decentralised Applications | 18 | B04S 1-49, B07 1-14 |
 | 25 | Zero-Knowledge Proofs and SNARKs | 16 | B05 1-39 |
 | 26 | SLAs, Performance Requirements and Capacity Planning | 13 | Q22A 1-25 |
 | 27 | Workload Characterisation and Modelling | 15 | Q22B 1-35 |
@@ -50,7 +50,7 @@ Goal: a print-ready, self-contained study book (~520 body pages + appendices) fo
 | 29 | System Simulation and Discrete-Event Simulation Tools | 16 | Q23B 1-41 |
 | 30 | Quantitative Dependability Evaluation | 21 | Q24 1-67 |
 
-All 37 files of `material/` are assigned (only title/reference slides excluded). Note: the material has no "Blockchain 6" deck and lectures 3, 8, 10, 17, 23 are merged/exercise files — nothing seems missing, but confirm with the professors.
+All 37 files of `material/` are assigned (only title/reference slides excluded). Note: the blockchain files are numbered 1, 2, 3, 3.5, 4, 4.1, 5 and 8 (no deck 6 or 7; see `plan/BLOCKCHAIN_UPDATE.md`) and lectures 3, 8, 10, 17, 23 are merged/exercise files — nothing seems missing, but confirm with the professors.
 
 ## Recommended writing order
 

@@ -8,7 +8,7 @@
 
 ## Sources (read the digests in `sources/<ID>/text.md`, then LOOK at the page renders / images for every figure, table and formula)
 
-- `B05` pages/slides **1-39** — ZKP definition, SNARK, interactive and non-interactive arguments, circuits, applications to blockchains and images *(file: `material/DDS-5-Zero_Knowledge_Proofs.pptx`)*
+- `B05` pages/slides **1-39** — ZKP definition, SNARK, interactive and non-interactive arguments, circuits, applications to blockchains and images *(file: `material/5  ZKP.pdf`)*
 
 ## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
@@ -123,3 +123,7 @@ Method: re-read all B05 slides (text + images s18, 24, 33-35, 39); recomputed: M
 - NIT: fair exchange (d) complaint deadline is correctly flagged as not on the slide.
 - Fixed directly: only the 17->18 GB number.
 Status set to reviewed.
+
+## Material update 26/11/2026 (new PDFs; earlier slide numbers in this file refer to the old decks)
+
+- [x] new PDF identical in substance; source file renamed only

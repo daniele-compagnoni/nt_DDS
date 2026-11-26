@@ -1,1480 +1,2077 @@
 [
  {
-  "slide": 1,
+  "n": 1,
   "title": "Blockchain Introduction",
-  "images": [],
   "text": [
    "Blockchain Introduction",
    "Andrea Vitaletti",
-   "vitaletti@diag.uniroma1.it"
+   "https://andreavitaletti.github.io/BC/",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 2,
-  "title": "Organization",
   "images": [
    {
-    "file": "s002_k1.png",
-    "w": 163,
-    "h": 158,
-    "bytes": 3731
+    "file": "img-001-000.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-001-001.png",
+    "w": 500,
+    "h": 151
    }
-  ],
-  "text": [
-   "Organization",
-   "A2 15:00-17:00 Thursday",
-   "A7 10:00-13:00 Friday",
-   "In continuous evolution",
-   "Based on what I do consider well done job \u2026 no need to reinvent the wheel",
-   "Comments, suggestions, thoughts, feedback, missing references \u2026. are very welcome",
-   "https://classroom.google.com/c/MjMwODQyMTcwODBa?cjc=wkqxriz",
-   "https://docs.google.com/spreadsheets/d/133Qh3MWUzqmJIC8TR29X4IZk3NVw0Y4_TRHuOa-x55o/edit?gid=2060682927#gid=2060682927",
-   "https://andreavitaletti.github.io/BC/"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 3,
+  "n": 2,
   "title": "GOAL",
-  "images": [
-   {
-    "file": "s003_k1.png",
-    "w": 1200,
-    "h": 675,
-    "bytes": 284052
-   }
-  ],
   "text": [
    "GOAL",
-   "Achieve consensus on what is a blockchain, the main tech ingredients to implement it and describe its  evolution ;-)",
-   "https://d1yhils6iwh5l5.cloudfront.net/charts/resized/76392/large/04.12.2019_consensus_cartoon.png"
+   "Achieve consensus on what is a blockchain, the main tech ingredients to implement it",
+   "and describe its evolution ;-)",
+   "https://d1yhils6iwh5l5.cloudfront.net/charts/resized/76392/large/04.12.2019_consensus_cartoon.png",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 4,
-  "title": "",
   "images": [
    {
-    "file": "s004_k1.png",
-    "w": 2048,
-    "h": 1024,
-    "bytes": 1234388
+    "file": "img-002-002.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s004_k2.png",
-    "w": 980,
-    "h": 980,
-    "bytes": 159999
+    "file": "img-002-003.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-002-004.png",
+    "w": 1200,
+    "h": 675
    }
-  ],
-  "text": [
-   "SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Blockchain-Technology.jpg"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 5,
-  "title": "A transaction: the exchange (or agreement for an exchange) of an asset",
+  "n": 3,
+  "title": "SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Blockchain-Technology.jpg",
+  "text": [
+   "SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Blockchain-Technology.jpg",
+   "andrea.vitaletti@uniroma1.it"
+  ],
   "images": [
    {
-    "file": "s005_k1.png",
-    "w": 382,
-    "h": 547,
-    "bytes": 51944
+    "file": "img-003-005.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-003-006.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-003-007.png",
+    "w": 2048,
+    "h": 1024
+   },
+   {
+    "file": "img-003-008.png",
+    "w": 980,
+    "h": 980
    }
-  ],
+  ]
+ },
+ {
+  "n": 4,
+  "title": "A transaction: the exchange (or agreement for an",
   "text": [
-   "A transaction: the exchange (or agreement for an exchange) of an asset",
+   "A transaction: the exchange (or agreement for an",
+   "exchange) of an asset",
    "https://www.blockchain.com/explorer/transactions/btc/68e9a945414bc9b7a768be36ea1df992e08ffee5527a30c2b70d4474bfa8f9ec",
    "WHEN",
-   "ASSET",
-   "FROM",
-   "(state A)",
-   "TO",
-   "(state B)"
+   "FROM                              TO",
+   "(state A)                       (state B)",
+   "WHAT (i.e. asset)",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 6,
-  "title": "Financial Assets: the evolution of Money",
   "images": [
    {
-    "file": "s006_k1.png",
+    "file": "img-004-009.png",
     "w": 500,
-    "h": 202,
-    "bytes": 158390
+    "h": 151
    },
    {
-    "file": "s006_k2.png",
-    "w": 170,
-    "h": 296,
-    "bytes": 136272
+    "file": "img-004-010.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s006_k3.png",
-    "w": 1600,
-    "h": 1183,
-    "bytes": 2225561
-   },
-   {
-    "file": "s006_k4.png",
-    "w": 225,
-    "h": 225,
-    "bytes": 11130
+    "file": "img-004-011.png",
+    "w": 382,
+    "h": 547
    }
-  ],
+  ]
+ },
+ {
+  "n": 5,
+  "title": "Financial Assets: the evolution",
   "text": [
-   "source https://thumbs.dreamstime.com/b/evolution-money-concept-set-abstract-diagram-describing-years-particular-measure-was-used-vector-illustration-222996275.jpg",
-   "Financial Assets: the evolution of Money",
-   "5000 B.C.",
-   "Barter",
-   "System",
-   "4000 B.C.",
-   "Gold",
-   "7th Century B.C.",
-   "Metal Coins",
-   "812 Paper Money",
-   "1928 Plastic Cards",
-   "1994 Electronic",
+   "Financial Assets: the evolution",
+   "of Money",
+   "5000 B.C.                                        7th Century                                               1928                                         2009",
+   "Barter                                           B.C.                                                      Plastic                                      Crypto",
+   "System                                           Metal Coins                                               Cards                                        Currency",
+   "4000 B.C.                                             812 Paper                                          1994",
+   "Gold                                                  Money                                              Electronic",
    "Money",
-   "2009 Crypto Currency"
+   "source https://thumbs.dreamstime.com/b/evolution-money-concept-set-abstract-diagram-describing-years-particular-measure-was-used-vector-illustration-222996275.jpg",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 7,
-  "title": "",
   "images": [
    {
-    "file": "s007_k1.jpg",
-    "w": 320,
-    "h": 180,
-    "bytes": 18749
+    "file": "img-005-012.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-005-013.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-005-014.png",
+    "w": 500,
+    "h": 202
+   },
+   {
+    "file": "img-005-015.png",
+    "w": 170,
+    "h": 296
+   },
+   {
+    "file": "img-005-016.png",
+    "w": 1600,
+    "h": 1183
+   },
+   {
+    "file": "img-005-017.png",
+    "w": 225,
+    "h": 225
    }
-  ],
-  "text": [],
-  "notes": ""
+  ]
  },
  {
-  "slide": 8,
-  "title": "",
-  "images": [
-   {
-    "file": "s008_k1.jpg",
-    "w": 2048,
-    "h": 2048,
-    "bytes": 488731
-   }
-  ],
-  "text": [],
-  "notes": ""
- },
- {
-  "slide": 9,
-  "title": "Trust \u201cindividuals\u201d \u2026 or servers ;-)",
-  "images": [
-   {
-    "file": "s009_k1.png",
-    "w": 1536,
-    "h": 1024,
-    "bytes": 3945428
-   }
-  ],
+  "n": 6,
+  "title": "andrea.vitaletti@uniroma1.it",
   "text": [
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-006-018.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-006-019.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-006-020.png",
+    "w": 320,
+    "h": 180
+   }
+  ]
+ },
+ {
+  "n": 7,
+  "title": "Trust individuals … or servers ;-)",
+  "text": [
+   "Trust individuals … or servers ;-)",
    "BLACK",
    "BOX",
-   "\u201chumans in the loop\u201d",
-   "Trust \u201cindividuals\u201d \u2026 or servers ;-)"
+   "“humans in the",
+   "loop”",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 10,
-  "title": "Consensus from the \u201csociety\u201d \u2026 or a distributed protocol!",
   "images": [
    {
-    "file": "s010_k1.png",
-    "w": 871,
-    "h": 581,
-    "bytes": 1172505
+    "file": "img-007-021.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-007-022.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-007-023.png",
+    "w": 1536,
+    "h": 1024
    }
-  ],
+  ]
+ },
+ {
+  "n": 8,
+  "title": "Consensus from the collectivity",
   "text": [
-   "WHITEBOX",
-   "\u201calgorithms\u201d",
+   "Consensus from the collectivity",
+   "WHITE",
+   "BOX",
+   "“algorithms”",
    "BOXX",
-   "Consensus from the \u201csociety\u201d \u2026 or a distributed protocol!"
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 11,
-  "title": "In the networking world",
   "images": [
    {
-    "file": "s011_k1.png",
-    "w": 775,
-    "h": 159,
-    "bytes": 43922
+    "file": "img-008-024.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s011_k2.png",
-    "w": 749,
-    "h": 256,
-    "bytes": 47917
+    "file": "img-008-025.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s011_k3.png",
-    "w": 801,
-    "h": 247,
-    "bytes": 54812
-   },
-   {
-    "file": "s011_k4.png",
-    "w": 189,
-    "h": 190,
-    "bytes": 30365
-   },
-   {
-    "file": "s011_k5.png",
-    "w": 300,
-    "h": 150,
-    "bytes": 6424
+    "file": "img-008-026.png",
+    "w": 871,
+    "h": 581
    }
-  ],
+  ]
+ },
+ {
+  "n": 9,
+  "title": "In the networking world",
   "text": [
-   "source: https://nvlpubs.nist.gov/nistpubs/ir/2018/NIST.IR.8202.pdf",
-   "thanks to https://www.youtube.com/watch?v=CEatlMM0QrQ",
    "In the networking world",
    "Paul Baran",
    "CENTRALIZED",
    "DECENTRALIZED",
-   "DISTRIBUTED"
+   "DISTRIBUTED",
+   "source: https://nvlpubs.nist.gov/nistpubs/ir/2018/NIST.IR.8202.pdf",
+   "thanks to https://www.youtube.com/watch?v=CEatlMM0QrQ",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 12,
-  "title": "In governance",
   "images": [
    {
-    "file": "s012_k1.png",
+    "file": "img-009-027.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-009-028.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-009-029.png",
+    "w": 775,
+    "h": 159
+   },
+   {
+    "file": "img-009-030.png",
+    "w": 749,
+    "h": 256
+   },
+   {
+    "file": "img-009-031.png",
+    "w": 801,
+    "h": 247
+   },
+   {
+    "file": "img-009-032.png",
+    "w": 189,
+    "h": 190
+   }
+  ]
+ },
+ {
+  "n": 10,
+  "title": "Consensus",
+  "text": [
+   "Consensus",
+   "In distributed systems and blockchain, a consensus algorithm allows a group of distributed",
+   "nodes to agree on a common value or state, even when some nodes may fail or behave",
+   "maliciously.",
+   "1. Agreement",
+   "All honest (non-faulty) nodes should eventually agree on the same value.",
+   "2. Validity",
+   "The value decided by the nodes must satisfy the rules of the protocol.",
+   "3. Termination",
+   "Every honest node should eventually reach a decision.",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-010-033.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-010-034.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
+ },
+ {
+  "n": 11,
+  "title": "A bit of confusion when considering governance",
+  "text": [
+   "A bit of confusion when considering governance",
+   "Centralized                                Decentralized",
+   "Trust                                      Consensus",
+   "Distributed disappeared!!!",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-011-035.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-011-036.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-011-037.png",
     "w": 1536,
-    "h": 1024,
-    "bytes": 3945428
+    "h": 1024
    },
    {
-    "file": "s012_k2.png",
+    "file": "img-011-038.png",
     "w": 871,
-    "h": 581,
-    "bytes": 1172505
+    "h": 581
    }
-  ],
-  "text": [
-   "In governance",
-   "Centralized",
-   "Trust",
-   "Decentralized",
-   "Consensus"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 13,
-  "title": "Creation",
-  "images": [
-   {
-    "file": "s013_k1.png",
-    "w": 249,
-    "h": 131,
-    "bytes": 9036
-   },
-   {
-    "file": "s013_k2.png",
-    "w": 117,
-    "h": 120,
-    "bytes": 2276
-   }
-  ],
-  "text": [
-   "A distributed cryptographic protocol",
-   "Money is \u201cminted\u201d (created) according to protocol rules",
-   "Authenticity:",
-   "digital signature",
-   "Authenticity:",
-   "bills: Physical watermarking",
-   "digital: bank security systems",
-   "Creation",
-   "Currency",
-   "CryptoCurrency",
-   "Credits: Alessandra Scafuro"
-  ],
-  "notes": ""
- },
- {
-  "slide": 14,
-  "title": "Payments",
-  "images": [
-   {
-    "file": "s014_k1.png",
-    "w": 316,
-    "h": 476,
-    "bytes": 36687
-   },
-   {
-    "file": "s014_k2.png",
-    "w": 455,
-    "h": 471,
-    "bytes": 41240
-   }
-  ],
-  "text": [
-   "Currency",
-   "Payments",
-   "CryptoCurrency"
-  ],
-  "notes": ""
- },
- {
-  "slide": 15,
-  "title": "Correctness",
-  "images": [],
-  "text": [
-   "Correctness",
-   "The protocol is open",
-   "We have formal proofs",
-   "Everyone can check every transaction on the table",
-   "We trust the correctness of banks\u2019 systems and gateways",
-   "Auditing",
-   "Currency",
-   "CryptoCurrency"
-  ],
-  "notes": ""
- },
- {
-  "slide": 16,
-  "title": "",
-  "images": [],
-  "text": [
-   "Account: public key PKa",
-   "Payment: a signature on the amount PKa wants to sento to PKb",
-   "UTXO and Account model",
-   "Correctness: a payment is valid after it is added to the public ledger through a consensus protocol run by all nodes in the network"
-  ],
-  "notes": ""
- },
- {
-  "slide": 17,
-  "title": "Privacy: Digital Currency",
-  "images": [
-   {
-    "file": "s017_k1.png",
-    "w": 316,
-    "h": 476,
-    "bytes": 36687
-   }
-  ],
-  "text": [
-   "Privacy: Digital Currency",
-   "Who sees the payments:",
-   "The source bank",
-   "The destination bank",
-   "The gateways (e.g Visa)"
-  ],
-  "notes": ""
- },
- {
-  "slide": 18,
-  "title": "Privacy: Cryptocurrencies",
-  "images": [
-   {
-    "file": "s018_k1.png",
-    "w": 455,
-    "h": 471,
-    "bytes": 41240
-   },
-   {
-    "file": "s018_k2.png",
-    "w": 751,
-    "h": 93,
-    "bytes": 33983
-   }
-  ],
-  "text": [
-   "Privacy: Cryptocurrencies",
-   "Who sees the payments:",
-   "All"
-  ],
-  "notes": ""
- },
- {
-  "slide": 19,
-  "title": "",
-  "images": [
-   {
-    "file": "s019_k1.png",
-    "w": 1048,
-    "h": 495,
-    "bytes": 131240
-   }
-  ],
-  "text": [
-   "SOURCE https://www.paymentscardsandmobile.com/wp-content/uploads/2016/03/Figure-1_-Components-of-a-Payments-Network-Traditional-vs-Blockchain.jpg"
-  ],
-  "notes": ""
- },
- {
-  "slide": 20,
+  "n": 12,
   "title": "Transaction",
-  "images": [],
   "text": [
-   "SOURCE  https://upload.wikimedia.org/wikipedia/commons/thumb/f/fe/CanadianCheque.svg/1920px-CanadianCheque.svg.png",
-   "FROM",
-   "TO",
-   "WHEN",
-   "WHAT",
    "Transaction",
-   "Andrea",
-   "Maria",
-   "Block",
+   "WHEN",
+   "FROM                                                                                          TO",
+   "WHAT                                                             An atomic event supported by the",
+   "protocol",
+   "● Andrea → Maria 1 BTC",
+   "Block                                                             ● State 1 → State 2 in the “world",
+   "computer”",
+   "Andrea                                                                                      Maria",
    "1 BTC",
-   "An atomic event supported by the protocol",
-   "Andrea \u2192 Maria 1 BTC",
-   "State 1 \u2192 State 2 in the world computer"
+   "SOURCE https://upload.wikimedia.org/wikipedia/commons/thumb/f/fe/CanadianCheque.svg/1920px-CanadianCheque.svg.png",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 21,
-  "title": "Atomic",
   "images": [
    {
-    "file": "s021_k1.png",
-    "w": 220,
-    "h": 230,
-    "bytes": 41589
+    "file": "img-012-039.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s021_k2.png",
-    "w": 220,
-    "h": 230,
-    "bytes": 51336
-   },
-   {
-    "file": "s021_k3.png",
-    "w": 1042,
-    "h": 1042,
-    "bytes": 49061
+    "file": "img-012-040.png",
+    "w": 500,
+    "h": 151
    }
-  ],
+  ]
+ },
+ {
+  "n": 13,
+  "title": "Atomic",
   "text": [
    "Atomic",
+   "49   48       47",
+   "50 coins                                                                             50 coins",
+   "10 coins        ok              1        2        ...",
+   "20 coins                                                         21       22         20 coins",
    "10 coins",
-   "ok",
-   "1",
-   "2",
-   "50 coins",
-   "20 coins",
-   "50 coins",
-   "20 coins",
-   "...",
-   "49",
-   "48",
-   "47",
-   "21",
-   "22",
-   "10 coins"
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 22,
-  "title": "Ledger of transactions",
   "images": [
    {
-    "file": "s022_k1.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 22356
+    "file": "img-013-041.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-013-042.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-013-043.png",
+    "w": 220,
+    "h": 230
+   },
+   {
+    "file": "img-013-044.png",
+    "w": 220,
+    "h": 230
+   },
+   {
+    "file": "img-013-045.png",
+    "w": 1042,
+    "h": 1042
+   },
+   {
+    "file": "img-013-046.png",
+    "w": 1042,
+    "h": 1042
+   },
+   {
+    "file": "img-013-047.png",
+    "w": 1042,
+    "h": 1042
+   },
+   {
+    "file": "img-013-048.png",
+    "w": 1042,
+    "h": 1042
+   },
+   {
+    "file": "img-013-049.png",
+    "w": 220,
+    "h": 230
+   },
+   {
+    "file": "img-013-050.png",
+    "w": 220,
+    "h": 230
    }
-  ],
+  ]
+ },
+ {
+  "n": 14,
+  "title": "Ledger of transactions",
   "text": [
    "Ledger of transactions",
-   "FROM",
-   "TO",
-   "WHEN",
-   "WHAT",
-   "A",
-   "B",
-   "a/b/c",
-   "10",
-   "B",
-   "C",
-   "e/f/g",
-   "5",
-   "B",
-   "D",
-   "e/f/g",
-   "7",
-   "\u2026",
-   "\u2026",
-   "\u2026",
-   "\u2026"
+   "FROM           TO   WHEN    WHAT",
+   "A              B    a/b/c   10",
+   "B              C    e/f/g   5",
+   "B              D    e/f/g   7",
+   "…              …    …       …",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 23,
-  "title": "Ledger of transactions: WHERE",
   "images": [
    {
-    "file": "s023_k1.png",
-    "w": 179,
-    "h": 119,
-    "bytes": 2750
+    "file": "img-014-051.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s023_k2.png",
-    "w": 266,
-    "h": 190,
-    "bytes": 12746
+    "file": "img-014-052.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s023_k3.png",
-    "w": 775,
-    "h": 159,
-    "bytes": 43922
+    "file": "img-014-053.png",
+    "w": 512,
+    "h": 512
    },
    {
-    "file": "s023_k4.png",
-    "w": 801,
-    "h": 247,
-    "bytes": 54812
-   },
-   {
-    "file": "s023_k5.png",
-    "w": 1536,
-    "h": 1024,
-    "bytes": 3945428
-   },
-   {
-    "file": "s023_k6.png",
-    "w": 871,
-    "h": 581,
-    "bytes": 1172505
+    "file": "img-014-054.png",
+    "w": 512,
+    "h": 512
    }
+  ]
+ },
+ {
+  "n": 15,
+  "title": "SOURCE https://www.paymentscardsandmobile.com/wp-content/uploads/2016/03/Figure-1_-Components-of-a-Payments-Network-Traditional-vs-Blockchain.jpg",
+  "text": [
+   "SOURCE https://www.paymentscardsandmobile.com/wp-content/uploads/2016/03/Figure-1_-Components-of-a-Payments-Network-Traditional-vs-Blockchain.jpg",
+   "andrea.vitaletti@uniroma1.it"
   ],
+  "images": [
+   {
+    "file": "img-015-055.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-015-056.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-015-057.png",
+    "w": 1048,
+    "h": 495
+   }
+  ]
+ },
+ {
+  "n": 16,
+  "title": "Ledger of transactions: WHERE",
   "text": [
    "Ledger of transactions: WHERE",
-   "FROM",
-   "TO",
-   "WHEN",
-   "WHAT",
-   "A",
-   "B",
-   "a/b/c",
-   "10",
-   "B",
-   "C",
-   "e/f/g",
-   "5",
-   "B",
-   "D",
-   "e/f/g",
-   "7",
-   "\u2026",
-   "\u2026",
-   "\u2026",
-   "\u2026",
    "intermediaries",
-   "trust",
-   "consensus",
-   "disintermediation",
    "EASY",
-   "DIFFICULT"
+   "FROM             TO        WHEN    WHAT",
+   "trust",
+   "A                B         a/b/c   10",
+   "B                C         e/f/g   5",
+   "B                D         e/f/g   7",
+   "…                …         …       …",
+   "DIFFICULT",
+   "disintermediation",
+   "andrea.vitaletti@uniroma1.it                     consensus"
   ],
-  "notes": ""
- },
- {
-  "slide": 24,
-  "title": "WHERE CENTRALIZED EASY",
   "images": [
    {
-    "file": "s024_k1.png",
-    "w": 775,
-    "h": 159,
-    "bytes": 43922
+    "file": "img-016-058.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s024_k2.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 22356
+    "file": "img-016-059.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-016-060.png",
+    "w": 179,
+    "h": 119
+   },
+   {
+    "file": "img-016-061.png",
+    "w": 266,
+    "h": 190
+   },
+   {
+    "file": "img-016-062.png",
+    "w": 775,
+    "h": 159
+   },
+   {
+    "file": "img-016-063.png",
+    "w": 801,
+    "h": 247
+   },
+   {
+    "file": "img-016-064.png",
+    "w": 1536,
+    "h": 1024
+   },
+   {
+    "file": "img-016-065.png",
+    "w": 871,
+    "h": 581
    }
-  ],
+  ]
+ },
+ {
+  "n": 17,
+  "title": "WHERE",
   "text": [
    "WHERE",
    "CENTRALIZED",
-   "EASY"
+   "EASY",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 25,
-  "title": "WHERE DISTRIBUTED",
   "images": [
    {
-    "file": "s025_k1.png",
-    "w": 801,
-    "h": 247,
-    "bytes": 54812
+    "file": "img-017-066.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s025_k2.png",
+    "file": "img-017-067.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-017-068.png",
+    "w": 775,
+    "h": 159
+   },
+   {
+    "file": "img-017-069.png",
     "w": 512,
-    "h": 512,
-    "bytes": 22356
+    "h": 512
+   },
+   {
+    "file": "img-017-070.png",
+    "w": 512,
+    "h": 512
    }
-  ],
+  ]
+ },
+ {
+  "n": 18,
+  "title": "WHERE",
   "text": [
    "WHERE",
-   "DISTRIBUTED"
+   "DISTRIBUTED",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-018-071.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-018-072.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-018-073.png",
+    "w": 801,
+    "h": 247
+   },
+   {
+    "file": "img-018-074.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-075.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-076.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-077.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-078.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-079.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-080.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-081.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-082.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-083.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-084.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-085.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-086.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-087.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-088.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-089.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-090.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-091.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
  },
  {
-  "slide": 26,
+  "n": 19,
   "title": "What is blockchain?",
-  "images": [],
   "text": [
    "What is blockchain?",
-   "A distributed ledger that can record transactions in an immutable,  verifiable and permanent way",
-   "What transactions are recorded and in which order (CONSENSUS)?",
-   "permissioned",
-   "permissionless",
-   "Who can read the transaction written in chain or make new proposals?",
-   "private",
-   "public",
    "DIFFICULT: from trust to consensus (i.e. decentralized governance)",
-   "EASY"
+   "A distributed ledger that can record transactions in an",
+   "immutable, verifiable and permanent way",
+   "EASY                          MORE COMPLEX",
+   "What transactions are recorded and in which order (CONSENSUS)?",
+   "❏ permissioned",
+   "❏ permissionless",
+   "Who can read the transaction written in chain or make new proposals?",
+   "❏ private",
+   "❏ public",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 27,
-  "title": "",
   "images": [
    {
-    "file": "s027_k1.png",
-    "w": 260,
-    "h": 280,
-    "bytes": 13873
+    "file": "img-019-092.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s027_k2.png",
-    "w": 225,
-    "h": 225,
-    "bytes": 43664
-   },
-   {
-    "file": "s027_k3.png",
-    "w": 281,
-    "h": 180,
-    "bytes": 60264
-   },
-   {
-    "file": "s027_k4.png",
-    "w": 179,
-    "h": 119,
-    "bytes": 2750
-   },
-   {
-    "file": "s027_k6.png",
-    "w": 1600,
-    "h": 1600,
-    "bytes": 41986
-   },
-   {
-    "file": "s027_k7.png",
-    "w": 1600,
-    "h": 1600,
-    "bytes": 38636
-   },
-   {
-    "file": "s027_k11.png",
-    "w": 775,
-    "h": 159,
-    "bytes": 43922
-   },
-   {
-    "file": "s027_k12.png",
-    "w": 801,
-    "h": 247,
-    "bytes": 54812
+    "file": "img-019-093.png",
+    "w": 500,
+    "h": 151
    }
-  ],
-  "text": [
-   "VS"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 28,
-  "title": "",
-  "images": [
-   {
-    "file": "s028_k1.png",
-    "w": 260,
-    "h": 280,
-    "bytes": 13873
-   },
-   {
-    "file": "s028_k2.png",
-    "w": 179,
-    "h": 119,
-    "bytes": 2750
-   },
-   {
-    "file": "s028_k4.png",
-    "w": 1600,
-    "h": 1600,
-    "bytes": 41986
-   },
-   {
-    "file": "s028_k5.png",
-    "w": 1600,
-    "h": 1600,
-    "bytes": 38636
-   },
-   {
-    "file": "s028_k9.png",
-    "w": 775,
-    "h": 159,
-    "bytes": 43922
-   },
-   {
-    "file": "s028_k10.png",
-    "w": 801,
-    "h": 247,
-    "bytes": 54812
-   }
-  ],
+  "n": 20,
+  "title": "VS",
   "text": [
    "VS",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-020-094.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-020-095.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-020-096.png",
+    "w": 260,
+    "h": 280
+   },
+   {
+    "file": "img-020-097.png",
+    "w": 225,
+    "h": 225
+   },
+   {
+    "file": "img-020-098.png",
+    "w": 281,
+    "h": 180
+   },
+   {
+    "file": "img-020-099.png",
+    "w": 179,
+    "h": 119
+   },
+   {
+    "file": "img-020-100.png",
+    "w": 179,
+    "h": 119
+   },
+   {
+    "file": "img-020-101.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-020-102.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-020-103.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-020-104.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-020-105.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-020-106.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-020-107.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-020-108.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-020-109.png",
+    "w": 260,
+    "h": 280
+   },
+   {
+    "file": "img-020-110.png",
+    "w": 775,
+    "h": 159
+   },
+   {
+    "file": "img-020-111.png",
+    "w": 801,
+    "h": 247
+   }
+  ]
+ },
+ {
+  "n": 21,
+  "title": "(Individuals)",
+  "text": [
    "(Individuals)",
    "TRUST",
+   "VS",
    "CONSENSUS",
-   "(Society)"
+   "(Community)",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-021-112.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-021-113.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-021-114.png",
+    "w": 260,
+    "h": 280
+   },
+   {
+    "file": "img-021-115.png",
+    "w": 179,
+    "h": 119
+   },
+   {
+    "file": "img-021-116.png",
+    "w": 179,
+    "h": 119
+   },
+   {
+    "file": "img-021-117.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-021-118.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-021-119.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-021-120.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-021-121.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-021-122.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-021-123.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-021-124.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-021-125.png",
+    "w": 260,
+    "h": 280
+   },
+   {
+    "file": "img-021-126.png",
+    "w": 775,
+    "h": 159
+   },
+   {
+    "file": "img-021-127.png",
+    "w": 801,
+    "h": 247
+   }
+  ]
  },
  {
-  "slide": 29,
+  "n": 22,
   "title": "SIMPLE EXPERIMENT: what do you observe?",
-  "images": [],
   "text": [
    "SIMPLE EXPERIMENT: what do you observe?",
-   "Yahoo.co.jp",
-   "nslookup Yahoo.co.jp \u2192 183.79.135.206",
-   "curl http://api.geoiplookup.net/?query=183.79.135.206",
-   "ping 183.79.135.206 -c 20",
-   "Do the same with www.uniroma1.it"
+   "● Yahoo.co.jp",
+   "● nslookup Yahoo.co.jp → 183.79.135.206",
+   "● curl",
+   "http://api.geoiplookup.net/?query=183.79.135.206",
+   "● ping 183.79.135.206 -c 20",
+   "● Do the same with www.uniroma1.it",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": "delay"
- },
- {
-  "slide": 30,
-  "title": "DELAY or MISS or \u2026",
   "images": [
    {
-    "file": "s030_k1.png",
-    "w": 300,
-    "h": 168,
-    "bytes": 83890
-   },
-   {
-    "file": "s030_k2.png",
-    "w": 317,
-    "h": 159,
-    "bytes": 7681
-   },
-   {
-    "file": "s030_k3.png",
-    "w": 317,
-    "h": 159,
-    "bytes": 51771
-   }
-  ],
-  "text": [
-   "DELAY",
-   "or MISS",
-   "or \u2026",
-   "INFORMATION",
-   "ASYMMETRY",
-   "CONSENSUS"
-  ],
-  "notes": ""
- },
- {
-  "slide": 31,
-  "title": "Order of events",
-  "images": [
-   {
-    "file": "s031_k1.png",
-    "w": 260,
-    "h": 280,
-    "bytes": 13873
-   },
-   {
-    "file": "s031_k2.png",
-    "w": 1600,
-    "h": 1600,
-    "bytes": 41986
-   },
-   {
-    "file": "s031_k3.png",
-    "w": 1600,
-    "h": 1600,
-    "bytes": 38636
-   }
-  ],
-  "text": [
-   "two inconciliable events (\u2192 vs \u2192 )",
-   "Order of events"
-  ],
-  "notes": ""
- },
- {
-  "slide": 32,
-  "title": "Order the events",
-  "images": [
-   {
-    "file": "s032_k1.png",
-    "w": 260,
-    "h": 280,
-    "bytes": 13873
-   },
-   {
-    "file": "s032_k2.png",
-    "w": 1600,
-    "h": 1600,
-    "bytes": 41986
-   },
-   {
-    "file": "s032_k3.png",
-    "w": 1600,
-    "h": 1600,
-    "bytes": 38636
-   },
-   {
-    "file": "s032_k5.png",
-    "w": 1122,
-    "h": 408,
-    "bytes": 49999
-   }
-  ],
-  "text": [
-   "Order the events",
-   "Source: https://marmelab.com/",
-   "If two inconciliable events (\u2192 vs \u2192 ) happens",
-   "only the first \u201crecorded\u201d (\u2192)is considered legitimate",
-   "\u2192",
-   "\u2192",
-   "Finality: a transaction, once added to the chain, is irreversible and can no longer be altered or reversed",
-   ": deterministic vs probabilistic"
-  ],
-  "notes": ""
- },
- {
-  "slide": 33,
-  "title": "Transaction",
-  "images": [
-   {
-    "file": "s033_k1.png",
-    "w": 950,
-    "h": 400,
-    "bytes": 23822
-   }
-  ],
-  "text": [
-   "SOURCE  https://upload.wikimedia.org/wikipedia/commons/thumb/f/fe/CanadianCheque.svg/1920px-CanadianCheque.svg.png",
-   "FROM",
-   "TO",
-   "WHEN",
-   "WHAT",
-   "Transaction",
-   "Andrea",
-   "Maria",
-   "Block",
-   "1 BTC",
-   "time"
-  ],
-  "notes": ""
- },
- {
-  "slide": 34,
-  "title": "Ipse dixit",
-  "images": [
-   {
-    "file": "s034_k1.png",
-    "w": 791,
-    "h": 203,
-    "bytes": 38176
-   },
-   {
-    "file": "s034_k2.png",
+    "file": "img-022-128.png",
     "w": 500,
-    "h": 369,
-    "bytes": 134662
+    "h": 151
+   },
+   {
+    "file": "img-022-129.png",
+    "w": 500,
+    "h": 151
    }
+  ]
+ },
+ {
+  "n": 23,
+  "title": "INFORMATION",
+  "text": [
+   "INFORMATION",
+   "DELAY                             ASYMMETRY",
+   "or MISS",
+   "or …",
+   "CONSENSUS",
+   "andrea.vitaletti@uniroma1.it"
   ],
+  "images": [
+   {
+    "file": "img-023-130.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-023-131.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-023-132.png",
+    "w": 300,
+    "h": 168
+   },
+   {
+    "file": "img-023-133.png",
+    "w": 317,
+    "h": 159
+   },
+   {
+    "file": "img-023-134.png",
+    "w": 317,
+    "h": 159
+   }
+  ]
+ },
+ {
+  "n": 24,
+  "title": "Order of events",
+  "text": [
+   "Order of events",
+   "two inconciliable transactions",
+   "(txI,txE )",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-024-135.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-024-136.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-024-137.png",
+    "w": 260,
+    "h": 280
+   },
+   {
+    "file": "img-024-138.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-024-139.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-024-140.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-024-141.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-024-142.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-024-143.png",
+    "w": 1600,
+    "h": 1600
+   }
+  ]
+ },
+ {
+  "n": 25,
+  "title": "Order the events               If two inconciliable transactions (txI,txE) happens",
+  "text": [
+   "Order the events               If two inconciliable transactions (txI,txE) happens",
+   "only the first “recorded” (txI)is considered legitimate",
+   "Pending Transactions",
+   "txB",
+   "txE",
+   "txG",
+   "Block 20           Block 21         Block 22",
+   "txA                txD              txL",
+   "txM                 txI             txH",
+   "txC                txF",
+   "Confirmed Transactions",
+   "Finality: a transaction, once added to the",
+   "chain, is irreversible and can no longer",
+   "(w.h.p) be altered or reversed",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-025-144.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-025-145.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-025-146.png",
+    "w": 260,
+    "h": 280
+   },
+   {
+    "file": "img-025-147.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-025-148.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-025-149.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-025-150.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-025-151.png",
+    "w": 1600,
+    "h": 1600
+   },
+   {
+    "file": "img-025-152.png",
+    "w": 1600,
+    "h": 1600
+   }
+  ]
+ },
+ {
+  "n": 26,
+  "title": "Transaction",
+  "text": [
+   "Transaction",
+   "WHEN",
+   "FROM                                                                                          TO",
+   "WHAT",
+   "Block",
+   "time",
+   "Andrea                                                                                      Maria",
+   "1 BTC",
+   "SOURCE https://upload.wikimedia.org/wikipedia/commons/thumb/f/fe/CanadianCheque.svg/1920px-CanadianCheque.svg.png",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-026-153.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-026-154.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-026-155.png",
+    "w": 950,
+    "h": 400
+   },
+   {
+    "file": "img-026-156.png",
+    "w": 950,
+    "h": 400
+   },
+   {
+    "file": "img-026-157.png",
+    "w": 950,
+    "h": 400
+   },
+   {
+    "file": "img-026-158.png",
+    "w": 950,
+    "h": 400
+   },
+   {
+    "file": "img-026-159.png",
+    "w": 950,
+    "h": 400
+   },
+   {
+    "file": "img-026-160.png",
+    "w": 950,
+    "h": 400
+   },
+   {
+    "file": "img-026-161.png",
+    "w": 950,
+    "h": 400
+   },
+   {
+    "file": "img-026-162.png",
+    "w": 950,
+    "h": 400
+   }
+  ]
+ },
+ {
+  "n": 27,
+  "title": "Ipse dixit",
   "text": [
    "Ipse dixit",
-   "https://images.prismic.io/algorandcom/5e93c30105076be6c3439f67cc74064ac13765a1_founder-silvio.jpg?auto=compress%2Cformat"
+   "https://images.prismic.io/algorandcom/5e93c30105",
+   "076be6c3439f67cc74064ac13765a1_founder-silvio.jp",
+   "g?auto=compress%2Cformat",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 35,
-  "title": "",
-  "images": [],
-  "text": [
-   "How to select what blocks are recorded in the blockchain and what is their order?The problem of consensus"
-  ],
-  "notes": ""
- },
- {
-  "slide": 36,
-  "title": "",
-  "images": [],
-  "text": [
-   "A Blockchain Validator performs validation by verifying that transactions are legal (e.g. you have enough coins). \u2190 it simply checks the information is consistent with the protocol (layer 1), not whether it is genuine with respect to other contexts",
-   "Consensus involves determining the ordering of events in the blockchain \u2014 and coming to agreement on that order.",
-   "Essentially, Consensus involves agreeing on the ordering of validated transactions \u2192 fair selection of blocks \u2190 possible attack",
-   "https://businessandleaders.it/2019/02/27/blockchain-validation-vs-consensus/"
-  ],
-  "notes": ""
- },
- {
-  "slide": 37,
-  "title": "How does a transaction get into the blockchain",
   "images": [
    {
-    "file": "s037_k1.png",
-    "w": 850,
-    "h": 424,
-    "bytes": 227785
+    "file": "img-027-163.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-027-164.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-027-165.png",
+    "w": 791,
+    "h": 203
+   },
+   {
+    "file": "img-027-166.png",
+    "w": 500,
+    "h": 369
    }
-  ],
+  ]
+ },
+ {
+  "n": 28,
+  "title": "How does a transaction get into the blockchain",
   "text": [
    "How does a transaction get into the blockchain",
    "CONSENSUS",
-   "Different nodes might have different views"
+   "Diﬀerent",
+   "nodes",
+   "might",
+   "have",
+   "diﬀerent",
+   "views",
+   "https://www.researchgate.net/figure/Transaction-flow-in-a-Blockchain_fig1_342012510",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 38,
-  "title": "How to achieve consensus",
   "images": [
    {
-    "file": "s038_k1.png",
-    "w": 1024,
-    "h": 1024,
-    "bytes": 1839631
+    "file": "img-028-167.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-028-168.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-028-169.png",
+    "w": 850,
+    "h": 424
    }
+  ]
+ },
+ {
+  "n": 29,
+  "title": "How to select what blocks are recorded in the",
+  "text": [
+   "How to select what blocks are recorded in the",
+   "blockchain and what is their order?",
+   "The problem of consensus",
+   "andrea.vitaletti@uniroma1.it"
   ],
+  "images": [
+   {
+    "file": "img-029-170.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-029-171.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
+ },
+ {
+  "n": 30,
+  "title": "How to achieve consensus",
   "text": [
    "How to achieve consensus",
-   "Algorithms  vs (for) Humans"
+   "Algorithms vs (for) Humans",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 39,
-  "title": "",
   "images": [
    {
-    "file": "s039_k1.png",
+    "file": "img-030-172.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-030-173.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-030-174.png",
+    "w": 1024,
+    "h": 1024
+   }
+  ]
+ },
+ {
+  "n": 31,
+  "title": "source: https://images.squarespace-cdn.com/content/v1/57cafc06893fc06c8c430b02/1477820612716-DK2V3UR1C2BPKJG49Z9L/image-asset.png?format=1000w",
+  "text": [
+   "source: https://images.squarespace-cdn.com/content/v1/57cafc06893fc06c8c430b02/1477820612716-DK2V3UR1C2BPKJG49Z9L/image-asset.png?format=1000w",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-031-175.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-031-176.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-031-177.png",
     "w": 2048,
-    "h": 843,
-    "bytes": 855352
+    "h": 843
    }
-  ],
-  "text": [
-   "source: https://images.squarespace-cdn.com/content/v1/57cafc06893fc06c8c430b02/1477820612716-DK2V3UR1C2BPKJG49Z9L/image-asset.png?format=1000w"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 40,
+  "n": 32,
   "title": "Blockchain Trilemma",
+  "text": [
+   "Blockchain Trilemma",
+   "andrea.vitaletti@uniroma1.it"
+  ],
   "images": [
    {
-    "file": "s040_k1.png",
+    "file": "img-032-178.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-032-179.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-032-180.png",
     "w": 1400,
-    "h": 866,
-    "bytes": 174530
+    "h": 866
    },
    {
-    "file": "s040_k2.png",
+    "file": "img-032-181.png",
     "w": 960,
-    "h": 686,
-    "bytes": 374366
+    "h": 686
    }
-  ],
-  "text": [
-   "Blockchain Trilemma"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 41,
-  "title": "",
+  "n": 33,
+  "title": "SOURCE https://cdn.howmuch.net/articles/crypto-transactions-compared-ce3b.jpg",
+  "text": [
+   "SOURCE https://cdn.howmuch.net/articles/crypto-transactions-compared-ce3b.jpg",
+   "andrea.vitaletti@uniroma1.it"
+  ],
   "images": [
    {
-    "file": "s041_k1.png",
+    "file": "img-033-182.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-033-183.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-033-184.png",
     "w": 1600,
-    "h": 1043,
-    "bytes": 679098
+    "h": 1043
    }
-  ],
-  "text": [
-   "SOURCE https://cdn.howmuch.net/articles/crypto-transactions-compared-ce3b.jpg"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 42,
+  "n": 34,
   "title": "Technologies of a Blockchain",
-  "images": [
-   {
-    "file": "s042_k1.png",
-    "w": 980,
-    "h": 980,
-    "bytes": 119843
-   },
-   {
-    "file": "s042_k2.png",
-    "w": 200,
-    "h": 200,
-    "bytes": 4432
-   },
-   {
-    "file": "s042_k3.png",
-    "w": 200,
-    "h": 200,
-    "bytes": 4875
-   },
-   {
-    "file": "s042_k4.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 30341
-   },
-   {
-    "file": "s042_k5.png",
-    "w": 980,
-    "h": 980,
-    "bytes": 126636
-   },
-   {
-    "file": "s042_k6.png",
-    "w": 512,
-    "h": 512,
-    "bytes": 27292
-   }
-  ],
   "text": [
    "Technologies of a Blockchain",
-   "Asymmetric Encryption",
    "Hash Functions",
+   "P2P communication",
+   "protocols",
+   "Asymmetric Encryption",
+   "Consensus",
    "Merkle Trees",
    "Key-value Databases",
-   "P2P communication protocols",
-   "Consensus"
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 43,
-  "title": "",
   "images": [
    {
-    "file": "s043_k1.png",
-    "w": 800,
-    "h": 500,
-    "bytes": 256851
+    "file": "img-034-185.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-034-186.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-034-187.png",
+    "w": 980,
+    "h": 980
+   },
+   {
+    "file": "img-034-188.png",
+    "w": 200,
+    "h": 200
+   },
+   {
+    "file": "img-034-189.png",
+    "w": 200,
+    "h": 200
+   },
+   {
+    "file": "img-034-190.png",
+    "w": 200,
+    "h": 200
+   },
+   {
+    "file": "img-034-191.png",
+    "w": 200,
+    "h": 200
+   },
+   {
+    "file": "img-034-192.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-034-193.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-034-194.png",
+    "w": 980,
+    "h": 980
+   },
+   {
+    "file": "img-034-195.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-034-196.png",
+    "w": 512,
+    "h": 512
    }
-  ],
-  "text": [
-   "https://img.phemex.com/wp-content/uploads/2021/11/01103851/the-properties-of-distributed-ledger-technology-.jpg"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 44,
-  "title": "Censorship Resistant",
+  "n": 35,
+  "title": "Censorship",
+  "text": [
+   "Censorship",
+   "Resistant",
+   "https://news.bitcoin.com/deploying-censorship-resistance-to-",
+   "uphold-decentralization/",
+   "andrea.vitaletti@uniroma1.it"
+  ],
   "images": [
    {
-    "file": "s044_k1.png",
+    "file": "img-035-197.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-035-198.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-035-199.png",
     "w": 1600,
-    "h": 1600,
-    "bytes": 1502436
+    "h": 1600
    }
-  ],
-  "text": [
-   "Censorship Resistant",
-   "https://news.bitcoin.com/deploying-censorship-resistance-to-uphold-decentralization/"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 45,
+  "n": 36,
   "title": "DB vs Blockchain",
-  "images": [
-   {
-    "file": "s045_k1.png",
-    "w": 722,
-    "h": 322,
-    "bytes": 59022
-   }
-  ],
   "text": [
    "DB vs Blockchain",
-   "CRUD \u2192 CRAB"
+   "CRUD → CRAB",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-036-200.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-036-201.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-036-202.png",
+    "w": 722,
+    "h": 322
+   }
+  ]
  },
  {
-  "slide": 46,
+  "n": 37,
   "title": "Privacy and Blockchain",
+  "text": [
+   "Privacy and Blockchain",
+   "andrea.vitaletti@uniroma1.it"
+  ],
   "images": [
    {
-    "file": "s046_k1.png",
+    "file": "img-037-203.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-037-204.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-037-205.png",
     "w": 825,
-    "h": 596,
-    "bytes": 88878
+    "h": 596
    }
-  ],
-  "text": [
-   "Privacy and Blockchain"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 47,
+  "n": 38,
   "title": "A rich, but in many case unmet narrative",
-  "images": [
-   {
-    "file": "s047_k1.png",
-    "w": 746,
-    "h": 515,
-    "bytes": 510742
-   }
-  ],
   "text": [
+   "A rich, but in many case unmet narrative",
    "https://www.intechopen.com/media/chapter/72069/media/F1.png",
-   "A rich, but in many case unmet narrative"
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 48,
-  "title": "",
   "images": [
    {
-    "file": "s048_k1.png",
+    "file": "img-038-206.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-038-207.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-038-208.png",
+    "w": 746,
+    "h": 515
+   }
+  ]
+ },
+ {
+  "n": 39,
+  "title": "(Wüst & Gervais)",
+  "text": [
+   "(Wüst & Gervais)",
+   "Do We",
+   "need",
+   "Blockchain?",
+   "https://eprint.iacr.org/2017/375.pdf",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-039-209.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-039-210.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-039-211.png",
     "w": 1237,
-    "h": 809,
-    "bytes": 84119
+    "h": 809
    }
-  ],
-  "text": [
-   "Do WeneedBlockchain?",
-   "(W\u00fcst & Gervais)",
-   "https://eprint.iacr.org/2017/375.pdf"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 49,
-  "title": "Current situation \u2026 at least in Italy",
-  "images": [
-   {
-    "file": "s049_k1.png",
-    "w": 187,
-    "h": 63,
-    "bytes": 4605
-   },
-   {
-    "file": "s049_k2.png",
-    "w": 139,
-    "h": 135,
-    "bytes": 27983
-   },
-   {
-    "file": "s049_k3.png",
-    "w": 139,
-    "h": 135,
-    "bytes": 21693
-   },
-   {
-    "file": "s049_k4.png",
-    "w": 139,
-    "h": 135,
-    "bytes": 31363
-   },
-   {
-    "file": "s049_k5.png",
-    "w": 958,
-    "h": 707,
-    "bytes": 44186
-   }
-  ],
+  "n": 40,
+  "title": "Current situation … at least in Italy",
   "text": [
-   "Current situation \u2026 at least in Italy",
-   "Internet of Value: cryptocoins, stablecoins and  Central Bank Digital Currency (CBDC);",
-   "Blockchain for business: impact of Blockchain technologies and tokenization on business ecosystems and processes",
+   "Current situation … at least in Italy",
+   "Internet of Value: cryptocoins, stablecoins and Central Bank",
+   "Digital Currency (CBDC);",
+   "Blockchain for business: impact of Blockchain technologies and",
+   "tokenization on business ecosystems and processes",
    "Decentralized web",
+   "https://charts.bitbo.io/price/",
    "https://www.osservatori.net/blockchain-web3/",
-   "https://charts.bitbo.io/price/"
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 50,
-  "title": "",
   "images": [
    {
-    "file": "s050_k1.png",
+    "file": "img-040-212.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-040-213.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-040-214.png",
+    "w": 187,
+    "h": 63
+   },
+   {
+    "file": "img-040-215.png",
+    "w": 139,
+    "h": 135
+   },
+   {
+    "file": "img-040-216.png",
+    "w": 139,
+    "h": 135
+   },
+   {
+    "file": "img-040-217.png",
+    "w": 139,
+    "h": 135
+   },
+   {
+    "file": "img-040-218.png",
+    "w": 698,
+    "h": 549
+   }
+  ]
+ },
+ {
+  "n": 41,
+  "title": "Stable Coins",
+  "text": [
+   "Stable Coins",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-041-219.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-041-220.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-041-221.png",
+    "w": 1600,
+    "h": 800
+   }
+  ]
+ },
+ {
+  "n": 42,
+  "title": "Central Bank Digital Currency (CBDC)",
+  "text": [
+   "Central Bank Digital Currency (CBDC)",
+   "A Central Bank Digital Currency (CBDC) is a government-issued digital form of a country's fiat money,",
+   "whereas a cryptocurrency is a decentralized digital asset secured by cryptography",
+   "●    Control: CBDCs are fully centralized and managed by a nation's central bank. Cryptocurrencies",
+   "operate on decentralized networks without a single authority or government control.",
+   "●    Legal Tender: CBDCs are official legal tender backed by the state. Most cryptocurrencies are not",
+   "recognized as legal tender by governments.",
+   "●    Stability: CBDC values remain stable because they match the local fiat currency. Cryptocurrencies",
+   "experience high price volatility driven by market demand.",
+   "●    Privacy: CBDCs offer selective privacy and require identity verification for compliance.",
+   "Cryptocurrencies offer varying levels of data privacy and pseudonymous transactions depending on",
+   "the network.",
+   "●    Technology: CBDCs often use centralized databases or permissioned ledgers controlled by",
+   "institutions. Cryptocurrencies rely on public, permissionless blockchains",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-042-222.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-042-223.png",
+    "w": 500,
+    "h": 151
+   }
+  ]
+ },
+ {
+  "n": 43,
+  "title": "SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Blockchain-Technology.jpg",
+  "text": [
+   "SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Blockchain-Technology.jpg",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-043-224.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-043-225.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-043-226.png",
     "w": 2048,
-    "h": 1024,
-    "bytes": 1234388
+    "h": 1024
    }
-  ],
-  "text": [
-   "SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Blockchain-Technology.jpg"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 51,
-  "title": "",
+  "n": 44,
+  "title": "https://inevitableeth.com/home/ethereum/evm/state-machine",
+  "text": [
+   "https://inevitableeth.com/home/ethereum/evm/state-machine",
+   "andrea.vitaletti@uniroma1.it"
+  ],
   "images": [
    {
-    "file": "s051_k1.png",
+    "file": "img-044-227.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-044-228.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-044-229.png",
     "w": 1003,
-    "h": 651,
-    "bytes": 411447
+    "h": 651
    }
-  ],
-  "text": [
-   "https://inevitableeth.com/home/ethereum/evm/state-machine"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 52,
+  "n": 45,
   "title": "Smart Contracts",
-  "images": [
-   {
-    "file": "s052_k1.png",
-    "w": 230,
-    "h": 219,
-    "bytes": 7760
-   }
-  ],
   "text": [
-   "Computer programs that may encode agreements, policies, rules and penalties that can not be arbitrarily altered once agreed and autonomously run on the blockchain.",
-   "Transfer digital assets between parties",
    "Smart Contracts",
-   "pragma solidity >=0.7.0 <0.9.0;",
+   "pragma solidity >=0.7.0 <0.9.0;                                   https://etherscan.io/contractsVeriﬁed",
    "/**",
    "* @title Storage",
    "* @dev Store & retrieve value in a variable",
-   "*/",
+   "● Computer programs that",
+   "*/                                                                      may encode agreements,",
    "contract Storage {",
+   "policies, rules and penalties",
    "uint256 number;",
+   "that can not be arbitrarily",
    "/**",
-   "* @dev Store value in variable",
+   "* @dev Store value in variable                                    altered once agreed and",
    "* @param num value to store",
    "*/",
+   "autonomously run on the",
    "function store(uint256 num) public {",
    "number = num;",
-   "}",
-   "/**",
+   "blockchain.",
+   "}                                                                ● Transfer digital assets",
+   "/**                                                                between parties",
    "* @dev Return value",
    "* @return value of 'number'",
    "*/",
-   "function retrieve() public view returns (uint256){",
+   "function retrieve() public view returns (uint256){                https://remix.ethereum.org/",
    "return number;",
+   "}                                           https://medium.com/remix-ide/simple-contract-with-remix-7285af713d99",
    "}",
-   "}",
-   "https://remix.ethereum.org/",
-   "https://medium.com/remix-ide/simple-contract-with-remix-7285af713d99",
-   "https://docs.soliditylang.org/en/v0.5.3/solidity-by-example.html",
-   "https://etherscan.io/contractsVerified"
+   "andrea.vitaletti@uniroma1.it                                 https://docs.soliditylang.org/en/v0.5.3/solidity-by-example.html"
   ],
-  "notes": ""
- },
- {
-  "slide": 53,
-  "title": "The \"world computer\" a P2P consensus-based state machine",
   "images": [
    {
-    "file": "s053_k1.png",
-    "w": 1395,
-    "h": 508,
-    "bytes": 97573
+    "file": "img-045-230.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s053_k2.png",
-    "w": 399,
-    "h": 146,
-    "bytes": 4911
+    "file": "img-045-231.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s053_k3.png",
-    "w": 254,
-    "h": 50,
-    "bytes": 680
-   },
-   {
-    "file": "s053_k4.png",
-    "w": 862,
-    "h": 303,
-    "bytes": 49949
+    "file": "img-045-232.png",
+    "w": 230,
+    "h": 219
    }
-  ],
+  ]
+ },
+ {
+  "n": 46,
+  "title": "The \"world computer\" a P2P consensus-based state",
   "text": [
+   "The \"world computer\" a P2P consensus-based state",
+   "machine",
    "Source: gendal.me",
-   "The \"world computer\" a P2P consensus-based state machine"
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 54,
-  "title": "",
   "images": [
    {
-    "file": "s054_k1.png",
-    "w": 2048,
-    "h": 1024,
-    "bytes": 1234388
-   }
-  ],
-  "text": [
-   "SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Blockchain-Technology.jpg"
-  ],
-  "notes": ""
- },
- {
-  "slide": 55,
-  "title": "From App to Dapp the \"world computer\":  Web3",
-  "images": [
-   {
-    "file": "s055_k1.png",
-    "w": 750,
-    "h": 868,
-    "bytes": 50805
+    "file": "img-046-233.png",
+    "w": 500,
+    "h": 151
    },
    {
-    "file": "s055_k2.png",
-    "w": 1302,
-    "h": 1476,
-    "bytes": 157788
+    "file": "img-046-234.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-046-235.png",
+    "w": 1395,
+    "h": 508
+   },
+   {
+    "file": "img-046-236.png",
+    "w": 1395,
+    "h": 508
+   },
+   {
+    "file": "img-046-237.png",
+    "w": 399,
+    "h": 146
+   },
+   {
+    "file": "img-046-238.png",
+    "w": 254,
+    "h": 50
+   },
+   {
+    "file": "img-046-239.png",
+    "w": 862,
+    "h": 303
+   },
+   {
+    "file": "img-046-240.png",
+    "w": 862,
+    "h": 303
    }
-  ],
-  "text": [
-   "From App to Dapp the \"world computer\":  Web3",
-   "https://www.preethikasireddy.com/post/the-architecture-of-a-web-3-0-application"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 56,
-  "title": "The need for a specific component: oracles",
+  "n": 47,
+  "title": "SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Blockchain-Technology.jpg",
+  "text": [
+   "SOURCE: https://intellipaat.com/blog/wp-content/uploads/2022/02/History-of-Blockchain-Technology.jpg",
+   "andrea.vitaletti@uniroma1.it"
+  ],
   "images": [
    {
-    "file": "s056_k1.png",
-    "w": 1660,
-    "h": 1271,
-    "bytes": 61402
+    "file": "img-047-241.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-047-242.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-047-243.png",
+    "w": 2048,
+    "h": 1024
    }
+  ]
+ },
+ {
+  "n": 48,
+  "title": "From App to Dapp the \"world computer\": Web3",
+  "text": [
+   "From App to Dapp the \"world computer\": Web3",
+   "https://www.preethikasireddy.com/post/the-architecture-of-a-web-3-0-application",
+   "andrea.vitaletti@uniroma1.it"
   ],
+  "images": [
+   {
+    "file": "img-048-244.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-048-245.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-048-246.png",
+    "w": 750,
+    "h": 868
+   },
+   {
+    "file": "img-048-247.png",
+    "w": 1302,
+    "h": 1476
+   }
+  ]
+ },
+ {
+  "n": 49,
+  "title": "The need for a specific component: oracles",
   "text": [
    "The need for a specific component: oracles",
-   "Blockchain technologies are designed to be \u201cdeterministic\u201d to achieve consensus",
-   "If a smart contract requires accessing the measure of a smart meter, the value could differ from time to time...",
-   "Oracles are components that allow a blockchain, or a smart contract, to get inputs from outside the blockchain. They inject data coming from outside the blockchain into regular blockchain transactions. In this way, they become part of the blockchain history and can be handled deterministically by all blockchain nodes.",
-   "https://assets-global.website-files.com/5f6b7190899f41fb70882d08/6148588af8ce998ca21d8db8_Blockchain%20Oracle%20Problem.jpg"
+   "Blockchain technologies are designed to be",
+   "“deterministic” to achieve consensus",
+   "If a smart contract requires accessing the",
+   "measure of a smart meter, the value could differ",
+   "from time to time...",
+   "Oracles are components that allow a blockchain,",
+   "or a smart contract, to get inputs from outside",
+   "the blockchain. They inject data coming from",
+   "outside the blockchain into regular blockchain",
+   "transactions. In this way, they become part of the",
+   "blockchain history and can be handled",
+   "deterministically by all blockchain nodes.",
+   "https://assets-global.website-ﬁles.com/5f6b7190899f41fb70882d08/6148588af8ce998ca21d8db8_Blockchain%20Oracle%20Problem.jpg",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-049-248.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-049-249.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-049-250.png",
+    "w": 1660,
+    "h": 1271
+   }
+  ]
  },
  {
-  "slide": 57,
+  "n": 50,
   "title": "Can I prove what is in the chain is genuine (it is true)",
-  "images": [],
   "text": [
    "Can I prove what is in the chain is genuine (it is true)",
-   "very simply \u2026. no you cannot!",
-   "but \u2026 remember when you cheat in the blockchain is there forever \u2026 your reputation is at risk"
+   "very simply …. no you cannot!",
+   "but … remember when you cheat in the blockchain is there forever",
+   "… your reputation is at risk",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 58,
-  "title": "Personal Opinion",
   "images": [
    {
-    "file": "s058_k1.png",
-    "w": 422,
-    "h": 659,
-    "bytes": 375594
+    "file": "img-050-251.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-050-252.png",
+    "w": 500,
+    "h": 151
    }
-  ],
+  ]
+ },
+ {
+  "n": 51,
+  "title": "Personal Opinion",
   "text": [
    "Personal Opinion",
-   "\u201cI have no problem in dealing with assets that are created by trusted entities (i.e. centralised) provided that their management is fully decentralised\u201d",
-   "self sovereign identity is a good example"
+   "“I have no problem in dealing with assets that are created by trusted entities",
+   "(i.e. centralised) provided that their management is fully decentralised”",
+   "self sovereign identity is a good example",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 59,
-  "title": "Personal Opinion",
   "images": [
    {
-    "file": "s059_k1.png",
+    "file": "img-051-253.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-051-254.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-051-255.png",
     "w": 422,
-    "h": 659,
-    "bytes": 375594
+    "h": 659
+   },
+   {
+    "file": "img-051-256.png",
+    "w": 422,
+    "h": 659
    }
-  ],
+  ]
+ },
+ {
+  "n": 52,
+  "title": "Personal Opinion",
   "text": [
    "Personal Opinion",
-   "\u201cBlockchain (public/permissionless)  is undoubtedly superior when transparency is a requirement\u201d"
+   "“Blockchain (public/permissionless)   is   undoubtedly   superior   when",
+   "transparency is a requirement”",
+   "andrea.vitaletti@uniroma1.it"
   ],
-  "notes": ""
- },
- {
-  "slide": 60,
-  "title": "",
   "images": [
    {
-    "file": "s060_k1.jpg",
+    "file": "img-052-257.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-052-258.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-052-259.png",
+    "w": 422,
+    "h": 659
+   },
+   {
+    "file": "img-052-260.png",
+    "w": 422,
+    "h": 659
+   }
+  ]
+ },
+ {
+  "n": 53,
+  "title": "https://youtu.be/HzxKs-Jd0H4",
+  "text": [
+   "https://youtu.be/HzxKs-Jd0H4",
+   "andrea.vitaletti@uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-053-261.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-053-262.png",
+    "w": 500,
+    "h": 151
+   },
+   {
+    "file": "img-053-263.png",
     "w": 480,
-    "h": 360,
-    "bytes": 9758
+    "h": 360
    }
-  ],
-  "text": [
-   "https://www.youtubeeducation.com/watch?v=HzxKs-Jd0H4"
-  ],
-  "notes": ""
+  ]
  }
 ]

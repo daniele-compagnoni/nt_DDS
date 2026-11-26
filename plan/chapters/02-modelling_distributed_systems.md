@@ -9,7 +9,7 @@
 ## Sources (read the digests in `sources/<ID>/text.md`, then LOOK at the page renders / images for every figure, table and formula)
 
 - `L02` pages/slides **1-34** — abstractions, composition model, processes, safety/liveness, failure and timing models *(file: `material/DDS-Lecture2&3-2025-2026.pdf`)*
-- `B03` pages/slides **7-14** — distributed: graph model, concurrency, lack of global clock, failures, message passing *(file: `material/DDS-3-Consensus.pptx`)*
+- `B03` pages/slides **8-14** — distributed: graph model, concurrency, lack of global clock, failures, message passing *(file: `material/3. Consensus.pdf`)*
 
 ## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
@@ -129,3 +129,7 @@ Re-read L02 1-34 (page images) and B03 7-14. Lint 0/0, private build clean, figu
 - WARN (not fixed): Definition of partial synchrony and Fig. (a) draw 'asynchronous until t, synchronous after', while the pitfall (professors' warning) says the system does not 'start asynchronous and then become synchronous'; the Beyond remark reconciles them but a one-line cross-reference in the pitfall would help.
 - WARN: exercise ticket-dispenser solution points to ch06 for a distributed implementation; check that ch06 actually contains a ticket/bakery-style counter, else soften.
 - NIT: Table of failure models lists omission under 'links'; fine.
+
+## Material update 26/11/2026 (new PDFs; earlier slide numbers in this file refer to the old decks)
+
+- [x] source range renumbered only

@@ -1,6 +1,6 @@
 # Chapter 19 — Blockchain Foundations: Trust, Transactions and Ledgers
 
-- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** written   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch19_blockchain_foundations.tex`
 - **Part 7:** Blockchain and Web3
 - **Prerequisites (read their text first):** ch01, ch09
@@ -9,8 +9,8 @@
 ## Sources (read the digests in `sources/<ID>/text.md`, then LOOK at the page renders / images for every figure, table and formula)
 
 - `B00` pages/slides **1-13** — dependability in decentralised systems, status quo *(file: `material/Intro DDS_ Blockchain and Dependability.pptx`)*
-- `B01` pages/slides **1-60** — blockchain introduction *(file: `material/DDS-1-Blockchain_Intro.pptx`)*
-- `B03` pages/slides **1-6** — what is a blockchain; delay; technologies; keep it simple *(file: `material/DDS-3-Consensus.pptx`)*
+- `B01` pages/slides **1-53** — blockchain introduction *(file: `material/1. Blockchain Intro.pdf`)*
+- `B03` pages/slides **1-6** — what is a blockchain; delay; technologies; keep it simple *(file: `material/3. Consensus.pdf`)*
 
 ## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
@@ -162,3 +162,13 @@ Sources re-read: B01 s5-60 (images s39-48), B00, B03 s1-6. Decision flow (B01 s4
 - No ERROR found. Definitions, double-spend example, exercise solutions (all six orders of Ex. bc-ledger-ex, f<7/3 -> 2 Byzantine banks) recomputed and correct.
 - NIT/WARN (not changed): CRAB = Create-Read-Append-Burn is the standard expansion but only 'Burn' is shown on B01 s45 (already flagged by the writer). The trilemma placement of examples is marked as a simplification (ok).
 - Lint 0/0; private build clean, no overfull.
+
+## Material update 26/11/2026 (new PDFs; earlier slide numbers in this file refer to the old decks)
+
+- [x] p53 CBDC versus cryptocurrency; B03 p5 two-stage validation
+- Deck 1 (old B01) has no replacement: its content is kept.
+
+## New deck 1 (`1. Blockchain Intro.pdf`, 53 pages) added 26/11/2026
+
+- [x] p9, p11 decentralised versus distributed; p10 consensus properties; p27 honest majority; p41 stablecoins; p42 CBDC (already added)
+- p41 chart not reproduced (its general shape is described). p51-53 opinions and video: already covered or omitted as before.

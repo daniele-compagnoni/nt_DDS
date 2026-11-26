@@ -1,6 +1,6 @@
 # Chapter 23 — Smart Contracts and the Ethereum Virtual Machine
 
-- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** written   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch23_smart_contracts_and_ethereum.tex`
 - **Part 7:** Blockchain and Web3
 - **Prerequisites (read their text first):** ch20
@@ -8,8 +8,8 @@
 
 ## Sources (read the digests in `sources/<ID>/text.md`, then LOOK at the page renders / images for every figure, table and formula)
 
-- `B04` pages/slides **1-73** — Ethereum: accounts, transactions, state tree, EVM, gas, ABI, vulnerabilities *(file: `material/DDS-4-Smart_Contracts.pptx`)*
-- `B01` pages/slides **52-57** — smart contracts, world computer, DApps, oracles *(file: `material/DDS-1-Blockchain_Intro.pptx`)*
+- `B04` pages/slides **1-69** — Ethereum: accounts, transactions, state tree, EVM, gas, ABI, vulnerabilities *(file: `material/4. Smart Contracts_ Beyond transactions.pdf`)*
+- `B01` pages/slides **44-50** — smart contracts, world computer, DApps, oracles *(file: `material/1. Blockchain Intro.pdf`)*
 
 ## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
@@ -159,3 +159,14 @@ Independent review (B04 and B01 re-read; Etherscan image viewed; computations re
 - ch23 vs ch24: ch24 line ~989 contains a different Storage contract (exercise solution with struct/mapping), not the ch23 listing: no harmful duplication.
 - Fixed: exe:ch23-etherscan (c) overclaimed "recipient is a contract" from gas alone; now hedged.
 - Unflagged/minor: contract-account nonce semantics (counts contracts created) not stated; slide s67 marks store as payable (chapter ignores, logged). ABI/dispatcher bytecode details (5f 35 60e0 1c) come from the image of s67, plausible; the re-entrancy listing/other vulnerability classes are flagged Beyond. Lint 0/0. Status set to reviewed.
+
+## Material update 26/11/2026 (new PDF; the list above uses the OLD slide numbers)
+
+- [x] p35 insertion-order example (Merkle tree versus Patricia trie)
+- [x] re-entrancy defence is now course material (Beyond label removed)
+- Slide issue p35: the drawn leaves repeat the digits 2 and 9 already consumed by the branch slots; the book omits them.
+- Etherscan figure: page 16 of the new PDF shows the same screen, registry unchanged.
+
+## New deck 1 (`1. Blockchain Intro.pdf`, 53 pages) added 26/11/2026
+
+- [x] p44-50 smart contracts, world computer, DApps, oracles: same content as before, ranges updated

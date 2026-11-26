@@ -1,6 +1,6 @@
 # Chapter 24 — Solidity, Tokens and Decentralised Applications
 
-- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** written   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch24_solidity_tokens_and_dapps.tex`
 - **Part 7:** Blockchain and Web3
 - **Prerequisites (read their text first):** ch23
@@ -8,8 +8,8 @@
 
 ## Sources (read the digests in `sources/<ID>/text.md`, then LOOK at the page renders / images for every figure, table and formula)
 
-- `B04S` pages/slides **1-34** — Solidity examples, gas optimisation, tokens ERC20/721, voting, auction, ZKP in Solidity *(file: `material/DDS-4.5-Smart_Contracts_In_Solidity.pptx`)*
-- `B07` pages/slides **1-14** — from Web2 to Web3, wallets, faucets, Remix, serving a DApp front-end *(file: `material/DDS-7-Web_3.pptx`)*
+- `B04S` pages/slides **1-49** — Solidity examples, gas optimisation, tokens ERC20/721, voting, auction, ZKP in Solidity *(file: `material/4.1 Smart Contracts in Solidity.pdf`)*
+- `B07` pages/slides **1-14** — from Web2 to Web3, wallets, faucets, Remix, serving a DApp front-end *(file: `material/8 WEB3.pdf`)*
 
 ## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
@@ -132,3 +132,42 @@ Method: re-read B04S/B07 digests and slide images (s12, 22-25, 29, 32-34; B07 s3
 - Length: ~26 pp vs 18 target; the excess is listings and 8 exercises; no clear padding found, not trimmed.
 - Fixed directly: none needed in ch24.
 Status set to reviewed.
+
+## Material update 26/11/2026 (new PDF `4.1 Smart Contracts in Solidity.pdf`; the coverage list and log above use the OLD slide numbers)
+
+- [x] p8 events and transaction logs; p11 calldata, receive/fallback (already covered, selector sentence added)
+- [x] p14 memory versus storage; p17-18 stablecoin (mint, burn, totalSupply, events)
+- [x] p19-20 why care is needed, the DAO; p21-22 EtherStore/Attack re-entrancy and fix (no longer Beyond the course)
+- [x] p23-24 reasons for standards and libraries; p35 WalletConnect; p47, p49 Circom tutorials (one sentence)
+- [x] p36, p39, p44 (NFT flows, on-chain cost, voting) already covered
+
+Log:
+- Slide issue p20: "~$1B valuation" for the DAO sale looks wrong; only the ETH amount is quoted.
+- p18: the burn function lets the minter destroy any holder's coins; pointed out as a pitfall.
+- p22: the auditor-salary screenshot is omitted as not examinable.
+
+
+## Review 2026-11-26 (independent review of the material update)
+
+Method: all new pages B04S 1-49 and B07 1-14 viewed on contact sheets; new listings compiled with solc 0.8.26; stablecoin, EtherStore, ballot traces and T/F answers re-derived; deployment fee recomputed (8165499 gas x 1.500000017 gwei = 0.012248248638813483 ETH, exact).
+
+Fixed in this review:
+- ERROR: `lst:ch24-memsto` did not compile (file-level `public` function); `foo` moved inside the contract.
+- ERROR: Fig. `fig:ch24-dapp` drew chain->IPFS; now IPFS is linked to front-end and provider, indexer to front-end and chain (B07 p13-14).
+- ERROR: SC.html described as calling `set`/`get`; the page uses the Remix template's `store`/`retrieve` (B07 p12).
+- WARN: custom `modifier` never explained although `onlyOwner` is used (objective of the brief; B04S p13 link): paragraph added.
+- WARN: T/F 14 ("re-entrancy possible only if Ether is sent before the update", answered True with a hedge) is false in general; replaced by an unambiguous item on EtherStore.
+- WARN: re-entrancy text did not say that the loot stays in `Attack` (no function to collect it), nor what `Attack` does against the fixed store; added.
+- Omissions added: "3X" gas factor Wallet/Wallet2 (p12); EduCoin deployment transaction (p27-28); NFT metadata JSON with gateway URL (p41); blockchain voting benefits/challenges (p45); history of blockchain in four phases (B07 p2).
+- NIT: removed "the course" from the prose.
+
+Remaining:
+- WARN: the same re-entrancy attack appears three times (ch23 Bank example and exercise; ch24 EtherStore; ch24 `exe:reentrancy`, now solvable by copying the section). Consider replacing the ch24 exercise by a cross-function or `_safeMint` hook variant.
+- WARN: no review question or T/F on the DAO or on modifiers.
+- WARN (from 13/11): Ballot comes from the Solidity docs, BlindAuction is the writer's own, illustrative only.
+- NIT: B07 p10 `test.ts` (web3.js balance script run from Remix) not mentioned; p44 bytes32 hex example not shown.
+- NIT: B07 p2 infographic places the white paper near 2009; the chapter gives 2008.
+- NIT: the "Beyond the course" EVM figures (32000 + 200/byte) would give far less than 8.17M gas for the p27 deployment; the chapter quotes the explorer figure without explaining the gap (cause not established).
+- NIT (cross-chapter, ch23): prose still says "the lecture's figure", "the repository of the lecture".
+
+Gates: lint 0/0; private full build and chapter-only build clean (one pre-existing 5.7 pt overfull in the chapter-only build); figure check OK; `make print` not run (shared `build/` left alone). Length about 32 pages against a target of 18: not trimmed. Status left as set by the material update, for the author to move to `reviewed`.

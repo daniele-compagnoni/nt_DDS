@@ -10,7 +10,7 @@
 
 - `L11` pages/slides **1-20** — consensus, flooding consensus, uniform consensus *(file: `material/DDS-Lecture11-2025-2026.pdf`)*
 - `L12` pages/slides **1-2** — impossibility result *(file: `material/DDS-Lecture12-2025-2026.pdf`)*
-- `B03` pages/slides **15-23** — consensus in synchronous/asynchronous systems, FLP, circumventing FLP *(file: `material/DDS-3-Consensus.pptx`)*
+- `B03` pages/slides **15-23** — consensus in synchronous/asynchronous systems, FLP, circumventing FLP *(file: `material/3. Consensus.pdf`)*
 
 ## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
 
@@ -113,3 +113,7 @@ Sources re-read (L11 5-20 page images, L12 3-37, B03 15-23); linter 0/0; private
 - FIXED (NIT): Example decide3-crash now also mentions the slide-11 variant (p2 reaches only p1; p3 adopts via DECIDED) with pointer to Ex. trace.
 - WARN (not changed): agreement proof Step 2 is informal about faulty deciders (as the writer noted); FLP Step 2 is only a sketch (flagged as such). Acceptable for exam scope.
 - WARN: length ~22 pp vs 14 target (upper limit); no clear padding found, nothing trimmed (end matter is large: 9 T/F, 12 RQ, 7 exercises).
+
+## Material update 26/11/2026 (new PDFs; earlier slide numbers in this file refer to the old decks)
+
+- [x] source range renumbered only

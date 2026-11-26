@@ -60,7 +60,7 @@
     },
     {
      "id": "B03",
-     "range": "7-14",
+     "range": "8-14",
      "desc": "distributed: graph model, concurrency, lack of global clock, failures, message passing"
     }
    ],
@@ -460,7 +460,7 @@
     },
     {
      "id": "B03",
-     "range": "24-39",
+     "range": "24-42",
      "desc": "Byzantine consensus in the blockchain slides: simulation, oral messages and signatures, PBFT"
     }
    ],
@@ -511,8 +511,13 @@
     },
     {
      "id": "B01",
-     "range": "1-60",
+     "range": "1-53",
      "desc": "blockchain introduction"
+    },
+    {
+     "id": "B02",
+     "range": "2-7,52-59",
+     "desc": "transactions, what is a blockchain, currency versus cryptocurrency, CBDC"
     },
     {
      "id": "B03",
@@ -534,7 +539,7 @@
    "sources": [
     {
      "id": "B02",
-     "range": "1-47",
+     "range": "8-51",
      "desc": "hash functions, chain of blocks, signatures, addresses, UTXO, nodes, Merkle trees"
     }
    ],
@@ -552,12 +557,12 @@
    "sources": [
     {
      "id": "B03",
-     "range": "40-96",
+     "range": "43-104",
      "desc": "consensus in blockchain: forks, longest chain, difficulty, PoW, attacks, incentives, sustainability, scalability"
     },
     {
      "id": "B03S",
-     "range": "1-16",
+     "range": "1-17",
      "desc": "safety and liveness of Bitcoin (Nakamoto analysis)"
     }
    ],
@@ -575,7 +580,7 @@
    "sources": [
     {
      "id": "B03",
-     "range": "97-163",
+     "range": "105-183",
      "desc": "PoS concepts, Ethereum beacon chain, VRF, Algorand, IOTA tangle, technology choice"
     }
    ],
@@ -593,12 +598,12 @@
    "sources": [
     {
      "id": "B04",
-     "range": "1-73",
+     "range": "1-69",
      "desc": "Ethereum: accounts, transactions, state tree, EVM, gas, ABI, vulnerabilities"
     },
     {
      "id": "B01",
-     "range": "52-57",
+     "range": "44-50",
      "desc": "smart contracts, world computer, DApps, oracles"
     }
    ],
@@ -616,7 +621,7 @@
    "sources": [
     {
      "id": "B04S",
-     "range": "1-34",
+     "range": "1-49",
      "desc": "Solidity examples, gas optimisation, tokens ERC20/721, voting, auction, ZKP in Solidity"
     },
     {

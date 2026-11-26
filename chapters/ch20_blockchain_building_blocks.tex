@@ -15,7 +15,7 @@
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:blockchain_foundations}: transactions, ledgers, blockchain, validation versus consensus, the six technologies.}
-\chaptersources{The lecture on the technical ingredients of a blockchain: hash functions, the chain of blocks and block structure, digital signatures and addresses, the unspent-transaction-output model, validation rules, types of nodes and Merkle trees.}
+\chaptersources{The lecture on the technical ingredients of a blockchain: hash functions, the chain of blocks, block structure and timestamps, digital signatures and addresses, the unspent-transaction-output model, validation rules, types of nodes and Merkle trees.}
 
 \Cref{ch:blockchain_foundations} defined a blockchain by what it promises: an immutable, verifiable, permanent ledger of transactions. This chapter explains \emph{how} those promises are implemented, under the simplifying assumption introduced there: consensus is for the moment a free service that tells every node which pending transactions go into the next block. Under that assumption the rest of the machinery is surprisingly small: a hash function, a signature scheme, a transaction format and a tree of hashes.
 
@@ -161,6 +161,14 @@ The header of block 885\,646 (a real block, early 2025) is, in hexadecimal and l
 \end{itemize}
 The double SHA-256 of the 80 bytes, byte-reversed, is \texttt{00000000000000000001ced1d3f544d37600af6a\dots}, which begins with 19 zero hexadecimal digits: it is below the target, so the block solves the puzzle. The target implies an expected number of hashes $2^{256}/\mathrm{target}\approx4.7\cdot10^{23}$ per block; at one block every 600\,s this is a network rate of about $7.9\cdot10^{20}$ hashes per second, i.e.\ roughly 790 EH/s.
 \end{example}
+
+\paragraph{The headers alone check the chain.} Each header contains the hash of the previous header, so the sequence of 80-byte headers is enough to verify autonomously that the blocks are correctly linked and that each carries its proof of work. Altering a field of one header changes its hash, and the next header no longer points to it. (Checking the \emph{transactions} still needs the bodies.)
+
+\paragraph{What the timestamp is for.} The order of the blocks is guaranteed by the hash links, \emph{not} by clocks. The timestamp records when the miner \emph{claims} to have created the block and serves four purposes: it is used to adjust the difficulty; it supports \term{time locks} (a transaction or output that cannot be spent before a given time); it timestamps the transactions in the block; and it enlarges the search space of the puzzle, since the miner can change it as well as the nonce.
+
+\begin{pitfall}
+``Blocks are ordered by their timestamps'' is false. A timestamp is a claim of one miner, with no global clock behind it (\cref{ch:physical_time_and_clock_synchronisation}); the predecessor of a block is the one whose hash it contains.
+\end{pitfall}
 
 \subsection{Identifying transactions; malleability}
 
@@ -511,7 +519,7 @@ Merkle questions: (i) \emph{compute the root} for 4 or 8 leaves, symbolic ($H_{A
 \begin{itemize}
   \item Cryptographic hash functions are fast, spread outputs uniformly, are hard to invert and collision resistant; the birthday bound limits collision resistance to $k/2$ bits for a $k$-bit digest.
   \item A chain of blocks with hash pointers is tamper-evident: changing an old block changes every later hash, and in Bitcoin forces recomputing the proof of work.
-  \item The block header (80 bytes) contains version, previous hash, Merkle root, time, bits and nonce; the txid is the double SHA-256 of the transaction, which exposes malleability, fixed by SegWit.
+  \item The block header (80 bytes) contains version, previous hash, Merkle root, time, bits and nonce (the time is a claim of the miner, not what orders the blocks); the txid is the double SHA-256 of the transaction, which exposes malleability, fixed by SegWit.
   \item Digital signatures (Gen, Sign, Verify) identify the payer by a public key; no certification authority is needed, but pseudo-anonymity is weak because the transaction graph can be analysed.
   \item In the UTXO model a transaction consumes earlier outputs (inputs) and creates new ones, with change and an implicit fee equal to inputs minus outputs; a node validates a transaction by checking existence, unspent status, value conservation and scripts.
   \item Full nodes verify everything, light nodes keep only headers and rely on Merkle proofs, client nodes trust a third party; miners propose blocks.
@@ -536,6 +544,7 @@ Merkle questions: (i) \emph{compute the root} for 4 or 8 leaves, symbolic ($H_{A
   \item State four validation rules of a Bitcoin transaction.
   \item Distinguish full, light and client nodes.
   \item How many hashes does a Merkle proof contain for $n$ transactions, and what does the verifier compute?
+  \item What is the block timestamp used for, and what determines the order of blocks?
 \end{enumerate}
 \end{reviewquestions}
 
@@ -551,6 +560,7 @@ Merkle questions: (i) \emph{compute the root} for 4 or 8 leaves, symbolic ($H_{A
   \item If inputs total 2\,BTC and outputs total 1.99\,BTC, the miner gets 0.01\,BTC. \hfill\emph{(T/F)}
   \item A light node has to download all the transactions of a block to verify that one is in the block. \hfill\emph{(T/F)}
   \item The Merkle proof of one leaf in a tree with 16 leaves contains 4 hashes. \hfill\emph{(T/F)}
+  \item The order of two blocks of a chain is decided by comparing their timestamps. \hfill\emph{(T/F)}
 \end{enumerate}
 \end{tfquestions}
 
@@ -612,6 +622,7 @@ Write the procedure that a light node follows to accept a payment of value $v$ t
   \item E.g.\ inputs exist and are unspent; inputs $\ge$ outputs; valid signatures/scripts; coinbase outputs mature after 100 confirmations; correct syntax and size.
   \item Full: all data and validation. Light: headers and Merkle proofs. Client: trusts a hosted node.
   \item $\lceil\log_2 n\rceil$ hashes; the verifier combines the leaf hash with each sibling (in the right order) and compares the result with the header's root.
+  \item Difficulty adjustment, time locks, timestamping the transactions, extending the search space; the order comes from the hash links.
 \end{enumerate}
 
 \subsection*{Answers to the true/false questions}
@@ -626,6 +637,7 @@ Write the procedure that a light node follows to accept a payment of value $v$ t
   \item \textbf{True.} The fee is inputs minus outputs, $2-1.99=0.01$, collected by the miner.
   \item \textbf{False.} It needs only the Merkle proof ($\lceil\log_2 n\rceil$ hashes) and the root in the header.
   \item \textbf{True.} $\log_2 16=4$.
+  \item \textbf{False.} Each block names its predecessor by hash; timestamps are only claims of the miners.
 \end{enumerate}
 
 \begin{solution}{exe:h-merkle-size}

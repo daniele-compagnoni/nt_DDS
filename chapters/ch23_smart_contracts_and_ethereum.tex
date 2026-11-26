@@ -243,6 +243,10 @@ Keys and values: $\text{ANT}\mapsto1$, $\text{APPLE}\mapsto2$, $\text{CAT}\mapst
 Every node is identified by the hash of its content, and a parent contains the hashes of its children. Hence changing one value changes exactly the hashes on the path from the leaf to the root, $O(\text{depth})$ nodes, and the root hash $\mathit{stateRoot}$, stored in the block header, commits to the whole state. The same set of pairs always yields the same root.
 \end{keyidea}
 
+\begin{example}{Insertion order: Merkle tree against Patricia trie}{order}
+Take two items, key \texttt{12} with value ``Apple'' and key \texttt{19} with value ``Banana'', with leaf hashes $H_1,H_2$. A Merkle tree built in the order of arrival has root $\mathrm{Hash}(H_1\Vert H_2)$ if Apple comes first and $\mathrm{Hash}(H_2\Vert H_1)$ if Banana comes first: the same data give two different roots. In a Patricia trie the \emph{key} fixes the position: an extension node holds the shared digit \texttt{1}, a branch node follows it, and the two leaves hang from its slots \texttt{2} and \texttt{9}, whatever the order of insertion. The root is therefore the same.
+\end{example}
+
 \subsection{Node types of the modified trie}
 
 The real trie uses hexadecimal keys and three node types.
@@ -409,7 +413,7 @@ A deployed contract is immutable and handles value, and every attacker can read 
 
 \subsection{Re-entrancy}
 
-The attack of the lecture's figure: a contract (the DAO) lets users withdraw their balance. The function \texttt{withdrawBalance} \emph{first} sends the ether and \emph{then} updates the internal balance. A malicious contract receives the ether in its fallback function; the fallback calls \texttt{withdrawBalance} \emph{again}, before the balance was updated, and so on repeatedly (``re-entrant attack with repeated Ether withdrawal'').
+The classical attack: a contract (the DAO) lets users withdraw their balance. The function \texttt{withdrawBalance} \emph{first} sends the ether and \emph{then} updates the internal balance. A malicious contract receives the ether in its fallback function; the fallback calls \texttt{withdrawBalance} \emph{again}, before the balance was updated, and so on repeatedly (``re-entrant attack with repeated Ether withdrawal'').
 
 \begin{lstlisting}[language=Solidity,caption={A re-entrancy-vulnerable bank and an attacker (didactic code).}]
 contract Bank {
@@ -452,11 +456,9 @@ contract Attacker {
 The Bank holds $10$ ETH deposited by honest users. The attacker deposits $1$ ETH and calls \texttt{attack()}. Each call of \texttt{withdraw} sees \texttt{balances[attacker] = 1} and pays $1$ ETH; the \texttt{receive} function calls \texttt{withdraw} again while the balance is still $1$. The recursion continues until the Bank's balance is below $1$ ETH: the $11$ ETH of the Bank, all of it, end up in the attacker's contract, a net gain of $10$ ETH, the money of the honest users.
 \end{example}
 
-\begin{remark}[Beyond the course]
-The standard defence is the \emph{checks--effects--interactions} pattern: update the state (\texttt{balances[msg.sender] = 0}) \emph{before} the external call, or guard the function with a mutual-exclusion lock (re-entrancy guard). The remark ties back to atomicity: the nested call executes inside the outer transaction, so the invariant ``books match balance'' must hold at every point at which control can leave the contract.
-\end{remark}
+The standard defence is the \emph{checks--effects--interactions} pattern: update the state (here, set the caller's entry of \texttt{balances} to zero) \emph{before} the external call (\cref{sec:ch24-reentrancy}), or guard the function with a mutual-exclusion lock (re-entrancy guard). This ties back to atomicity: the nested call executes inside the outer transaction, so the invariant ``books match balance'' must hold at every point at which control can leave the contract.
 
-Other well-known classes (the repository of the lecture, ``not-so-smart-contracts'', catalogues them) include: integer overflow and underflow; unchecked return values of external calls; missing access control on sensitive functions; the use of predictable ``randomness'' such as the block timestamp; denial of service by a callee that always reverts; and the ordering of transactions that miners/validators can exploit (front-running). Their common cause: contract code is public, runs in an adversarial setting, handles real value and cannot be patched.
+Other well-known classes (the public repository ``not-so-smart-contracts'' catalogues them) include: integer overflow and underflow; unchecked return values of external calls; missing access control on sensitive functions; the use of predictable ``randomness'' such as the block timestamp; denial of service by a callee that always reverts; and the ordering of transactions that miners/validators can exploit (front-running). Their common cause: contract code is public, runs in an adversarial setting, handles real value and cannot be patched.
 
 \begin{pitfall}
 Do not conclude that ``the blockchain was hacked'': in the DAO incident the \emph{protocol} behaved exactly as specified; the bug was in the contract. ``Code is law'' means the deployed code is the specification, errors included.
