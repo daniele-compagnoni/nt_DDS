@@ -171,3 +171,5 @@ Remaining:
 - NIT (cross-chapter, ch23): prose still says "the lecture's figure", "the repository of the lecture".
 
 Gates: lint 0/0; private full build and chapter-only build clean (one pre-existing 5.7 pt overfull in the chapter-only build); figure check OK; `make print` not run (shared `build/` left alone). Length about 32 pages against a target of 18: not trimmed. Status left as set by the material update, for the author to move to `reviewed`.
+
+**Update 10/12/2026 (2026-2027 material).** References to the removed zero-knowledge chapter replaced by a self-contained summary.

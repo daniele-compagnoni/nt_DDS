@@ -13,7 +13,7 @@
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:modelling_distributed_systems}: modules, events, algorithms in the course notation, safety and liveness, crash-stop failures, unique messages.}
-\chaptersources{Lectures 2--3 (abstracting communication: link abstraction, fair-loss, stubborn and perfect links) and exercise sheet~1 (Ex.\,5).}
+\chaptersources{Lectures 3--4 (abstracting communication: link abstraction, fair-loss, stubborn and perfect links) and exercise sheet~1 (Ex.\,5).}
 
 Every distributed algorithm of this book talks to other processes through \emph{links}. Real networks lose, delay, duplicate and reorder packets; algorithms, however, are far easier to design and to prove correct against a clean abstraction. This chapter builds that abstraction in three steps, each strictly stronger than the previous one: a \emph{fair-loss} link (the network as it is), a \emph{stubborn} link (retransmission) and a \emph{perfect} link (retransmission plus duplicate filtering). The perfect link is the communication primitive assumed by almost every algorithm that follows, from broadcast to consensus.
 

@@ -14,6 +14,10 @@ Source: past exams **A (19/02/2025)** and **B (29/01/2025)** (`XA`, `XB`) and ex
 
 Highest yield: **ch08, ch11, ch13** (histories), then **ch07, ch12, ch18** (spec + algorithm writing), then ch15 and the rest.
 
+## Sample question (introductory lecture, 2026-2027)
+
+Ten T/F statements **without a history** on safe / regular / atomic / SRSW registers → ch13 (`exe:ch13-statements`), Appendix B. Expect definition-level T/F items besides the history-based ones.
+
 ## Exercise sheets → chapters
 
 | Sheet | Item | Topic | Chapter |

@@ -84,6 +84,8 @@ Majority-ack URB, majority register, Paxos (\cref{ch:broadcast_abstractions,ch:s
 Paxos acceptors for $f$ faults & $2f+1$ & majority & $f=1$: 3 acceptors\\
 Quorum sizes of a register & $Q_r+Q_w>N$ and $Q_r,Q_w\le N-f$ & read/write quorums & $N=5,f=1$: $Q_r=2,Q_w=4$\\
 Byzantine broadcast BCB, BRB (\cref{ch:byzantine_broadcast}) & $N>3f$ & echo $>\frac{N+f}2$; \textsc{Ready} amplify $>f$; deliver $>2f$ & $N=4,f=1$: $3$, $2$, $3$\\
+Reliable communication, Dolev (\cref{sec:ch15-rc}) & $(2f+1)$-connected graph sufficient; $(f+1)$ necessary & deliver on $f+1$ node-disjoint paths, or from the source & $f=1$: 3-connected\\
+Reliable communication, CPA (\cref{sec:ch15-rc}) & level ordering: $k=2f+1$ sufficient, $k=f+1$ necessary (local bound $f$) & deliver from the source, or from $f+1$ neighbours & $f=1$: $k=3$, $k=2$\\
 Byzantine regular register, signed (\cref{ch:byzantine_registers}) & $N>3f$ & $>\frac{N+f}2$ & $f=2$: $N\ge7$, $Q=5$\\
 Byzantine regular register, unsigned & $N>3f$ & write $N-f$ acks; read: $>f$ authentic & $f=2$: $N\ge7$\\
 Byzantine safe register, masking quorums & $N>4f$ & $>\frac{N+2f}2$; pairs seen $>f$ times & $f=2$: $N\ge9$, $Q=7$\\
@@ -315,7 +317,7 @@ Beacon-chain finality & supermajority link between checkpoints needs $\ge\frac23
 Binary Byzantine agreement & $n=3t+1$, quorum $2t+1$; still disagreeing after $m$ core steps: $\le(1/2)^m$ with an ideal coin, $(2/3)^m$ with the VRF coin (success $\frac23\cdot\frac12=\frac13$ per try) (\cref{sec:ch22-algorand})\\
 Random committee & $\Pr[X>2N/3]$, $X\sim\mathrm{Bin}(N,0.7)$: $0.608$ ($N=20$), $0.779$ ($100$), $0.989$ ($1000$)\\
 Gas & fee $=\mathit{gasUsed}\times\mathit{gasPrice}$; a plain transfer uses $21\,000$ gas (at $20$ gwei: $0.00042$ ETH); call depth $<1024$; stack $1024\times256$ bits\\
-ZK / SNARK & proof size $O(\log|C|,\lambda)$; soundness error $2^{-n}$ after $n$ repetitions\\\bottomrule
+\bottomrule
 \end{tabularx}
 \caption{Blockchain numbers. Throughput of Bitcoin: about $7$ transactions per second; finality is probabilistic ($k$ confirmations).}\label{tab:appD-chain}
 \end{table}

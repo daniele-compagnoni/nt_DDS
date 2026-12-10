@@ -6,7 +6,7 @@
    "Dependable Distributed Systems",
    "Master of Science in Engineering in",
    "Computer Science",
-   "AA 2025/2026",
+   "AA 2026/2027",
    "INTRODUCTION"
   ],
   "images": []
@@ -17,17 +17,17 @@
   "text": [
    "General Information",
    "• 9 CFU all in the first semester",
-   "•   September 22nd – December 18th",
+   "•   September 23rd – December 22nd",
    "• Instructors",
-   "•   Silvia Bonomi",
+   "• Silvia Bonomi",
    "https://bonomi.diag.uniroma1.it",
-   "•   Andrea Vitaletti",
+   "• Andrea Vitaletti",
    "https://andreavitaletti.github.io"
   ],
   "images": [
    {
     "file": "img-002-000.png",
-    "w": 179,
+    "w": 256,
     "h": 202
    },
    {
@@ -45,7 +45,7 @@
    "Schedule",
    "◦ Monday 12:00 - 14:00 room 29",
    "◦ Wednesday 10:00 - 13:00 room 11",
-   "◦ Thursday 12:00 - 15:00 room 41",
+   "◦ Thursday 12:00 - 15:00 room 29",
    "◦ all lectures will be in San Pietro in Vincoli, Via Eudossiana 18"
   ],
   "images": []
@@ -57,13 +57,18 @@
    "General Information",
    "Course Material",
    "◦ all the material will be made available on Google Classroom",
-   "◦ Classroom code: nnerq7ue"
+   "◦ Classroom code:   jeskyplw"
   ],
   "images": [
    {
     "file": "img-004-002.png",
-    "w": 1088,
-    "h": 775
+    "w": 1079,
+    "h": 689
+   },
+   {
+    "file": "img-004-003.png",
+    "w": 357,
+    "h": 360
    }
   ]
  },
@@ -85,6 +90,11 @@
     "file": "img-005-003.png",
     "w": 200,
     "h": 215
+   },
+   {
+    "file": "img-005-004.png",
+    "w": 200,
+    "h": 215
    }
   ]
  },
@@ -94,8 +104,9 @@
   "text": [
    "General Information",
    "Students' hours",
-   "◦ Asking for an appointment by sending an email",
+   "◦ Request an appointment by email",
    "◦ NOTE: use a proper subject to write your email",
+   "◦ Use classroom messages … the answer might help others",
    "◦ For brief questions",
    "◦ At the beginning/end of every lecture",
    "◦ During breaks",
@@ -113,11 +124,20 @@
    "General Information",
    "Exam",
    "◦ The exam is made of a written test",
-   "◦ Questions may cover any topic contained in the final syllabus",
-   "◦ STAY TUNED: the final syllabus will be made available at the end of course, based on the topics",
-   "we will manage to cover during lectures"
+   "◦ Questions may cover any topic",
+   "contained in the final syllabus",
+   "◦ STAY TUNED: the final syllabus will be",
+   "made available at the end of course,",
+   "based on the topics we will manage to",
+   "cover during lectures"
   ],
-  "images": []
+  "images": [
+   {
+    "file": "img-007-005.png",
+    "w": 922,
+    "h": 806
+   }
+  ]
  },
  {
   "n": 8,
@@ -129,15 +149,8 @@
  },
  {
   "n": 9,
-  "title": "From concurrent to distributed",
-  "text": [
-   "From concurrent to distributed",
-   "systems",
-   "CONCURRENT SYSTEMS   DISTRIBUTED SYSTEMS",
-   "Memory   CPU",
-   "CPU",
-   "CPU"
-  ],
+  "title": "",
+  "text": [],
   "images": [
    {
     "file": "img-009-004.png",
@@ -148,6 +161,11 @@
     "file": "img-009-005.png",
     "w": 202,
     "h": 250
+   },
+   {
+    "file": "img-009-006.png",
+    "w": 960,
+    "h": 960
    }
   ]
  },
@@ -175,8 +193,8 @@
    },
    {
     "file": "img-010-008.png",
-    "w": 72,
-    "h": 89
+    "w": 202,
+    "h": 250
    },
    {
     "file": "img-010-009.png",
@@ -238,19 +256,64 @@
   ],
   "images": [
    {
+    "file": "img-011-009.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-011-010.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-011-011.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-011-012.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-011-013.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-011-014.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-011-015.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-011-016.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-011-017.png",
+    "w": 202,
+    "h": 250
+   },
+   {
     "file": "img-011-018.png",
     "w": 202,
     "h": 250
    },
    {
     "file": "img-011-019.png",
-    "w": 202,
-    "h": 250
+    "w": 217,
+    "h": 232
    },
    {
     "file": "img-011-020.png",
-    "w": 162,
-    "h": 174
+    "w": 217,
+    "h": 232
    },
    {
     "file": "img-011-021.png",
@@ -321,6 +384,100 @@
  },
  {
   "n": 12,
+  "title": "From concurrent to distributed",
+  "text": [
+   "From concurrent to distributed",
+   "systems",
+   "CONCURRENT SYSTEMS   DISTRIBUTED SYSTEMS",
+   "Memory   CPU",
+   "CPU",
+   "CPU"
+  ],
+  "images": [
+   {
+    "file": "img-012-021.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-012-022.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-012-023.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-012-024.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-012-025.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-012-026.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-012-027.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-012-028.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-012-029.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-012-030.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-012-031.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-012-032.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-012-033.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-012-034.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-012-035.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-012-036.png",
+    "w": 202,
+    "h": 250
+   }
+  ]
+ },
+ {
+  "n": 13,
   "title": "Definitions",
   "text": [
    "Definitions",
@@ -339,18 +496,6 @@
    "system                                                      a computer you didn't even know existed can",
    "(Maarten van Steen)                                                  render your own computer unusable",
    "(Leslie Lamport)"
-  ],
-  "images": []
- },
- {
-  "n": 13,
-  "title": "Common points across definitions",
-  "text": [
-   "Common points across definitions",
-   "• Set of entities/computes/machines",
-   "• Communication, coordination, resource sharing",
-   "• Common Goal",
-   "• Appear as a single computing system"
   ],
   "images": [
    {
@@ -437,6 +582,100 @@
  },
  {
   "n": 14,
+  "title": "Common points across",
+  "text": [
+   "Common points across",
+   "definitions",
+   "• Set of entities/computes/machines",
+   "• Communication, coordination, resource sharing",
+   "• Common Goal",
+   "• Appear as a single computing system"
+  ],
+  "images": [
+   {
+    "file": "img-014-037.png",
+    "w": 900,
+    "h": 704
+   },
+   {
+    "file": "img-014-038.png",
+    "w": 900,
+    "h": 704
+   },
+   {
+    "file": "img-014-039.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-014-040.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-014-041.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-014-042.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-014-043.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-014-044.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-014-045.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-014-046.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-014-047.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-014-048.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-014-049.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-014-050.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-014-051.png",
+    "w": 301,
+    "h": 167
+   },
+   {
+    "file": "img-014-052.png",
+    "w": 301,
+    "h": 167
+   }
+  ]
+ },
+ {
+  "n": 15,
   "title": "Why Distributed Systems?",
   "text": [
    "Why Distributed Systems?",
@@ -447,15 +686,6 @@
    "them best user experience by reducing the response time)",
    "2.       To Build Dependable Services",
    "◦     To cope with failures"
-  ],
-  "images": []
- },
- {
-  "n": 15,
-  "title": "Distributed Systems: examples",
-  "text": [
-   "Distributed Systems: examples",
-   "Internet"
   ],
   "images": [
    {
@@ -497,51 +727,58 @@
  },
  {
   "n": 16,
-  "title": "Distributed Systems",
+  "title": "To cope with increasing",
   "text": [
-   "Distributed Systems",
-   "CHARACTERISTIC 1: Collection of autonomous computing elements",
-   "CHALLENGES",
-   "◦ absence of a global clock",
-   "◦ group membership",
-   "◦ open groups vs closed groups",
-   "◦ overlay network",
-   "◦ structured vs unstructured"
+   "To cope with increasing",
+   "demand",
+   "Surce:",
+   "https://epoch.ai/publications/training-compute-of-frontier-ai-models-grows-by-4-5x-per-year"
   ],
-  "images": []
+  "images": [
+   {
+    "file": "img-016-053.png",
+    "w": 977,
+    "h": 544
+   },
+   {
+    "file": "img-016-054.png",
+    "w": 726,
+    "h": 417
+   }
+  ]
  },
  {
   "n": 17,
-  "title": "Distributed Systems",
+  "title": "To reduce latency",
   "text": [
-   "Distributed Systems",
-   "CHARACTERISTIC 2: Single coherent system",
-   "◦ a distributed system is coherent if it behaves according to the expectations of its users",
-   "◦ the collection of nodes as a whole operates the same, no matter where, when, and how interaction between",
-   "a user and the system takes place",
-   "CHALLENGE",
-   "◦ Failures"
+   "To reduce latency",
+   "Source: https://newsletter.scalablethread.com/p/understanding-latency-in-distributed"
   ],
-  "images": []
+  "images": [
+   {
+    "file": "img-017-055.png",
+    "w": 1456,
+    "h": 1012
+   },
+   {
+    "file": "img-017-056.png",
+    "w": 2048,
+    "h": 1602
+   }
+  ]
  },
  {
   "n": 18,
-  "title": "Middleware and distributed",
+  "title": "To cope with failures",
   "text": [
-   "Middleware and distributed",
-   "systems",
-   "The distributed system",
-   "◦ Allows inter-process communication",
-   "◦ to components of a single distributed application to communicate with each other",
-   "◦ to different applications",
-   "◦ hides, as best and reasonably as possible, the differences in hardware and operating systems",
-   "from each application"
+   "To cope with failures",
+   "https://arpitbhayani.me/blogs/master-replica-replication/"
   ],
   "images": [
    {
     "file": "img-018-057.png",
-    "w": 610,
-    "h": 286
+    "w": 1200,
+    "h": 628
    },
    {
     "file": "img-018-058.png",
@@ -552,45 +789,46 @@
  },
  {
   "n": 19,
-  "title": "Primary Goal: Overcome the limitation",
+  "title": "Distributed Systems: examples",
   "text": [
-   "Primary Goal: Overcome the limitation",
-   "of centralized environment",
-   "PROBLEMS",
-   "Connectivity and Communication",
-   "Synchronization",
-   "Coordination"
+   "Distributed Systems: examples",
+   "Internet"
   ],
   "images": [
    {
+    "file": "img-019-058.png",
+    "w": 233,
+    "h": 216
+   },
+   {
     "file": "img-019-059.png",
-    "w": 311,
-    "h": 221
+    "w": 275,
+    "h": 183
    },
    {
     "file": "img-019-060.png",
-    "w": 481,
-    "h": 84
+    "w": 140,
+    "h": 91
    },
    {
     "file": "img-019-061.png",
-    "w": 481,
-    "h": 84
+    "w": 1252,
+    "h": 798
    },
    {
     "file": "img-019-062.png",
-    "w": 104,
-    "h": 104
+    "w": 1252,
+    "h": 798
    },
    {
     "file": "img-019-063.png",
-    "w": 104,
-    "h": 104
+    "w": 133,
+    "h": 119
    },
    {
     "file": "img-019-064.png",
-    "w": 454,
-    "h": 84
+    "w": 260,
+    "h": 194
    },
    {
     "file": "img-019-065.png",
@@ -631,20 +869,23 @@
  },
  {
   "n": 20,
-  "title": "Primary Goal: Overcome the limitation",
+  "title": "Both Distributed Systems, but",
   "text": [
-   "Primary Goal: Overcome the limitation",
-   "of centralized environment",
-   "Coordination has to be implemented taking into account the following",
-   "conditions that deviate from centralized systems:",
-   "1.   Temporal and spatial concurrency",
-   "2.   No global Clock",
-   "3.   Failures",
-   "4.   Unpredictable latencies",
-   "These limitations restrict the set of coordination problems we can be solve in a",
-   "distributed setting"
+   "Both Distributed Systems, but",
+   "quite different, Why?",
+   "Source: https://www.weetech.de/en/news-info/tester-abc/distributed-system-1/"
   ],
   "images": [
+   {
+    "file": "img-020-065.png",
+    "w": 556,
+    "h": 400
+   },
+   {
+    "file": "img-020-066.png",
+    "w": 1000,
+    "h": 667
+   },
    {
     "file": "img-020-072.png",
     "w": 78,
@@ -709,33 +950,44 @@
  },
  {
   "n": 21,
-  "title": "Trends in Distributed Systems",
+  "title": "Some relevant questions",
   "text": [
-   "Trends in Distributed Systems",
-   "Distributed systems are undergoing a period of significant change, and this can",
-   "be traced back to several influential trends:",
-   "◦ the emergence of pervasive networking technology",
-   "◦ the emergence of ubiquitous computing coupled with the desire to support user",
-   "mobility in distributed systems",
-   "◦ the increasing demand for multimedia services",
-   "◦ the view of distributed systems as a utility"
+   "Some relevant questions",
+   "●   Are nodes known in advance?",
+   "●   Are nodes always active?",
+   "●   Can I guarantee messages arrive?",
+   "●   After how much time?",
+   "●   Can I guarantee message integrity?",
+   "●   Can I guarantee the origin of a message?",
+   "●   Can I order messages?",
+   "●   Can I expect malicious behaviors?",
+   "●   …"
   ],
-  "images": []
+  "images": [
+   {
+    "file": "img-021-067.png",
+    "w": 556,
+    "h": 400
+   },
+   {
+    "file": "img-021-068.png",
+    "w": 1000,
+    "h": 667
+   }
+  ]
  },
  {
   "n": 22,
-  "title": "Pervasive networking and the",
+  "title": "Distributed Systems",
   "text": [
-   "Pervasive networking and the",
-   "modern Internet",
-   "CHARACTERISTICS",
-   "◦ Scale",
-   "◦ Heterogeneity in",
-   "◦ Devices (e.g. servers, workstations, tiny devices)",
-   "◦ Communication Protocols (wired vs wireless)",
-   "◦ Available services",
-   "◦ Absence of time and space limitation to connection requests",
-   "Figure taken from Couloris, Dollimore, Kindberg, Blair Distributed Systems: Concepts and Design, 5th Edition"
+   "Distributed Systems",
+   "CHARACTERISTIC 1: Collection of autonomous computing elements",
+   "CHALLENGES",
+   "◦ absence of a global clock",
+   "◦ group membership",
+   "◦ open groups vs closed groups",
+   "◦ overlay network",
+   "◦ structured vs unstructured"
   ],
   "images": [
    {
@@ -752,49 +1004,121 @@
  },
  {
   "n": 23,
-  "title": "Mobile and Ubiquitous Computing",
+  "title": "Distributed Systems",
   "text": [
-   "Mobile and Ubiquitous Computing",
-   "Mobile computing is the performance of computing tasks while the user is on the",
-   "move, or visiting places other than their usual environment",
-   "Ubiquitous computing is the harnessing of many small, cheap computational",
-   "devices that are present in users’ physical environments, including the home,",
-   "office and even natural settings",
-   "COMMON PROBLEMS",
-   "◦ System scale",
-   "◦ Dynamicity in the system",
-   "◦ Heterogeneity of participants",
-   "◦ Security Issues"
+   "Distributed Systems",
+   "CHARACTERISTIC 2: Single coherent system",
+   "◦ a distributed system is coherent if it behaves according to the expectations of its users",
+   "◦ the collection of nodes as a whole operates the same, no matter where, when, and how interaction between",
+   "a user and the system takes place",
+   "CHALLENGE",
+   "◦ Failures"
   ],
   "images": []
  },
  {
   "n": 24,
-  "title": "Distributed Multimedia Systems",
+  "title": "Middleware and distributed",
   "text": [
-   "Distributed Multimedia Systems",
-   "Multimedia support is the ability of a system to support a range of media types in",
-   "an integrated manner",
-   "◦ It should be able to perform the same functions for continuous media types such as",
-   "audio and video",
-   "CHALLENGES",
-   "◦ Temporal dimension",
-   "◦ Quality of Service is a strong requirement"
+   "Middleware and distributed",
+   "systems",
+   "The distributed system",
+   "◦ Allows inter-process communication",
+   "◦ to components of a single distributed application to communicate with each other",
+   "◦ to different applications",
+   "◦ hides, as best and reasonably as possible, the differences in hardware and operating systems",
+   "from each application"
   ],
-  "images": []
+  "images": [
+   {
+    "file": "img-024-069.png",
+    "w": 1458,
+    "h": 685
+   },
+   {
+    "file": "img-024-070.png",
+    "w": 1458,
+    "h": 685
+   }
+  ]
  },
  {
   "n": 25,
-  "title": "Distributed computing as a utility",
+  "title": "Primary Goal: Overcome the",
   "text": [
-   "Distributed computing as a utility",
-   "CLOUD COMPUTING",
-   "◦ IaaS",
-   "◦ PaaS",
-   "◦ SaaS",
-   "Figure taken from Couloris, Dollimore, Kindberg, Blair Distributed Systems: Concepts and Design, 5th Edition"
+   "Primary Goal: Overcome the",
+   "limitation of centralized environment",
+   "PROBLEMS",
+   "Connectivity and Communication",
+   "Synchronization",
+   "Coordination"
   ],
   "images": [
+   {
+    "file": "img-025-071.png",
+    "w": 311,
+    "h": 221
+   },
+   {
+    "file": "img-025-072.png",
+    "w": 1000,
+    "h": 171
+   },
+   {
+    "file": "img-025-073.png",
+    "w": 1000,
+    "h": 171
+   },
+   {
+    "file": "img-025-074.png",
+    "w": 306,
+    "h": 306
+   },
+   {
+    "file": "img-025-075.png",
+    "w": 306,
+    "h": 306
+   },
+   {
+    "file": "img-025-076.png",
+    "w": 1000,
+    "h": 182
+   },
+   {
+    "file": "img-025-077.png",
+    "w": 1000,
+    "h": 182
+   },
+   {
+    "file": "img-025-078.png",
+    "w": 306,
+    "h": 306
+   },
+   {
+    "file": "img-025-079.png",
+    "w": 306,
+    "h": 306
+   },
+   {
+    "file": "img-025-080.png",
+    "w": 1000,
+    "h": 171
+   },
+   {
+    "file": "img-025-081.png",
+    "w": 1000,
+    "h": 171
+   },
+   {
+    "file": "img-025-082.png",
+    "w": 306,
+    "h": 306
+   },
+   {
+    "file": "img-025-083.png",
+    "w": 306,
+    "h": 306
+   },
    {
     "file": "img-025-086.png",
     "w": 506,
@@ -814,54 +1138,141 @@
  },
  {
   "n": 26,
-  "title": "Dependability",
+  "title": "Primary Goal: Overcome the",
   "text": [
-   "Dependability"
+   "Primary Goal: Overcome the",
+   "limitation of centralized environment",
+   "Coordination has to be implemented taking into account the following",
+   "conditions that deviate from centralized systems:",
+   "1.    Temporal (pipeline) and spatial concurrency (parallel)",
+   "2.    No global Clock",
+   "3.    Failures",
+   "4.    Unpredictable latencies",
+   "These limitations restrict the set of coordination problems we can be solve in a",
+   "distributed setting"
   ],
-  "images": []
+  "images": [
+   {
+    "file": "img-026-084.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-026-085.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-026-086.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-026-087.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-026-088.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-026-089.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-026-090.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-026-091.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-026-092.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-026-093.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-026-094.png",
+    "w": 217,
+    "h": 232
+   },
+   {
+    "file": "img-026-095.png",
+    "w": 217,
+    "h": 232
+   }
+  ]
  },
  {
   "n": 27,
-  "title": "Dependability Definition",
+  "title": "Trends in Distributed Systems",
   "text": [
-   "Dependability Definition",
-   "Such other systems are called",
-   "Environment",
-   "A system is an entity that interacts with other",
-   "entities, i.e., other systems, including",
-   "hardware, software, humans, and the physical",
-   "world with its natural phenomena.",
-   "Dependability is the ability of a system to deliver a service that can justifiably",
-   "be trusted"
+   "Trends in Distributed Systems",
+   "Distributed systems are undergoing a period of significant change, and this can",
+   "be traced back to several influential trends:",
+   "◦ the emergence of pervasive networking technology",
+   "◦ the emergence of ubiquitous computing coupled with the desire to support user",
+   "mobility in distributed systems",
+   "◦ the increasing demand for multimedia services",
+   "◦ the view of distributed systems as a utility"
   ],
   "images": []
  },
  {
   "n": 28,
-  "title": "An Alternative Dependability",
+  "title": "Pervasive networking and the",
   "text": [
-   "An Alternative Dependability",
-   "Definition",
-   "Dependability is the ability of a system to avoid service failures that are more",
-   "frequent and more severe than is acceptable",
-   "A service failure (or simply failure) is an event that occurs when the delivered",
-   "service deviates from correct service",
-   "◦ A correct service is delivered when the service implements its functional specification",
-   "in terms of",
-   "◦ functionality",
-   "◦ performance"
+   "Pervasive networking and the",
+   "modern Internet",
+   "CHARACTERISTICS",
+   "◦ Scale",
+   "◦ Heterogeneity in",
+   "◦ Devices (e.g. servers, workstations, tiny devices)",
+   "◦ Communication Protocols (wired vs wireless)",
+   "◦ Available services",
+   "◦ Absence of time and space limitation to connection requests",
+   "Figure taken from Couloris, Dollimore, Kindberg, Blair Distributed Systems: Concepts and Design, 5th Edition"
   ],
-  "images": []
+  "images": [
+   {
+    "file": "img-028-096.png",
+    "w": 1308,
+    "h": 764
+   },
+   {
+    "file": "img-028-097.png",
+    "w": 1308,
+    "h": 764
+   }
+  ]
  },
  {
   "n": 29,
-  "title": "Service Failure",
+  "title": "Mobile and Ubiquitous",
   "text": [
-   "Service Failure",
-   "FAILURE",
-   "Correct                 Incorrect",
-   "Service                  Service",
-   "RESTORATION"
+   "Mobile and Ubiquitous",
+   "Computing",
+   "Mobile computing is the performance of computing tasks while the user is on the",
+   "move, or visiting places other than their usual environment",
+   "Ubiquitous computing is the harnessing of many small, cheap computational",
+   "devices that are present in users’ physical environments, including the home,",
+   "office and even natural settings",
+   "COMMON PROBLEMS",
+   "◦ System scale",
+   "◦ Dynamicity in the system",
+   "◦ Heterogeneity of participants",
+   "◦ Security Issues"
   ],
   "images": [
    {
@@ -938,13 +1349,16 @@
  },
  {
   "n": 30,
-  "title": "Service Failure",
+  "title": "Distributed Multimedia Systems",
   "text": [
-   "Service Failure",
-   "SERVICE OUTAGE            SERVICE OUTAGE    time",
-   "PROBLEM",
-   "How to design, develop and deploy a",
-   "system that is dependable and secure?"
+   "Distributed Multimedia Systems",
+   "Multimedia support is the ability of a system to support a range of media types in",
+   "an integrated manner",
+   "◦ It should be able to perform the same functions for continuous media types such as",
+   "audio and video",
+   "CHALLENGES",
+   "◦ Temporal dimension",
+   "◦ Quality of Service is a strong requirement"
   ],
   "images": [
    {
@@ -991,18 +1405,31 @@
  },
  {
   "n": 31,
-  "title": "Dependability Attributes (or",
+  "title": "Distributed computing as a utility",
   "text": [
-   "Dependability Attributes (or",
-   "requirements)",
-   "Availability            Readiness of correct service",
-   "Reliability             Continuity of correct service",
-   "Absence of catastrophic consequences on the",
-   "Safety               user(s) and the environment",
-   "Integrity        Absence of improper system alterations",
-   "Maintainability   Ability to undergo modifications and repairs"
+   "Distributed computing as a utility",
+   "CLOUD COMPUTING",
+   "◦ IaaS",
+   "◦ PaaS",
+   "◦ SaaS",
+   "Figure taken from Couloris, Dollimore, Kindberg, Blair Distributed Systems: Concepts and Design, 5th Edition"
   ],
   "images": [
+   {
+    "file": "img-031-098.png",
+    "w": 1327,
+    "h": 753
+   },
+   {
+    "file": "img-031-099.png",
+    "w": 1327,
+    "h": 753
+   },
+   {
+    "file": "img-031-100.png",
+    "w": 300,
+    "h": 278
+   },
    {
     "file": "img-031-111.png",
     "w": 537,
@@ -1107,15 +1534,17 @@
  },
  {
   "n": 32,
-  "title": "Secondary Dependability",
+  "title": "Data Centers",
   "text": [
-   "Secondary Dependability",
-   "Attributes",
-   "Dependability with respect to external faults",
-   "Robustness    which characterizes a system reaction to a",
-   "specific class of faults"
+   "Data Centers",
+   "https://www.parkplacetechnologies.com/blog/data-center-network-architecture/"
   ],
   "images": [
+   {
+    "file": "img-032-101.png",
+    "w": 820,
+    "h": 350
+   },
    {
     "file": "img-032-131.png",
     "w": 537,
@@ -1140,17 +1569,32 @@
  },
  {
   "n": 33,
-  "title": "Failures, Errors and Faults",
+  "title": "Data Centers",
   "text": [
-   "Failures, Errors and Faults",
-   "OBSERVATION: having a service failure means that there exists at least a",
-   "deviation of the system behaviour from the correct service state.",
-   "The deviation from the correct state is called an error",
-   "The adjudged or hypothesized cause of an error is called a fault",
-   "◦ A Fault can be internal or external of a system",
-   "Fault             Causes              Error       Generates        Failure"
+   "Data Centers",
+   "https://www.parkplacetechnologies.com/blog/data-center-network-architecture/"
   ],
   "images": [
+   {
+    "file": "img-033-102.png",
+    "w": 1456,
+    "h": 1135
+   },
+   {
+    "file": "img-033-103.png",
+    "w": 1456,
+    "h": 1135
+   },
+   {
+    "file": "img-033-104.png",
+    "w": 1721,
+    "h": 1135
+   },
+   {
+    "file": "img-033-105.png",
+    "w": 1721,
+    "h": 1135
+   },
    {
     "file": "img-033-135.png",
     "w": 188,
@@ -1255,23 +1699,18 @@
  },
  {
   "n": 34,
-  "title": "The Means to Attain Dependability",
+  "title": "Blockchain",
   "text": [
-   "The Means to Attain Dependability",
-   "Fault Prevention    Prevent the occurrence or introduction of faults",
-   "Aim to provide the",
-   "ability to deliver a",
-   "service that can be",
-   "trusted",
-   "Fault Tolerance      Avoid service failures in the presence of faults",
-   "Fault Removal         Reduce the number and severity of faults",
-   "Aim to justify that the",
-   "system is likely to meet its",
-   "functional, dependability",
-   "Estimate the present number, the future         and security requirements",
-   "Fault Forecasting   incidence and the likely consequences of faults"
+   "Blockchain",
+   "A prominent very challenging distributed system used to discuss relevant issues",
+   "https://www.researchgate.net/figure/Transaction-flow-in-a-Blockchain_fig1_342012510"
   ],
   "images": [
+   {
+    "file": "img-034-106.png",
+    "w": 850,
+    "h": 424
+   },
    {
     "file": "img-034-155.png",
     "w": 445,
@@ -1356,22 +1795,9 @@
  },
  {
   "n": 35,
-  "title": "Threats to Dependability during its",
+  "title": "Dependability",
   "text": [
-   "Threats to Dependability during its",
-   "life cycle",
-   "THE LIFE CYCLE OF A SYSTEM CONSISTS OF TWO MAIN PHASES",
-   "USE                                                         DEVELOPMENT",
-   "Initial Idea &",
-   "Review          Maintenance        Deployment   Testing      Development        Design   Analysis   Requirement",
-   "Elicitation",
-   "Service",
-   "Delivery                                    DEVELOPMENT FAULTS MAY BE",
-   "INTRODUCED INTO THE SYSTEM BY THE",
-   "ENVIRONMENT",
-   "◦ i.e., physical world, human",
-   "Service              Service                             developers, development tools,",
-   "Shutdown              Outage                              production and test facilities."
+   "Dependability"
   ],
   "images": [
    {
@@ -1488,17 +1914,17 @@
  },
  {
   "n": 36,
-  "title": "Dependable Distributed Systems",
+  "title": "Dependability Definition",
   "text": [
-   "Dependable Distributed Systems",
-   "Characteristics and Challenges",
-   "Heterogeneity",
-   "Openness",
-   "Security",
-   "Scalability",
-   "Fault Tolerance",
-   "Concurrency",
-   "Transparency"
+   "Dependability Definition",
+   "Such other systems are called",
+   "Environment",
+   "A system is an entity that interacts with other",
+   "entities, i.e., other systems, including",
+   "hardware, software, humans, and the physical",
+   "world with its natural phenomena.",
+   "Dependability is the ability of a system to deliver a service that can justifiably",
+   "be trusted"
   ],
   "images": [
    {
@@ -1645,22 +2071,18 @@
  },
  {
   "n": 37,
-  "title": "Heterogeneity",
+  "title": "An Alternative Dependability",
   "text": [
-   "Heterogeneity",
-   "Heterogeneity impacts at different layers",
-   "◦ Networks",
-   "◦ Hardware",
-   "◦ Operating Systems",
-   "◦ Programming Language",
-   "◦ Implementations from different Developers",
-   "SOLUTIONS                                                         Many",
-   "technological",
-   "◦ Middleware (from RPC to Service oriented Architectures)",
-   "aspects will be",
-   "◦ Mobile code and Virtual Machine                              Studied in",
-   "Software",
-   "Engineering"
+   "An Alternative Dependability",
+   "Definition",
+   "Dependability is the ability of a system to avoid service failures that are more",
+   "frequent and more severe than is acceptable",
+   "A service failure (or simply failure) is an event that occurs when the delivered",
+   "service deviates from correct service",
+   "◦ A correct service is delivered when the service implements its functional specification",
+   "in terms of",
+   "◦ functionality",
+   "◦ performance"
   ],
   "images": [
    {
@@ -1687,22 +2109,65 @@
  },
  {
   "n": 38,
-  "title": "Openness",
+  "title": "Service Failure",
   "text": [
-   "Openness",
-   "Openness is the capability of a system to be extended and re-implemented",
-   "Specification                    Interface                        Openness",
-   "A specification of a service/component     An Interface describes:                High-level interfaces",
-   "is well-formed if it is :                  • the syntax and the semantic of a      will be part of DDS",
-   "• Complete i.e., everything related to          service/component",
-   "the behaviour has been specified       • available functions/services",
-   "• Neutral i.e., it does not offer any      • input parameters, exceptions         Technological aspects",
-   "detail on a possible implementation    It can be realized through an IDL        will be Studied in",
-   "How to work with                                              Software Engineering",
-   "specifications will be",
-   "part of DDS"
+   "Service Failure",
+   "FAILURE",
+   "Correct                 Incorrect",
+   "Service                  Service",
+   "RESTORATION"
   ],
   "images": [
+   {
+    "file": "img-038-107.png",
+    "w": 593,
+    "h": 561
+   },
+   {
+    "file": "img-038-108.png",
+    "w": 593,
+    "h": 561
+   },
+   {
+    "file": "img-038-109.png",
+    "w": 593,
+    "h": 561
+   },
+   {
+    "file": "img-038-110.png",
+    "w": 593,
+    "h": 561
+   },
+   {
+    "file": "img-038-111.png",
+    "w": 1000,
+    "h": 284
+   },
+   {
+    "file": "img-038-112.png",
+    "w": 1000,
+    "h": 284
+   },
+   {
+    "file": "img-038-113.png",
+    "w": 164,
+    "h": 216
+   },
+   {
+    "file": "img-038-114.png",
+    "w": 164,
+    "h": 216
+   },
+   {
+    "file": "img-038-115.png",
+    "w": 167,
+    "h": 155
+   },
+   {
+    "file": "img-038-116.png",
+    "w": 167,
+    "h": 155
+   },
    {
     "file": "img-038-225.png",
     "w": 189,
@@ -1857,23 +2322,55 @@
  },
  {
   "n": 39,
-  "title": "Openess",
+  "title": "Service Failure",
   "text": [
-   "Openess",
-   "Capability of two systems to cooperate by using services/components",
-   "Interoperability    specified by a common standard",
-   "Capability of a service/component implemented on a distributed system A",
-   "Portability      to work on a system B without doing any modification",
-   "Capability of a system to configure/ orchestrate components developed by",
-   "Flexibility     various programmers",
-   "Capability of a distributed system of adding components/services and be",
-   "Add-on Features    integrating in a running system",
-   "Capability of a system to evolve in time (e.g., leaving active two different",
-   "Evolvability     version of the same service)",
-   "Capability of a system to reconfigure, to manage itself without human",
-   "Self-*        intervention"
+   "Service Failure",
+   "SERVICE OUTAGE            SERVICE OUTAGE    time",
+   "PROBLEM",
+   "How to design, develop and deploy a",
+   "system that is dependable and secure?"
   ],
   "images": [
+   {
+    "file": "img-039-117.png",
+    "w": 164,
+    "h": 216
+   },
+   {
+    "file": "img-039-118.png",
+    "w": 164,
+    "h": 216
+   },
+   {
+    "file": "img-039-119.png",
+    "w": 167,
+    "h": 155
+   },
+   {
+    "file": "img-039-120.png",
+    "w": 167,
+    "h": 155
+   },
+   {
+    "file": "img-039-121.png",
+    "w": 164,
+    "h": 216
+   },
+   {
+    "file": "img-039-122.png",
+    "w": 164,
+    "h": 216
+   },
+   {
+    "file": "img-039-123.png",
+    "w": 167,
+    "h": 155
+   },
+   {
+    "file": "img-039-124.png",
+    "w": 167,
+    "h": 155
+   },
    {
     "file": "img-039-255.png",
     "w": 660,
@@ -1998,19 +2495,118 @@
  },
  {
   "n": 40,
-  "title": "Security",
+  "title": "Dependability Attributes (or",
   "text": [
-   "Security",
-   "Absence of unauthorized disclosure of",
-   "Confidentiality                         information",
-   "Integrity           Absence of unauthorized system alterations",
-   "Availability            Availability for authorized actions only",
-   "You will study how to",
-   "DDS will look at these                                        technically manage",
-   "attributes from the                                              security in",
-   "design point of view                                         Cybersecurity course"
+   "Dependability Attributes (or",
+   "requirements)",
+   "Availability            Readiness of correct service",
+   "Reliability             Continuity of correct service",
+   "Absence of catastrophic consequences on the",
+   "Safety               user(s) and the environment",
+   "Integrity        Absence of improper system alterations",
+   "Maintainability   Ability to undergo modifications and repairs"
   ],
   "images": [
+   {
+    "file": "img-040-125.png",
+    "w": 1000,
+    "h": 163
+   },
+   {
+    "file": "img-040-126.png",
+    "w": 1000,
+    "h": 163
+   },
+   {
+    "file": "img-040-127.png",
+    "w": 1000,
+    "h": 239
+   },
+   {
+    "file": "img-040-128.png",
+    "w": 1000,
+    "h": 239
+   },
+   {
+    "file": "img-040-129.png",
+    "w": 1000,
+    "h": 163
+   },
+   {
+    "file": "img-040-130.png",
+    "w": 1000,
+    "h": 163
+   },
+   {
+    "file": "img-040-131.png",
+    "w": 1000,
+    "h": 239
+   },
+   {
+    "file": "img-040-132.png",
+    "w": 1000,
+    "h": 239
+   },
+   {
+    "file": "img-040-133.png",
+    "w": 1000,
+    "h": 163
+   },
+   {
+    "file": "img-040-134.png",
+    "w": 1000,
+    "h": 163
+   },
+   {
+    "file": "img-040-135.png",
+    "w": 1000,
+    "h": 239
+   },
+   {
+    "file": "img-040-136.png",
+    "w": 1000,
+    "h": 239
+   },
+   {
+    "file": "img-040-137.png",
+    "w": 1000,
+    "h": 163
+   },
+   {
+    "file": "img-040-138.png",
+    "w": 1000,
+    "h": 163
+   },
+   {
+    "file": "img-040-139.png",
+    "w": 1000,
+    "h": 239
+   },
+   {
+    "file": "img-040-140.png",
+    "w": 1000,
+    "h": 239
+   },
+   {
+    "file": "img-040-141.png",
+    "w": 1000,
+    "h": 163
+   },
+   {
+    "file": "img-040-142.png",
+    "w": 1000,
+    "h": 163
+   },
+   {
+    "file": "img-040-143.png",
+    "w": 1000,
+    "h": 239
+   },
+   {
+    "file": "img-040-144.png",
+    "w": 1000,
+    "h": 239
+   },
    {
     "file": "img-040-279.png",
     "w": 360,
@@ -2085,22 +2681,35 @@
  },
  {
   "n": 41,
-  "title": "Secondary Security Attributes",
+  "title": "Secondary Dependability",
   "text": [
-   "Secondary Security Attributes",
-   "Availability and integrity of the identity of the",
-   "Accountability           person who performed an operation",
-   "Integrity of a message content and origin, and",
-   "Authenticity      possibly of some other information, such as the",
-   "time of emission",
-   "availability and integrity of the identity of the",
-   "Non-repudiability      sender of a message or of the receiver",
-   "You will study how to",
-   "technically manage",
-   "security in",
-   "Cybersecurity course"
+   "Secondary Dependability",
+   "Attributes",
+   "Dependability with respect to external faults",
+   "Robustness    which characterizes a system reaction to a",
+   "specific class of faults"
   ],
   "images": [
+   {
+    "file": "img-041-145.png",
+    "w": 1000,
+    "h": 241
+   },
+   {
+    "file": "img-041-146.png",
+    "w": 1000,
+    "h": 241
+   },
+   {
+    "file": "img-041-147.png",
+    "w": 1000,
+    "h": 356
+   },
+   {
+    "file": "img-041-148.png",
+    "w": 1000,
+    "h": 356
+   },
    {
     "file": "img-041-293.png",
     "w": 361,
@@ -2155,17 +2764,67 @@
  },
  {
   "n": 42,
-  "title": "Dependability & Security",
+  "title": "Failures, Errors and Faults",
   "text": [
-   "Dependability & Security",
-   "Maintainability",
-   "Reliability",
-   "Dependability       Safety",
-   "Integrity",
-   "Availability    Security",
-   "Confidentiality"
+   "Failures, Errors and Faults",
+   "OBSERVATION: having a service failure means that there exists at least a",
+   "deviation of the system behaviour from the correct service state.",
+   "The deviation from the correct state is called an error",
+   "The adjudged or hypothesized cause of an error is called a fault",
+   "◦ A Fault can be internal or external of a system",
+   "Fault            Causes               Error       Generates        Failure"
   ],
   "images": [
+   {
+    "file": "img-042-149.png",
+    "w": 557,
+    "h": 229
+   },
+   {
+    "file": "img-042-150.png",
+    "w": 557,
+    "h": 229
+   },
+   {
+    "file": "img-042-151.png",
+    "w": 557,
+    "h": 229
+   },
+   {
+    "file": "img-042-152.png",
+    "w": 557,
+    "h": 229
+   },
+   {
+    "file": "img-042-153.png",
+    "w": 557,
+    "h": 229
+   },
+   {
+    "file": "img-042-154.png",
+    "w": 557,
+    "h": 229
+   },
+   {
+    "file": "img-042-155.png",
+    "w": 353,
+    "h": 229
+   },
+   {
+    "file": "img-042-156.png",
+    "w": 353,
+    "h": 229
+   },
+   {
+    "file": "img-042-157.png",
+    "w": 425,
+    "h": 205
+   },
+   {
+    "file": "img-042-158.png",
+    "w": 425,
+    "h": 205
+   },
    {
     "file": "img-042-303.png",
     "w": 296,
@@ -2290,19 +2949,104 @@
  },
  {
   "n": 43,
-  "title": "Scalability",
+  "title": "The Means to Attain",
   "text": [
-   "Scalability",
-   "A system is scalable if it remains running with adequate performance even if",
-   "the number of resources and/or the number of users grow up of orders of",
-   "magnitude",
-   "Centralization is against scalability",
-   "APPLICATION/",
-   "COMMUNICATION                            SERVICE",
-   "NETWORK",
-   "(Internet)"
+   "The Means to Attain",
+   "Dependability",
+   "Fault Prevention    Prevent the occurrence or introduction of faults",
+   "Aim to provide the",
+   "ability to deliver a",
+   "service that can be",
+   "trusted",
+   "Fault Tolerance     Avoid service failures in the presence of faults",
+   "Fault Removal         Reduce the number and severity of faults",
+   "Aim to justify that the",
+   "system is likely to meet its",
+   "functional, dependability",
+   "Estimate the present number, the future        and security requirements",
+   "Fault Forecasting   incidence and the likely consequences of faults"
   ],
   "images": [
+   {
+    "file": "img-043-159.png",
+    "w": 1000,
+    "h": 211
+   },
+   {
+    "file": "img-043-160.png",
+    "w": 1000,
+    "h": 211
+   },
+   {
+    "file": "img-043-161.png",
+    "w": 757,
+    "h": 339
+   },
+   {
+    "file": "img-043-162.png",
+    "w": 757,
+    "h": 339
+   },
+   {
+    "file": "img-043-163.png",
+    "w": 1000,
+    "h": 211
+   },
+   {
+    "file": "img-043-164.png",
+    "w": 1000,
+    "h": 211
+   },
+   {
+    "file": "img-043-165.png",
+    "w": 757,
+    "h": 339
+   },
+   {
+    "file": "img-043-166.png",
+    "w": 757,
+    "h": 339
+   },
+   {
+    "file": "img-043-167.png",
+    "w": 1000,
+    "h": 211
+   },
+   {
+    "file": "img-043-168.png",
+    "w": 1000,
+    "h": 211
+   },
+   {
+    "file": "img-043-169.png",
+    "w": 757,
+    "h": 339
+   },
+   {
+    "file": "img-043-170.png",
+    "w": 757,
+    "h": 339
+   },
+   {
+    "file": "img-043-171.png",
+    "w": 1000,
+    "h": 211
+   },
+   {
+    "file": "img-043-172.png",
+    "w": 1000,
+    "h": 211
+   },
+   {
+    "file": "img-043-173.png",
+    "w": 757,
+    "h": 339
+   },
+   {
+    "file": "img-043-174.png",
+    "w": 757,
+    "h": 339
+   },
    {
     "file": "img-043-327.png",
     "w": 76,
@@ -2467,17 +3211,16 @@
  },
  {
   "n": 44,
-  "title": "Scalability",
+  "title": "https://ivctechnologies.com/2017/08/29/reactive-preventive-predictive-maintenance/",
   "text": [
-   "Scalability",
-   "THE SOLUTION IS IN REPLICATION",
-   "APPLICATION/",
-   "SERVICE",
-   "COMMUNICATION",
-   "NETWORK",
-   "(Internet)"
+   "https://ivctechnologies.com/2017/08/29/reactive-preventive-predictive-maintenance/"
   ],
   "images": [
+   {
+    "file": "img-044-175.png",
+    "w": 800,
+    "h": 551
+   },
    {
     "file": "img-044-359.png",
     "w": 238,
@@ -2692,20 +3435,135 @@
  },
  {
   "n": 45,
-  "title": "Scalability",
+  "title": "Threats to Dependability during",
   "text": [
-   "Scalability",
-   "REPLICATION ISSUES",
-   "◦ Service",
-   "◦ Coordination Problems",
-   "◦ Data",
-   "◦ Consistency Problems",
-   "◦ Computation",
-   "◦ No node has the current state of the whole system",
-   "◦ Nodes base their decisions on data they own",
-   "◦ A failure of a node should not compromise the goal of the algorithm"
+   "Threats to Dependability during",
+   "its life cycle",
+   "THE LIFE CYCLE OF A SYSTEM CONSISTS OF TWO MAIN PHASES",
+   "USE                                                         DEVELOPMENT",
+   "Initial Idea &",
+   "Review          Maintenance        Deployment   Testing      Development        Design   Analysis   Requirement",
+   "Elicitation",
+   "Service",
+   "Delivery                                    DEVELOPMENT FAULTS MAY BE",
+   "INTRODUCED INTO THE SYSTEM BY THE",
+   "ENVIRONMENT",
+   "◦ i.e., physical world, human",
+   "Service              Service",
+   "developers, development tools,",
+   "Shutdown              Outage                               production and test facilities."
   ],
   "images": [
+   {
+    "file": "img-045-176.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-177.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-178.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-179.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-180.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-181.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-182.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-183.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-184.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-185.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-186.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-187.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-188.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-189.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-190.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-191.png",
+    "w": 464,
+    "h": 200
+   },
+   {
+    "file": "img-045-192.png",
+    "w": 289,
+    "h": 157
+   },
+   {
+    "file": "img-045-193.png",
+    "w": 289,
+    "h": 157
+   },
+   {
+    "file": "img-045-194.png",
+    "w": 289,
+    "h": 157
+   },
+   {
+    "file": "img-045-195.png",
+    "w": 289,
+    "h": 157
+   },
+   {
+    "file": "img-045-196.png",
+    "w": 289,
+    "h": 157
+   },
+   {
+    "file": "img-045-197.png",
+    "w": 289,
+    "h": 157
+   },
    {
     "file": "img-045-403.png",
     "w": 66,
@@ -2720,20 +3578,159 @@
  },
  {
   "n": 46,
-  "title": "Scalability",
+  "title": "Dependable Distributed Systems",
   "text": [
+   "Dependable Distributed Systems",
+   "Characteristics and Challenges",
+   "Heterogeneity",
+   "Openness",
+   "Security",
    "Scalability",
-   "The project of a scalable system shows four main problems",
-   "System Dynamicity       • Adding/removing servers/processes on-the-fly",
-   "Check performance       • Servers/processes have not to interact with all application’ users",
-   "metrics            • Employ algorithms that do not require to use the entire set of data",
-   "Using carefully scarce • e.g., battery drain in embedded systems",
-   "resource",
-   "Avoiding bottlenecks • e.g., Centralized vs distributed DNS",
-   "Note that deployments can impose (for security or business requirements) centralized",
-   "solutions under several conditions"
+   "Fault Tolerance",
+   "Concurrency",
+   "Transparency"
   ],
   "images": [
+   {
+    "file": "img-046-198.png",
+    "w": 1000,
+    "h": 67
+   },
+   {
+    "file": "img-046-199.png",
+    "w": 1000,
+    "h": 67
+   },
+   {
+    "file": "img-046-200.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-046-201.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-046-202.png",
+    "w": 1000,
+    "h": 71
+   },
+   {
+    "file": "img-046-203.png",
+    "w": 1000,
+    "h": 71
+   },
+   {
+    "file": "img-046-204.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-046-205.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-046-206.png",
+    "w": 1000,
+    "h": 73
+   },
+   {
+    "file": "img-046-207.png",
+    "w": 1000,
+    "h": 73
+   },
+   {
+    "file": "img-046-208.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-046-209.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-046-210.png",
+    "w": 1000,
+    "h": 74
+   },
+   {
+    "file": "img-046-211.png",
+    "w": 1000,
+    "h": 74
+   },
+   {
+    "file": "img-046-212.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-046-213.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-046-214.png",
+    "w": 1000,
+    "h": 73
+   },
+   {
+    "file": "img-046-215.png",
+    "w": 1000,
+    "h": 73
+   },
+   {
+    "file": "img-046-216.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-046-217.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-046-218.png",
+    "w": 1000,
+    "h": 71
+   },
+   {
+    "file": "img-046-219.png",
+    "w": 1000,
+    "h": 71
+   },
+   {
+    "file": "img-046-220.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-046-221.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-046-222.png",
+    "w": 1000,
+    "h": 67
+   },
+   {
+    "file": "img-046-223.png",
+    "w": 1000,
+    "h": 67
+   },
+   {
+    "file": "img-046-224.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-046-225.png",
+    "w": 192,
+    "h": 192
+   },
    {
     "file": "img-046-405.png",
     "w": 652,
@@ -2828,16 +3825,34 @@
  },
  {
   "n": 47,
-  "title": "Concurrency",
+  "title": "Heterogeneity",
   "text": [
-   "Concurrency",
-   "Multiple access to shared resources",
-   "• If clients invoke concurrently read and write methods on a",
-   "shared variable, which value returns each read?",
-   "Coordination",
-   "Synchronization"
+   "Heterogeneity",
+   "Heterogeneity impacts at different layers",
+   "◦ Networks",
+   "◦ Hardware",
+   "◦ Operating Systems",
+   "◦ Programming Language",
+   "◦ Implementations from different Developers",
+   "SOLUTIONS                                                         Many",
+   "technological",
+   "◦ Middleware (from RPC to Service oriented Architectures)",
+   "aspects will be",
+   "◦ Mobile code and Virtual Machine                              Studied in",
+   "Software",
+   "Engineering"
   ],
   "images": [
+   {
+    "file": "img-047-226.png",
+    "w": 722,
+    "h": 583
+   },
+   {
+    "file": "img-047-227.png",
+    "w": 722,
+    "h": 583
+   },
    {
     "file": "img-047-423.png",
     "w": 657,
@@ -2902,25 +3917,122 @@
  },
  {
   "n": 48,
-  "title": "Transparency",
+  "title": "Openness",
   "text": [
-   "Transparency",
-   "access remote and local resources with the same",
-   "Access",
-   "operations",
-   "access resources without knowing their physical",
-   "Location                         location",
-   "run concurrently on shared resources without",
-   "Concurrency            interfering among themselves",
-   "Transparency",
-   "mask failures in order that users can complete",
-   "Failures            remaining requested operations",
-   "move resources and users without influencing",
-   "Mobility",
-   "operation issued by users",
-   "Performance   allow system reconfiguration changing the load"
+   "Openness",
+   "Openness is the capability of a system to be extended and re-implemented",
+   "Specification                    Interface                         Openness",
+   "A specification of a service/component      An Interface describes:                 High-level interfaces",
+   "is well-formed if it is :                    • the syntax and the semantic of a      will be part of DDS",
+   "• Complete i.e., everything related to          service/component",
+   "the behaviour has been specified         • available functions/services",
+   "• Neutral i.e., it does not offer any       • input parameters, exceptions         Technological aspects",
+   "detail on a possible implementation     It can be realized through an IDL         will be Studied in",
+   "How to work with                                                Software Engineering",
+   "specifications will be",
+   "part of DDS"
   ],
   "images": [
+   {
+    "file": "img-048-228.png",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "file": "img-048-229.png",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "file": "img-048-230.png",
+    "w": 253,
+    "h": 253
+   },
+   {
+    "file": "img-048-231.png",
+    "w": 253,
+    "h": 253
+   },
+   {
+    "file": "img-048-232.png",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "file": "img-048-233.png",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "file": "img-048-234.png",
+    "w": 253,
+    "h": 207
+   },
+   {
+    "file": "img-048-235.png",
+    "w": 253,
+    "h": 207
+   },
+   {
+    "file": "img-048-236.png",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "file": "img-048-237.png",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "file": "img-048-238.png",
+    "w": 1000,
+    "h": 545
+   },
+   {
+    "file": "img-048-239.png",
+    "w": 1000,
+    "h": 545
+   },
+   {
+    "file": "img-048-240.png",
+    "w": 1000,
+    "h": 545
+   },
+   {
+    "file": "img-048-241.png",
+    "w": 1000,
+    "h": 545
+   },
+   {
+    "file": "img-048-242.png",
+    "w": 931,
+    "h": 324
+   },
+   {
+    "file": "img-048-243.png",
+    "w": 931,
+    "h": 324
+   },
+   {
+    "file": "img-048-244.png",
+    "w": 931,
+    "h": 324
+   },
+   {
+    "file": "img-048-245.png",
+    "w": 931,
+    "h": 324
+   },
+   {
+    "file": "img-048-246.png",
+    "w": 931,
+    "h": 263
+   },
+   {
+    "file": "img-048-247.png",
+    "w": 931,
+    "h": 263
+   },
    {
     "file": "img-048-435.png",
     "w": 152,
@@ -2935,25 +4047,143 @@
  },
  {
   "n": 49,
-  "title": "Transparency",
+  "title": "Openess",
   "text": [
-   "Transparency",
-   "access remote and local resources with the same",
-   "Access",
-   "operations",
-   "access resources without knowing their physical",
-   "Location                         location",
-   "run concurrently on shared resources without",
-   "Concurrency            interfering among themselves",
-   "Transparency",
-   "mask failures in order that users can complete",
-   "Failures            remaining requested operations",
-   "move resources and users without influencing",
-   "Mobility",
-   "operation issued by users",
-   "Performance   allow system reconfiguration changing the load"
+   "Openess",
+   "Capability of two systems to cooperate by using services/components",
+   "Interoperability    specified by a common standard",
+   "Capability of a service/component implemented on a distributed system A",
+   "Portability      to work on a system B without doing any modification",
+   "Capability of a system to configure/ orchestrate components developed by",
+   "Flexibility     various programmers",
+   "Capability of a distributed system of adding components/services and be",
+   "Add-on Features    integrating in a running system",
+   "Capability of a system to evolve in time (e.g., leaving active two different",
+   "Evolvability     version of the same service)",
+   "Capability of a system to reconfigure, to manage itself without human",
+   "Self-*        intervention"
   ],
   "images": [
+   {
+    "file": "img-049-248.png",
+    "w": 1000,
+    "h": 123
+   },
+   {
+    "file": "img-049-249.png",
+    "w": 1000,
+    "h": 123
+   },
+   {
+    "file": "img-049-250.png",
+    "w": 650,
+    "h": 239
+   },
+   {
+    "file": "img-049-251.png",
+    "w": 650,
+    "h": 239
+   },
+   {
+    "file": "img-049-252.png",
+    "w": 1000,
+    "h": 123
+   },
+   {
+    "file": "img-049-253.png",
+    "w": 1000,
+    "h": 123
+   },
+   {
+    "file": "img-049-254.png",
+    "w": 650,
+    "h": 239
+   },
+   {
+    "file": "img-049-255.png",
+    "w": 650,
+    "h": 239
+   },
+   {
+    "file": "img-049-256.png",
+    "w": 1000,
+    "h": 123
+   },
+   {
+    "file": "img-049-257.png",
+    "w": 1000,
+    "h": 123
+   },
+   {
+    "file": "img-049-258.png",
+    "w": 650,
+    "h": 239
+   },
+   {
+    "file": "img-049-259.png",
+    "w": 650,
+    "h": 239
+   },
+   {
+    "file": "img-049-260.png",
+    "w": 1000,
+    "h": 123
+   },
+   {
+    "file": "img-049-261.png",
+    "w": 1000,
+    "h": 123
+   },
+   {
+    "file": "img-049-262.png",
+    "w": 650,
+    "h": 239
+   },
+   {
+    "file": "img-049-263.png",
+    "w": 650,
+    "h": 239
+   },
+   {
+    "file": "img-049-264.png",
+    "w": 1000,
+    "h": 123
+   },
+   {
+    "file": "img-049-265.png",
+    "w": 1000,
+    "h": 123
+   },
+   {
+    "file": "img-049-266.png",
+    "w": 650,
+    "h": 239
+   },
+   {
+    "file": "img-049-267.png",
+    "w": 650,
+    "h": 239
+   },
+   {
+    "file": "img-049-268.png",
+    "w": 1000,
+    "h": 123
+   },
+   {
+    "file": "img-049-269.png",
+    "w": 1000,
+    "h": 123
+   },
+   {
+    "file": "img-049-270.png",
+    "w": 650,
+    "h": 239
+   },
+   {
+    "file": "img-049-271.png",
+    "w": 650,
+    "h": 239
+   },
    {
     "file": "img-049-437.png",
     "w": 152,
@@ -2978,18 +4208,69 @@
  },
  {
   "n": 50,
-  "title": "What will you learn?",
+  "title": "Security",
   "text": [
-   "What will you learn?",
-   "Heterogeneity              SE",
-   "Openness           SE   DDS",
-   "Security          CS   DDS",
-   "Scalability           DDS",
-   "Fault Tolerance        DDS",
-   "Concurrency             DDS",
-   "Transparency          SE   DDS"
+   "Security",
+   "Absence of unauthorized disclosure of",
+   "Confidentiality                         information",
+   "Integrity           Absence of unauthorized system alterations",
+   "Availability            Availability for authorized actions only",
+   "You will study how to",
+   "DDS will look at these                                        technically manage",
+   "attributes from the                                              security in",
+   "design point of view                                         Cybersecurity course"
   ],
   "images": [
+   {
+    "file": "img-050-272.png",
+    "w": 1000,
+    "h": 303
+   },
+   {
+    "file": "img-050-273.png",
+    "w": 1000,
+    "h": 303
+   },
+   {
+    "file": "img-050-274.png",
+    "w": 1000,
+    "h": 303
+   },
+   {
+    "file": "img-050-275.png",
+    "w": 1000,
+    "h": 303
+   },
+   {
+    "file": "img-050-276.png",
+    "w": 1000,
+    "h": 303
+   },
+   {
+    "file": "img-050-277.png",
+    "w": 1000,
+    "h": 303
+   },
+   {
+    "file": "img-050-278.png",
+    "w": 931,
+    "h": 263
+   },
+   {
+    "file": "img-050-279.png",
+    "w": 931,
+    "h": 263
+   },
+   {
+    "file": "img-050-280.png",
+    "w": 901,
+    "h": 488
+   },
+   {
+    "file": "img-050-281.png",
+    "w": 901,
+    "h": 488
+   },
    {
     "file": "img-050-441.png",
     "w": 775,
@@ -3234,6 +4515,1144 @@
  },
  {
   "n": 51,
+  "title": "Secondary Security Attributes",
+  "text": [
+   "Secondary Security Attributes",
+   "Availability and integrity of the identity of the",
+   "Accountability           person who performed an operation",
+   "Integrity of a message content and origin, and",
+   "Authenticity      possibly of some other information, such as the",
+   "time of emission",
+   "availability and integrity of the identity of the",
+   "Non-repudiability      sender of a message or of the receiver",
+   "You will study how to",
+   "technically manage",
+   "security in",
+   "Cybersecurity course"
+  ],
+  "images": [
+   {
+    "file": "img-051-282.png",
+    "w": 1000,
+    "h": 303
+   },
+   {
+    "file": "img-051-283.png",
+    "w": 1000,
+    "h": 303
+   },
+   {
+    "file": "img-051-284.png",
+    "w": 1000,
+    "h": 303
+   },
+   {
+    "file": "img-051-285.png",
+    "w": 1000,
+    "h": 303
+   },
+   {
+    "file": "img-051-286.png",
+    "w": 1000,
+    "h": 303
+   },
+   {
+    "file": "img-051-287.png",
+    "w": 1000,
+    "h": 303
+   },
+   {
+    "file": "img-051-288.png",
+    "w": 901,
+    "h": 488
+   },
+   {
+    "file": "img-051-289.png",
+    "w": 901,
+    "h": 488
+   }
+  ]
+ },
+ {
+  "n": 52,
+  "title": "Dependability & Security",
+  "text": [
+   "Dependability & Security",
+   "Maintainability",
+   "Reliability",
+   "Dependability       Safety",
+   "Integrity",
+   "Availability    Security",
+   "Confidentiality"
+  ],
+  "images": [
+   {
+    "file": "img-052-290.png",
+    "w": 879,
+    "h": 199
+   },
+   {
+    "file": "img-052-291.png",
+    "w": 879,
+    "h": 199
+   },
+   {
+    "file": "img-052-292.png",
+    "w": 861,
+    "h": 182
+   },
+   {
+    "file": "img-052-293.png",
+    "w": 861,
+    "h": 182
+   },
+   {
+    "file": "img-052-294.png",
+    "w": 875,
+    "h": 195
+   },
+   {
+    "file": "img-052-295.png",
+    "w": 875,
+    "h": 195
+   },
+   {
+    "file": "img-052-296.png",
+    "w": 875,
+    "h": 195
+   },
+   {
+    "file": "img-052-297.png",
+    "w": 875,
+    "h": 195
+   },
+   {
+    "file": "img-052-298.png",
+    "w": 879,
+    "h": 199
+   },
+   {
+    "file": "img-052-299.png",
+    "w": 879,
+    "h": 199
+   },
+   {
+    "file": "img-052-300.png",
+    "w": 861,
+    "h": 182
+   },
+   {
+    "file": "img-052-301.png",
+    "w": 861,
+    "h": 182
+   },
+   {
+    "file": "img-052-302.png",
+    "w": 875,
+    "h": 195
+   },
+   {
+    "file": "img-052-303.png",
+    "w": 875,
+    "h": 195
+   },
+   {
+    "file": "img-052-304.png",
+    "w": 879,
+    "h": 199
+   },
+   {
+    "file": "img-052-305.png",
+    "w": 879,
+    "h": 199
+   },
+   {
+    "file": "img-052-306.png",
+    "w": 855,
+    "h": 182
+   },
+   {
+    "file": "img-052-307.png",
+    "w": 855,
+    "h": 182
+   }
+  ]
+ },
+ {
+  "n": 53,
+  "title": "Scalability",
+  "text": [
+   "Scalability",
+   "A system is scalable if it remains running with adequate performance even if",
+   "the number of resources and/or the number of users grow up of orders of",
+   "magnitude",
+   "Centralization is against scalability",
+   "APPLICATION/",
+   "COMMUNICATION                            SERVICE",
+   "NETWORK",
+   "(Internet)"
+  ],
+  "images": [
+   {
+    "file": "img-053-308.png",
+    "w": 820,
+    "h": 694
+   },
+   {
+    "file": "img-053-309.png",
+    "w": 820,
+    "h": 694
+   },
+   {
+    "file": "img-053-310.png",
+    "w": 771,
+    "h": 588
+   },
+   {
+    "file": "img-053-311.png",
+    "w": 771,
+    "h": 588
+   },
+   {
+    "file": "img-053-312.png",
+    "w": 709,
+    "h": 868
+   },
+   {
+    "file": "img-053-313.png",
+    "w": 709,
+    "h": 868
+   },
+   {
+    "file": "img-053-314.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-053-315.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-053-316.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-053-317.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-053-318.png",
+    "w": 879,
+    "h": 615
+   },
+   {
+    "file": "img-053-319.png",
+    "w": 879,
+    "h": 615
+   },
+   {
+    "file": "img-053-320.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-053-321.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-053-322.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-053-323.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-053-324.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-053-325.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-053-326.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-053-327.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-053-328.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-053-329.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-053-330.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-053-331.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-053-332.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-053-333.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-053-334.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-053-335.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-053-336.png",
+    "w": 880,
+    "h": 880
+   },
+   {
+    "file": "img-053-337.png",
+    "w": 880,
+    "h": 880
+   }
+  ]
+ },
+ {
+  "n": 54,
+  "title": "Scalability",
+  "text": [
+   "Scalability",
+   "THE SOLUTION IS IN REPLICATION",
+   "APPLICATION/",
+   "SERVICE",
+   "COMMUNICATION",
+   "NETWORK",
+   "(Internet)"
+  ],
+  "images": [
+   {
+    "file": "img-054-338.png",
+    "w": 547,
+    "h": 1000
+   },
+   {
+    "file": "img-054-339.png",
+    "w": 547,
+    "h": 1000
+   },
+   {
+    "file": "img-054-340.png",
+    "w": 584,
+    "h": 1000
+   },
+   {
+    "file": "img-054-341.png",
+    "w": 584,
+    "h": 1000
+   },
+   {
+    "file": "img-054-342.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-054-343.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-054-344.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-054-345.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-054-346.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-054-347.png",
+    "w": 202,
+    "h": 250
+   },
+   {
+    "file": "img-054-348.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-054-349.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-054-350.png",
+    "w": 880,
+    "h": 880
+   },
+   {
+    "file": "img-054-351.png",
+    "w": 880,
+    "h": 880
+   },
+   {
+    "file": "img-054-352.png",
+    "w": 880,
+    "h": 880
+   },
+   {
+    "file": "img-054-353.png",
+    "w": 880,
+    "h": 880
+   },
+   {
+    "file": "img-054-354.png",
+    "w": 880,
+    "h": 880
+   },
+   {
+    "file": "img-054-355.png",
+    "w": 880,
+    "h": 880
+   },
+   {
+    "file": "img-054-356.png",
+    "w": 880,
+    "h": 880
+   },
+   {
+    "file": "img-054-357.png",
+    "w": 880,
+    "h": 880
+   },
+   {
+    "file": "img-054-358.png",
+    "w": 174,
+    "h": 645
+   },
+   {
+    "file": "img-054-359.png",
+    "w": 174,
+    "h": 645
+   },
+   {
+    "file": "img-054-360.png",
+    "w": 174,
+    "h": 376
+   },
+   {
+    "file": "img-054-361.png",
+    "w": 174,
+    "h": 376
+   },
+   {
+    "file": "img-054-362.png",
+    "w": 240,
+    "h": 210
+   },
+   {
+    "file": "img-054-363.png",
+    "w": 240,
+    "h": 210
+   },
+   {
+    "file": "img-054-364.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-054-365.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-054-366.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-054-367.png",
+    "w": 247,
+    "h": 204
+   },
+   {
+    "file": "img-054-368.png",
+    "w": 879,
+    "h": 615
+   },
+   {
+    "file": "img-054-369.png",
+    "w": 879,
+    "h": 615
+   },
+   {
+    "file": "img-054-370.png",
+    "w": 384,
+    "h": 384
+   },
+   {
+    "file": "img-054-371.png",
+    "w": 384,
+    "h": 384
+   },
+   {
+    "file": "img-054-372.png",
+    "w": 384,
+    "h": 384
+   },
+   {
+    "file": "img-054-373.png",
+    "w": 384,
+    "h": 384
+   },
+   {
+    "file": "img-054-374.png",
+    "w": 384,
+    "h": 384
+   },
+   {
+    "file": "img-054-375.png",
+    "w": 384,
+    "h": 384
+   },
+   {
+    "file": "img-054-376.png",
+    "w": 384,
+    "h": 384
+   },
+   {
+    "file": "img-054-377.png",
+    "w": 384,
+    "h": 384
+   }
+  ]
+ },
+ {
+  "n": 55,
+  "title": "Scalability",
+  "text": [
+   "Scalability",
+   "REPLICATION ISSUES",
+   "◦ Service",
+   "◦ Coordination Problems",
+   "◦ Data",
+   "◦ Consistency Problems",
+   "◦ Computation",
+   "◦ No node has the current state of the whole system",
+   "◦ Nodes base their decisions on data they own",
+   "◦ A failure of a node should not compromise the goal of the algorithm"
+  ],
+  "images": [
+   {
+    "file": "img-055-378.png",
+    "w": 880,
+    "h": 880
+   },
+   {
+    "file": "img-055-379.png",
+    "w": 880,
+    "h": 880
+   },
+   {
+    "file": "img-055-380.png",
+    "w": 384,
+    "h": 384
+   },
+   {
+    "file": "img-055-381.png",
+    "w": 384,
+    "h": 384
+   }
+  ]
+ },
+ {
+  "n": 56,
+  "title": "Scalability",
+  "text": [
+   "Scalability",
+   "The project of a scalable system shows four main problems",
+   "System Dynamicity       • Adding/removing servers/processes on-the-fly",
+   "Check performance       • Servers/processes have not to interact with all application’ users",
+   "metrics            • Employ algorithms that do not require to use the entire set of data",
+   "Using carefully scarce",
+   "• e.g., battery drain in embedded systems",
+   "resource",
+   "Avoiding bottlenecks • e.g., Centralized vs distributed DNS",
+   "Note that deployments can impose (for security or business requirements) centralized",
+   "solutions under several conditions"
+  ],
+  "images": [
+   {
+    "file": "img-056-382.png",
+    "w": 1000,
+    "h": 137
+   },
+   {
+    "file": "img-056-383.png",
+    "w": 1000,
+    "h": 137
+   },
+   {
+    "file": "img-056-384.png",
+    "w": 773,
+    "h": 263
+   },
+   {
+    "file": "img-056-385.png",
+    "w": 773,
+    "h": 263
+   },
+   {
+    "file": "img-056-386.png",
+    "w": 1000,
+    "h": 137
+   },
+   {
+    "file": "img-056-387.png",
+    "w": 1000,
+    "h": 137
+   },
+   {
+    "file": "img-056-388.png",
+    "w": 773,
+    "h": 263
+   },
+   {
+    "file": "img-056-389.png",
+    "w": 773,
+    "h": 263
+   },
+   {
+    "file": "img-056-390.png",
+    "w": 1000,
+    "h": 137
+   },
+   {
+    "file": "img-056-391.png",
+    "w": 1000,
+    "h": 137
+   },
+   {
+    "file": "img-056-392.png",
+    "w": 773,
+    "h": 263
+   },
+   {
+    "file": "img-056-393.png",
+    "w": 773,
+    "h": 263
+   },
+   {
+    "file": "img-056-394.png",
+    "w": 1000,
+    "h": 137
+   },
+   {
+    "file": "img-056-395.png",
+    "w": 1000,
+    "h": 137
+   },
+   {
+    "file": "img-056-396.png",
+    "w": 773,
+    "h": 263
+   },
+   {
+    "file": "img-056-397.png",
+    "w": 773,
+    "h": 263
+   },
+   {
+    "file": "img-056-398.png",
+    "w": 820,
+    "h": 694
+   },
+   {
+    "file": "img-056-399.png",
+    "w": 820,
+    "h": 694
+   }
+  ]
+ },
+ {
+  "n": 57,
+  "title": "Concurrency",
+  "text": [
+   "Concurrency",
+   "Multiple access to shared resources",
+   "• If clients invoke concurrently read and write methods on a",
+   "shared variable, which value returns each read?",
+   "Coordination",
+   "Synchronization"
+  ],
+  "images": [
+   {
+    "file": "img-057-400.png",
+    "w": 1000,
+    "h": 159
+   },
+   {
+    "file": "img-057-401.png",
+    "w": 1000,
+    "h": 159
+   },
+   {
+    "file": "img-057-402.png",
+    "w": 389,
+    "h": 388
+   },
+   {
+    "file": "img-057-403.png",
+    "w": 389,
+    "h": 388
+   },
+   {
+    "file": "img-057-404.png",
+    "w": 1000,
+    "h": 168
+   },
+   {
+    "file": "img-057-405.png",
+    "w": 1000,
+    "h": 168
+   },
+   {
+    "file": "img-057-406.png",
+    "w": 388,
+    "h": 388
+   },
+   {
+    "file": "img-057-407.png",
+    "w": 388,
+    "h": 388
+   },
+   {
+    "file": "img-057-408.png",
+    "w": 1000,
+    "h": 159
+   },
+   {
+    "file": "img-057-409.png",
+    "w": 1000,
+    "h": 159
+   },
+   {
+    "file": "img-057-410.png",
+    "w": 389,
+    "h": 388
+   },
+   {
+    "file": "img-057-411.png",
+    "w": 389,
+    "h": 388
+   }
+  ]
+ },
+ {
+  "n": 58,
+  "title": "Transparency",
+  "text": [
+   "Transparency",
+   "access remote and local resources with the same",
+   "Access                        operations",
+   "access resources without knowing their physical",
+   "Location                           location",
+   "run concurrently on shared resources without",
+   "Concurrency             interfering among themselves",
+   "Transparency",
+   "mask failures in order that users can complete",
+   "Failures            remaining requested operations",
+   "move resources and users without influencing",
+   "Mobility               operation issued by users",
+   "Performance   allow system reconfiguration changing the load"
+  ],
+  "images": [
+   {
+    "file": "img-058-412.png",
+    "w": 450,
+    "h": 237
+   },
+   {
+    "file": "img-058-413.png",
+    "w": 450,
+    "h": 237
+   }
+  ]
+ },
+ {
+  "n": 59,
+  "title": "“Simple” Models to deal with",
+  "text": [
+   "“Simple” Models to deal with",
+   "complexity"
+  ],
+  "images": [
+   {
+    "file": "img-059-414.png",
+    "w": 250,
+    "h": 102
+   },
+   {
+    "file": "img-059-415.png",
+    "w": 250,
+    "h": 102
+   },
+   {
+    "file": "img-059-416.png",
+    "w": 232,
+    "h": 264
+   }
+  ]
+ },
+ {
+  "n": 60,
+  "title": "Transparency",
+  "text": [
+   "Transparency",
+   "access remote and local resources with the same",
+   "Access                                        operations",
+   "d  o  na    e ct knowing their physical",
+   "Location",
+   "accesseresources",
+   "a s        r  p",
+   "without",
+   "es location",
+   "n b        t hi",
+   "l u t io        e  w       em",
+   "s o           r ov         syst",
+   "o f a        i m  p         e d",
+   "n ce lway      s         run",
+   "ra li z",
+   "concurrently  on shared resources without",
+   "Concurrency",
+   "r     a",
+   "m ot a                   en  t           interfering among themselves",
+   "fo                       a   c",
+   "Transparency           Per stem n ed on",
+   "e d sy n bas",
+   "ib u t          t",
+   "Failuresi o                           mask failures in order that users can complete",
+   "r             l u",
+   "dist to a so",
+   "remaining requested operations",
+   "move resources and users without influencing",
+   "Mobility                                operation issued by users",
+   "Performance                     allow system reconfiguration changing the load"
+  ],
+  "images": [
+   {
+    "file": "img-060-417.png",
+    "w": 450,
+    "h": 237
+   },
+   {
+    "file": "img-060-418.png",
+    "w": 450,
+    "h": 237
+   },
+   {
+    "file": "img-060-419.png",
+    "w": 820,
+    "h": 694
+   },
+   {
+    "file": "img-060-420.png",
+    "w": 820,
+    "h": 694
+   }
+  ]
+ },
+ {
+  "n": 61,
+  "title": "What will you learn?",
+  "text": [
+   "What will you learn?",
+   "Heterogeneity              SE",
+   "Openness           SE   DDS",
+   "Security          CS   DDS",
+   "Scalability           DDS",
+   "Fault Tolerance        DDS",
+   "Concurrency             DDS",
+   "Transparency          SE   DDS"
+  ],
+  "images": [
+   {
+    "file": "img-061-421.png",
+    "w": 1000,
+    "h": 67
+   },
+   {
+    "file": "img-061-422.png",
+    "w": 1000,
+    "h": 67
+   },
+   {
+    "file": "img-061-423.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-424.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-425.png",
+    "w": 1000,
+    "h": 71
+   },
+   {
+    "file": "img-061-426.png",
+    "w": 1000,
+    "h": 71
+   },
+   {
+    "file": "img-061-427.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-428.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-429.png",
+    "w": 1000,
+    "h": 73
+   },
+   {
+    "file": "img-061-430.png",
+    "w": 1000,
+    "h": 73
+   },
+   {
+    "file": "img-061-431.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-432.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-433.png",
+    "w": 1000,
+    "h": 74
+   },
+   {
+    "file": "img-061-434.png",
+    "w": 1000,
+    "h": 74
+   },
+   {
+    "file": "img-061-435.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-436.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-437.png",
+    "w": 1000,
+    "h": 73
+   },
+   {
+    "file": "img-061-438.png",
+    "w": 1000,
+    "h": 73
+   },
+   {
+    "file": "img-061-439.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-440.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-441.png",
+    "w": 1000,
+    "h": 71
+   },
+   {
+    "file": "img-061-442.png",
+    "w": 1000,
+    "h": 71
+   },
+   {
+    "file": "img-061-443.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-444.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-445.png",
+    "w": 1000,
+    "h": 67
+   },
+   {
+    "file": "img-061-446.png",
+    "w": 1000,
+    "h": 67
+   },
+   {
+    "file": "img-061-447.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-448.png",
+    "w": 192,
+    "h": 192
+   },
+   {
+    "file": "img-061-449.png",
+    "w": 181,
+    "h": 108
+   },
+   {
+    "file": "img-061-450.png",
+    "w": 181,
+    "h": 108
+   },
+   {
+    "file": "img-061-451.png",
+    "w": 244,
+    "h": 108
+   },
+   {
+    "file": "img-061-452.png",
+    "w": 244,
+    "h": 108
+   },
+   {
+    "file": "img-061-453.png",
+    "w": 181,
+    "h": 108
+   },
+   {
+    "file": "img-061-454.png",
+    "w": 181,
+    "h": 108
+   },
+   {
+    "file": "img-061-455.png",
+    "w": 244,
+    "h": 108
+   },
+   {
+    "file": "img-061-456.png",
+    "w": 244,
+    "h": 108
+   },
+   {
+    "file": "img-061-457.png",
+    "w": 244,
+    "h": 108
+   },
+   {
+    "file": "img-061-458.png",
+    "w": 244,
+    "h": 108
+   },
+   {
+    "file": "img-061-459.png",
+    "w": 181,
+    "h": 108
+   },
+   {
+    "file": "img-061-460.png",
+    "w": 181,
+    "h": 108
+   },
+   {
+    "file": "img-061-461.png",
+    "w": 244,
+    "h": 108
+   },
+   {
+    "file": "img-061-462.png",
+    "w": 244,
+    "h": 108
+   },
+   {
+    "file": "img-061-463.png",
+    "w": 244,
+    "h": 108
+   },
+   {
+    "file": "img-061-464.png",
+    "w": 244,
+    "h": 108
+   },
+   {
+    "file": "img-061-465.png",
+    "w": 244,
+    "h": 108
+   },
+   {
+    "file": "img-061-466.png",
+    "w": 244,
+    "h": 108
+   },
+   {
+    "file": "img-061-467.png",
+    "w": 181,
+    "h": 108
+   },
+   {
+    "file": "img-061-468.png",
+    "w": 181,
+    "h": 108
+   }
+  ]
+ },
+ {
+  "n": 62,
   "title": "References",
   "text": [
    "References",

@@ -11,14 +11,15 @@
   \item Execute and prove the authenticated echo algorithm and the authenticated double-echo algorithm, and explain where each threshold $(N{+}f)/2$, $f$ and $2f$ comes from.
   \item Derive why $N>3f$ is necessary and sufficient, and recompute all thresholds for other values of $N$ and $f$.
   \item Run the algorithms with $f=1$, $N=4$ under equivocation by the sender or by a replica, and analyse a flooding broadcast on a topology with crash or Byzantine nodes.
+  \item Specify reliable communication on a partially connected network, run Dolev's algorithm and CPA, and decide from connectivity or from a $k$-level ordering whether they work on a given graph.
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:broadcast_abstractions}: best-effort and reliable broadcast, validity/agreement/integrity; \cref{ch:modelling_distributed_systems} and \cref{ch:point_to_point_links}: modules, correct and faulty processes, perfect links.}
-\chaptersources{Lecture on broadcast in presence of Byzantine processes (authenticated links, Byzantine consistent and reliable broadcast, the $N=4$, $f=1$ walk-throughs) and the flooding-broadcast exercise of past exam A (Ex.\,4).}
+\chaptersources{Lecture on broadcast in presence of Byzantine processes (authenticated links, Byzantine consistent and reliable broadcast, the $N=4$, $f=1$ walk-throughs), the lecture on Byzantine reliable communication on graph networks (Dolev's algorithm, CPA, level orderings) and the flooding-broadcast exercise of past exam A (Ex.\,4).}
 
 Up to now a faulty process was a process that \emph{stops}: it crashes and is silent from then on. Real faults are not always so polite. A corrupted replica may keep running and send plausible but wrong messages; a compromised node may collude with an attacker; a bug may make a process tell different things to different peers. The model that covers all of this is the \emph{Byzantine} one, in which a faulty process may do anything. Every abstraction of the previous chapters has to be rebuilt for it, because none of the crash-tolerant algorithms is safe against a process that lies.
 
-This chapter starts from the simplest communication problem, broadcast. \Cref{sec:ch15-byz} defines Byzantine behaviour and what can be done about it. \Cref{sec:ch15-al} specifies authenticated links, the one assumption that cryptography buys us. \Cref{sec:ch15-bcb} specifies and implements \emph{Byzantine consistent broadcast}, \cref{sec:ch15-brb} strengthens it into \emph{Byzantine reliable broadcast}, and \cref{sec:ch15-3f} shows why $N>3f$ is the price of both. \Cref{sec:ch15-flood} applies the reasoning to an exam-style flooding algorithm on a network topology.
+This chapter starts from the simplest communication problem, broadcast. \Cref{sec:ch15-byz} defines Byzantine behaviour and what can be done about it. \Cref{sec:ch15-al} specifies authenticated links, the one assumption that cryptography buys us. \Cref{sec:ch15-bcb} specifies and implements \emph{Byzantine consistent broadcast}, \cref{sec:ch15-brb} strengthens it into \emph{Byzantine reliable broadcast}, and \cref{sec:ch15-3f} shows why $N>3f$ is the price of both. \Cref{sec:ch15-flood} applies the reasoning to an exam-style flooding algorithm on a network topology, and \cref{sec:ch15-rc} solves the problem of communicating over such a topology in general.
 
 %------------------------------------------------------------
 \section{Byzantine processes and how to fight them}\label{sec:ch15-byz}
@@ -488,12 +489,300 @@ $f+1$ copies is the right threshold for \emph{safety} against $f$ Byzantine node
 \end{pitfall}
 
 \begin{remark}[Beyond the course]
-Rule~(a) accepts a claim $\mathit{src}$ from \emph{any} neighbour as long as $\mathit{src}$ is a neighbour of the receiver; a Byzantine neighbour could therefore forge messages ``from'' another neighbour. A safe design binds $\mathit{src}$ to the actual link sender (authenticated links, AL3) and, to deliver a message originated by a non-neighbour, counts copies that arrived over $f+1$ \emph{distinct} neighbours. This is the reason why Byzantine-tolerant dissemination on arbitrary graphs requires high connectivity, a classical result which we only state qualitatively here.
+Rule~(a) accepts a claim $\mathit{src}$ from \emph{any} neighbour as long as $\mathit{src}$ is a neighbour of the receiver; a Byzantine neighbour could therefore forge messages ``from'' another neighbour. A safe design binds $\mathit{src}$ to the actual link sender (authenticated links, AL3) and, to deliver a message originated by a non-neighbour, counts copies that arrived over $f+1$ \emph{distinct} neighbours. \Cref{sec:ch15-rc} gives two algorithms designed in this way and the conditions on the graph under which they work.
 \end{remark}
 
 \begin{keyidea}
 On a complete network Byzantine broadcast needs $N>3f$ and quorums of echoes. On a sparse network with relaying, each node needs $f+1$ distinct delivering neighbours (connectivity) \emph{in addition}.
 \end{keyidea}
+
+%------------------------------------------------------------
+\section{Reliable communication on partially connected networks}\label{sec:ch15-rc}
+
+\emph{How can a correct process get a message to everybody when it has only a few neighbours, some of which lie?}
+
+The broadcast primitives of this chapter assume that every process has a link to every other one. Real networks are rarely complete graphs: the network is a graph $G=(V,E)$ with $n=|V|$ nodes, each node can send only to its \emph{neighbours} over authenticated perfect links, and a message to a distant node must be relayed by others. A Byzantine relay may block it, replace it with a fake one, or ignore the algorithm altogether. No assumption is made on the shape of $G$, and the nodes do not know it.
+
+\subsection{Globally and locally bounded faults}
+
+\begin{definition}{Global and local fault bounds}{byz-bounds}
+The faults are \term{globally bounded} by $f$ if at most $f$ nodes of the whole network are Byzantine. They are \term{locally bounded} by $f$ if every correct node has at most $f$ Byzantine nodes among its neighbours.
+\end{definition}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.15cm,y=1cm]
+  \foreach \n/\x/\y in {a/0/0,c/2/0,d/3/0,f/5/0,g/6/0,h/1/1.2,i/4/1.2}{\node[ds node] (\n) at (\x,\y) {};}
+  \foreach \n/\x/\y in {b/1/0,e/4/0}{\node[ds node,double,fill=dslight] (\n) at (\x,\y) {B};}
+  \node[ds node,double,fill=dslight] (j) at (7,0) {B};
+  \draw[ds link] (a)--(b)--(c)--(d)--(e)--(f)--(g)--(j);
+  \draw[ds link] (a)--(h)--(c) (d)--(i)--(f);
+\end{tikzpicture}
+\caption{Three Byzantine nodes (marked B). The faults are globally bounded by $3$ but not by $2$; since no correct node is adjacent to two of them, they are also locally bounded by $1$.}\label{fig:ch15-bounds}
+\end{figure}
+
+A global bound of $f$ implies a local bound of $f$, not conversely: in a large network a local bound allows far more than $f$ Byzantine nodes, provided they are spread out.
+
+\subsection{Specification}
+
+\begin{module}{Reliable communication (\textit{rc}), source $s$}{byz-rc}
+\mhead{Events}
+\mevent{Request}{\ev{rc}{Broadcast}{m}}{the source $s$ sends $m$ to all.}
+\mevent{Indication}{\ev{rc}{Deliver}{m}}{delivers a message attributed to $s$.}
+\mhead{Properties (stated for a \emph{correct} source $s$ that broadcasts $m$)}
+\mprop{RC1}{Safety}{No correct process delivers a message $m'\neq m$.}
+\mprop{RC2}{Liveness}{Every correct process eventually delivers $m$.}
+\end{module}
+
+RC1 is a safety property, RC2 a liveness property. Nothing at all is required when the source is Byzantine: reliable communication has no analogue of consistency or totality (\cref{mod:byz-rc} is weaker than Byzantine reliable broadcast in that respect). Its difficulty lies elsewhere, in the missing links.
+
+\begin{example}{Judging three runs}{ch15-rc-runs}
+A correct source broadcasts $m$ while one Byzantine node injects $m'$. \emph{Run 1}: some correct nodes deliver $m'$: Safety is violated. \emph{Run 2}: all deliveries by correct nodes are of $m$, but two correct nodes never deliver: Safety holds, Liveness is violated. \emph{Run 3}: every correct node delivers $m$: both hold. If instead the \emph{source} is Byzantine, every run satisfies the specification, whatever is delivered.
+\end{example}
+
+\subsection{Flooding, and two delivery rules that fail}
+
+Propagation is easy: every node forwards what it receives to all its neighbours. The correct nodes then receive $m$ if they are connected to $s$ through correct nodes, but they may also receive any number of fake messages. The whole problem is deciding \emph{which message to deliver}.
+
+\begin{itemize}
+  \item \textbf{Deliver the first message received.} The network is asynchronous: a Byzantine node close to the receiver can get its fake $m'$ there before the slow copy of $m$. Safety is violated.
+  \item \textbf{Deliver the message received most often.} The receiver cannot know when to stop waiting, since no bound on delays exists and it does not know how many copies are still to come. If it counts after receiving two copies of $m'$ and one of $m$, it delivers $m'$. Safety is violated.
+\end{itemize}
+
+What counts is not \emph{how many} copies arrive but \emph{through which nodes} they have travelled: many copies that all passed through the same liar are worth one.
+
+\subsection{Node-disjoint paths and connectivity}
+
+\begin{definition}{Node-disjoint paths}{byz-disjoint}
+Two paths from $p$ to $q$ are \term{node-disjoint} if they have no node in common other than the endpoints $p$ and $q$.
+\end{definition}
+
+\begin{example}{Which paths are disjoint?}{ch15-disjoint}
+Let $P_1=(p,a,c,q)$, $P_2=(p,b,c,q)$, $P_3=(p,c,d,q)$, $P_4=(p,f,d,q)$, $P_5=(p,b,e,q)$. $P_1$ and $P_2$ share $c$; $P_2$ and $P_3$ share $c$; $P_3$ and $P_4$ share $d$; $P_2$ and $P_5$ share $b$. The paths $P_1$, $P_4$, $P_5$ are pairwise node-disjoint: three independent ways from $p$ to $q$.
+\end{example}
+
+\begin{lemma}{$f+1$ disjoint paths certify a message}{byz-certify}
+With at most $f$ Byzantine nodes and a correct source, if a node receives the same content $m'$ over $f+1$ pairwise node-disjoint paths, then $m'$ is the message sent by the source.
+\end{lemma}
+\begin{proof}
+Disjoint paths share no intermediate node, so each Byzantine node lies on at most one of them. At least one of the $f+1$ paths therefore consists of correct nodes only. Correct nodes relay without altering, so the content carried by that path is what the source sent.
+\end{proof}
+
+\begin{definition}{Vertex connectivity}{byz-connectivity}
+A network is \term{$k$-connected} if, for every pair of distinct non-adjacent nodes $p,q$, at least $k$ other nodes must be removed to disconnect $p$ from $q$. The \emph{connectivity} of the network is the largest such $k$: the size of the smallest set of nodes whose removal disconnects it.
+\end{definition}
+
+Menger's theorem, a classical result of graph theory, links the two notions: in a $k$-connected graph every pair of non-adjacent nodes is joined by at least $k$ node-disjoint paths.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.15cm,y=1cm]
+  \node[ds node,fill=dslight] (p) at (0,0) {$p$};
+  \node[ds node] (a) at (1.6,1.1) {$a$};
+  \node[ds node,very thick] (b) at (3.4,1.4) {$b$};
+  \node[ds node] (c) at (5.1,1.0) {$c$};
+  \node[ds node,very thick] (d) at (2.7,0) {$d$};
+  \node[ds node] (e) at (1.3,-1.1) {$e$};
+  \node[ds node] (f) at (2.7,-1.8) {$f$};
+  \node[ds node,very thick] (g) at (4.2,-1.4) {$g$};
+  \node[ds node,fill=dslight] (q) at (6.2,-0.3) {$q$};
+  \foreach \x/\y in {p/a,p/b,p/e,a/b,a/d,b/c,b/q,b/g,c/q,c/g,d/q,d/e,d/f,e/f,f/g,g/q}{\draw[ds link] (\x)--(\y);}
+\end{tikzpicture}
+\caption{A $3$-connected network. Removing the three nodes $b$, $d$, $g$ (thick) disconnects $p$ from $q$, and no two nodes suffice; accordingly there are three node-disjoint paths from $p$ to $q$, namely $(p,b,q)$, $(p,a,d,q)$ and $(p,e,f,g,q)$.}\label{fig:ch15-connectivity}
+\end{figure}
+
+\paragraph{How much connectivity is needed?} With $f$ Byzantine nodes up to $f$ of the disjoint paths may contain one of them, and if the Byzantine nodes stay silent nothing ever arrives over those paths. The receiver still needs $f+1$ paths to deliver. Hence $f+(f+1)=2f+1$ disjoint paths: a $(2f+1)$-connected network.
+
+\subsection{Dolev's algorithm}
+
+\term{Dolev's algorithm}~\cite{dolev1982byzantine} implements reliable communication by flooding each message together with the list of nodes it has crossed, and delivering a content once \cref{lem:byz-certify} applies.
+
+\paragraph{System model.} Asynchronous system; $n$ nodes; at most $f$ Byzantine nodes in the whole network (global bound); authenticated perfect point-to-point links \textit{al} between neighbours; the identity of the source $s$ is known; no knowledge of the topology.
+
+\begin{algorithm}[ht]
+\caption{Dolev's algorithm (implements \texttt{rc}; uses \texttt{al}), at node $\self$, source $s$}\label{alg:ch15-dolev}
+\Implements{ReliableCommunication, \textbf{instance} \textit{rc}}\;
+\Uses{AuthPerfectPointToPointLinks, \textbf{instance} \textit{al}}\;
+\Upon{\evn{rc}{Init}}{ $\mathit{delivered}\leftarrow\textsc{false}$;\quad $\mathit{paths}[m]\leftarrow\emptyset$ for every content $m$\; }
+\Upon{\ev{rc}{Broadcast}{m} \textnormal{(only at $s$)}}{
+  \ForEach{neighbour $q$}{ \Trigger \ev{al}{Send}{q,[m,\langle\,\rangle]}\; }
+  $\mathit{delivered}\leftarrow\textsc{true}$;\quad \Trigger \ev{rc}{Deliver}{m}\;
+}
+\Upon{\ev{al}{Deliver}{p,[m,\pi]} \textbf{such that} $\self\notin\pi$ \textbf{and} $p\notin\pi$}{
+  \If{$p=s$ \textbf{and} $\pi=\langle\,\rangle$ \textbf{and} $\mathit{delivered}=\textsc{false}$}{
+    $\mathit{delivered}\leftarrow\textsc{true}$;\quad \Trigger \ev{rc}{Deliver}{m}\;
+  }
+  $\pi'\leftarrow\pi\cdot p$ \Comment*{append the authenticated sender}
+  $\mathit{paths}[m]\leftarrow\mathit{paths}[m]\cup\{\pi'\}$\;
+  \ForEach{neighbour $q\notin\pi'$}{ \Trigger \ev{al}{Send}{q,[m,\pi']}\; }
+}
+\Uponc{$\mathit{delivered}=\textsc{false}$ \textbf{and} some $\mathit{paths}[m]$ holds $f+1$ paths that share no node other than $s$}{
+  $\mathit{delivered}\leftarrow\textsc{true}$;\quad \Trigger \ev{rc}{Deliver}{m}\;
+}
+\end{algorithm}
+
+\paragraph{Walk-through.} The source sends $m$ with an empty path and delivers it. A node receiving $[m,\pi]$ from neighbour $p$ appends $p$ to the path: it is the only part of the path it can vouch for, thanks to authentication. A copy that comes straight from the source is delivered at once. Every copy is stored under its content and forwarded to the neighbours that it has not crossed yet, also after delivery, because others may still need it. The last rule delivers a content supported by $f+1$ disjoint paths.
+
+\begin{pitfall}[Two details the algorithm cannot do without]
+(1) The paths must be stored \emph{per content}. With a single set of paths, one path carrying $m$ and one carrying a fake $m'$ would count as two disjoint paths and the node could deliver $m'$. (2) A path must never revisit a node. Without the tests on $\pi$, a message would travel round a cycle for ever; with them only simple paths are generated and the execution terminates.
+\end{pitfall}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.1cm,y=1.1cm,every node/.style={font=\scriptsize}]
+  \node[ds node,fill=dslight] (000) at (0,0) {$s$};
+  \node[ds node,double,fill=dslight] (001) at (1.8,1.4) {$x$};
+  \node[ds node] (010) at (1.8,0) {$b$};
+  \node[ds node] (100) at (1.8,-1.4) {$c$};
+  \node[ds node] (011) at (3.8,1.4) {$d$};
+  \node[ds node] (101) at (3.8,0) {$e$};
+  \node[ds node] (110) at (3.8,-1.4) {$g$};
+  \node[ds node,fill=dslight] (111) at (5.6,0) {$q$};
+  \foreach \a/\b in {000/001,000/010,000/100,001/011,001/101,010/011,010/110,100/101,100/110,011/111,101/111,110/111}{\draw[ds link] (\a)--(\b);}
+\end{tikzpicture}
+\caption{A $3$-connected network (a cube) with source $s$ and one Byzantine node $x$ (double circle).}\label{fig:ch15-cube}
+\end{figure}
+
+\begin{example}{Dolev on the cube, $f=1$}{ch15-dolev-run}
+In \cref{fig:ch15-cube} node $x$ stays silent about $m$ and injects a fake $m'$. Node $q$ receives $m$ from $e$ with path $(s,c)$, stored as $(s,c,e)$, and from $g$ with path $(s,b)$, stored as $(s,b,g)$. The two share only $s$: $f+1=2$ disjoint paths, so $q$ delivers $m$. Every copy of $m'$ has crossed $x$ and a correct node that received it from $x$ has appended $x$ to the path, whatever $x$ wrote before it. All stored paths for $m'$ therefore contain $x$, no two are disjoint, and $m'$ is never delivered.
+\end{example}
+
+\begin{theorem}{Dolev's algorithm implements reliable communication}{byz-dolev}
+With a global bound $f$ on the Byzantine nodes and a $(2f+1)$-connected network, \cref{alg:ch15-dolev} satisfies RC1 and RC2.
+\end{theorem}
+\begin{proof}
+\emph{Safety.} Let a correct $q$ deliver $m'$ with $s$ correct. If it received $m'$ directly from $s$, authenticity gives that $s$ sent it. Otherwise $\mathit{paths}[m']$ holds $f+1$ paths disjoint apart from $s$. Suppose $m'$ was not sent by $s$. Then it was invented by Byzantine nodes, and on every stored path the first correct node to receive it appended the Byzantine neighbour that sent it. Each of the $f+1$ paths thus contains a Byzantine node, all different because the paths are disjoint: more than $f$, a contradiction.
+\emph{Liveness.} If $q$ is a neighbour of $s$, it gets $m$ directly. Otherwise Menger gives $2f+1$ node-disjoint paths from $s$ to $q$, of which at least $f+1$ contain only correct nodes. Along such a path each node forwards $m$ to the next one, which is not yet on the path, and links are reliable. So $q$ eventually holds $f+1$ disjoint paths for $m$ and delivers.
+\end{proof}
+
+\paragraph{Complexity.} A message is sent for every simple path starting at $s$, which on a dense graph is $O(n!)$ messages. Moreover, deciding whether a set of paths contains $f+1$ disjoint ones is an NP-complete problem. The algorithm is a statement of what is \emph{possible}, not a practical protocol.
+
+\paragraph{Which networks does it work on?} Three conditions on $G$ answer the question.
+\begin{itemize}
+  \item \textbf{Necessary}: $G$ is $(f+1)$-connected. Otherwise $f$ Byzantine nodes can form a cut and, by staying silent, isolate part of the network.
+  \item \textbf{Sufficient}: $G$ is $(2f+1)$-connected (\cref{thm:byz-dolev}).
+  \item \textbf{Strict} (necessary and sufficient for the actual faults): $G$ remains $(f+1)$-connected after removing \emph{any possible placement} of the Byzantine nodes. Checking this is NP-complete.
+\end{itemize}
+
+\begin{remark}[Beyond the course]
+If the condition must hold for \emph{every} placement of the $f$ Byzantine nodes and every correct source, then $2f+1$ connectivity is also necessary: given two non-adjacent nodes separated by a set of at most $2f$ nodes, make $f$ of that set Byzantine; at most $f$ nodes of the separator are left, so there cannot be $f+1$ disjoint paths made of correct nodes. This is Dolev's classical bound~\cite{dolev1982byzantine}.
+\end{remark}
+
+\subsection{The Certified Propagation Algorithm (CPA)}
+
+When faults are \emph{locally} bounded, paths need not be recorded at all: it is enough to listen to one's own neighbours.
+
+\paragraph{System model.} Asynchronous system; $n$ nodes; at most $f$ Byzantine nodes in the neighbourhood of each correct node (local bound); authenticated perfect links; no knowledge of the network.
+
+\begin{algorithm}[ht]
+\caption{Certified Propagation Algorithm (implements \texttt{rc}; uses \texttt{al}), at node $\self$, source $s$}\label{alg:ch15-cpa}
+\Implements{ReliableCommunication, \textbf{instance} \textit{rc}}\;
+\Uses{AuthPerfectPointToPointLinks, \textbf{instance} \textit{al}}\;
+\Upon{\evn{rc}{Init}}{ $\mathit{delivered}\leftarrow\textsc{false}$;\quad $\mathit{from}[m]\leftarrow\emptyset$ for every content $m$\; }
+\Upon{\ev{rc}{Broadcast}{m} \textnormal{(only at $s$)}}{
+  \ForEach{neighbour $q$}{ \Trigger \ev{al}{Send}{q,m}\; }
+  $\mathit{delivered}\leftarrow\textsc{true}$;\quad \Trigger \ev{rc}{Deliver}{m}\;
+}
+\Upon{\ev{al}{Deliver}{p,m}}{ $\mathit{from}[m]\leftarrow\mathit{from}[m]\cup\{p\}$\; }
+\Uponc{$\mathit{delivered}=\textsc{false}$ \textbf{and} some $m$ has $s\in\mathit{from}[m]$ \textbf{or} $|\mathit{from}[m]|\ge f+1$}{
+  $\mathit{delivered}\leftarrow\textsc{true}$;\quad \Trigger \ev{rc}{Deliver}{m}\;
+  \ForEach{neighbour $q$}{ \Trigger \ev{al}{Send}{q,m}\; }
+}
+\end{algorithm}
+
+In words: (1) the source sends $m$ to its neighbours and delivers it; (2) a neighbour of the source delivers what it receives \emph{from the source itself}; (3) any other node delivers $m$ once $f+1$ \emph{distinct neighbours} have sent it. In all cases a node that delivers relays $m$ to its neighbours, once. $\mathit{from}[m]$ is a set, so a neighbour repeating itself counts once.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1.15cm,y=1.05cm]
+  \node[ds node,fill=dslight] (s) at (0,0) {$s$};
+  \node[ds node] (1) at (1.6,1.4) {1};
+  \node[ds node,double,fill=dslight] (2) at (1.6,0) {2};
+  \node[ds node] (3) at (1.6,-1.4) {3};
+  \node[ds node] (4) at (3.6,1.4) {4};
+  \node[ds node] (5) at (3.6,0) {5};
+  \node[ds node] (6) at (3.6,-1.4) {6};
+  \node[ds node] (7) at (5.2,0) {7};
+  \foreach \a/\b in {s/1,s/2,s/3,1/4,1/5,1/6,2/4,2/5,2/6,3/4,3/5,3/6,4/7,5/7,6/7}{\draw[ds link] (\a)--(\b);}
+\end{tikzpicture}
+\caption{Network for the CPA run; node $2$ is Byzantine.}\label{fig:ch15-cpa}
+\end{figure}
+
+\begin{example}{A run of CPA with $f=1$}{ch15-cpa-run}
+In \cref{fig:ch15-cpa} every correct node has at most one Byzantine neighbour. Node $2$ sends a fake $m'$ to all its neighbours.
+\begin{enumerate}
+  \item $s$ sends $m$ to $1$, $2$, $3$ and delivers it.
+  \item $1$ and $3$ receive $m$ from $s$: they deliver and relay.
+  \item $4$, $5$, $6$ each receive $m$ from $1$ and $3$ (two distinct neighbours, $f+1=2$) and $m'$ only from $2$. They deliver $m$ and relay.
+  \item $7$ receives $m$ from $4$, $5$, $6$ and delivers.
+\end{enumerate}
+All correct nodes deliver $m$ and none delivers $m'$.
+\end{example}
+
+\paragraph{Correctness and cost.} \emph{Safety}: suppose a correct node delivers $m'\neq m$, and take the first one to do so. It did not get $m'$ from $s$, so $f+1$ distinct neighbours sent it. At most $f$ of them are Byzantine, so one is correct and had delivered $m'$ earlier: a contradiction. \emph{Liveness} depends on the topology (below). Each correct node relays once, so correct nodes send at most $2|E|$ messages, and the delivery test is a simple count: the opposite of Dolev's costs.
+
+\subsection{When does CPA work? Minimum $k$-level ordering}
+
+A node can deliver only after enough of its neighbours have. The following construction mimics that wave.
+
+\begin{definition}{Minimum $k$-level ordering (MKLO)}{byz-mklo}
+For a source $s$, partition the nodes into levels: $L_0=\{s\}$; $L_1$ contains the neighbours of $s$; every other node is placed in the first level $L_i$ such that it has at least $k$ neighbours in the previous levels $L_0,\dots,L_{i-1}$. The \term{MKLO} with parameter $k$ \emph{exists} (is defined) if this places \emph{all} the nodes.
+\end{definition}
+
+\begin{theorem}{CPA and level orderings}{byz-cpa}
+For CPA from source $s$ with local bound $f$:
+(i) \emph{necessary}: the MKLO with $k=f+1$ exists;
+(ii) \emph{sufficient}: the MKLO with $k=2f+1$ exists;
+(iii) \emph{strict}: for every possible placement of the Byzantine nodes, the MKLO with $k=f+1$ exists in the graph from which they are removed. Checking (iii) is NP-complete.
+\end{theorem}
+\begin{proof}
+(i) Suppose some nodes cannot be placed. The first of them to deliver would need $f+1$ neighbours that delivered before it, all among the placed nodes; but it has at most $f$ such neighbours. So none ever delivers, even without faults. (ii) By induction on the level. $L_1$ delivers directly from $s$. A correct node of a higher level has $2f+1$ neighbours in earlier levels, at least $f+1$ of them correct, which by induction deliver and relay $m$. (iii) Byzantine nodes may stay silent, so correct nodes must succeed using each other only, which is exactly an ordering with $k=f+1$ on the remaining graph; conversely such an ordering gives an induction as in (ii).
+\end{proof}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=0.82cm,y=0.9cm]
+  \foreach \dx/\g in {0/a,6/b,12/c}{
+    \begin{scope}[shift={(\dx,0)}]
+      \foreach \n/\x/\y in {s/0/0,1/1.1/1,2/1.1/0,3/1.1/-1,4/2.2/0,5/3.2/0.8,7/3.2/-0.8,8/4.2/-0.4,6/5.0/1.4}{\node[ds node,minimum size=4.5mm,inner sep=0.5pt,font=\scriptsize] (\g\n) at (\x,\y) {$\n$};}
+      \foreach \a/\b in {s/1,s/2,s/3,1/4,1/5,1/6,2/4,3/4,3/7,4/5,4/7,4/8,5/6,5/8,7/8,6/8}{\draw[ds link] (\g\a)--(\g\b);}
+      \node[font=\small] at (2.5,-1.8) {$G_{\g}$};
+    \end{scope}
+  }
+  \draw[ds link] (a2)--(a5);
+  \draw[ds link] (a2)--(a7);
+  \draw[ds link] (b2)--(b5);
+\end{tikzpicture}
+\caption{Three similar networks with source $s$. $G_b$ is $G_a$ without the edge $2$--$7$; $G_c$ is $G_b$ without the edge $2$--$5$.}\label{fig:ch15-mklo}
+\end{figure}
+
+\begin{example}{Three level orderings, $f=1$}{ch15-mklo}
+\textbf{$G_a$, $k=3=2f+1$.} $L_0=\{s\}$, $L_1=\{1,2,3\}$, $L_2=\{4\}$ (neighbours $1,2,3$), $L_3=\{5,7\}$ ($5$ has $1,2,4$; $7$ has $2,3,4$), $L_4=\{8\}$ ($4,5,7$), $L_5=\{6\}$ ($1,5,8$). All nodes are placed: CPA is guaranteed to work.
+
+\textbf{$G_b$, $k=3$.} After $L_2=\{4\}$ and $L_3=\{5\}$ nothing else can be placed: $7$ has only $3,4$; $8$ only $4,5$; $6$ only $1,5$. The sufficient condition fails. With $k=2=f+1$ the ordering exists, so the necessary condition holds, and one can check that it still exists after removing any placement of Byzantine nodes allowed by the local bound $1$. By the strict condition CPA works on $G_b$.
+
+\textbf{$G_c$, $k=2$.} The ordering exists on the full graph, but remove node $4$ (Byzantine and silent): $5$ is left with the single neighbour $1$ in the first two levels, $7$ with $3$, and $8$ and $6$ cannot start either. Nodes $5,6,7,8$ never deliver: CPA fails on $G_c$ with $f=1$, although the necessary condition holds.
+\end{example}
+
+\begin{examtip}
+To answer ``does CPA work on this network with $f$ faults?'': (1) build the MKLO from the source with $k=2f+1$; if all nodes are placed, \emph{yes}. (2) Otherwise try $k=f+1$; if it fails, \emph{no}. (3) Otherwise look for a bad placement: remove Byzantine nodes (respecting the local bound), typically a node on which many others depend, and rebuild with $k=f+1$. One failing placement means \emph{no}. For Dolev, replace the level ordering by connectivity: find a set of $2f$ nodes that disconnects the graph (\emph{no}), or argue $2f+1$ disjoint paths (\emph{yes}).
+\end{examtip}
+
+\subsection{Comparison}
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+ & \textbf{Dolev} (\cref{alg:ch15-dolev}) & \textbf{CPA} (\cref{alg:ch15-cpa}) & \textbf{Exam flooding} (\cref{alg:ch15-flood})\\\midrule
+Fault bound & global $f$ & local $f$ & at most $f$ faulty\\
+Message carries & content and path & content & content, claimed origin, relay\\
+Direct delivery & received from $s$ itself & received from $s$ itself & claimed origin is a neighbour, whoever relayed it\\
+Otherwise delivers on & $f+1$ node-disjoint paths & $f+1$ distinct neighbours & $f+1$ copies in $\mathit{pending}$\\
+Guarantee on $G$ & $(2f+1)$-connected & MKLO with $k=2f+1$ & depends on the topology\\
+Messages & $O(n!)$ & $O(|E|)$ & $O(|E|)$ per origin and message\\
+Delivery test & NP-complete & counting & counting\\\bottomrule
+\end{tabularx}
+\caption{Three ways of delivering over relays.}\label{tab:ch15-rc-compare}
+\end{table}
+
+\begin{intuition}
+Dolev trusts a message when it has arrived over more independent routes than there are liars; CPA trusts it when more neighbours vouch for it than can be lying around any one node. CPA is cheap because each neighbour vouches only after having been convinced itself, but this chain of trust can stall where Dolev, which looks at whole paths, would not.
+\end{intuition}
 
 The next chapter reuses exactly these quorum ideas (counting enough matching replies) for a \emph{storage} problem: a register replicated on $N$ servers of which $f$ may be Byzantine.
 
@@ -507,6 +796,8 @@ The next chapter reuses exactly these quorum ideas (counting enough matching rep
   \item BCB (validity, no duplication, integrity, consistency) is implemented by authenticated echo: deliver on more than $(N+f)/2$ equal echoes; any two such quorums share a correct process; it has no totality.
   \item BRB adds totality via a second echo round: \textsc{Ready} on an echo quorum or on $>f$ \textsc{Ready}s, deliver on $>2f$ \textsc{Ready}s; $O(N^2)$ messages, three steps.
   \item $N>3f$ is necessary (three processes cannot tolerate one Byzantine process) and sufficient for both; flooding on a sparse topology additionally needs enough connectivity.
+  \item Reliable communication (Safety and Liveness, for a correct source) on a partial graph: Dolev delivers on $f+1$ node-disjoint paths and works if the graph is $(2f+1)$-connected (global bound; $O(n!)$ messages).
+  \item CPA delivers what comes from the source or from $f+1$ distinct neighbours (local bound); a $k$-level ordering with $k=f+1$ is necessary, with $k=2f+1$ sufficient, and the strict test removes every possible Byzantine placement.
 \end{itemize}
 \end{chaptersummary}
 
@@ -524,6 +815,12 @@ The next chapter reuses exactly these quorum ideas (counting enough matching rep
   \item Why can three processes not tolerate one Byzantine process?
   \item Compare crash reliable broadcast and Byzantine reliable broadcast in resilience and cost.
   \item What is the role of $f+1$ copies in the flooding algorithm and why does it make liveness depend on the topology?
+  \item Distinguish a global from a local bound on Byzantine nodes.
+  \item State the two properties of reliable communication. What is required when the source is Byzantine?
+  \item Why do ``deliver the first message'' and ``deliver the most frequent message'' violate safety?
+  \item Why does Dolev's algorithm need $f+1$ node-disjoint paths to deliver, and $2f+1$ connectivity to be sure to deliver?
+  \item State the three rules of CPA and prove that it is safe.
+  \item How is a minimum $k$-level ordering built, and what do $k=f+1$ and $k=2f+1$ tell us?
 \end{enumerate}
 \end{reviewquestions}
 
@@ -538,6 +835,12 @@ The next chapter reuses exactly these quorum ideas (counting enough matching rep
   \item In \cref{alg:ch15-double-echo} with $N=4$, $f=1$, a correct process that has received \textsc{Ready}$(m)$ from two distinct processes sends \textsc{Ready}$(m)$ even if it saw no echo of $m$. \hfill\emph{(T/F)}
   \item A MAC suffices to implement authenticated perfect links. \hfill\emph{(T/F)}
   \item In the flooding algorithm of \cref{alg:ch15-flood} with $f=0$ on a connected topology, every correct process eventually delivers every broadcast message. \hfill\emph{(T/F)}
+  \item If faults are locally bounded by $1$, the whole network contains at most one Byzantine node. \hfill\emph{(T/F)}
+  \item In reliable communication, if the source is Byzantine two correct processes may deliver different messages. \hfill\emph{(T/F)}
+  \item In Dolev's algorithm a node that receives $m$ over $f+1$ different paths can deliver it. \hfill\emph{(T/F)}
+  \item A $3$-connected network is enough for Dolev's algorithm with $f=1$, whatever node is Byzantine. \hfill\emph{(T/F)}
+  \item If a $3$-connected network has a source $s$, then CPA with local bound $1$ always delivers to every correct node. \hfill\emph{(T/F)}
+  \item If the minimum $(f+1)$-level ordering does not exist, CPA cannot satisfy liveness even when no node is faulty. \hfill\emph{(T/F)}
 \end{enumerate}
 \end{tfquestions}
 
@@ -584,6 +887,21 @@ Four processes run \cref{alg:ch15-double-echo}, with $p_1$ as the sender. $p_3$ 
 Suppose the delivery rule of \cref{alg:ch15-double-echo} is changed to ``more than $f$ \textsc{Ready}s'' instead of $>2f$. Take $N=7$, $f=2$ (delivery would need $3$ instead of $5$). Construct a run in which totality is violated. Why is $N=4$, $f=1$ not suitable for this counter-example?
 \end{exercise}
 
+\begin{exercise}{Disjoint paths and Dolev}{ch15-paths}
+\exmeta{2}{Design/justify}
+Consider the network of \cref{fig:ch15-connectivity} with source $p$. (a) $q$ has stored the paths $(p,b)$, $(p,a,d)$, $(p,a,b)$ and $(p,e,f,g)$ for content $m$. What is the largest number of them that are node-disjoint? (b) For which $f$ is Dolev's algorithm guaranteed to work on this network? (c) Take $f=1$ and let $b$ be Byzantine. Over which paths is $q$ certain to receive $m$, and why can $b$ not make it deliver a fake $m'$?
+\end{exercise}
+
+\begin{exercise}{Dolev succeeds, CPA does not}{ch15-cube}
+\exmeta{3}{Trace}
+Take the cube of \cref{fig:ch15-cube} with source $s$ and $f=1$. (a) Does the minimum $k$-level ordering exist for $k=3$? For $k=2$? (b) Find a placement of one Byzantine node for which CPA violates liveness, and say who never delivers. (c) Why does Dolev's algorithm still work?
+\end{exercise}
+
+\begin{exercise}{CPA on the exam topology}{ch15-cpa-exam}
+\exmeta{2}{Exam variation}
+On the topology of \cref{fig:ch15-topology} with source A: (a) build the minimum $2$-level ordering; (b) is CPA guaranteed to work with $f=1$? Justify.
+\end{exercise}
+
 %------------------------------------------------------------
 \solutionsection
 
@@ -601,6 +919,12 @@ Suppose the delivery rule of \cref{alg:ch15-double-echo} is changed to ``more th
   \item Run A, B, C argument of \cref{thm:ch15-necessity}: a process cannot distinguish a silent Byzantine peer from a slow one nor an equivocating sender from a correct one, so validity and consistency cannot both hold.
   \item Crash RB: any $f$, $O(N)$--$O(N^2)$ messages, trust relayed messages. BRB: $N>3f$, three steps, $O(N^2)$ messages, cross-checking with quorums.
   \item At least one of the $f+1$ copies comes from a correct node; each non-neighbour of the origin needs $f+1$ delivering neighbours, so the topology must be well connected.
+  \item Global: at most $f$ Byzantine nodes in the whole network. Local: at most $f$ among the neighbours of each correct node.
+  \item Safety: with a correct source sending $m$, no correct process delivers $m'\neq m$. Liveness: every correct process eventually delivers $m$. Nothing is required if the source is Byzantine.
+  \item A fake message may simply arrive first, or may be in the majority at the moment of counting; the receiver cannot know how many copies are still in transit.
+  \item At most $f$ disjoint paths can contain a Byzantine node, so one of $f+1$ is entirely correct. Up to $f$ paths may stay silent, so $f+(f+1)$ paths must exist.
+  \item The source sends and delivers; its neighbours deliver what they get from it; others deliver on $f+1$ distinct neighbours; whoever delivers relays once. Safety: the first correct node to deliver a fake value would need a correct neighbour that delivered it earlier.
+  \item $L_0$ is the source, $L_1$ its neighbours, then each node enters the first level where it has $k$ neighbours in earlier levels. The ordering with $k=f+1$ is necessary for CPA to work, with $k=2f+1$ sufficient.
 \end{enumerate}
 
 \subsection*{Answers to the true/false questions}
@@ -614,6 +938,12 @@ Suppose the delivery rule of \cref{alg:ch15-double-echo} is changed to ``more th
   \item \textbf{True.} $2>f=1$ \textsc{Ready}s trigger amplification (one of them is from a correct process).
   \item \textbf{True.} A MAC with a pairwise key gives AL3 for the receiver; with perfect links below it gives AL1--AL2.
   \item \textbf{True.} With $f=0$ the threshold is $1$: every received copy is delivered and relayed; delivery propagates along all paths.
+  \item \textbf{False.} Only each neighbourhood is bounded; there may be many Byzantine nodes far apart (\cref{fig:ch15-bounds}).
+  \item \textbf{True.} Safety and liveness are stated only for a correct source.
+  \item \textbf{False.} The $f+1$ paths must be node-disjoint: many different paths can all cross the same Byzantine node.
+  \item \textbf{True.} $3=2f+1$: at least two disjoint paths avoid the Byzantine node.
+  \item \textbf{False.} The cube is $3$-connected, yet one silent neighbour of the source blocks CPA (\cref{exe:ch15-cube}).
+  \item \textbf{True.} The nodes left out of the ordering never see $f+1$ delivering neighbours (\cref{thm:byz-cpa}).
 \end{enumerate}
 
 \begin{solution}{exe:ch15-xa4}
@@ -642,4 +972,16 @@ The Byzantine $p_3$ and the crashed $p_4$ are both faulty: $f=2$ with $N=4$, so 
 
 \begin{solution}{exe:ch15-robust}
 Correct processes $p_3,\dots,p_7$; faulty $p_1$ (the sender) and $p_2$. Echo quorum $5$, amplification $>2$ ($3$), modified delivery $>2$ ($3$). $p_1$ sends $m$ to $p_3,p_4,p_5$ and $m'$ to $p_6,p_7$; $p_1,p_2$ echo $m$ \emph{only} to $p_3$. Then $p_3$ holds echoes of $p_1,p_2,p_3,p_4,p_5$, five for $m$, and sends \textsc{Ready}$(m)$ to all. Nobody else reaches the echo quorum ($p_4$ and $p_5$ see only three echoes of $m$; $p_6,p_7$ see at most four of $m'$). Now $p_1,p_2$ send \textsc{Ready}$(m)$ \emph{only to $p_4$}. $p_4$ holds three \textsc{Ready}$(m)$ ($p_1,p_2,p_3$): with the modified rule it delivers $m$, and it also sends \textsc{Ready}$(m)$. Every other correct process receives \textsc{Ready}$(m)$ only from $p_3$ and $p_4$: two, not more than $f=2$, so no amplification and no delivery. Thus $p_4$ delivers and $p_5,p_6,p_7$ never do: BRB5 (totality) is violated. With the original threshold $>2f=4$, $p_4$ would need five \textsc{Ready}s and would not deliver. For $N=4$, $f=1$ the modified rule is $>1$, i.e.\ equal to the amplification threshold. A deliverer holds at least one correct \textsc{Ready} and, having delivered, also sends its own: every other correct process then sees $2=f+1$ \textsc{Ready}s and amplifies, so the bug is invisible. For $f\ge2$ a deliverer with $f+1$ \textsc{Ready}s is certain of only \emph{one} correct \textsc{Ready}; with its own, others see just $2<f+1$ correct ones and cannot be pulled along.
+\end{solution}
+
+\begin{solution}{exe:ch15-paths}
+(a) $(p,b)$, $(p,a,d)$ and $(p,e,f,g)$ share only $p$: three. $(p,a,b)$ shares $a$ with $(p,a,d)$ and $b$ with $(p,b)$, so it cannot be added as a fourth. (b) The network is $3$-connected, so it is guaranteed to work for $2f+1\le3$, i.e.\ $f\le1$. For $f=2$ even the sufficient condition ($5$) fails, and in fact two Byzantine nodes on a separator of size three leave a single correct route, so $q$ cannot collect three disjoint paths. (c) The paths $(p,a,d,q)$ and $(p,e,f,g,q)$ avoid $b$, consist of correct nodes and therefore bring $m$: two disjoint paths, so $q$ delivers. Every copy of a fake $m'$ has $b$ on its stored path, so no two such paths are disjoint.
+\end{solution}
+
+\begin{solution}{exe:ch15-cube}
+Name the nodes as in \cref{fig:ch15-cube}: $s$ is joined to $x,b,c$; $d$ to $x,b,q$; $e$ to $x,c,q$; $g$ to $b,c,q$. (a) $L_1=\{x,b,c\}$; $d,e,g$ each have exactly two neighbours in $L_0\cup L_1$. With $k=3$ nothing more can be placed: the ordering does not exist. With $k=2$: $L_2=\{d,e,g\}$, $L_3=\{q\}$: it exists. (b) Let $x$ be Byzantine and silent. Then $d$ hears only $b$ and $e$ only $c$ among the nodes that have delivered; $g$ hears $b$ and $c$ and delivers. $q$ then hears only $g$. So $d$, $e$ and $q$ never deliver (each has a single delivering neighbour, and they cannot help each other). (c) The cube is $3$-connected: for every correct node there are two disjoint paths avoiding $x$. For instance $d$ is reached by $(s,b)$ and by $(s,c,g,q)$: Dolev relays complete paths through nodes that have not delivered yet, whereas CPA relays only after delivery.
+\end{solution}
+
+\begin{solution}{exe:ch15-cpa-exam}
+(a) $L_0=\{\mathrm A\}$, $L_1=\{\mathrm{B,C,D}\}$; $L_2=\{\mathrm G_1,\mathrm F\}$ ($\mathrm G_1$ has B, C; F has C, D); $L_3=\{\mathrm E,\mathrm G_2\}$ (E has B, $\mathrm G_1$; $\mathrm G_2$ has D, F); $L_4=\{\mathrm H\}$ (E, F, $\mathrm G_2$). The ordering exists, so the necessary condition holds. (b) No. Let C be Byzantine and silent: $\mathrm G_1$ has only B among the delivering nodes and F only D, so after B and D nothing advances. The strict condition fails. (The graph is nevertheless $3$-connected, so Dolev's algorithm would work with $f=1$.)
 \end{solution}

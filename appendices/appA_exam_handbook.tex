@@ -7,7 +7,7 @@ The exam is a written test on ``any topic contained in the final syllabus''. Thi
 %============================================================
 \section{Format and what is asked}\label{sec:appA-format}
 
-The course carries $9$ credits; the exam is a written test whose scope is the final syllabus, announced at the end of the course. The two past tests available (Exam~A of 19/02/2025 and Exam~B of 29/01/2025) have the same five-exercise structure, summarised in \cref{tab:appA-structure}. They contain only the distributed-systems core; the chapters on blockchain (\cref{ch:blockchain_foundations} to \cref{ch:zero_knowledge_proofs}) and on performance and dependability evaluation (\cref{ch:slas_and_capacity_planning} to \cref{ch:dependability_evaluation}) have no past items, so the type of question for those topics (definitions, short derivations, numeric exercises) is inferred from the exercise style of the course; check the final syllabus for which of them are included.
+The course carries $9$ credits; the exam is a written test whose scope is the final syllabus, announced at the end of the course. The two past tests available (Exam~A of 19/02/2025 and Exam~B of 29/01/2025) have the same five-exercise structure, summarised in \cref{tab:appA-structure}. They contain only the distributed-systems core; the chapters on blockchain (\cref{ch:blockchain_foundations} to \cref{ch:solidity_tokens_and_dapps}) and on performance and dependability evaluation (\cref{ch:slas_and_capacity_planning} to \cref{ch:dependability_evaluation}) have no past items, so the type of question for those topics (definitions, short derivations, numeric exercises) is inferred from the exercise style of the course; check the final syllabus for which of them are included.
 
 \begin{table}[ht]\centering\small
 \begin{tabularx}{\linewidth}{@{}c Y Y l@{}}
@@ -21,6 +21,8 @@ The course carries $9$ credits; the exam is a written test whose scope is the fi
 \end{tabularx}
 \caption{Observed structure of the exam. The exercise sheets add numeric items (clock synchronisation, timestamps), derivations of failure-detector feasibility, mutual exclusion and register algorithms; see \cref{tab:appA-sheets}.}\label{tab:appA-structure}
 \end{table}
+
+The current edition of the course also shows a sample question of a different kind: ten true/false statements on the definitions of safe, regular and atomic registers, with no history to read (\cref{exe:ch13-statements}). Be ready to decide such statements from the specifications alone.
 
 Three kinds of work recur, and a good answer to each is recognisably different:
 
@@ -304,6 +306,7 @@ Replication & linearizable means ``same value for overlapping reads''; correct: 
 CAP & ``choose two of three''; correct: during a partition choose C or A; PACELC adds latency versus consistency & \cref{thm:ch14-cap}\\
 Byzantine & signatures prevent equivocation; correct: a signer can sign two values (BCB needs the echo quorum) & \cref{sec:ch15-bcb}\\
 Byzantine bounds & $N>3f$ for every Byzantine problem; correct: $\mathrm{SM}(m)$ any $N$; safe register without signatures $N>4f$ & \cref{tab:ch17-om-sm}\\
+Partial graphs & $f+1$ copies of a message certify it; correct: they must come over node-disjoint paths (Dolev) or from distinct neighbours under a local bound (CPA); ``at most $f$ in total'' and ``at most $f$ per neighbourhood'' are different assumptions & \cref{sec:ch15-rc}\\
 Blockchain & PoW is safe whenever the adversary has less than $50\,\%$ of the power; correct: the sufficient condition is the stricter $g^2\alpha>\beta$ (network delay discounts honest power) and finality is only probabilistic & \cref{tab:ch21-finality}\\
 Performance & bottleneck is the slowest station per visit; correct: the largest demand $D_i=V_iS_i$ & \cref{ex:ch28-jackson}\\
 Dependability & availability equals reliability; correct: $A$ needs MTTR, $R(t)$ does not & \cref{ex:ch30-avail-ex}\\\bottomrule
@@ -331,7 +334,7 @@ The order below follows the expected yield: the exercises that recur in every pa
 5 & \cref{ch:distributed_systems_and_dependability}, \cref{ch:byzantine_broadcast} & dependability essay (Ex.\,1 of exam A); flooding with faults, $N>3f$ (Ex.\,4) & \cref{exe:ch08-xa4,exe:ch15-xa4}\\
 6 & \cref{ch:consensus}, \cref{ch:paxos}, \cref{ch:byzantine_registers}, \cref{ch:byzantine_consensus}, \cref{ch:cap_and_consistency} & agreement problems, FLP, Paxos safety, Byzantine registers and consensus, CAP & \cref{exe:ch09-trace,exe:ch10-trace,exe:ch16-trace,exe:ch17-om1-lt}\\
 7 & \cref{ch:physical_time_and_clock_synchronisation}, \cref{ch:logical_time}, \cref{ch:distributed_mutual_exclusion} & numeric and trace exercises of the sheets & \cref{exe:ch04-cristian-num,exe:ch05-ex3,exe:ch06-lamport-sim}\\
-8 & \cref{ch:blockchain_foundations} to \cref{ch:zero_knowledge_proofs} & definitions, PoW/PoS comparisons, Ethereum model, contracts, ZK basics: confirm the syllabus & chapter summaries and T/F items\\
+8 & \cref{ch:blockchain_foundations} to \cref{ch:solidity_tokens_and_dapps} & definitions, PoW/PoS comparisons, Ethereum model, contracts: confirm the syllabus & chapter summaries and T/F items\\
 9 & \cref{ch:slas_and_capacity_planning} to \cref{ch:dependability_evaluation} & numeric exercises: operational laws, M/M/1, Jackson, availability; confirm the syllabus & \cref{app:formula_sheet}, exercises of the chapters\\\bottomrule
 \end{tabularx}
 \caption{Order of study by yield. Steps 1--5 cover every exercise of the past exams.}\label{tab:appA-plan}

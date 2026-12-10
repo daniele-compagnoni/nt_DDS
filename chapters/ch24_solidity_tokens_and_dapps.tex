@@ -799,7 +799,7 @@ Proposals \texttt{A}, \texttt{B}. Chairperson $c$ gives rights to $p_1,p_2,p_3$ 
 \end{example}
 
 \begin{pitfall}
-The ballot is transparent and not private: votes are on-chain and attributable to addresses. Also, the delegation loop is bounded only by the number of voters: a very long chain can exceed the gas limit (a denial-of-service on that voter's delegation). Both limitations motivate the zero-knowledge techniques of \cref{ch:zero_knowledge_proofs}.
+The ballot is transparent and not private: votes are on-chain and attributable to addresses. Also, the delegation loop is bounded only by the number of voters: a very long chain can exceed the gas limit (a denial-of-service on that voter's delegation). Both limitations motivate the zero-knowledge techniques outlined in \cref{sec:ch24-zk-teaser}.
 \end{pitfall}
 
 Blockchain voting is promoted for real elections because votes recorded on a tamper-proof ledger can be verified independently and in real time; the open challenges are the security of the voters' devices, legal uncertainty and public trust.
@@ -892,12 +892,14 @@ contract BlindAuction {
 \paragraph{Reading and correctness.} The deposit, which must be at least the offer, hides the offer from the observers (a fake bid can hide the real range). A bid is valid only if its opening matches the commitment, \code{value} $\le$ deposit and it is the strictly largest so far. \emph{Accounting invariant}: the contract's balance equals the sum of the pending returns plus (until \code{auctionEnd}) the highest bid plus the deposits of bids not yet revealed. When a bid becomes highest, the previous leader's whole offer is moved to its pending returns, and the new leader receives only its excess deposit; hence at the end the money owed is exactly the sum of the pending returns and \code{highestBid}. Bidders who never reveal lose their deposit (it stays locked): that is the incentive to reveal. Payments use the \emph{pull} pattern: the contract never pushes money to a bidder inside \code{reveal}, so a malicious bidder contract that rejects Ether cannot block the auction; and \code{withdraw} follows checks-effects-interactions (\cref{sec:ch24-reentrancy}).
 
 \begin{remark}[Beyond the course]
-Timestamps (\code{block.timestamp}) can be slightly manipulated by the block producer, so phases should be long compared with the possible drift. The scheme also leaks the bid when revealed; a zero-knowledge proof of the kind of \cref{ch:zero_knowledge_proofs} can prove statements about a bid (e.g.\ that it is above a reserve price) without revealing it.
+Timestamps (\code{block.timestamp}) can be slightly manipulated by the block producer, so phases should be long compared with the possible drift. The scheme also leaks the bid when revealed; a zero-knowledge proof can prove statements about a bid (e.g.\ that it is above a reserve price) without revealing it.
 \end{remark}
 
-\subsection{Teaser: zero-knowledge proofs in Solidity}
+\subsection{Teaser: zero-knowledge proofs in Solidity}\label{sec:ch24-zk-teaser}
 
-Remix also offers guided tutorials on writing arithmetic circuits in the Circom language, including a hash checker with trusted setup and proof generation. The cave of \cref{ch:zero_knowledge_proofs} is the standard picture of a zero-knowledge proof. In Solidity the proof is checked by a \term{verifier contract}, usually generated automatically by the proof toolchain (Circom and its companions, which Remix can run in the browser); it exposes a function that takes the proof and the public inputs and returns a boolean. A DApp calls it to accept or reject a claim without learning the secret. The mechanism and its limits (e.g.\ the contract-size limit of $24$ KB) are the subject of \cref{ch:zero_knowledge_proofs}.
+A \term{zero-knowledge proof} lets a prover convince a verifier that a statement is true without revealing why. The standard picture is a ring-shaped cave with one entrance, two branches $A$ and $B$ and a locked door joining them at the far end. The prover claims to know the secret that opens the door. She walks in through a branch of her choice, the verifier then calls out the branch she must come back from, and she obeys. Without the secret she succeeds only if the call happens to match her first choice, with probability $1/2$, so after $n$ independent rounds a cheater survives with probability $2^{-n}$; the verifier never learns the secret.
+
+Remix offers guided tutorials on writing arithmetic circuits in the Circom language, including a hash checker with trusted setup and proof generation. On chain, the proof is checked by a \term{verifier contract}, usually generated automatically by the proof toolchain, which takes the proof and the public inputs and returns a boolean. A DApp calls it to accept or reject a claim without learning the secret.
 
 %------------------------------------------------------------
 \section{From Web2 to Web3: decentralised applications}\label{sec:ch24-web3}
@@ -910,7 +912,7 @@ The DApp is the latest stage of a short history, usually told in four phases: \e
 
 \subsection{The Web2 architecture}
 
-In \term{Web2} the user's browser talks over the Internet to a web server that hosts a \emph{front-end} (HTML, CSS, JavaScript) and a \emph{back-end} (Node.js, Python, Java, Go, \dots), which in turn talks to a \emph{database}. All logic, data and identities (accounts, passwords) are owned by the organisation that runs the server: the user must trust it (the problem of \cref{ch:distributed_systems_and_dependability}).
+In \term{Web2} the user's browser talks over the Internet to a web server that hosts a \emph{front-end} (HTML, CSS, JavaScript) and a \emph{back-end} (Node.js, Python, Java, Go, \dots), which in turn talks to a \emph{database}. All logic, data and identities (accounts, passwords) are owned by the organisation that runs the server: the user must trust it (the problem of \cref{sec:ch19-trust}).
 
 \subsection{The Web3 architecture}
 
@@ -997,7 +999,7 @@ A Web3 architecture question asks you to draw the stack and to say \emph{who sig
 A Web3 application is a normal web page whose back-end has been replaced by a public computer that nobody owns. The price of ``nobody owns it'' is that every write costs gas, everything is public, and a bug cannot be patched by an administrator.
 \end{intuition}
 
-The next chapter introduces zero-knowledge proofs, which remove two of these limits at once: they let a contract verify a heavy computation that was done off-chain, and they let a user prove a claim without making the underlying data public.
+The next part of the book changes perspective: from how a distributed system is built to how well it performs and how dependable it is, in numbers (\cref{ch:slas_and_capacity_planning}).
 
 %------------------------------------------------------------
 \section{Chapter summary}

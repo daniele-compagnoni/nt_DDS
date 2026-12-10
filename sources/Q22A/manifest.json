@@ -1,449 +1,641 @@
 [
  {
-  "slide": 1,
-  "title": "Dependable Distributed SystemsMaster of Science in Engineering in Computer Science  AA 2023/2024",
-  "images": [],
+  "n": 1,
+  "title": "Dependable Distributed Systems",
   "text": [
-   "Dependable Distributed SystemsMaster of Science in Engineering in Computer Science  AA 2023/2024",
+   "Dependable Distributed Systems",
+   "Master of Science in Engineering in",
+   "Computer Science",
+   "AA 2023/2024",
    "LECTURE 22A - OVERVIEW ON CAPACITY PLANNING",
-   "Part of the material inside is taken from slides of profs Menasc\u00e9, Almeida, Cardellini, and Ciciani"
+   "Part of the material inside is taken from slides of profs Menascé, Almeida, Cardellini, and Ciciani"
   ],
-  "notes": ""
+  "images": []
  },
  {
-  "slide": 2,
+  "n": 2,
+  "title": "Course Roadmap: Connecting Foundations to Advanced",
+  "text": [
+   "Course Roadmap: Connecting Foundations to Advanced",
+   "Evaluation",
+   "PHASE 1 (DEP1)                PHASE 2 (DEP2–DEP4)                 PHASE 3 (DEP5–DEP6)",
+   "Foundations &               Workload & Queueing                 Formal Evaluation &",
+   "Taxonomy                        Models                               Sim",
+   "• Dependability & Service Trust   • Capacity Planning & Elasticity    • Combinatorial Availability: A =",
+   "definitions                       SLAs                                MTBF/(MTBF+MTTR)",
+   "• Attributes: Availability,       • Workload Characterization         • Chaos Engineering & Cloud",
+   "Reliability, Security             (Arrival λ, Service S)              Resilience",
+   "• Threat Chain: Faults → Errors   • Operational Laws (Little's Law,   • Discrete-Event Simulation",
+   "→ Failures                        Utilization)                        (e.g. SimPy)",
+   "• Transparency & System           • Queueing Networks (M/M/1,",
+   "Challenges                        M/M/k)"
+  ],
+  "images": [
+   {
+    "file": "img-002-000.png",
+    "w": 602,
+    "h": 1000
+   },
+   {
+    "file": "img-002-001.png",
+    "w": 602,
+    "h": 1000
+   },
+   {
+    "file": "img-002-002.png",
+    "w": 915,
+    "h": 347
+   },
+   {
+    "file": "img-002-003.png",
+    "w": 915,
+    "h": 347
+   },
+   {
+    "file": "img-002-004.png",
+    "w": 602,
+    "h": 1000
+   },
+   {
+    "file": "img-002-005.png",
+    "w": 602,
+    "h": 1000
+   },
+   {
+    "file": "img-002-006.png",
+    "w": 915,
+    "h": 347
+   },
+   {
+    "file": "img-002-007.png",
+    "w": 915,
+    "h": 347
+   },
+   {
+    "file": "img-002-008.png",
+    "w": 602,
+    "h": 1000
+   },
+   {
+    "file": "img-002-009.png",
+    "w": 602,
+    "h": 1000
+   },
+   {
+    "file": "img-002-010.png",
+    "w": 915,
+    "h": 347
+   },
+   {
+    "file": "img-002-011.png",
+    "w": 915,
+    "h": 347
+   }
+  ]
+ },
+ {
+  "n": 3,
+  "title": "Master Concept & Lecture Index (DEP1–DEP6)",
+  "text": [
+   "Master Concept & Lecture Index (DEP1–DEP6)",
+   "Core Concept Category Key Sub-Topics & Formulas                                                     Treated In",
+   "Taxonomy & Threats          Attributes (Availability, Reliability, Security), Threat Chain          DEP1",
+   "(Fault→Error→Failure)",
+   "Capacity & SLAs             Service Level Agreements, Over/Under-Provisioning, Elasticity &         DEP2",
+   "Scalability",
+   "Workload Modeling           Arrival Rates (λ), Service Demands (S), Inter-arrival Distributions,    DEP3",
+   "Clustering",
+   "Operational Laws & Queues   Throughput (X), Utilization Law (U=S·X), Little's Law (N=R·X), M/M/1,   DEP4",
+   "Jackson Nets",
+   "Reliability & Resilience    MTBF, MTTR, Series/Parallel Availability A=MTBF/(MTBF+MTTR), Chaos      DEP5",
+   "Engineering",
+   "Discrete Simulation         State Variables, Event Lists, Simulation Clock, SimPy & OMNeT++         DEP6",
+   "Frameworks"
+  ],
+  "images": []
+ },
+ {
+  "n": 4,
   "title": "Dependability",
-  "images": [],
   "text": [
    "Dependability",
-   "Dependability is the ability of a system to deliver a service that can justifiably be trusted,",
-   "it is the ability to avoid service failures that are more frequent and more severe than is acceptable",
-   "A service failure is an event that occurs when the delivered service deviates from correct service",
-   "A correct service is delivered when the service implements its functional specifications in terms of",
-   "functionality",
-   "performance"
+   "Dependability is the ability of a system to deliver a service that can",
+   "justifiably be trusted (METRICS)",
+   "it is the ability to avoid service failures that are more frequent and more",
+   "severe than is acceptable",
+   "A service failure is an event that occurs when the delivered service deviates",
+   "from correct service",
+   "A correct service is delivered when the service implements its functional",
+   "specifications in terms of",
+   "● functionality",
+   "● performance"
   ],
-  "notes": ""
+  "images": []
  },
  {
-  "slide": 3,
+  "n": 5,
   "title": "",
-  "images": [
-   {
-    "file": "s003_k1.png",
-    "w": 1200,
-    "h": 649,
-    "bytes": 434652
-   }
-  ],
   "text": [],
-  "notes": ""
- },
- {
-  "slide": 4,
-  "title": "Example: online service",
-  "images": [],
-  "text": [
-   "Example: online service",
-   "SLA: We guarantee 99.5% uptime per month. If violated, customers get a refund.",
-   "It is a contractual obligation with consequences",
-   "Considering a month of 30 days \u2192 43200 minutes",
-   "Max downtime = 0.5% * 43200 = 216 minutes",
-   "SLO: Target availability: 99.9% per month",
-   "Max downtime = 0.1% * 43200 = 43.2 minutes",
-   "SLI: What I observed this month",
-   "In May, the site was up 43170 minutes out of 43200 minutes",
-   "Uptime = 43170/43200=0.999 \u2192 99.93%"
-  ],
-  "notes": ""
- },
- {
-  "slide": 5,
-  "title": "SLA life cycle",
   "images": [
    {
-    "file": "s005_k1.png",
-    "w": 505,
-    "h": 444,
-    "bytes": 81916
+    "file": "img-005-012.png",
+    "w": 768,
+    "h": 432
    }
+  ]
+ },
+ {
+  "n": 6,
+  "title": "Service Level Agreement (SLA)",
+  "text": [
+   "Service Level Agreement (SLA)",
+   "❏ SLA: We guarantee 99.5% uptime per month. If violated, customers",
+   "get a refund.",
+   "❏ It is a contractual obligation with consequences",
+   "❏ Considering a month of 30 days → 43200 minutes",
+   "❏ Max downtime = 0.5% * 43200 = 216 minutes"
   ],
+  "images": []
+ },
+ {
+  "n": 7,
+  "title": "SLA life cycle",
   "text": [
    "SLA life cycle",
-   "Runtime monitoring"
+   "Runtime",
+   "monitoring"
   ],
-  "notes": ""
- },
- {
-  "slide": 6,
-  "title": "Why do performance affect correct service? Users' expectation",
   "images": [
    {
-    "file": "s006_k1.png",
-    "w": 594,
-    "h": 334,
-    "bytes": 39554
-   },
-   {
-    "file": "s006_k2.png",
-    "w": 626,
-    "h": 461,
-    "bytes": 67956
-   },
-   {
-    "file": "s006_k3.png",
-    "w": 500,
-    "h": 500,
-    "bytes": 110133
+    "file": "img-007-013.png",
+    "w": 505,
+    "h": 444
    }
+  ]
+ },
+ {
+  "n": 8,
+  "title": "A conceptual Model",
+  "text": [
+   "A conceptual Model"
   ],
+  "images": [
+   {
+    "file": "img-008-014.png",
+    "w": 790,
+    "h": 423
+   }
+  ]
+ },
+ {
+  "n": 9,
+  "title": "Measures: the raw",
+  "text": [
+   "Measures: the raw",
+   "collected data",
+   "metrics: quantitative",
+   "descriptions of system",
+   "behaviour or",
+   "performance",
+   "KPIs: a subset of metrics",
+   "explicitly associated",
+   "with objectives and",
+   "targets."
+  ],
+  "images": [
+   {
+    "file": "img-009-015.png",
+    "w": 794,
+    "h": 600
+   }
+  ]
+ },
+ {
+  "n": 10,
+  "title": "Why do performance affect correct service?",
   "text": [
    "Why do performance affect correct service?",
    "Users' expectation",
-   "Users' expectation varies depending on what type of application they are using and even what portion of the application they are interacting with"
+   "Users' expectation varies",
+   "depending on what type",
+   "of application they are",
+   "using and even what",
+   "portion of the application",
+   "they are interacting with"
   ],
-  "notes": ""
- },
- {
-  "slide": 7,
-  "title": "Ways to evaluate a system",
   "images": [
    {
-    "file": "s007_k1.png",
-    "w": 933,
-    "h": 727,
-    "bytes": 50415
+    "file": "img-010-016.png",
+    "w": 594,
+    "h": 334
+   },
+   {
+    "file": "img-010-017.png",
+    "w": 626,
+    "h": 461
+   },
+   {
+    "file": "img-010-018.png",
+    "w": 500,
+    "h": 500
+   },
+   {
+    "file": "img-010-019.png",
+    "w": 500,
+    "h": 500
    }
+  ]
+ },
+ {
+  "n": 11,
+  "title": "Examples of SLAs",
+  "text": [
+   "Examples of SLAs",
+   "Service              SLA Metric               Example Target",
+   "Video streaming      Video startup time       95% of streams start within 2 seconds",
+   "Video streaming      Rebuffering ratio        Less than 0.5% of playback time",
+   "Video streaming      Content availability     99.9%",
+   "Web service          Availability             99.95% per month",
+   "Web service          Response time            95% of requests served within 300 ms",
+   "Web service          Error rate               Less than 0.1% failed requests",
+   "VoIP / Video calls   One-way latency          Less than 150 ms",
+   "VoIP / Video calls   Jitter                   Less than 30 ms",
+   "VoIP / Video calls   Packet loss              Less than 1%",
+   "Online gaming        Round-trip latency       Less than 50 ms",
+   "Online gaming        Packet loss              Less than 0.1%",
+   "Online gaming        Server availability      99.9%",
+   "Cloud storage        Availability             99.99%",
+   "Cloud storage        Data durability          99.999999999% (11 nines)",
+   "95% of requests completed within 100",
+   "Cloud storage        Data retrieval latency   ms",
+   "99% of sensor readings delivered",
+   "IoT monitoring       Data delivery            within 5 seconds",
+   "IoT monitoring       Data freshness           Data no older than 10 seconds",
+   "IoT monitoring       Service availability     99.9% per month"
   ],
+  "images": []
+ },
+ {
+  "n": 12,
+  "title": "Ways to evaluate a system",
   "text": [
    "Ways to evaluate a system",
-   "Models the relevant behaviours of the system"
+   "Models the relevant",
+   "behaviours of the",
+   "system"
   ],
-  "notes": ""
- },
- {
-  "slide": 8,
-  "title": "Dependability Evaluation",
   "images": [
    {
-    "file": "s008_k1.png",
-    "w": 903,
-    "h": 680,
-    "bytes": 226662
+    "file": "img-012-020.png",
+    "w": 933,
+    "h": 727
    }
-  ],
+  ]
+ },
+ {
+  "n": 13,
+  "title": "Dependability Evaluation",
   "text": [
    "Dependability Evaluation",
-   "Collect measures",
-   "Note that it is assumed that the system is available for measurements!"
+   "Collect",
+   "measures",
+   "Note that it is",
+   "assumed that the",
+   "system is available",
+   "for measurements!"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-013-021.png",
+    "w": 903,
+    "h": 680
+   }
+  ]
  },
  {
-  "slide": 9,
+  "n": 14,
   "title": "How to achieve SLOs? Capacity Planning",
-  "images": [],
   "text": [
    "How to achieve SLOs? Capacity Planning",
-   "IT capacity planning consists in estimating the storage, hardware, software and connection infrastructure resources required over some future period to correctly support service provisioning",
+   "IT capacity planning consists in estimating the storage, hardware, software",
+   "and connection infrastructure resources required over some future period",
+   "to correctly support service provisioning",
    "Alternatively",
-   "IT capacity planning is the process of predicting when the service levels will be violated as a function of the workload evolution, as well as the determination of the most cost-effective way of delaying system saturation",
-   "\u2192 Adequate capacity",
+   "IT capacity planning is the process of predicting when the service levels will",
+   "be violated as a function of the workload evolution, as well as the",
+   "determination of the most cost-effective way of delaying system saturation",
+   "→ Adequate capacity",
    "Properly handle peaks and average behaviour"
   ],
-  "notes": ""
+  "images": []
  },
  {
-  "slide": 10,
+  "n": 15,
   "title": "Why Do Capacity Planning?",
-  "images": [
-   {
-    "file": "s010_k1.png",
-    "w": 538,
-    "h": 806,
-    "bytes": 119406
-   }
-  ],
   "text": [
    "Why Do Capacity Planning?",
-   "Naive solution, over-provisioning : resource provisioning by considering peak loads",
-   "under-utilization",
-   "higher costs than required",
-   "over-provisioning",
-   "optimum"
+   "Naive solution, over-provisioning : resource provisioning by considering",
+   "peak loads",
+   "❏ under-utilization",
+   "❏ higher costs than required",
+   "over-provisioning           optimum"
   ],
-  "notes": ""
- },
- {
-  "slide": 11,
-  "title": "Why Do Capacity Planning?",
   "images": [
    {
-    "file": "s011_k1.png",
+    "file": "img-015-022.png",
     "w": 538,
-    "h": 806,
-    "bytes": 119406
+    "h": 806
    }
-  ],
+  ]
+ },
+ {
+  "n": 16,
+  "title": "Why Do Capacity Planning?",
   "text": [
    "Why Do Capacity Planning?",
    "On the other hand, in case of under-provisioning",
-   "Overload",
-   "Poor performance",
-   "Losses (users and SLA violations)"
+   "- Overload",
+   "- Poor performance",
+   "- Losses (users and SLA violations)"
   ],
-  "notes": ""
- },
- {
-  "slide": 12,
-  "title": "Why Do Capacity Planning?",
-  "images": [],
-  "text": [
-   "Why Do Capacity Planning?",
-   "Avoid financial losses",
-   "Ensure customer satisfaction",
-   "Preserve company\u2019s external image",
-   "It cheaper compared to deploying and testing",
-   "Often you are in the design phase of a system",
-   "Capacity planning problem cannot be solved instantaneously"
-  ],
-  "notes": ""
- },
- {
-  "slide": 13,
-  "title": "A methodology for Capacity Planning",
   "images": [
    {
-    "file": "s013_k1.png",
-    "w": 1352,
-    "h": 940,
-    "bytes": 70307
+    "file": "img-016-023.png",
+    "w": 538,
+    "h": 806
    }
+  ]
+ },
+ {
+  "n": 17,
+  "title": "Why Do Capacity Planning?",
+  "text": [
+   "Why Do Capacity Planning?",
+   "● Avoid financial losses",
+   "● Ensure customer satisfaction",
+   "● Preserve company’s external image",
+   "● It cheaper compared to deploying and testing",
+   "● Often you are in the design phase of a system",
+   "● Capacity planning problem cannot be solved instantaneously"
   ],
+  "images": []
+ },
+ {
+  "n": 18,
+  "title": "A methodology for Capacity Planning",
   "text": [
    "A methodology for Capacity Planning"
   ],
-  "notes": ""
+  "images": [
+   {
+    "file": "img-018-024.png",
+    "w": 1352,
+    "h": 940
+   },
+   {
+    "file": "img-018-025.png",
+    "w": 1352,
+    "h": 940
+   }
+  ]
  },
  {
-  "slide": 14,
+  "n": 19,
   "title": "Understanding the environment",
-  "images": [],
   "text": [
    "Understanding the environment",
    "The goal is to learn what kind of",
-   "hardware (clients and servers)",
-   "software (OS, middleware, applications)",
-   "network connectivity and protocols",
-   "SLA",
-   "\u2026 (whatever may have an impact on the considered performance metrics)",
+   "● hardware (clients and servers)",
+   "● software (OS, middleware, applications)",
+   "● network connectivity and protocols",
+   "● SLA",
+   "● … (whatever may have an impact on the considered performance",
+   "metrics)",
    "are present in the environment"
   ],
-  "notes": ""
+  "images": []
  },
  {
-  "slide": 15,
+  "n": 20,
   "title": "Workload model",
-  "images": [
-   {
-    "file": "s015_k1.png",
-    "w": 765,
-    "h": 385,
-    "bytes": 13486
-   }
-  ],
   "text": [
    "Workload model",
-   "The workload of a system is the set of all inputs that the system receives from its environment in a given period of time."
+   "The workload of a system is the set of all inputs that the system",
+   "receives from its environment in a given period of time."
   ],
-  "notes": ""
- },
- {
-  "slide": 16,
-  "title": "Performance model",
   "images": [
    {
-    "file": "s016_k1.png",
-    "w": 803,
-    "h": 387,
-    "bytes": 13553
+    "file": "img-020-026.png",
+    "w": 765,
+    "h": 385
+   },
+   {
+    "file": "img-020-027.png",
+    "w": 765,
+    "h": 385
    }
-  ],
+  ]
+ },
+ {
+  "n": 21,
+  "title": "Performance model",
   "text": [
    "Performance model",
-   "Predicts performance metrics based on system description and workload parameters",
+   "Predicts performance metrics based on system description and",
+   "workload parameters",
    "Estimates performance measures of a computer system for a given set of parameters",
    "Outputs: response times, throughputs, system resources utilizations, queue lengths, etc."
   ],
-  "notes": ""
- },
- {
-  "slide": 17,
-  "title": "Estimating performance measures",
   "images": [
    {
-    "file": "s017_k1.png",
-    "w": 1589,
-    "h": 420,
-    "bytes": 61572
+    "file": "img-021-028.png",
+    "w": 803,
+    "h": 387
+   },
+   {
+    "file": "img-021-029.png",
+    "w": 803,
+    "h": 387
    }
-  ],
+  ]
+ },
+ {
+  "n": 22,
+  "title": "Estimating performance measures",
   "text": [
    "Estimating performance measures"
   ],
-  "notes": ""
- },
- {
-  "slide": 18,
-  "title": "Parameters affecting performance metrics",
-  "images": [],
-  "text": [
-   "Parameters affecting performance metrics",
-   "System parameters examples:",
-   "load-balancing disciplines",
-   "network protocols",
-   "max. num of connections supported",
-   "\u2026",
-   "Resource parameters examples:",
-   "disk latency, transfer rate",
-   "network bandwidth;",
-   "CPU speed",
-   "\u2026",
-   "Workload parameters examples",
-   "WL intensity parameters:",
-   "num. of requests",
-   "num. of clients running an application",
-   "Burstiness",
-   "\u2026",
-   "WL service demand parameters:",
-   "CPU time per request",
-   "Disk usage per request",
-   "\u2026"
-  ],
-  "notes": ""
- },
- {
-  "slide": 19,
-  "title": "Cost model",
   "images": [
    {
-    "file": "s019_k1.png",
-    "w": 423,
-    "h": 537,
-    "bytes": 9424
+    "file": "img-022-030.png",
+    "w": 1589,
+    "h": 420
+   },
+   {
+    "file": "img-022-031.png",
+    "w": 1589,
+    "h": 420
    }
+  ]
+ },
+ {
+  "n": 23,
+  "title": "Parameters affecting performance metrics",
+  "text": [
+   "Parameters affecting performance metrics",
+   "System parameters examples:             Workload parameters examples",
+   "●   load-balancing disciplines          ● WL intensity parameters:",
+   "●   network protocols                       ○   num. of requests",
+   "●   max. num of connections supported       ○   num. of clients running an application",
+   "●   …                                       ○   Burstiness",
+   "○   …",
+   "Resource parameters examples:           ●   WL service demand parameters:",
+   "●   disk latency, transfer rate             ○   CPU time per request",
+   "○   Disk usage per request",
+   "●   network bandwidth;                      ○   …",
+   "●   CPU speed",
+   "●   …"
   ],
+  "images": []
+ },
+ {
+  "n": 24,
+  "title": "Cost model",
   "text": [
    "Cost model",
    "Categories:",
-   "Hardware cost: machines, disks, routers, etc.",
-   "Software cost: operating systems, middleware, etc.",
-   "Telecommunication cost",
-   "\u2026"
+   "- Hardware cost: machines, disks, routers,",
+   "etc.",
+   "- Software cost: operating systems,",
+   "middleware, etc.",
+   "- Telecommunication cost",
+   "- …"
   ],
-  "notes": ""
- },
- {
-  "slide": 20,
-  "title": "Cost/performance analysis",
   "images": [
    {
-    "file": "s020_k1.png",
-    "w": 1352,
-    "h": 564,
-    "bytes": 37768
+    "file": "img-024-032.png",
+    "w": 423,
+    "h": 537
+   },
+   {
+    "file": "img-024-033.png",
+    "w": 423,
+    "h": 537
    }
-  ],
+  ]
+ },
+ {
+  "n": 25,
+  "title": "Cost/performance analysis",
   "text": [
    "Cost/performance analysis",
-   "Assess possible scenarios",
-   "For each scenario, predicts performance metrics and costs",
-   "Comparing scenarios, get configuration, investment and personnel plans",
-   "Assess payback: ROI (return of investment), company\u2019s image, etc."
+   "➔   Assess possible scenarios",
+   "➔   For each scenario, predicts performance metrics and costs",
+   "➔   Comparing scenarios, get configuration, investment and personnel plans",
+   "➔   Assess payback: ROI (return of investment), company’s image, etc."
   ],
-  "notes": ""
- },
- {
-  "slide": 21,
-  "title": "Elasticity",
   "images": [
    {
-    "file": "s021_k1.png",
-    "w": 546,
-    "h": 794,
-    "bytes": 109103
+    "file": "img-025-034.png",
+    "w": 1352,
+    "h": 564
+   },
+   {
+    "file": "img-025-035.png",
+    "w": 1352,
+    "h": 564
    }
-  ],
+  ]
+ },
+ {
+  "n": 26,
+  "title": "Elasticity",
   "text": [
    "Elasticity",
-   "Elasticity is the degree to which a system can adapt to workload changes by provisioning and de-provisioning resources in an autonomic manner, such that at each point in time the available resources match the current demand as closely as possible"
+   "Elasticity is the degree to which a system can adapt to workload",
+   "changes by provisioning and de-provisioning resources in an",
+   "autonomic manner, such that at each point in time the available",
+   "resources match the current demand as closely as possible"
   ],
-  "notes": ""
- },
- {
-  "slide": 22,
-  "title": "Elasticity Metrics",
   "images": [
    {
-    "file": "s022_k1.png",
+    "file": "img-026-036.png",
     "w": 546,
-    "h": 794,
-    "bytes": 109103
+    "h": 794
    }
-  ],
-  "text": [
-   "Elasticity Metrics"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 23,
-  "title": "Scalability",
+  "n": 27,
+  "title": "Elasticity Metrics",
+  "text": [
+   "Elasticity Metrics",
+   "Inaccuracy ;-)"
+  ],
   "images": [
    {
-    "file": "s023_k1.png",
-    "w": 537,
-    "h": 813,
-    "bytes": 131199
+    "file": "img-027-037.png",
+    "w": 546,
+    "h": 794
    }
-  ],
+  ]
+ },
+ {
+  "n": 28,
+  "title": "Scalability",
   "text": [
    "Scalability",
-   "Scalability is the property of a system to handle a growing amount of work"
+   "Scalability is the property of a system to handle a growing amount of",
+   "work"
   ],
-  "notes": ""
- },
- {
-  "slide": 24,
-  "title": "Scalability: Vertical VS Horizontal",
   "images": [
    {
-    "file": "s024_k1.png",
-    "w": 782,
-    "h": 614,
-    "bytes": 70839
+    "file": "img-028-038.png",
+    "w": 537,
+    "h": 813
+   },
+   {
+    "file": "img-028-039.png",
+    "w": 537,
+    "h": 813
    }
-  ],
-  "text": [
-   "Scalability: Vertical VS Horizontal",
-   "Less complex",
-   "Upgrade limitations",
-   "Single point of failure",
-   "Increased complexity",
-   "No limit to the number of processes",
-   "Increased resilience and fault tolerance",
-   "Horizontal scale \u21cf  Increase in performance metrics"
-  ],
-  "notes": ""
+  ]
  },
  {
-  "slide": 25,
+  "n": 29,
+  "title": "Scalability: Vertical VS Horizontal",
+  "text": [
+   "Scalability: Vertical VS Horizontal",
+   "- Increased complexity",
+   "- Less complex",
+   "- No limit to the number",
+   "- Upgrade limitations",
+   "of processes",
+   "- Single point of failure",
+   "- Increased resilience",
+   "and fault tolerance",
+   "- Horizontal scale ⇏",
+   "Increase in",
+   "performance metrics"
+  ],
+  "images": [
+   {
+    "file": "img-029-040.png",
+    "w": 782,
+    "h": 614
+   }
+  ]
+ },
+ {
+  "n": 30,
   "title": "Reference",
-  "images": [],
   "text": [
    "Reference",
-   "D. A. Menasc\u00e9, V. A. F. Almeida: Capacity Planning for Web Services: metrics, models and methods. Chapter 5 (Available in the library inside Dipartimento di Ingegneria informatica, automatica e gestionale Antonio Ruberti)"
+   "- D. A. Menascé, V. A. F. Almeida: Capacity Planning for Web Services:",
+   "metrics, models and methods. Chapter 5 (Available in the library inside",
+   "Dipartimento di Ingegneria informatica, automatica e gestionale",
+   "Antonio Ruberti)"
   ],
-  "notes": ""
+  "images": []
  }
 ]

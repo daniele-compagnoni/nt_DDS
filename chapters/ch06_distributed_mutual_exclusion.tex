@@ -13,7 +13,7 @@
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:logical_time}: scalar logical clocks and the total order of timestamps; \cref{ch:point_to_point_links}: perfect links.}
-\chaptersources{Lecture 5 (problem statement, Lamport's and Ricart--Agrawala's algorithms), Lecture 6 (coordinator-based, token-ring and quorum-based algorithms) and exercise sheet~2 (Ex.\,4).}
+\chaptersources{Lecture 5B (problem statement, Lamport's and Ricart--Agrawala's algorithms), Lecture 6 (coordinator-based, token-ring and quorum-based algorithms) and exercise sheet~2 (Ex.\,4).}
 
 Several processes share a resource that can be used by only one at a time: a file, a printer, a record in a database, a bus. In a single machine a lock does the job, because all threads see the same memory. In a distributed system processes only exchange messages, there is no shared variable to test and set, and no common clock to decide who asked first. The problem of letting processes take turns on a shared resource without a shared memory is \emph{distributed mutual exclusion}.
 

@@ -13,7 +13,7 @@
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:consensus}: the consensus problem and the FLP impossibility. \Cref{ch:failure_detectors_and_leader_election}: the leader-election abstraction $\Omega$.}
-\chaptersources{Lecture 12 (consensus, Paxos): roles, choosing a value, the two phases, learning, liveness, and the references to Lamport's papers.}
+\chaptersources{Lecture 11 (consensus, Paxos): roles, choosing a value, the two phases, learning, liveness, and the references to Lamport's papers.}
 
 \Cref{ch:consensus} ended with a dilemma: in a purely asynchronous system no deterministic algorithm can guarantee both safety and termination of consensus. Paxos resolves it by a clear priority. \emph{Safety is always guaranteed}, whatever the delays, losses, duplications and crashes; \emph{progress is made only when the network behaves reasonably for long enough}, i.e.\ when the system is, for a while, partially synchronous. The Paxos family of algorithms was introduced in 1999 to give a viable solution to consensus in asynchronous settings, and it is the ancestor of the consensus cores of many practical replicated systems.
 

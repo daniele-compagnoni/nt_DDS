@@ -14,10 +14,10 @@
   \item Judge whether a given use case really needs a blockchain, using the decision flow, and explain what an oracle is and why on-chain data are not automatically true.
 \end{itemize}
 \end{objectives}
-\prerequisites{\Cref{ch:distributed_systems_and_dependability} (dependability, centralised and distributed architectures, trust in a server); \cref{ch:consensus} is useful but only its idea of agreement is used.}
-\chaptersources{Introductory lecture of the blockchain part (dependability in decentralised systems, status quo of client/server), the blockchain-introduction lecture (money, central bank digital currencies, transactions, ledgers, blockchain, trilemma, technologies, reality check, smart contracts) and the opening part of the consensus lecture.}
+\prerequisites{\Cref{ch:distributed_systems_and_dependability} (dependability, distributed systems); \cref{ch:consensus} is useful but only its idea of agreement is used.}
+\chaptersources{The blockchain-introduction lecture (trust and consensus, network architectures, money, central bank digital currencies, transactions, ledgers, blockchain, trilemma, technologies, reality check, smart contracts) and the opening part of the consensus lecture.}
 
-Chapter~1 ended with an uncomfortable observation: almost every online service is a client/server system in which the client must \emph{trust} a server it cannot inspect. A bank, a cloud provider or a payment gateway promises to behave, and the only guarantee is its reputation. This part of the book studies a different answer: replace the trusted party with a \emph{protocol} run by many mutually distrusting participants, who agree on a shared record of what happened. That record is the \emph{blockchain}.
+Almost every online service is a client/server system in which the client must \emph{trust} a server it cannot inspect. A bank, a cloud provider or a payment gateway promises to behave, and the only guarantee is its reputation. This part of the book studies a different answer: replace the trusted party with a \emph{protocol} run by many mutually distrusting participants, who agree on a shared record of what happened. That record is the \emph{blockchain}.
 
 This chapter builds the concepts without any cryptographic detail. \Cref{sec:ch19-trust} contrasts trust with consensus. \Cref{sec:ch19-ledger} defines transactions and ledgers and shows why a distributed ledger is hard. \Cref{sec:ch19-bc} defines the blockchain, the problem of ordering events and the roles of validation and consensus. \Cref{sec:ch19-class} classifies blockchains and states the trilemma. \Cref{sec:ch19-tech} lists the technologies that the next chapters examine. \Cref{sec:ch19-reality} is a reality check (do we need a blockchain at all?) and \cref{sec:ch19-sc} previews smart contracts and the oracle problem.
 
@@ -26,13 +26,7 @@ This chapter builds the concepts without any cryptographic detail. \Cref{sec:ch1
 
 \emph{Why would anybody replace a trusted server by a protocol?}
 
-\subsection{The status quo: trust the server}
-
-Most online services follow the client/server paradigm even when the server is internally replicated (\cref{sec:ch01-trust}). The paradigm is extremely efficient, but it has three structural consequences: the client has no formal proof that the server executed its requests correctly, the server is a single point of failure, and the server operator can censor requests. A few questions make the point concrete: is there a formal proof that money deposited in a bank is not used for purposes other than those in the contract? That data we asked to delete were really deleted? That our data were not passed to third parties? In every case the answer is no; we rely on a \emph{certification authority} (an auditor, a regulator) or on the \emph{reputation} of the operator, whose incentive to behave is the loss of that reputation.
-
-\begin{remark}
-Nothing here says that client/server is bad. It is perfectly adequate, and far more efficient than a blockchain, in the vast majority of cases. The point is to know what is given up --- trust, transparency, resistance to censorship --- and to recognise the cases in which a blockchain is a viable alternative.
-\end{remark}
+Most online services ask their users to trust one party: a bank or a server whose operator orders the requests and keeps the records. This is efficient, but the user cannot check what happens inside, the operator is a single point of failure and it decides who is served.
 
 \subsection{Black box versus white box}
 
@@ -40,7 +34,7 @@ Nothing here says that client/server is bad. It is perfectly adequate, and far m
 Trusting an \emph{individual} (a bank clerk, an operator) or a \emph{server} is trusting a \textbf{black box}: we see inputs and outputs, with ``humans in the loop'' inside. Reaching \emph{consensus} among a society of participants through a \emph{distributed protocol} replaces the black box by a \textbf{white box}: the algorithm is public, anybody can read it and check that every step was followed. Trust in a person is replaced by trust in a verifiable procedure.
 \end{intuition}
 
-The same dichotomy appears at three levels, summarised in \cref{tab:ch19-trust-consensus}: in the network topology (centralised, decentralised and distributed networks of \cref{fig:ch01-architectures}), in governance, and in the way money is managed.
+The same dichotomy appears at three levels, summarised in \cref{tab:ch19-trust-consensus}: in the network topology (centralised, decentralised and distributed networks, \cref{fig:ch19-architectures}), in governance, and in the way money is managed.
 
 \begin{table}[ht]\centering\small
 \begin{tabularx}{\linewidth}{@{}l Y Y@{}}
@@ -58,6 +52,32 @@ Typical failure & operator misbehaves, is attacked or censors & participants dis
 \begin{pitfall}
 \emph{Decentralised} and \emph{distributed} are not interchangeable. In the networking classification they name different topologies: several hubs against a mesh with none. In talk about governance one usually opposes ``centralised trust'' to ``decentralised consensus'', and the word ``distributed'' disappears: say which of the two meanings, topology or governance, is intended.
 \end{pitfall}
+
+\subsection{Network architectures}
+
+Networks can be organised in three ways, following Paul Baran's classification (\cref{fig:ch19-architectures}): \textbf{centralised} (one hub to which everyone connects), \textbf{decentralised} (several hubs, each serving a part of the nodes) and \textbf{distributed} (peers connected directly, no hub).
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[scale=0.9]
+  \begin{scope}
+    \node[ds node,fill=dslight] (c) at (0,0) {};
+    \foreach \a in {0,60,...,300}{\node[ds node,minimum size=4mm] (n\a) at (\a:1.5) {}; \draw[ds link] (c) -- (n\a);}
+    \node at (0,-2.2) {Centralised};
+  \end{scope}
+  \begin{scope}[xshift=5cm]
+    \node[ds node,fill=dslight] (h1) at (-0.9,0) {}; \node[ds node,fill=dslight] (h2) at (0.9,0) {}; \draw[ds link] (h1)--(h2);
+    \foreach \a in {120,180,240}{\node[ds node,minimum size=4mm] (l\a) at ($(h1)+(\a:1.2)$) {}; \draw[ds link] (h1)--(l\a);}
+    \foreach \a in {-60,0,60}{\node[ds node,minimum size=4mm] (r\a) at ($(h2)+(\a:1.2)$) {}; \draw[ds link] (h2)--(r\a);}
+    \node at (0,-2.2) {Decentralised};
+  \end{scope}
+  \begin{scope}[xshift=10cm]
+    \foreach \a in {0,60,...,300}{\node[ds node,minimum size=4mm] (p\a) at (\a:1.4) {};}
+    \foreach \a/\b in {0/60,60/120,120/180,180/240,240/300,300/0,0/180,60/240,120/300,60/300}{\draw[ds link] (p\a)--(p\b);}
+    \node at (0,-2.2) {Distributed};
+  \end{scope}
+\end{tikzpicture}
+\caption{Centralised, decentralised and distributed network architectures; filled nodes are hubs or coordinators.}\label{fig:ch19-architectures}
+\end{figure}
 
 \subsection{Transactions and assets}
 
@@ -576,7 +596,7 @@ A contract pays a farmer when a meter reports at least 100\,kWh produced. If eve
   \item If there is a single writer, the decision flow says not to use a blockchain. \hfill\emph{(T/F)}
   \item A deterministic-finality ledger can halt if validators cannot agree. \hfill\emph{(T/F)}
   \item An oracle guarantees the truth of the data it provides. \hfill\emph{(T/F)}
-  \item In the client/server paradigm the client obtains a formal proof that the server executed its request correctly. \hfill\emph{(T/F)}
+  \item In a white-box approach to trust, a participant can check that the agreed procedure was followed. \hfill\emph{(T/F)}
   \item If one transaction of a proposed block is invalid, the nodes remove it and accept the rest of the block. \hfill\emph{(T/F)}
   \item Blockchain validity requires that the decided value is true in the real world. \hfill\emph{(T/F)}
 \end{enumerate}
@@ -653,7 +673,7 @@ A city wants a transparent record of public tenders. Citizens must be able to ve
   \item \textbf{True.} With a single writer the test ``multiple writers?'' fails; a conventional database suffices.
   \item \textbf{True.} With deterministic finality (safety first) the system prefers to stop rather than finalise conflicting blocks.
   \item \textbf{False.} An oracle only delivers the datum; its truth depends on the oracle and its source.
-  \item \textbf{False.} The server is a black box: the client sees only request and response and trusts the operator.
+  \item \textbf{True.} The algorithm is public and every step can be verified; in a black box only inputs and outputs are visible.
   \item \textbf{False.} The whole block is discarded.
   \item \textbf{False.} Validity refers to the rules of the protocol; the chain cannot establish truth about the outside world.
 \end{enumerate}

@@ -424,6 +424,21 @@ Ordering: one fast server $(0.1)<$ M/M/4 $(0.151)<$ approximation $(0.175)<$ FDM
 Typical question: ``compare one server of rate $k\mu$, $k$ servers of rate $\mu$ with a shared queue, and $k$ servers with split traffic''. Answer with the three formulas for the given numbers (\cref{ex:ch28-orgs}), state the ordering and the reason (idle server while another has a queue; processing versus queueing dominance), and note that M/M/$k$ needs a shared queue/dispatcher (\cref{exe:ch28-mmk}).
 \end{examtip}
 
+\subsubsection{Why real systems use many servers}
+
+In the M/M/$k$ model a single server of rate $k\mu$ never loses to $k$ servers of rate $\mu$. Real deployments nevertheless prefer many ordinary servers, for reasons that the model leaves out:
+\begin{itemize}
+  \item \textbf{Variable service times.} When service times are far more variable than exponential (heavy tails), one very long request at a single server blocks everything behind it (\term{head-of-line blocking}). With $k$ servers the others keep clearing the short requests, which lowers both the mean and the tail of the response time.
+  \item \textbf{Fault tolerance.} The single server is a single point of failure. A group of $k$ servers degrades gracefully: losing one removes a fraction $1/k$ of the capacity.
+  \item \textbf{Physical limits.} Power and heat bound the speed of one processor: a server of rate $k\mu$ may not exist, or may cost far more than $k$ commodity machines.
+  \item \textbf{Energy.} Idle servers can be switched off when the load is low, whereas a large processor draws a high baseline power all the time.
+  \item \textbf{Parallelism without parallel programs.} A single-threaded request cannot use the whole rate of a multi-core machine, but $k$ independent requests dispatched to $k$ cores use all of it.
+\end{itemize}
+
+\begin{pitfall}
+``The fast server has the lower response time, so it is the better design'' holds only inside the assumptions of the model (exponential service, no failures, equal cost). A design question expects the formulas \emph{and} these considerations.
+\end{pitfall}
+
 %------------------------------------------------------------
 \section{Queueing networks}\label{sec:ch28-networks}
 
@@ -649,6 +664,7 @@ This ends the quantitative toolbox for performance. The following chapters study
   \item What extra information do multiple classes require?
   \item What is a closed network (think time, population)?
   \item How are performance models validated and calibrated?
+  \item Give three reasons for preferring $k$ servers of rate $\mu$ to a single server of rate $k\mu$, although the latter has the lower response time in the model.
 \end{enumerate}
 \end{reviewquestions}
 
@@ -742,6 +758,7 @@ For an M/M/1 queue with $\rho<1$ prove that (a) $N_q=\rho^2/(1-\rho)$ and (b) th
   \item All arrival rates $\lambda_r$ and the demands $D_{i,r}$.
   \item Finite population of $M$ sources; each submits a request, waits for the response, thinks for mean time $Z$, and resubmits.
   \item Compare measures of the real system and of the model under the same workload; calibrate if the error is not acceptable (10--30\,\% acceptable in capacity planning).
+  \item Any three of: with highly variable service times the others keep serving short requests while one is busy with a long one; fault tolerance (no single point of failure, graceful degradation); a server that fast may not exist or may be much more expensive; idle servers can be powered down; single-threaded requests use all the cores only if there are several of them in parallel.
 \end{enumerate}
 
 \subsection*{Answers to the true/false questions}

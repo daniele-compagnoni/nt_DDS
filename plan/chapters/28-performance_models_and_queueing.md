@@ -134,3 +134,5 @@ Forward/backward links to: ch26, ch27, ch29
 - WARN (fixed): the bottleneck pitfall (S_i vs D_i) used an example where the S ranking already agreed with the D ranking at the top; added a counter-case (disk 1 with S=12 ms -> D=48 < CPU 50) so the pitfall actually discriminates.
 - NIT: ex. proof (c) says 'at least doubled' though equality holds (explained in the solution). Multiple-class formulas and closed-network laws are flagged as beyond the slides (correct standard results).
 - Lint 0/0, private build clean.
+
+**Update 10/12/2026 (2026-2027 material).** Added why real systems prefer k servers to one fast server (Q23A p47).

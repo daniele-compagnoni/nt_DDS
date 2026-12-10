@@ -14,7 +14,7 @@
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:distributed_systems_and_dependability}: dependability, correct service, availability.}
-\chaptersources{Lecture on capacity planning (overview): SLA/SLO/SLI, ways to evaluate a system, capacity-planning methodology, elasticity and scalability; recap of the dependability-evaluation material.}
+\chaptersources{Lecture on capacity planning (overview): SLA/SLO/SLI with examples, the path from objectives to KPIs, ways to evaluate a system, capacity-planning methodology, elasticity and scalability; recap of the dependability-evaluation material.}
 
 A distributed service is promised to its users, not merely built. A user does not care that every replica is ``up'' if a page takes thirty seconds to load, and a provider that promises more than it can deliver pays refunds and loses customers. The earlier parts of the book asked whether a service is \emph{correct}; this part asks \emph{how well and how fast} it serves, and how much hardware is needed to keep it that way.
 
@@ -120,6 +120,36 @@ The SLO leaves a margin below $100\,\%$: with a $99.9\,\%$ monthly objective the
 
 SLOs are not only about availability. Any performance measure can be the indicator: response time, throughput, error rate. A typical performance objective states a bound and the load for which it holds (for example, ``average response time below a given value while the arrival rate does not exceed a given rate''). The load condition matters: without it, the objective cannot be checked, and no capacity plan can honour it.
 
+Different applications need different indicators. \Cref{tab:ch26-sla-examples} collects typical objectives; note that each one names a \emph{metric}, a \emph{threshold} and often a \emph{fraction} of requests or a period over which it is checked.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+\textbf{Application} & \textbf{Metric} & \textbf{Target}\\\midrule
+Video streaming & startup time & $95\,\%$ of streams start within $2$ s\\
+ & rebuffering ratio & below $0.5\,\%$ of playback time\\
+ & content availability & $99.9\,\%$\\\addlinespace
+Web service & availability & $99.95\,\%$ per month\\
+ & response time & $95\,\%$ of requests within $300$ ms\\
+ & error rate & fewer than $0.1\,\%$ of requests fail\\\addlinespace
+Voice and video calls & one-way latency & below $150$ ms\\
+ & jitter & below $30$ ms\\
+ & packet loss & below $1\,\%$\\\addlinespace
+Online gaming & round-trip time & below $50$ ms\\
+ & packet loss & below $0.1\,\%$\\
+ & server availability & $99.9\,\%$\\\addlinespace
+Cloud storage & availability & $99.99\,\%$\\
+ & durability & $99.999999999\,\%$ (eleven nines)\\
+ & retrieval latency & $95\,\%$ of requests within $100$ ms\\\addlinespace
+IoT monitoring & delivery delay & $99\,\%$ of readings delivered within $5$ s\\
+ & data freshness & data no older than $10$ s\\
+ & service availability & $99.9\,\%$ per month\\\bottomrule
+\end{tabularx}
+\caption{Examples of service-level targets for different applications.}\label{tab:ch26-sla-examples}
+\end{table}
+
+Interactive applications are judged on delay and its variation, storage on durability (not losing data) as much as on availability (being reachable), and monitoring pipelines on how fresh the data are.
+
 \begin{figure}[ht]\centering
 \begin{tikzpicture}[every node/.style={font=\small}, node distance=3mm]
   \def\R{2.3}
@@ -137,6 +167,37 @@ The cycle of \cref{fig:ch26-sla-lifecycle} has six phases: the consumer \emph{di
 \begin{examtip}
 Typical classification item: ``Classify as SLA, SLO or SLI: (a) \dots''. Look for the signal words: contract, penalty, refund, \emph{guarantee} $\Rightarrow$ SLA; \emph{target}, \emph{objective}, \emph{aim} (internal) $\Rightarrow$ SLO; \emph{measured}, \emph{observed}, \emph{this month we had} $\Rightarrow$ SLI (\cref{exe:ch26-classify}).
 \end{examtip}
+
+\subsection{From objectives to monitoring}\label{sec:ch26-kpi}
+
+Where do the indicators come from? They are derived top-down from what the system is for (\cref{fig:ch26-kpi}): the \emph{system objectives} say which \emph{dependability attributes} matter; each attribute is quantified by measures and metrics; a few of these become KPIs with a target; and monitoring compares them with the targets and triggers corrective actions.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[b/.style={ds box, minimum width=5.4cm, align=center, font=\small}]
+  \node[b] (o) at (0,0) {system objectives};
+  \node[b] (a) at (0,-1.1) {dependability attributes};
+  \node[b] (m) at (0,-2.2) {measures and metrics};
+  \node[b] (k) at (0,-3.3) {KPIs and targets};
+  \node[b] (c) at (0,-4.4) {monitoring and corrective actions};
+  \foreach \x/\y in {o/a,a/m,m/k,k/c}{\draw[ds darrow] (\x)--(\y);}
+  \draw[ds darrow,dashed] (c.east) -- ++(0.8,0) |- node[pos=0.25,right,font=\scriptsize]{feedback} (o.east);
+\end{tikzpicture}
+\caption{The conceptual model: each level makes the one above it checkable.}\label{fig:ch26-kpi}
+\end{figure}
+
+\begin{definition}{Measure, metric, key performance indicator}{measure-metric-kpi}
+\begin{itemize}
+  \item A \term{measure} is a raw piece of collected data (a timestamp, a count of requests, minutes of downtime).
+  \item A \term{metric} is a quantitative description of the system's behaviour or performance, computed from measures (availability, mean response time).
+  \item A \term{Key Performance Indicator (KPI)} is a metric explicitly tied to an objective and a target. Every KPI is a metric; most metrics are not KPIs.
+\end{itemize}
+\end{definition}
+
+\begin{example}{A building monitoring service}{ch26-kpi}
+\emph{Objective}: the service that monitors a building must be usable when needed. \emph{Attribute}: availability. \emph{Measures}: $30$ days of observation ($720$ hours), $2$ hours of downtime. \emph{Metric}: $A=(720-2)/720=718/720=99.72\,\%$. \emph{KPI and target}: availability at least $99.5\,\%$. \emph{Monitoring}: $99.72\,\%\ge99.5\,\%$, so the target is met and no corrective action is needed; the downtime budget was $0.005\times720=3.6$ hours.
+\end{example}
+
+A KPI plays the role of the SLI of \cref{def:sla-slo-sli} when its target is a service-level objective.
 
 %------------------------------------------------------------
 \section{Ways to evaluate a system}\label{sec:ch26-eval}
@@ -458,6 +519,7 @@ The next chapter develops step~2 of the methodology: how the workload that drive
 \begin{itemize}
   \item Correct service has a functional and a performance half; a performance-target violation is a service failure.
   \item SLA = contractual promise with consequences; SLO = stricter internal target; SLI = measured value. Downtime budget $=(1-A)\times$ period (e.g.\ $99.95\,\%$ per 30-day month $=21.6$ minutes).
+  \item Objectives $\to$ dependability attributes $\to$ measures and metrics $\to$ KPIs with targets $\to$ monitoring and corrective actions; a KPI is a metric tied to an objective and a target.
   \item Systems are evaluated by measurement, analytical modelling or simulation, with different cost, accuracy and applicability (measurement requires an existing system). Evaluation measures: time, rate, utilisation for correct service; error probability/frequency and event duration/frequency otherwise.
   \item Capacity planning predicts when service levels will be violated and finds the cheapest way to delay saturation; over-provisioning wastes money, under-provisioning loses users and violates SLAs.
   \item Methodology: environment $\to$ workload characterisation/validation/forecasting $\to$ performance model/validation/prediction, in parallel with cost model/prediction $\to$ cost/performance analysis $\to$ configuration, investment and personnel plans.
@@ -479,6 +541,7 @@ The next chapter develops step~2 of the methodology: how the workload that drive
   \item Distinguish system, resource and workload parameters, and intensity from service-demand parameters.
   \item Define elasticity and its two families of metrics.
   \item Compare vertical and horizontal scaling; why does horizontal scaling not automatically improve performance metrics?
+  \item Distinguish a measure, a metric and a KPI, and give one example of each.
 \end{enumerate}
 \end{reviewquestions}
 
@@ -494,6 +557,7 @@ The next chapter develops step~2 of the methodology: how the workload that drive
   \item Under-provisioning can cause lost users and SLA violations. \hfill\emph{(T/F)}
   \item A system that spends 3 minutes under-provisioned and 5 minutes over-provisioned in a 10-minute period has timing metrics $A=3$, $B=5$. \hfill\emph{(T/F)}
   \item Horizontal scaling always improves response time. \hfill\emph{(T/F)}
+  \item Every metric collected by a monitoring system is a KPI. \hfill\emph{(T/F)}
 \end{enumerate}
 \end{tfquestions}
 
@@ -552,6 +616,7 @@ A request passes through a load balancer ($99.99\,\%$), an application server ($
   \item System: load-balancing discipline, protocols, max connections. Resource: disk latency/transfer rate, bandwidth, CPU speed. Workload: intensity (number of requests, clients, burstiness) and service demand (CPU time and disk usage per request).
   \item Elasticity is the degree to which a system adapts to workload changes by autonomic (de-)provisioning so that resources match demand closely. Metrics: accuracy (areas of over- and under-provisioning) and timing (time spent over- and under-provisioned).
   \item Vertical: more powerful node; simple, limited, single point of failure. Horizontal: more nodes; complex, unlimited, resilient. Horizontal scaling adds capacity but a single request does not become faster, and serial parts or shared bottlenecks and coordination cost cap the gain.
+  \item A measure is raw data (minutes of downtime); a metric is a quantity computed from measures that describes behaviour (availability $99.72\,\%$); a KPI is a metric tied to an objective and a target (availability at least $99.5\,\%$).
 \end{enumerate}
 
 \subsection*{Answers to the true/false questions}
@@ -566,6 +631,7 @@ A request passes through a load balancer ($99.99\,\%$), an application server ($
   \item \textbf{True.} Overload gives poor performance, lost users and revenue and violated SLAs.
   \item \textbf{True.} $A$ is the time under-provisioned and $B$ the time over-provisioned.
   \item \textbf{False.} Horizontal scaling increases capacity, not necessarily the performance metrics (serial work, shared bottlenecks, coordination).
+  \item \textbf{False.} A KPI is a metric explicitly tied to an objective and a target; most metrics are only observed.
 \end{enumerate}
 
 \begin{solution}{exe:ch26-downtime}

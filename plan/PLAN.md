@@ -31,9 +31,9 @@ Goal: a print-ready, self-contained study book (~520 body pages + appendices) fo
 | 10 | Paxos | 15 | L12 3-37 |
 | 11 | Ordered Broadcast: FIFO, Causal and Total Order | 23 | L13 1-40, L14 1-34, EX4 1-3, EX3 1,3, XA 1-3, XB 1-3 |
 | 12 | Replication and Consistency Criteria | 15 | L15 1-25, L18 10-18, XB 3 |
-| 13 | Shared Registers: Safe, Regular and Atomic | 23 | L16 1-77, XA 1-2, XB 1-2, EX4 2-3 |
+| 13 | Shared Registers: Safe, Regular and Atomic | 23 | L16 1-77, L01 7, XA 1-2, XB 1-2, EX4 2-3 |
 | 14 | Scaling Data Systems: CAP, PACELC and Weaker Consistency | 16 | L18 1-9, L18 19-51 |
-| 15 | Byzantine Faults: Authenticated Links and Byzantine Broadcast | 12 | L19 1-20, XA 3 |
+| 15 | Byzantine Faults: Authenticated Links and Byzantine Broadcast | 12 | L19 1-20, L26 1-68, XA 3 |
 | 16 | Byzantine-Tolerant Registers | 13 | L20 1-24 |
 | 17 | Byzantine Consensus and the Generals Problem | 16 | L21 1-23, B03 24-42 |
 | 18 | Publish/Subscribe and Event Notification Services | 18 | L22 1-49, XA 3, XB 3 |
@@ -43,20 +43,19 @@ Goal: a print-ready, self-contained study book (~520 body pages + appendices) fo
 | 22 | Proof of Stake, Algorand and DAG-Based Ledgers | 21 | B03 105-183 |
 | 23 | Smart Contracts and the Ethereum Virtual Machine | 24 | B04 1-69, B01 44-50 |
 | 24 | Solidity, Tokens and Decentralised Applications | 18 | B04S 1-49, B07 1-14 |
-| 25 | Zero-Knowledge Proofs and SNARKs | 16 | B05 1-39 |
 | 26 | SLAs, Performance Requirements and Capacity Planning | 13 | Q22A 1-25 |
 | 27 | Workload Characterisation and Modelling | 15 | Q22B 1-35 |
 | 28 | Performance Models: Operational Laws and Queueing Theory | 20 | Q23A 1-60 |
 | 29 | System Simulation and Discrete-Event Simulation Tools | 16 | Q23B 1-41 |
 | 30 | Quantitative Dependability Evaluation | 21 | Q24 1-67 |
 
-All 37 files of `material/` are assigned (only title/reference slides excluded). Note: the blockchain files are numbered 1, 2, 3, 3.5, 4, 4.1, 5 and 8 (no deck 6 or 7; see `plan/BLOCKCHAIN_UPDATE.md`) and lectures 3, 8, 10, 17, 23 are merged/exercise files — nothing seems missing, but confirm with the professors.
+`material/` holds the 2026-2027 edition (see `plan/SLIDES_2026_UPDATE.md` and `plan/sources.json`). The exercise sheets, the past exams and the safety-and-liveness deck belong to the previous edition; the book keeps them, and their digests are in `sources/`.
 
 ## Recommended writing order
 
 1. ch01 → ch03 (foundations; fixes notation). Then write `frontmatter/02_notation.tex`.
 2. ch04 → ch07, ch08 → ch11 (the exam core), ch12 → ch14, ch15 → ch18. Highest exam yield first if time is short: **ch08, ch11, ch13, ch07, ch12, ch18**.
-3. Blockchain: ch19 → ch25. Evaluation: ch26 → ch30. (Independent of Parts I–VI except references; can run in parallel sessions.)
+3. Blockchain: ch19 → ch24 (there is no ch25: the zero-knowledge chapter was removed with the 2026-2027 material, and file names and labels were not renumbered). Evaluation: ch26 → ch30. (Independent of Parts I–VI except references; can run in parallel sessions.)
 4. Appendices A–D, then Preface. Finally a **whole-book pass**: consistency of notation, cross-references, index, list of thresholds, print proof.
 
 ## Workflow per chapter

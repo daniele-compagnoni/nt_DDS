@@ -13,7 +13,7 @@
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:modelling_distributed_systems}: processes, asynchronous and synchronous system models, crash failures.}
-\chaptersources{Lecture 4 (time in distributed systems, physical clocks and clock synchronisation) and exercise sheet~1 (Ex.\,1).}
+\chaptersources{Lecture 5 (time in distributed systems, physical clocks and clock synchronisation) and exercise sheet~1 (Ex.\,1).}
 
 Many distributed applications need to know \emph{when} something happened, or at least \emph{in which order}. A data store must decide which of two concurrent updates is the last one; an authentication protocol rejects tickets that are too old; a stock exchange must order buy and sell orders; an air-traffic control system correlates observations taken on different machines. Each machine owns a clock, but no two clocks agree exactly, and the processes can only exchange messages that take an unpredictable time to travel.
 

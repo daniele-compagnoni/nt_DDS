@@ -13,7 +13,7 @@
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:broadcast_abstractions} (uniform reliable broadcast), \Cref{ch:failure_detectors_and_leader_election} (perfect failure detector), \Cref{ch:ordered_broadcast} (total-order broadcast, especially the specification $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$).}
-\chaptersources{Lecture 15 (software replication: motivation, linearizability, primary-backup and active replication), Lecture 18 (replication as a way to scale up: model and requirements) and the replication exercise of the written exam of 29/01/2025 (Ex.\,5).}
+\chaptersources{Lecture 14 (software replication: motivation, linearizability, primary-backup and active replication), Lecture 27 (replication as a way to scale up: model and requirements) and the replication exercise of the written exam of 29/01/2025 (Ex.\,5).}
 
 Everything so far assumed that a service is a single process. If that process crashes, the service is gone. The cure is \emph{redundancy}: keep several copies (\term{replicas}) of the object on different machines, so that the object survives as long as one copy survives.
 The difficulty is that the copies must behave, for the clients, as \emph{one} object: a client that writes a value must not later read an older one just because it talked to another copy.

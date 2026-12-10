@@ -13,7 +13,7 @@
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:failure_detectors_and_leader_election}: the perfect failure detector $\mathcal P$ and its completeness and accuracy properties. \Cref{ch:broadcast_abstractions}: best-effort broadcast.}
-\chaptersources{Lecture 11 (consensus, flooding consensus, uniform consensus), the first two slides of Lecture 12 (impossibility result), and the consensus part of the blockchain lecture on consensus in synchronous and asynchronous systems and on circumventing FLP.}
+\chaptersources{Lecture 10 (consensus, flooding consensus, uniform consensus), the first two slides of Lecture 11 (impossibility result), and the consensus part of the blockchain lecture on consensus in synchronous and asynchronous systems and on circumventing FLP.}
 
 Replicated databases must agree on whether a transaction commits or aborts; the replicas of a service must agree on which request is executed next; the nodes of a blockchain must agree on which block extends the chain. All these are instances of one problem: a group of processes, each starting with its own opinion, must converge on \emph{one} of those opinions even though some of them may crash. \term{Consensus} is that problem. It is arguably the most fundamental problem of dependable distributed computing: many other abstractions (total-order broadcast, atomic commit, leader election, replicated state machines) can be built from it, and it marks the exact border between what can and cannot be done in an asynchronous system.
 

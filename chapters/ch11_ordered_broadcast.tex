@@ -13,7 +13,7 @@
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:broadcast_abstractions} (best-effort, reliable and uniform reliable broadcast, properties RB1--RB4 and URB), \Cref{ch:consensus} (the consensus abstraction, uniform and non-uniform) and \Cref{ch:logical_time} (happened-before, vector clocks).}
-\chaptersources{Lecture 13 (ordered communication: FIFO, causal and total order, relationships), Lecture 14 (specifications of total-order broadcast and its implementation with consensus), exercise sheets 3 and 4 (causal and total-order sequences, FIFO algorithm analysis), and the broadcast exercise of the written exams of 29/01/2025 and 19/02/2025.}
+\chaptersources{Lecture 12 (ordered communication: FIFO, causal and total order, relationships), Lecture 13 (specifications of total-order broadcast and its implementation with consensus), exercise sheets 3 and 4 (causal and total-order sequences, FIFO algorithm analysis), and the broadcast exercise of the written exams of 29/01/2025 and 19/02/2025.}
 
 \Cref{ch:broadcast_abstractions} gave us \emph{reliable} broadcast: it controls \emph{which} messages are delivered (all correct processes deliver the same set), but says nothing about \emph{in which order}.
 This is enough for a notification service, and not enough for almost everything else: a reservation system, a replicated bank account or a chat room all depend on the order in which messages are seen.
@@ -1239,7 +1239,7 @@ Consider the algorithm: on \ev{frb}{Init}, $\mathit{lsn}:=0$, $\mathit{pending}:
 \end{exercise}
 
 \begin{exercise}{Classify a total-order run}{ch11-l14-33}
-\exmeta{2}{Lecture 14 exercise}
+\exmeta{2}{Lecture 13 exercise}
 For the run of \cref{fig:ch11-l14-33}: (1) which total ordering does it satisfy (agreement and ordering)? (2) Modify the run to satisfy $\mathrm{TO}(\mathrm{UA},\mathrm{WUTO})$ but not $\mathrm{TO}(\mathrm{UA},\mathrm{SUTO})$. (3) Modify it to satisfy $\mathrm{TO}(\mathrm{NUA},\mathrm{WNUTO})$ but not $\mathrm{TO}(\mathrm{NUA},\mathrm{WUTO})$.
 \end{exercise}
 

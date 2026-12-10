@@ -375,6 +375,11 @@
      "id": "EX4",
      "range": "2-3",
      "desc": "Ex3: atomic register algorithm analysis; Ex4: atomic register on a ring; Ex5: values returned by reads"
+    },
+    {
+     "id": "L01",
+     "range": "7",
+     "desc": "sample exam question: ten true/false statements on registers"
     }
    ],
    "status": "not-started"
@@ -421,6 +426,11 @@
      "id": "XA",
      "range": "3",
      "desc": "Ex4 items on Byzantine faults (f=1)"
+    },
+    {
+     "id": "L26",
+     "range": "1-68",
+     "desc": "Byzantine reliable communication on graph networks: Dolev, CPA, level orderings"
     }
    ],
    "status": "not-started"
@@ -628,24 +638,6 @@
      "id": "B07",
      "range": "1-14",
      "desc": "from Web2 to Web3, wallets, faucets, Remix, serving a DApp front-end"
-    }
-   ],
-   "status": "not-started"
-  },
-  {
-   "id": "ch25",
-   "number": 25,
-   "target_pages": 16,
-   "slug": "zero_knowledge_proofs",
-   "title": "Zero-Knowledge Proofs and SNARKs",
-   "part": 7,
-   "file": "chapters/ch25_zero_knowledge_proofs.tex",
-   "brief": "plan/chapters/25-zero_knowledge_proofs.md",
-   "sources": [
-    {
-     "id": "B05",
-     "range": "1-39",
-     "desc": "ZKP definition, SNARK, interactive and non-interactive arguments, circuits, applications to blockchains and images"
     }
    ],
    "status": "not-started"

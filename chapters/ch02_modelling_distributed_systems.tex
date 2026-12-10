@@ -15,7 +15,7 @@
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:distributed_systems_and_dependability}: what a distributed system is, dependability, fault tolerance as a means.}
-\chaptersources{Lectures 2--3 (modelling distributed systems: composition model, processes, safety and liveness, failure and timing models) and the first slides of the consensus lecture of the blockchain part (graph model of a distributed system, concurrency, failures, message passing).}
+\chaptersources{Lectures 3--4 (modelling distributed systems: composition model, processes, safety and liveness, failure and timing models) and the first slides of the consensus lecture of the blockchain part (graph model of a distributed system, concurrency, failures, message passing).}
 
 \Cref{ch:distributed_systems_and_dependability} established that a distributed system must keep working although parts of it fail, and that the means to achieve this is \emph{fault tolerance} obtained by running a \emph{distributed algorithm}. Before any such algorithm can be designed or proved correct we must fix three things: \emph{what} the algorithm is supposed to provide (a specification), \emph{in which world} it runs (a system model: how processes fail, how fast messages travel), and \emph{how} it is written down (a notation). This chapter fixes all three. It is the grammar of the book: every later chapter states a module, gives an algorithm in the notation introduced here, and proves it under an explicit system model.
 

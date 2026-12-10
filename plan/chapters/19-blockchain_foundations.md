@@ -172,3 +172,5 @@ Sources re-read: B01 s5-60 (images s39-48), B00, B03 s1-6. Decision flow (B01 s4
 
 - [x] p9, p11 decentralised versus distributed; p10 consensus properties; p27 honest majority; p41 stablecoins; p42 CBDC (already added)
 - p41 chart not reproduced (its general shape is described). p51-53 opinions and video: already covered or omitted as before.
+
+**Update 10/12/2026 (2026-2027 material).** The trust-versus-server subsection was removed; the network-architectures figure moved here from ch01.

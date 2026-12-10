@@ -35,4 +35,6 @@
 \newcommand{\termi}[2]{\textbf{\textit{#1}}\index{#2}}   % shown text / index key
 \newcommand{\acro}[1]{\textsc{\MakeLowercase{#1}}}
 \newcommand{\nref}[1]{\cref{#1}}
+% \checkmark has no glyph in Libertinus Math: draw the tick of \yes instead
+\renewcommand{\yes}{{\color{exgreen}\tikz\draw[line width=0.9pt,line cap=round](0,0.09)--(0.07,0.02)--(0.21,0.19);}}
 \endinput

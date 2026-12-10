@@ -14,7 +14,7 @@
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:broadcast_abstractions} (best-effort broadcast, perfect links), \Cref{ch:failure_detectors_and_leader_election} (perfect failure detector~$\mathcal{P}$, eventually perfect~$\mdlgwhtdiamond\mathcal{P}$); \Cref{ch:replication} is the natural companion (linearizability).}
-\chaptersources{Lecture on registers (register specifications and algorithms), the register items of past exams A and B (Ex.\,3) and of exercise sheet~4 (Ex.\,3--5).}
+\chaptersources{Lecture on registers (register specifications and algorithms), the register items of past exams A and B (Ex.\,3) and of exercise sheet~4 (Ex.\,3--5), and the sample exam question on registers of the introductory lecture.}
 
 Processes of a multiprocessor communicate through registers in a shared memory.
 A message-passing system has no such memory, yet most distributed designs would be much simpler if it had one: a variable that several processes can read and write, whose behaviour is easy to reason about.
@@ -861,6 +861,23 @@ Classify histories H1--H4 of \cref{fig:ch13-hist} (for H3 consider both return p
 In \cref{alg:11-to-1N} let $N=3$, $\mathit{write}(5)$ at $p_w$ with $\mathit{ts}=1$ write the pair into the registers addressed to $p_w$ and $p_1$ only; then $p_1$ reads and $p_2$ reads, strictly sequentially. Give the content of the nine registers after each step. Then prove ordering for two sequential reads at $p_1$ and $p_2$.
 \end{exercise}
 
+\begin{exercise}{Sample exam question: safe, regular and atomic}{ch13-statements}
+\exmeta{1}{Sample exam question}
+Decide whether each statement is true or false and motivate. A \emph{safe} register (\cref{ch:byzantine_registers}) constrains only the reads that are not concurrent with a write: a read concurrent with a write may return any value. SRSW (single reader, single writer) is another name for $(1,1)$.
+\begin{enumerate}
+  \item A read that is not concurrent with any write must return the value of the most recently completed write.
+  \item A safe register guarantees that every read returns the latest completed write, even if the read is concurrent with a write.
+  \item An atomic register guarantees a single sequential history that preserves the real-time order of non-overlapping operations.
+  \item Every regular register is atomic.
+  \item A single-reader single-writer register allows multiple processes to write concurrently.
+  \item If no operations are concurrent, safe, regular and atomic registers behave identically.
+  \item If two reads overlap the same write, an atomic register allows the first to return the new value and the second the old one.
+  \item Two consecutive reads that are not concurrent with any write return the same value unless a write completed between them.
+  \item If an implementation never allows concurrent writes, every regular register is automatically atomic.
+  \item A regular register may return different values to two concurrent reads that overlap the same write.
+\end{enumerate}
+\end{exercise}
+
 %------------------------------------------------------------
 \solutionsection
 
@@ -987,4 +1004,19 @@ Verdicts (checked by enumerating admissible values): H1 regular, not atomic ($2$
 \begin{solution}{exe:ch13-phase2}
 Name registers $R[q][r]$ (reader $q$, writer $r$) $=\mathit{ooar}.q.r$; all $(0,0)$. After the partial write: $R[p_w][p_w]=R[p_1][p_w]=(1,5)$, $R[p_2][p_w]=(0,0)$. \emph{$p_1$ reads:} it reads $R[p_1][p_w]=(1,5)$, $R[p_1][p_1]=(0,0)$, $R[p_1][p_2]=(0,0)$; highest $(1,5)$; it writes $(1,5)$ into $R[p_w][p_1],R[p_1][p_1],R[p_2][p_1]$ and returns $5$. \emph{$p_2$ reads:} $R[p_2][p_w]=(0,0)$, $R[p_2][p_1]=(1,5)$, $R[p_2][p_2]=(0,0)$; highest $(1,5)$, returns $5$ after writing it into $R[\cdot][p_2]$.
 \emph{Ordering.} Let $r_1$ at $p_1$ return $(s,v)$, with $r_1\prec r_2$ and $r_2$ at $p_2$. When $r_1$ returns, $R[p_2][p_1]$ holds a pair with timestamp $\ge s$ (written before the return). $r_2$ reads $R[p_2][p_1]$ after invocation, so by the ordering of the $(1,1)$ atomic register it obtains timestamp $\ge s$ and hence the maximum chosen by $r_2$ has timestamp $\ge s$; a value written before $v$ has a smaller timestamp and is not returned.
+\end{solution}
+
+\begin{solution}{exe:ch13-statements}
+\begin{enumerate}
+  \item \textbf{True.} This is the common core of the three semantics: without concurrency a read returns the last value written.
+  \item \textbf{False.} A safe register promises nothing about a read that is concurrent with a write.
+  \item \textbf{True.} This is linearizability: all operations can be placed in one sequence, legal for a register, in which an operation that precedes another in real time also comes first.
+  \item \textbf{False.} The converse holds. A regular register allows a new/old inversion between two sequential reads, which violates AR3.
+  \item \textbf{False.} There is exactly one writer, and it is sequential, so two writes are never concurrent.
+  \item \textbf{True.} The three differ only in what a read may return when it is concurrent with a write. (A failed write is concurrent with everything after it, so the hypothesis excludes it.)
+  \item \textbf{False.} ``First'' and ``second'' means that one read precedes the other; returning new and then old is exactly the inversion that atomicity forbids. If the two reads were also concurrent with \emph{each other}, neither would be first and any combination of old and new would be allowed.
+  \item \textbf{True.} Both reads return the last write completed before them; if no write completed in between, it is the same write.
+  \item \textbf{False.} Atomicity is violated by reads that are concurrent with a \emph{single} write. A $(1,N)$ register never has concurrent writes, and regular is still weaker than atomic.
+  \item \textbf{True.} Each of the two reads independently returns the old or the new value.
+\end{enumerate}
 \end{solution}

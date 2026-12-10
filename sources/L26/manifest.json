@@ -1,0 +1,2845 @@
+[
+ {
+  "n": 1,
+  "title": "Dependable Distributed Systems",
+  "text": [
+   "Dependable Distributed Systems",
+   "Master of Science in Engineering in",
+   "Computer Science",
+   "AA 2026/2027",
+   "LECTURE 27: RELIABLE COMMUNICATION IN PRESENCE",
+   "OF BYZANTINE PROCESSES"
+  ],
+  "images": []
+ },
+ {
+  "n": 2,
+  "title": "Byzantine Reliable Communication",
+  "text": [
+   "Byzantine Reliable Communication",
+   "on Graph Networks",
+   "Third-year PhD student",
+   "Research Field: Byzantine Reliable Broadcast and",
+   "Reliable Communication",
+   "- Byzantine Reliable Broadcast on Partially Connected Networks Under Message",
+   "Adversaries",
+   "Silvia Bonomi, Lorenzo Di Filippo, Sebastien Tixeuil",
+   "- Beyond Single-Threshold Security: A Multi-Threshold Characterization of Byzantine",
+   "Reliable Broadcast Protocols",
+   "Silvia Bonomi, Lorenzo Di Filippo, Yasmine Lezoul, Sebastien Tixeuil",
+   "- Beyond the Syntax: Do Security Experts Trust LLMs for NIDS Rule Engineering?",
+   "Lorenzo Di Filippo, Enkeleda Bardhi, Andrea Agiollo, Alessandro Palma, Silvia Bonomi, Fernando Kuipers",
+   "difilippo@diag.uniroma1.it"
+  ],
+  "images": [
+   {
+    "file": "img-002-000.png",
+    "w": 1638,
+    "h": 1386
+   },
+   {
+    "file": "img-002-001.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-002-002.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 3,
+  "title": "Byzantine Reliable Communication",
+  "text": [
+   "Byzantine Reliable Communication",
+   "on Graph Networks",
+   "• Recap on Byzantine Nodes and Graph Networks",
+   "• Reliable Communication definition",
+   "• Dolev Algorithm",
+   "• CPA Algorithm"
+  ],
+  "images": []
+ },
+ {
+  "n": 4,
+  "title": "Byzantine Node",
+  "text": [
+   "Byzantine Node",
+   "“A Byzantine node is a malicious entity that has full control over its host and can",
+   "behave arbitrarily.”",
+   "Block Messages             Fake Messages                  Break Algorithms"
+  ],
+  "images": [
+   {
+    "file": "img-004-003.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-004-004.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-004-005.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-004-006.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-004-007.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-004-008.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-004-009.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-004-010.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-004-011.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-004-012.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 5,
+  "title": "Byzantine Node",
+  "text": [
+   "Byzantine Node",
+   "Globally bounded vs Locally bounded",
+   "Globally Bounded: There can be at most f Byzantine nodes in the entire",
+   "network.",
+   "Locally Bounded: There can be at most f Byzantine nodes in the",
+   "neighborhood of each correct node."
+  ],
+  "images": []
+ },
+ {
+  "n": 6,
+  "title": "Byzantine Node",
+  "text": [
+   "Byzantine Node",
+   "Globally bounded vs Locally bounded",
+   "3-globally bounded network",
+   "1-locally bounded network"
+  ],
+  "images": [
+   {
+    "file": "img-006-013.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-006-014.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-006-015.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-006-016.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-006-017.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-006-018.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 7,
+  "title": "Graph Network",
+  "text": [
+   "Graph Network",
+   "Fully Connected   Ring"
+  ],
+  "images": []
+ },
+ {
+  "n": 8,
+  "title": "Graph Network",
+  "text": [
+   "Graph Network",
+   "We make no assumptions about the network structure."
+  ],
+  "images": []
+ },
+ {
+  "n": 9,
+  "title": "Conventions",
+  "text": [
+   "Conventions",
+   "Correct Nodes   Byzantine Nodes"
+  ],
+  "images": [
+   {
+    "file": "img-009-019.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-009-020.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-009-021.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-009-022.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-009-023.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-009-024.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 10,
+  "title": "Reliable Communication",
+  "text": [
+   "Reliable Communication"
+  ],
+  "images": [
+   {
+    "file": "img-010-025.png",
+    "w": 1406,
+    "h": 372
+   },
+   {
+    "file": "img-010-026.png",
+    "w": 1406,
+    "h": 372
+   }
+  ]
+ },
+ {
+  "n": 11,
+  "title": "Reliable Communication",
+  "text": [
+   "Reliable Communication"
+  ],
+  "images": [
+   {
+    "file": "img-011-027.png",
+    "w": 1406,
+    "h": 372
+   },
+   {
+    "file": "img-011-028.png",
+    "w": 1406,
+    "h": 372
+   }
+  ]
+ },
+ {
+  "n": 12,
+  "title": "Example 1",
+  "text": [
+   "Example 1"
+  ],
+  "images": [
+   {
+    "file": "img-012-029.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-012-030.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-012-031.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-012-032.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-012-033.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-012-034.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-012-035.png",
+    "w": 1293,
+    "h": 251
+   },
+   {
+    "file": "img-012-036.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-012-037.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-012-038.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-012-039.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 13,
+  "title": "Example 1",
+  "text": [
+   "Example 1",
+   "after some time"
+  ],
+  "images": [
+   {
+    "file": "img-013-040.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-013-041.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-013-042.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-043.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-044.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-045.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-046.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-047.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-048.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-049.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-050.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-051.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-052.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-053.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-054.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-055.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-056.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-013-057.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-013-058.png",
+    "w": 1293,
+    "h": 251
+   },
+   {
+    "file": "img-013-059.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-060.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-061.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-062.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-063.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-013-064.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 14,
+  "title": "Example 1",
+  "text": [
+   "Example 1",
+   "after some time",
+   "Safety"
+  ],
+  "images": [
+   {
+    "file": "img-014-065.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-014-066.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-014-067.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-068.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-069.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-070.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-071.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-072.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-073.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-074.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-075.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-076.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-077.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-078.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-079.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-080.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-081.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-082.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-083.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-084.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-085.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-086.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-087.png",
+    "w": 332,
+    "h": 100
+   },
+   {
+    "file": "img-014-088.png",
+    "w": 332,
+    "h": 100
+   },
+   {
+    "file": "img-014-089.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-090.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-091.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-092.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-093.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-094.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-095.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-014-096.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-014-097.png",
+    "w": 1293,
+    "h": 251
+   },
+   {
+    "file": "img-014-098.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-014-099.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 15,
+  "title": "Example 2",
+  "text": [
+   "Example 2"
+  ],
+  "images": [
+   {
+    "file": "img-015-100.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-015-101.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-015-102.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-015-103.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-015-104.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-015-105.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-015-106.png",
+    "w": 1293,
+    "h": 251
+   },
+   {
+    "file": "img-015-107.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-015-108.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-015-109.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-015-110.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 16,
+  "title": "Example 2",
+  "text": [
+   "Example 2",
+   "after some time"
+  ],
+  "images": [
+   {
+    "file": "img-016-111.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-016-112.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-016-113.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-114.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-115.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-116.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-117.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-118.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-119.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-120.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-121.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-122.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-123.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-016-124.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-016-125.png",
+    "w": 1293,
+    "h": 251
+   },
+   {
+    "file": "img-016-126.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-127.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-128.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-129.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-130.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-131.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-132.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-016-133.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 17,
+  "title": "Example 2",
+  "text": [
+   "Example 2",
+   "after some time",
+   "Liveness"
+  ],
+  "images": [
+   {
+    "file": "img-017-134.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-017-135.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-017-136.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-137.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-138.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-139.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-140.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-141.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-142.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-143.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-144.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-145.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-146.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-147.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-148.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-149.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-150.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-151.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-152.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-153.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-154.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-155.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-017-156.png",
+    "w": 332,
+    "h": 100
+   },
+   {
+    "file": "img-017-157.png",
+    "w": 332,
+    "h": 100
+   },
+   {
+    "file": "img-017-158.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-017-159.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-017-160.png",
+    "w": 1293,
+    "h": 251
+   }
+  ]
+ },
+ {
+  "n": 18,
+  "title": "Example 3",
+  "text": [
+   "Example 3"
+  ],
+  "images": [
+   {
+    "file": "img-018-161.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-018-162.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-018-163.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-164.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-165.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-018-166.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-018-167.png",
+    "w": 1293,
+    "h": 251
+   },
+   {
+    "file": "img-018-168.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-169.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-170.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-018-171.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 19,
+  "title": "Example 3",
+  "text": [
+   "Example 3",
+   "after some time"
+  ],
+  "images": [
+   {
+    "file": "img-019-172.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-019-173.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-019-174.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-175.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-176.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-177.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-178.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-179.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-180.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-181.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-182.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-183.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-184.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-185.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-186.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-187.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-188.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-019-189.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-019-190.png",
+    "w": 1293,
+    "h": 251
+   },
+   {
+    "file": "img-019-191.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-192.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-193.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-194.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-195.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-196.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-197.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-019-198.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 20,
+  "title": "Example 3",
+  "text": [
+   "Example 3",
+   "after some time",
+   "Safety",
+   "Liveness"
+  ],
+  "images": [
+   {
+    "file": "img-020-199.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-020-200.png",
+    "w": 72,
+    "h": 77
+   },
+   {
+    "file": "img-020-201.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-202.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-203.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-204.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-205.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-206.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-207.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-208.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-209.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-210.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-211.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-212.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-213.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-214.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-215.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-216.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-217.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-218.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-219.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-020-220.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-020-221.png",
+    "w": 1293,
+    "h": 251
+   },
+   {
+    "file": "img-020-222.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-223.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-224.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-225.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-226.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-227.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-228.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-020-229.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 21,
+  "title": "Example 4",
+  "text": [
+   "Example 4",
+   "ps"
+  ],
+  "images": [
+   {
+    "file": "img-021-230.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-021-231.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-021-232.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-021-233.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-021-234.png",
+    "w": 1293,
+    "h": 251
+   },
+   {
+    "file": "img-021-235.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-021-236.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 22,
+  "title": "Example 4",
+  "text": [
+   "Example 4",
+   "ps               We don’t care, the sender",
+   "is not a correct node but is",
+   "a Byzantine node"
+  ],
+  "images": [
+   {
+    "file": "img-022-237.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-022-238.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-022-239.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-022-240.png",
+    "w": 1000,
+    "h": 214
+   },
+   {
+    "file": "img-022-241.png",
+    "w": 1293,
+    "h": 251
+   },
+   {
+    "file": "img-022-242.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-022-243.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 23,
+  "title": "Reliable Communication",
+  "text": [
+   "Reliable Communication"
+  ],
+  "images": [
+   {
+    "file": "img-023-244.png",
+    "w": 1406,
+    "h": 372
+   },
+   {
+    "file": "img-023-245.png",
+    "w": 1406,
+    "h": 372
+   }
+  ]
+ },
+ {
+  "n": 24,
+  "title": "Dolev Algorithm",
+  "text": [
+   "Dolev Algorithm",
+   "System Model:",
+   "- Asynchronous model (no assumptions about message delays)",
+   "- n nodes in the network",
+   "- At most f byzantine nodes in the network (global bound)",
+   "- Authenticated perfect point-to-point links (pl)",
+   "- No prior knowledge of the network topology"
+  ],
+  "images": []
+ },
+ {
+  "n": 25,
+  "title": "Flooding mechanism to propagate",
+  "text": [
+   "Flooding mechanism to propagate",
+   "messages"
+  ],
+  "images": []
+ },
+ {
+  "n": 26,
+  "title": "Flooding mechanism to propagate",
+  "text": [
+   "Flooding mechanism to propagate",
+   "messages"
+  ],
+  "images": [
+   {
+    "file": "img-026-246.png",
+    "w": 480,
+    "h": 480
+   }
+  ]
+ },
+ {
+  "n": 27,
+  "title": "Flooding mechanism to propagate",
+  "text": [
+   "Flooding mechanism to propagate",
+   "messages"
+  ],
+  "images": [
+   {
+    "file": "img-027-247.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-027-248.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-027-249.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-027-250.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-027-251.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-027-252.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 28,
+  "title": "Flooding mechanism to propagate",
+  "text": [
+   "Flooding mechanism to propagate",
+   "messages"
+  ],
+  "images": [
+   {
+    "file": "img-028-253.png",
+    "w": 532,
+    "h": 145
+   },
+   {
+    "file": "img-028-254.png",
+    "w": 822,
+    "h": 830
+   }
+  ]
+ },
+ {
+  "n": 29,
+  "title": "How do I decide which message is",
+  "text": [
+   "How do I decide which message is",
+   "the correct one?"
+  ],
+  "images": []
+ },
+ {
+  "n": 30,
+  "title": "How do I decide which message is",
+  "text": [
+   "How do I decide which message is",
+   "the correct one?",
+   "Msg Received:",
+   "(                   )"
+  ],
+  "images": [
+   {
+    "file": "img-030-255.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-030-256.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-030-257.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-030-258.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-030-259.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-030-260.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-030-261.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-030-262.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-030-263.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-030-264.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-030-265.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-030-266.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-030-267.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-030-268.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 31,
+  "title": "Approach 1. Deliver the first message that we receive.",
+  "text": [
+   "Approach 1. Deliver the first message that we receive."
+  ],
+  "images": []
+ },
+ {
+  "n": 32,
+  "title": "Approach 1. Deliver the first message that we receive.",
+  "text": [
+   "Approach 1. Deliver the first message that we receive.",
+   "Violating Safety !!!!"
+  ],
+  "images": [
+   {
+    "file": "img-032-269.png",
+    "w": 1235,
+    "h": 610
+   }
+  ]
+ },
+ {
+  "n": 33,
+  "title": "Approach 1. Deliver the first message that we receive.",
+  "text": [
+   "Approach 1. Deliver the first message that we receive.",
+   "Violating Safety !!!!"
+  ],
+  "images": [
+   {
+    "file": "img-033-270.png",
+    "w": 1235,
+    "h": 610
+   },
+   {
+    "file": "img-033-271.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-033-272.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 34,
+  "title": "Approach 1. Deliver the first message that we receive.",
+  "text": [
+   "Approach 1. Deliver the first message that we receive.",
+   "Approach 2. Deliver the message we received the most",
+   "Msg Received:",
+   "(                             )"
+  ],
+  "images": [
+   {
+    "file": "img-034-273.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-034-274.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-034-275.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-034-276.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-034-277.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-034-278.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-034-279.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-034-280.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 35,
+  "title": "Approach 1. Deliver the first message that we receive.",
+  "text": [
+   "Approach 1. Deliver the first message that we receive.",
+   "Approach 2. Deliver the message we received the most",
+   "Msg Received:",
+   "(                             )",
+   "How do I know when I can stop waiting for new messages?",
+   "Who can guarantee that I have received every possible",
+   "message?",
+   "Violating Safety !!!!"
+  ],
+  "images": [
+   {
+    "file": "img-035-281.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-035-282.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-035-283.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-035-284.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-035-285.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-035-286.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-035-287.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-035-288.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 36,
+  "title": "Approach 1. Deliver the first message that we receive.",
+  "text": [
+   "Approach 1. Deliver the first message that we receive.",
+   "Approach 2. Deliver the message we received the most",
+   "Msg Received:",
+   "(                             )",
+   "How do I know when I can stop waiting for new messages?",
+   "Who can guarantee that I have received every possible",
+   "message?",
+   "Violating Safety !!!!"
+  ],
+  "images": [
+   {
+    "file": "img-036-289.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-290.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-291.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-292.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-293.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-294.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-295.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-296.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-297.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-036-298.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 37,
+  "title": "Two paths are node-disjoint if they don't have any node in common",
+  "text": [
+   "Two paths are node-disjoint if they don't have any node in common",
+   "except for the source (p) and destination (q)."
+  ],
+  "images": [
+   {
+    "file": "img-037-299.png",
+    "w": 1511,
+    "h": 97
+   }
+  ]
+ },
+ {
+  "n": 38,
+  "title": "Two paths are node-disjoint if they don't have any node in common",
+  "text": [
+   "Two paths are node-disjoint if they don't have any node in common",
+   "except for the source (p) and destination (q)."
+  ],
+  "images": [
+   {
+    "file": "img-038-300.png",
+    "w": 499,
+    "h": 521
+   },
+   {
+    "file": "img-038-301.png",
+    "w": 1511,
+    "h": 97
+   }
+  ]
+ },
+ {
+  "n": 39,
+  "title": "Two paths are node-disjoint if they don't have any node in common",
+  "text": [
+   "Two paths are node-disjoint if they don't have any node in common",
+   "except for the source (p) and destination (q)."
+  ],
+  "images": [
+   {
+    "file": "img-039-302.png",
+    "w": 499,
+    "h": 521
+   },
+   {
+    "file": "img-039-303.png",
+    "w": 225,
+    "h": 122
+   },
+   {
+    "file": "img-039-304.png",
+    "w": 225,
+    "h": 122
+   },
+   {
+    "file": "img-039-305.png",
+    "w": 1511,
+    "h": 97
+   }
+  ]
+ },
+ {
+  "n": 40,
+  "title": "Two paths are node-disjoint if they don't have any node in common",
+  "text": [
+   "Two paths are node-disjoint if they don't have any node in common",
+   "except for the source (p) and destination (q)."
+  ],
+  "images": [
+   {
+    "file": "img-040-306.png",
+    "w": 499,
+    "h": 521
+   },
+   {
+    "file": "img-040-307.png",
+    "w": 225,
+    "h": 122
+   },
+   {
+    "file": "img-040-308.png",
+    "w": 225,
+    "h": 122
+   },
+   {
+    "file": "img-040-309.png",
+    "w": 225,
+    "h": 122
+   },
+   {
+    "file": "img-040-310.png",
+    "w": 225,
+    "h": 122
+   },
+   {
+    "file": "img-040-311.png",
+    "w": 1511,
+    "h": 97
+   }
+  ]
+ },
+ {
+  "n": 41,
+  "title": "Two paths are node-disjoint if they don't have any node in common",
+  "text": [
+   "Two paths are node-disjoint if they don't have any node in common",
+   "except for the source (p) and destination (q)."
+  ],
+  "images": [
+   {
+    "file": "img-041-312.png",
+    "w": 1511,
+    "h": 97
+   },
+   {
+    "file": "img-041-313.png",
+    "w": 499,
+    "h": 521
+   },
+   {
+    "file": "img-041-314.png",
+    "w": 225,
+    "h": 122
+   },
+   {
+    "file": "img-041-315.png",
+    "w": 225,
+    "h": 122
+   }
+  ]
+ },
+ {
+  "n": 42,
+  "title": "Why do node-disjoint paths",
+  "text": [
+   "Why do node-disjoint paths",
+   "matter?"
+  ],
+  "images": []
+ },
+ {
+  "n": 43,
+  "title": "Why do node-disjoint paths",
+  "text": [
+   "Why do node-disjoint paths",
+   "matter?",
+   "Correct nodes behave correctly. Therefore, if we receive a message along a",
+   "path composed entirely of correct nodes, we can be sure that the message",
+   "is correct.",
+   "If we receive a message m from f+1 node-disjoint paths then we can deliver it.",
+   "Why:",
+   "- at most f of these paths can contain Byzantine nodes",
+   "- 1 must contain only correct nodes → the message is correct"
+  ],
+  "images": []
+ },
+ {
+  "n": 44,
+  "title": "Why do node-disjoint paths",
+  "text": [
+   "Why do node-disjoint paths",
+   "matter?",
+   "a       b",
+   "c",
+   "p                                             ( p, e, f, g, c, q)",
+   "( p, b, q)",
+   "d                        q",
+   "( p, a, d, q)",
+   "e           g",
+   "f"
+  ],
+  "images": [
+   {
+    "file": "img-044-316.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-044-317.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-044-318.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-044-319.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-044-320.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-044-321.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 45,
+  "title": "How do we make sure that the network",
+  "text": [
+   "How do we make sure that the network",
+   "contains enough node-disjoint paths?",
+   "k = minimum number of nodes that if removed disconnect the network"
+  ],
+  "images": [
+   {
+    "file": "img-045-322.png",
+    "w": 1477,
+    "h": 99
+   }
+  ]
+ },
+ {
+  "n": 46,
+  "title": "What is the minimum number of nodes that",
+  "text": [
+   "What is the minimum number of nodes that",
+   "disconnects p and q?",
+   "a       b",
+   "c",
+   "p",
+   "d             q",
+   "e           g",
+   "f"
+  ],
+  "images": []
+ },
+ {
+  "n": 47,
+  "title": "What is the minimum number of nodes that",
+  "text": [
+   "What is the minimum number of nodes that",
+   "disconnects p and q? → 3",
+   "→ 3-connected network",
+   "a      b",
+   "c",
+   "p",
+   "d              q",
+   "e           g",
+   "f"
+  ],
+  "images": []
+ },
+ {
+  "n": 48,
+  "title": "What is the minimum number of nodes that",
+  "text": [
+   "What is the minimum number of nodes that",
+   "disconnects p and q? → 3",
+   "→ 3-connected network",
+   "a",
+   "c",
+   "p",
+   "q",
+   "e",
+   "f"
+  ],
+  "images": []
+ },
+ {
+  "n": 49,
+  "title": "Why do node-disjoint paths and",
+  "text": [
+   "Why do node-disjoint paths and",
+   "network connectivity matter?",
+   "connectivity k of a network = maxim number of disjoint paths we can have",
+   "between two nodes p and q",
+   "To solve Reliable Communication with Dolev we need a 2f+1 connected",
+   "network",
+   "- f path may contain byzantine nodes, and if the byzantine remain silent",
+   "we will never receive anything from such paths",
+   "- f+1 are the ones we need in order to deliver",
+   "→ f + (f+1) = 2f+1"
+  ],
+  "images": []
+ },
+ {
+  "n": 50,
+  "title": "message complexity: O(n!)",
+  "text": [
+   "message complexity: O(n!)",
+   "delivery complexity: NP",
+   "Complete problem!"
+  ],
+  "images": [
+   {
+    "file": "img-050-323.png",
+    "w": 640,
+    "h": 547
+   }
+  ]
+ },
+ {
+  "n": 51,
+  "title": "What Type of Network do we need for",
+  "text": [
+   "What Type of Network do we need for",
+   "the Dolev Algorithm to work?",
+   "NECESSARY CONDITION: f+1 connected network",
+   "SUFFICIENT CONDITION: 2f+1 connected network",
+   "STRICT CONDITION: f+1 connected network when removing any possible",
+   "placement of byzantine nodes in the network (NP-Complete Problem)"
+  ],
+  "images": []
+ },
+ {
+  "n": 52,
+  "title": "CPA Algorithm",
+  "text": [
+   "CPA Algorithm",
+   "System Model:",
+   "- Asynchronous model (no assumptions about message delays)",
+   "- n nodes in the network",
+   "- At most f nodes can be faulty in the neighborhood of each node (local bound)",
+   "- Authenticated perfect point-to-point links (pl)",
+   "- No knowledge of the network"
+  ],
+  "images": []
+ },
+ {
+  "n": 53,
+  "title": "CPA Algorithm",
+  "text": [
+   "CPA Algorithm",
+   "1   4",
+   "s   2   5   7",
+   "3   6"
+  ],
+  "images": [
+   {
+    "file": "img-053-324.png",
+    "w": 880,
+    "h": 626
+   }
+  ]
+ },
+ {
+  "n": 54,
+  "title": "CPA Algorithm",
+  "text": [
+   "CPA Algorithm",
+   "1   4",
+   "s   2   5   7",
+   "3   6"
+  ],
+  "images": [
+   {
+    "file": "img-054-325.png",
+    "w": 880,
+    "h": 626
+   },
+   {
+    "file": "img-054-326.png",
+    "w": 353,
+    "h": 105
+   },
+   {
+    "file": "img-054-327.png",
+    "w": 353,
+    "h": 105
+   },
+   {
+    "file": "img-054-328.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-054-329.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-054-330.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-054-331.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-054-332.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-054-333.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 55,
+  "title": "CPA Algorithm",
+  "text": [
+   "CPA Algorithm",
+   "1   4",
+   "s   2   5   7",
+   "3   6"
+  ],
+  "images": [
+   {
+    "file": "img-055-334.png",
+    "w": 880,
+    "h": 626
+   },
+   {
+    "file": "img-055-335.png",
+    "w": 353,
+    "h": 105
+   },
+   {
+    "file": "img-055-336.png",
+    "w": 353,
+    "h": 105
+   },
+   {
+    "file": "img-055-337.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-055-338.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-055-339.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-055-340.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-055-341.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-055-342.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-055-343.png",
+    "w": 353,
+    "h": 105
+   },
+   {
+    "file": "img-055-344.png",
+    "w": 353,
+    "h": 105
+   }
+  ]
+ },
+ {
+  "n": 56,
+  "title": "CPA Algorithm",
+  "text": [
+   "CPA Algorithm",
+   "1   4",
+   "s   2   5   7",
+   "3   6"
+  ],
+  "images": [
+   {
+    "file": "img-056-345.png",
+    "w": 880,
+    "h": 626
+   },
+   {
+    "file": "img-056-346.png",
+    "w": 353,
+    "h": 105
+   },
+   {
+    "file": "img-056-347.png",
+    "w": 353,
+    "h": 105
+   },
+   {
+    "file": "img-056-348.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-349.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-350.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-351.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-352.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-353.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-354.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-355.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-356.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-357.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-358.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-359.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-360.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-361.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-362.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-363.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-364.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-056-365.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 57,
+  "title": "CPA Algorithm",
+  "text": [
+   "CPA Algorithm",
+   "1   4",
+   "s   2   5   7",
+   "3   6"
+  ],
+  "images": [
+   {
+    "file": "img-057-366.png",
+    "w": 880,
+    "h": 626
+   },
+   {
+    "file": "img-057-367.png",
+    "w": 353,
+    "h": 105
+   },
+   {
+    "file": "img-057-368.png",
+    "w": 353,
+    "h": 105
+   },
+   {
+    "file": "img-057-369.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-370.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-371.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-372.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-373.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-374.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-375.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-376.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-377.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-378.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-379.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-380.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-381.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-382.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-383.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-384.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-385.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-057-386.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 58,
+  "title": "CPA Algorithm",
+  "text": [
+   "CPA Algorithm",
+   "1   4",
+   "s   2   5   7",
+   "3   6"
+  ],
+  "images": [
+   {
+    "file": "img-058-387.png",
+    "w": 880,
+    "h": 626
+   },
+   {
+    "file": "img-058-388.png",
+    "w": 353,
+    "h": 105
+   },
+   {
+    "file": "img-058-389.png",
+    "w": 353,
+    "h": 105
+   },
+   {
+    "file": "img-058-390.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-058-391.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-058-392.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-058-393.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-058-394.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-058-395.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 59,
+  "title": "CPA Algorithm",
+  "text": [
+   "CPA Algorithm",
+   "1   4",
+   "s   2   5   7",
+   "3   6"
+  ],
+  "images": [
+   {
+    "file": "img-059-396.png",
+    "w": 880,
+    "h": 626
+   },
+   {
+    "file": "img-059-397.png",
+    "w": 353,
+    "h": 105
+   },
+   {
+    "file": "img-059-398.png",
+    "w": 353,
+    "h": 105
+   },
+   {
+    "file": "img-059-399.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-059-400.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-059-401.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-059-402.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-059-403.png",
+    "w": 512,
+    "h": 512
+   },
+   {
+    "file": "img-059-404.png",
+    "w": 512,
+    "h": 512
+   }
+  ]
+ },
+ {
+  "n": 60,
+  "title": "What Type of Network do we need for",
+  "text": [
+   "What Type of Network do we need for",
+   "CPA to work?",
+   "CPA Correctness (from a specific source) – Minimum k-level ordering (MKLO)"
+  ],
+  "images": [
+   {
+    "file": "img-060-405.png",
+    "w": 1519,
+    "h": 1036
+   }
+  ]
+ },
+ {
+  "n": 61,
+  "title": "What Type of Network do we need for",
+  "text": [
+   "What Type of Network do we need for",
+   "CPA to work?",
+   "CPA Correctness (from a specific source) – Minimum k-level ordering (MKLO)"
+  ],
+  "images": [
+   {
+    "file": "img-061-406.png",
+    "w": 1627,
+    "h": 1018
+   }
+  ]
+ },
+ {
+  "n": 62,
+  "title": "What Type of Network do we need for",
+  "text": [
+   "What Type of Network do we need for",
+   "CPA to work?",
+   "CPA Correctness (from a specific source) – Minimum k-level ordering (MKLO)"
+  ],
+  "images": [
+   {
+    "file": "img-062-407.png",
+    "w": 1620,
+    "h": 1000
+   }
+  ]
+ },
+ {
+  "n": 63,
+  "title": "What Type of Network do we need for",
+  "text": [
+   "What Type of Network do we need for",
+   "CPA to work?",
+   "CPA Correctness (from a specific source) – Minimum k-level ordering (MKLO)",
+   "NOTE: you must include all nodes in MKLO"
+  ],
+  "images": [
+   {
+    "file": "img-063-408.png",
+    "w": 1303,
+    "h": 865
+   }
+  ]
+ },
+ {
+  "n": 64,
+  "title": "What Type of Network do we need for",
+  "text": [
+   "What Type of Network do we need for",
+   "CPA to work?",
+   "CPA Correctness (from a specific source) – Minimum k-level ordering (MKLO)"
+  ],
+  "images": [
+   {
+    "file": "img-064-409.png",
+    "w": 1351,
+    "h": 526
+   }
+  ]
+ },
+ {
+  "n": 65,
+  "title": "MKLO Example",
+  "text": [
+   "MKLO Example"
+  ],
+  "images": [
+   {
+    "file": "img-065-410.png",
+    "w": 1048,
+    "h": 928
+   }
+  ]
+ },
+ {
+  "n": 66,
+  "title": "MKLO Example",
+  "text": [
+   "MKLO Example"
+  ],
+  "images": [
+   {
+    "file": "img-066-411.png",
+    "w": 1174,
+    "h": 898
+   }
+  ]
+ },
+ {
+  "n": 67,
+  "title": "MKLO Example",
+  "text": [
+   "MKLO Example"
+  ],
+  "images": [
+   {
+    "file": "img-067-412.png",
+    "w": 1099,
+    "h": 844
+   }
+  ]
+ },
+ {
+  "n": 68,
+  "title": "",
+  "text": [],
+  "images": []
+ }
+]

@@ -9,15 +9,14 @@
   \item State both definitions of dependability and the notions of correct service, service failure, outage and restoration.
   \item Recite the dependability tree: attributes, threats (the fault--error--failure chain) and means.
   \item Explain each challenge of distributed-system design (heterogeneity, openness, security, scalability, fault tolerance, concurrency, transparency).
-  \item Explain why trusting a single server is a dependability and security problem, and why this motivates the rest of the book.
 \end{itemize}
 \end{objectives}
 \prerequisites{None.}
-\chaptersources{Lecture 1 (introduction to distributed systems and dependability), the opening lecture of the blockchain part (centralised and decentralised trust), and the recap slides of the dependability-evaluation and capacity-planning lectures.}
+\chaptersources{Lecture 1 (introduction to distributed systems and dependability) and the recap slides of the dependability-evaluation and capacity-planning lectures.}
 
 Almost every service used daily --- web search, online banking, messaging, cloud storage --- runs on many machines that cooperate over a network. Spreading a service over several machines is done for two reasons: to obtain more performance than one machine can give, and to keep the service running when some machines fail. The price is a new class of problems: machines have no common clock, messages take unpredictable time, and parts of the system fail independently while the rest keeps going.
 
-This chapter fixes the vocabulary used in the whole book. \Cref{sec:ch01-ds} defines distributed systems and what distinguishes them from concurrent ones. \Cref{sec:ch01-dep} defines \emph{dependability}, the property that makes a service worth relying on. \Cref{sec:ch01-tree} presents its taxonomy (attributes, threats, means). \Cref{sec:ch01-challenges} lists the design challenges, \cref{sec:ch01-trust} shows why trust in a single server is itself a dependability problem, and \cref{sec:ch01-roadmap} maps the challenges onto the parts of the book.
+This chapter fixes the vocabulary used in the whole book. \Cref{sec:ch01-ds} defines distributed systems and what distinguishes them from concurrent ones. \Cref{sec:ch01-dep} defines \emph{dependability}, the property that makes a service worth relying on. \Cref{sec:ch01-tree} presents its taxonomy (attributes, threats, means). \Cref{sec:ch01-challenges} lists the design challenges, and \cref{sec:ch01-roadmap} maps the challenges onto the parts of the book.
 
 %------------------------------------------------------------
 \section{From concurrent to distributed systems}\label{sec:ch01-ds}
@@ -113,6 +112,36 @@ Four trends drive current distributed systems:
   \item \textbf{Distributed multimedia}: integrated support for continuous media such as audio and video; challenges are the temporal dimension and strict Quality of Service.
   \item \textbf{Distributed computing as a utility}: cloud computing offered as infrastructure (\acro{IaaS}), platform (\acro{PaaS}) or software (\acro{SaaS}) service.
 \end{itemize}
+
+\subsubsection{Inside a data centre}
+
+The utility model runs in data centres, themselves distributed systems whose network decides latency, capacity and resilience. Two topologies are common (\cref{fig:ch01-datacentre}).
+\begin{itemize}
+  \item In the \term{three-tier architecture} the switches form a tree: servers connect to \emph{access} switches, these to \emph{aggregation} switches, and these to the \emph{core}. Traffic between servers in different branches climbs the tree and descends again, so the upper levels become bottlenecks.
+  \item In the \term{spine--leaf architecture} servers connect to \emph{leaf} switches and \emph{every leaf is connected to every spine}. Any two leaves are two hops apart over as many alternative paths as there are spines: load can be spread, and losing one spine reduces capacity without disconnecting anybody.
+\end{itemize}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[sw/.style={draw,fill=dslight,minimum width=6mm,minimum height=4mm,inner sep=0pt},sv/.style={draw,minimum width=4mm,minimum height=6mm,inner sep=0pt}]
+  \node[sw] (c) at (1.8,2.4) {};
+  \node[sw] (g1) at (0.7,1.4) {}; \node[sw] (g2) at (2.9,1.4) {};
+  \foreach \i/\x in {1/0.15,2/1.25,3/2.35,4/3.45}{\node[sw] (a\i) at (\x,0.4) {}; \node[sv] (v\i) at (\x,-0.7) {}; \draw[ds link] (a\i)--(v\i);}
+  \foreach \a/\b in {c/g1,c/g2,g1/a1,g1/a2,g2/a3,g2/a4}{\draw[ds link] (\a)--(\b);}
+  \node[font=\scriptsize,anchor=east] at (-0.4,2.4) {core};
+  \node[font=\scriptsize,anchor=east] at (-0.4,1.4) {aggregation};
+  \node[font=\scriptsize,anchor=east] at (-0.4,0.4) {access};
+  \node[font=\scriptsize,anchor=east] at (-0.4,-0.7) {servers};
+  \node[font=\small] at (1.8,-1.5) {three-tier};
+  \begin{scope}[xshift=5.9cm]
+    \node[sw] (s1) at (1,1.9) {}; \node[sw] (s2) at (2.6,1.9) {};
+    \foreach \i/\x in {1/0,2/1.2,3/2.4,4/3.6}{\node[sw] (l\i) at (\x,0.4) {}; \node[sv] (w\i) at (\x,-0.7) {}; \draw[ds link] (l\i)--(w\i); \draw[ds link] (s1)--(l\i); \draw[ds link] (s2)--(l\i);}
+    \node[font=\scriptsize,anchor=west] at (4,1.9) {spine};
+    \node[font=\scriptsize,anchor=west] at (4,0.4) {leaf};
+    \node[font=\small] at (1.8,-1.5) {spine--leaf};
+  \end{scope}
+\end{tikzpicture}
+\caption{Data-centre networks. In the tree a single switch failure can cut off a whole branch; in the spine--leaf design every pair of leaves has one path through each spine.}\label{fig:ch01-datacentre}
+\end{figure}
 
 %------------------------------------------------------------
 \section{Dependability}\label{sec:ch01-dep}
@@ -345,6 +374,28 @@ Prevention and removal act before the fault matters; tolerance acts when it matt
 
 Two multiplicative effects make faults unavoidable. First, the probability of a single fault occurrence is small but the number of components is large. Second, components depend on each other, so a fault can have \emph{cascading effects}. With $N$ independent components, each failing during an hour with probability $p$, the probability that at least one fails is $1-(1-p)^N$; for $p=10^{-6}$ and $N=10^6$ it is $1-(1-10^{-6})^{10^6}\approx 1-e^{-1}\approx 0.63$. The course quotes the remark that, at Google's scale, failures with one-in-a-million odds occur several times a second. Downtime is also costly, and the advice is: instead of minimising the cost of downtime, minimise the chance of it happening.
 
+\subsubsection{How much maintenance?}
+
+Maintenance applies these means during operation, and it can be organised in three ways: \term{preventive maintenance} intervenes at planned times, whether or not anything is wrong; \term{predictive maintenance} monitors the system and intervenes when the data indicate that a failure is approaching; \term{reactive maintenance} repairs after the failure. The choice is an economic trade-off (\cref{fig:ch01-maintenance}). Allowing more failures saves on prevention but costs more in repairs, so the total cost is lowest in between.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.82\linewidth,height=6cm,xmin=0,xmax=10,ymin=0,ymax=12,xlabel={number of failures},ylabel={cost},xtick=\empty,ytick=\empty,axis lines=left,label style={font=\small},legend style={font=\scriptsize,at={(0.5,-0.14)},anchor=north,legend columns=3}]
+  \addplot[thick,dashed,domain=0:10,samples=60]{9*exp(-0.3*x)}; \addlegendentry{prevention}
+  \addplot[thick,dotted,very thick,domain=0:10,samples=60]{9*exp(-0.3*(10-x))}; \addlegendentry{repair}
+  \addplot[thick,solid,domain=0:10,samples=60]{9*exp(-0.3*x)+9*exp(-0.3*(10-x))}; \addlegendentry{total}
+  \addplot[only marks,mark=*,mark size=2.5pt,forget plot] coordinates {(5,4.016)};
+  \node[font=\scriptsize] at (axis cs:5,5.2) {optimum};
+  \draw[gray,thin,dashed] (axis cs:3,0)--(axis cs:3,12);
+  \draw[gray,thin,dashed] (axis cs:7,0)--(axis cs:7,12);
+  \node[font=\scriptsize] at (axis cs:1.5,11.2) {preventive};
+  \node[font=\scriptsize] at (axis cs:5,11.2) {predictive};
+  \node[font=\scriptsize] at (axis cs:8.5,11.2) {reactive};
+\end{axis}
+\end{tikzpicture}
+\caption{Qualitative cost of maintenance against the number of failures that are allowed to happen. Prevention cost falls, repair cost rises, and their sum has a minimum in the predictive region.}\label{fig:ch01-maintenance}
+\end{figure}
+
 %------------------------------------------------------------
 \section{Challenges of dependable distributed systems}\label{sec:ch01-challenges}
 
@@ -433,69 +484,6 @@ Past exam A asked, in its first exercise: \emph{define dependability, describe t
 \end{examtip}
 
 %------------------------------------------------------------
-\section{Why trust is the real problem}\label{sec:ch01-trust}
-
-\emph{What happens to dependability when users must trust one machine?}
-
-\subsection{Network architectures}
-
-Networks can be organised in three ways, following Paul Baran's classification: \textbf{centralised} (one hub to which everyone connects), \textbf{decentralised} (several hubs, each serving a part of the nodes) and \textbf{distributed} (peers connected directly, no hub).
-
-\begin{figure}[ht]\centering
-\begin{tikzpicture}[scale=0.9]
-  \begin{scope}
-    \node[ds node,fill=dslight] (c) at (0,0) {};
-    \foreach \a in {0,60,...,300}{\node[ds node,minimum size=4mm] (n\a) at (\a:1.5) {}; \draw[ds link] (c) -- (n\a);}
-    \node at (0,-2.2) {Centralised};
-  \end{scope}
-  \begin{scope}[xshift=5cm]
-    \node[ds node,fill=dslight] (h1) at (-0.9,0) {}; \node[ds node,fill=dslight] (h2) at (0.9,0) {}; \draw[ds link] (h1)--(h2);
-    \foreach \a in {120,180,240}{\node[ds node,minimum size=4mm] (l\a) at ($(h1)+(\a:1.2)$) {}; \draw[ds link] (h1)--(l\a);}
-    \foreach \a in {-60,0,60}{\node[ds node,minimum size=4mm] (r\a) at ($(h2)+(\a:1.2)$) {}; \draw[ds link] (h2)--(r\a);}
-    \node at (0,-2.2) {Decentralised};
-  \end{scope}
-  \begin{scope}[xshift=10cm]
-    \foreach \a in {0,60,...,300}{\node[ds node,minimum size=4mm] (p\a) at (\a:1.4) {};}
-    \foreach \a/\b in {0/60,60/120,120/180,180/240,240/300,300/0,0/180,60/240,120/300,60/300}{\draw[ds link] (p\a)--(p\b);}
-    \node at (0,-2.2) {Distributed};
-  \end{scope}
-\end{tikzpicture}
-\caption{Centralised, decentralised and distributed network architectures; filled nodes are hubs or coordinators.}\label{fig:ch01-architectures}
-\end{figure}
-
-Even when a service is internally distributed (replicated across data centres), most online services rely on the \term{client/server} paradigm: clients send requests, a server (or a cluster managed by one organisation) answers. Typical examples are cloud computing platforms, online marketplaces, distributed databases and layered web applications.
-
-\subsection{The server is a black box}
-
-The client/server paradigm is very efficient, but the client sees only requests and responses; whatever the server does in between is invisible.
-
-\begin{figure}[ht]\centering
-\begin{tikzpicture}
-  \node[ds box] (c) at (0,0) {Client};
-  \node[ds box, minimum width=3cm, minimum height=2.2cm, fill=dslight, label={[font=\small]above:Server}] (s) at (6,0) {$A_1,A_2,\dots,A_n$\\unobservable actions};
-  \draw[ds darrow] ([yshift=3mm]c.east) -- node[above,font=\scriptsize]{request} ([yshift=3mm]s.west);
-  \draw[ds darrow] ([yshift=-3mm]s.west) -- node[below,font=\scriptsize]{response} ([yshift=-3mm]c.east);
-\end{tikzpicture}
-\caption{The server as a black box: the client trusts that the actions $A_1,\dots,A_n$ behind the response were performed as expected, with no proof.}\label{fig:ch01-blackbox}
-\end{figure}
-
-The consequences are:
-\begin{itemize}
-  \item \textbf{Trust}: there is no formal proof of correct execution.
-  \item \textbf{Single point of failure}: if the provider fails or is attacked, the service stops.
-  \item \textbf{Censorship}: the provider decides who is served.
-\end{itemize}
-Typical questions that cannot be answered formally: do we have a proof that the money deposited in a bank is used only as stated in the contract? That our data are deleted from a server when requested? That our data are not given to third parties? In practice, trust is based on a \emph{certification authority} attesting that the process was carried out as expected, and on \emph{incentives}: a provider behaves correctly because misbehaviour costs reputation. This is the status quo of centralised services, and is not a mathematical guarantee. The market is moreover concentrated in a few leading cloud providers, which magnifies the effect of a single failure or policy change.
-
-\begin{keyidea}
-A dependability argument is only as strong as its weakest trusted component. Replicating a server inside one organisation improves \emph{availability} but leaves the trust assumption untouched.
-\end{keyidea}
-
-\subsection{Can trust in third parties be removed?}
-
-Can the need for trusted third parties intrinsic in centralised services be overcome? Blockchain technology answers yes in some cases, by replacing trust in one party with verifiable protocols executed by many (\cref{ch:blockchain_foundations} onwards). The client/server paradigm remains perfectly fine --- and far more efficient than blockchain solutions --- in the vast majority of cases; the point is to be aware of the consequences of using it extensively, and to know that blockchain is a viable alternative when \emph{no trust}, \emph{transparency} or \emph{censorship resistance} are required.
-
-%------------------------------------------------------------
 \section{Roadmap of the book}\label{sec:ch01-roadmap}
 
 \begin{table}[ht]\centering\small
@@ -510,7 +498,7 @@ Fault tolerance & failure detectors, broadcast, consensus & \cref{ch:failure_det
 Scalability, replication & ordered broadcast, replication, CAP & \cref{ch:ordered_broadcast}, \cref{ch:replication}, \cref{ch:cap_and_consistency}\\
 Security, malicious faults & Byzantine abstractions & \cref{ch:byzantine_broadcast}, \cref{ch:byzantine_registers}, \cref{ch:byzantine_consensus}\\
 Openness, transparency & publish/subscribe & \cref{ch:publish_subscribe}\\
-Trust & blockchain, smart contracts, zero knowledge & \cref{ch:blockchain_foundations}--\cref{ch:zero_knowledge_proofs}\\
+Trust & blockchain, smart contracts & \cref{ch:blockchain_foundations}--\cref{ch:solidity_tokens_and_dapps}\\
 Dependability and performance evaluation & capacity planning, queueing, simulation & \cref{ch:slas_and_capacity_planning}--\cref{ch:dependability_evaluation}\\\bottomrule
 \end{tabularx}
 \end{table}
@@ -527,7 +515,6 @@ The next chapter makes the informal ideas of this chapter precise: it defines th
   \item Threat chain: fault $\to$ error $\to$ failure; faults are internal or external and may arise during development or use; the chain is relative to the system boundary.
   \item Means: fault prevention, tolerance, removal, forecasting; at scale, tolerance is unavoidable.
   \item Challenges: heterogeneity, openness, security, scalability (solved by replication, which brings consistency problems), fault tolerance, concurrency, transparency.
-  \item Client/server services require blind trust in the server (no proof, single point of failure, censorship); this motivates the blockchain part of the book.
 \end{itemize}
 \end{chaptersummary}
 
@@ -544,7 +531,8 @@ The next chapter makes the informal ideas of this chapter precise: it defines th
   \item List the four means to attain dependability and say which pair aims to deliver trusted service and which to justify it.
   \item Why is replication the standard answer to scalability, and what problems does it introduce?
   \item List the types of transparency.
-  \item Why is the client/server paradigm a trust problem?
+  \item Compare the three-tier and the spine--leaf data-centre network.
+  \item Compare preventive, predictive and reactive maintenance. Why does the total cost have a minimum?
 \end{enumerate}
 \end{reviewquestions}
 
@@ -614,7 +602,8 @@ A company replicates its database on five servers in three data centres and clai
   \item Prevention, tolerance, removal, forecasting. Prevention and tolerance provide the ability to deliver trusted service; removal and forecasting justify that the system meets its requirements.
   \item Centralisation creates bottlenecks and single points of failure; replication spreads load and tolerates failures but raises coordination, consistency and partial-knowledge problems.
   \item Access, location, concurrency, failures, mobility, performance (\cref{tab:ch01-transparency}).
-  \item The client sees only requests and responses, cannot verify the server's actions, and depends on a single party (trust, single point of failure, censorship).
+  \item Three-tier is a tree (access, aggregation, core) whose upper switches are bottlenecks; in spine--leaf every leaf is connected to every spine, giving several equal two-hop paths, so load is spread and a spine failure only reduces capacity.
+  \item Preventive: at planned times; predictive: when monitoring announces an approaching failure; reactive: after the failure. Prevention cost falls and repair cost rises as more failures are allowed, so their sum is smallest in between.
 \end{enumerate}
 
 \subsection*{Answers to the true/false questions}

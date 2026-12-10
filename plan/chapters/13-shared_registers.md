@@ -154,3 +154,5 @@ Forward/backward links to: ch12, ch14, ch16
 - WARN (fixed) Exercise EX4 Ex3 referred to "line 12" but the book's algorithm numbers its lines differently: wording clarified. `\chaptersources` mentioned Lecture 17: removed.
 - Not changed: length (~34 pp) above cap; no clear padding found (figures and solutions are dense). Minor: in the 'faulty optimisation' solution the first ack may be the reader's own, so the imposed value may be at one process only.
 - Lint 0/0, private build clean (only cross-chapter refs undefined in the partial build; labels exist), figure check OK.
+
+**Update 10/12/2026 (2026-2027 material).** Added the sample exam question of L01 p7 as `exe:ch13-statements` with solutions. Item 7 is read as two sequential reads (False).

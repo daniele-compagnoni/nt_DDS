@@ -101,3 +101,5 @@ Forward/backward links to: ch27, ch28, ch30
 - ERROR: none. WARN: none. Lint 0/0, private build clean (undefined refs only to other chapters in the partial build).
 - NIT: the evaluation-criteria table (tab:ch26-eval-criteria) comes from Q23A s6 (Jain Table 3.1), not Q22A; verified cell by cell. The Dependability-model arrow into performance prediction (Q22A s20) is mentioned in step 6 but not drawn in fig:ch26-cp-method (acceptable).
 - Compito A/B (19/02/2025, material/DDS-Lecture23-Compito_A/B.pdf): checked fully; both contain only dependability/broadcast/registers/ordering/pub-sub/leader-election exercises, NO performance or capacity-planning item (Ex1 of A asks the definition of dependability, covered by ch01). Nothing missing for ch26-28.
+
+**Update 10/12/2026 (2026-2027 material).** Added the objectives-to-KPI model and example (Q22A pp. 8-9) and the table of example SLAs (Q22A p11).

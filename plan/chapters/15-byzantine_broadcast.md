@@ -1,6 +1,6 @@
 # Chapter 15 — Byzantine Faults: Authenticated Links and Byzantine Broadcast
 
-- **Status:** reviewed   <!-- not-started | drafting | written | reviewed | final -->
+- **Status:** written   <!-- not-started | drafting | written | reviewed | final -->
 - **LaTeX file:** `chapters/ch15_byzantine_broadcast.tex`
 - **Part 5:** Byzantine Fault Tolerance
 - **Prerequisites (read their text first):** ch08
@@ -9,6 +9,7 @@
 ## Sources (read the digests in `sources/<ID>/text.md`, then LOOK at the page renders / images for every figure, table and formula)
 
 - `L19` pages/slides **1-20** — Byzantine processes, authenticated perfect links, Byzantine consistent and reliable broadcast *(file: `material/DDS-Lecture19-2025-2026.pdf`)*
+- `L26` pages/slides **1-68** — reliable communication on graph networks *(file: `material/DDS-Lecture26-2026-2027.pdf`)*
 - `XA` pages/slides **3** — Ex4 items on Byzantine faults (f=1) *(file: `material/DDS-Lecture23-Compito_A.pdf`)*
 
 ## Learning objectives (to reproduce in the `objectives` box; refine after reading the sources)
@@ -100,3 +101,5 @@ Sources re-read (L19 p5-7, 12-14 page images; XA page 2 -- Ex4 is on page 2, pag
 - OPEN (NIT) BCB3/BRB3 proofs use "more than f echoes" without noting (N+f)/2 >= f under N>3f; trivial.
 - OPEN (NIT) Necessity proof relies on "unbounded delays" although the three-run argument also holds with timeouts (view identity); harmless. In partial builds the flooding algorithm float splits across pages; check in the full build.
 - Corrected statement in log above: the XA page is 2 (the brief says 3).
+
+**Update 10/12/2026 (2026-2027 material).** Added section on reliable communication on partially connected networks (`sec:ch15-rc`): RC module, Dolev, CPA, minimum k-level ordering, from L26 pp. 1-68. Slide problems: Dolev pseudocode keeps one `paths` set (must be per content) and has no cycle check (both corrected); p49 calls connectivity the maximum number of disjoint paths (it is the minimum over pairs); p6 illustration of a 1-locally bounded system is wrong (a node has two Byzantine neighbours); the graph of p67 lacks edge 2-5 of p66 (drawn as two different graphs, claims checked by script). Added beyond the course: 2f+1 connectivity is also necessary over all placements (Dolev 1982). This section has not had an independent review.

@@ -13,7 +13,7 @@
 \end{itemize}
 \end{objectives}
 \prerequisites{\Cref{ch:point_to_point_links}: perfect links. \Cref{ch:failure_detectors_and_leader_election}: perfect and eventually perfect failure detectors. \Cref{ch:modelling_distributed_systems}: crash failures, safety and liveness.}
-\chaptersources{Lecture 9 (broadcast communications: BEB, RB, URB, probabilistic broadcast), exercise sheet~2 (Ex.\,3), exercise sheet~3 (Ex.\,3--4), past exams A and B (Ex.\,2 items 1--5, Ex.\,4 of exam A).}
+\chaptersources{Lectures 8--9 (broadcast communications: BEB, RB, URB, probabilistic broadcast), exercise sheet~2 (Ex.\,3), exercise sheet~3 (Ex.\,3--4), past exams A and B (Ex.\,2 items 1--5, Ex.\,4 of exam A).}
 
 Point-to-point links connect \emph{two} processes. Replicated services, group membership, publish/subscribe and consensus need a process to speak to \emph{all} the others at once. The obvious implementation, ``send the message to everybody'', is correct only while the sender survives: if the sender crashes in the middle, some processes receive the message and others do not, and the group is left in an inconsistent state. The hierarchy built in this chapter fixes this one problem at increasing prices. \emph{Best-effort broadcast} (\cref{sec:ch08-beb}) is the naive loop. \emph{Regular reliable broadcast} (\cref{sec:ch08-rb}) makes the correct processes agree. \emph{Uniform reliable broadcast} (\cref{sec:ch08-urb}) extends the agreement to the processes that crash. \cref{sec:ch08-compare} compares them and gives the decision procedure for the exam; \cref{sec:ch08-pb} presents the scalable, probabilistic alternative; and \cref{sec:ch08-histories} trains the skill that every past exam asked: reading an execution history.
 

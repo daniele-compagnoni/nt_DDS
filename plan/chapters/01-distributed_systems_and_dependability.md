@@ -147,3 +147,5 @@ Re-read L01 8-50 (all page images), Q24 s4-6, B00 s1-13, Q22A s2-3 against the c
 - FIXED (WARN): slide L01 p49 warning (performance of a distributed solution is not always better than a centralised one) was missing: added to the transparency pitfall. Q24 s8 quote now attributed to the course ("at Google's scale").
 - WARN (not fixed): life-cycle figure omits the slide's 'Maintenance' and 'Review' phases (text mentions them); Beyond-brief item '3 real-world incidents per attribute' not provided (table gives one example each); Q24 s6 register example replaced by own text (slide shows Read-One Write-All with P vs Majority Voting: could mention both).
 - NIT: ch01 TF has only 7 items (>=6 OK).
+
+**Update 10/12/2026 (2026-2027 material).** Removed the section on trust in a single server (no longer in the introduction). Added data-centre topologies (L01 pp. 32-33) and the maintenance cost curve (L01 p44).

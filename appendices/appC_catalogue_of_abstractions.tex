@@ -57,7 +57,8 @@ FIFO reliable \textit{frb} (\cref{mod:ch11-frb}) & same events & FRB1--FRB4 = RB
 Causal reliable \textit{crb} (\cref{mod:ch11-crb}) & same events & CRB1--CRB4 = RB1--RB4; CRB5 causal delivery, constrains \emph{all} processes (S) & Waiting (\cref{alg:ch11-wcb}): vector of $n$ integers per message, messages may wait; non-waiting (\cref{alg:ch11-nwcb}): causal past attached, no waiting\\
 Total order \textit{tob} $\mathrm{TO}(A,O)$ (\cref{mod:ch11-tob}) & same events & TO1 validity (L); TO2 integrity (S); TO3 agreement $A\in\{$UA, NUA$\}$ (L); TO4 ordering $O\in\{$SUTO, WUTO, SNUTO, WNUTO$\}$ (S) & Consensus-based (\cref{alg:ch11-tob}): \textit{rb} and one consensus per round; async needs additional assumptions (FLP); (UA, SUTO) needs \textit{urb} and \emph{uniform} consensus\\
 Byzantine consistent \textit{bcb} (\cref{mod:bcb}) & Req.\ Broadcast (sender $s$ only); Ind.\ Deliver & BCB1 validity (L); BCB2 no duplication (S); BCB3 integrity (S); BCB4 consistency (S) & Authenticated Echo (\cref{alg:ch15-echo}) over \textit{al}; $N>3f$; 2 steps, $O(N^2)$\\
-Byzantine reliable \textit{brb} (\cref{mod:brb}) & same events & BRB1--BRB4 = BCB1--BCB4; BRB5 totality (L) & Authenticated Double-Echo (\cref{alg:ch15-double-echo}) over \textit{al}; $N>3f$; 3 steps, $O(N^2)$\\\bottomrule
+Byzantine reliable \textit{brb} (\cref{mod:brb}) & same events & BRB1--BRB4 = BCB1--BCB4; BRB5 totality (L) & Authenticated Double-Echo (\cref{alg:ch15-double-echo}) over \textit{al}; $N>3f$; 3 steps, $O(N^2)$\\
+Reliable communication \textit{rc} (\cref{mod:byz-rc}), partial graph & Req.\ Broadcast (source $s$ only); Ind.\ Deliver & RC1 safety (S); RC2 liveness (L); both only for a correct source & Dolev (\cref{alg:ch15-dolev}): global $f$, $(2f+1)$-connected, $O(n!)$ messages; CPA (\cref{alg:ch15-cpa}): local $f$, $O(|E|)$\\\bottomrule
 \end{tabularx}
 \caption{Broadcast abstractions. Strength increases downwards within the crash family: BEB $\Leftarrow$ RB $\Leftarrow$ URB; the ordering properties are added to reliable broadcast.}\label{tab:appC-bcast}
 \end{table}
@@ -213,6 +214,8 @@ Consensus-based TOB & crash & needs consensus & as the consensus used\\
 ROWA register & crash & $\mathcal{P}$ & $f<N$\\
 Majority registers & crash & async & $f<N/2$, i.e.\ $N>2f$\\
 Authenticated echo / double echo & Byzantine & async, authenticated links & $N>3f$\\
+Dolev & Byzantine, at most $f$ in total & async, authenticated links between neighbours & graph $(2f+1)$-connected\\
+CPA & Byzantine, at most $f$ neighbours of each correct node & async, authenticated links between neighbours & level ordering with $k=2f+1$ suffices; $k=f+1$ is necessary\\
 Byzantine masking quorum & Byzantine servers & async & $N>4f$\\
 Byzantine regular (signed / double write) & Byzantine servers & async & $N>3f$\\
 $\mathrm{OM}(m)$ & Byzantine & sync, oral messages & $N>3m$\\
@@ -286,6 +289,8 @@ Atomic register on a ring (\cref{alg:ring-atomic}) & \textit{onar}; FIFO links, 
 Authenticate and Filter (\cref{alg:ch15-auth-filter}) & \textit{al}; \textit{pl} & MAC / signature & \pageref{alg:ch15-auth-filter}\\
 Authenticated Echo (\cref{alg:ch15-echo}) & \textit{bcb}; \textit{al} & $N>3f$; 2 steps, $O(N^2)$ & \pageref{alg:ch15-echo}\\
 Authenticated Double-Echo (\cref{alg:ch15-double-echo}) & \textit{brb}; \textit{al} & $N>3f$; 3 steps, $O(N^2)$ & \pageref{alg:ch15-double-echo}\\
+Dolev (\cref{alg:ch15-dolev}) & \textit{rc}; \textit{al} & $(2f+1)$-connected graph; $O(n!)$ messages, NP-complete delivery test & \pageref{alg:ch15-dolev}\\
+Certified Propagation (\cref{alg:ch15-cpa}) & \textit{rc}; \textit{al} & local bound $f$; at most $2|E|$ messages & \pageref{alg:ch15-cpa}\\
 Byzantine masking quorum (\cref{alg:ch16-masking}) & \textit{bonsr}; \textit{al} & $N>4f$; $2N$ messages & \pageref{alg:ch16-masking}\\
 Authenticated-data quorum (\cref{alg:ch16-auth}) & \textit{bonrr}; \textit{al} & $N>3f$, signatures & \pageref{alg:ch16-auth}\\
 Double-write quorum (\cref{alg:ch16-dw-write,alg:ch16-dw-read}) & \textit{bonrr} & $N>3f$, no signatures & \pageref{alg:ch16-dw-write}\\
